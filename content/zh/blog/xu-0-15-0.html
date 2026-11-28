@@ -1,0 +1,90 @@
+<!--title: Xu 0.15.0 发布 · 移除旧版 or 错误语法、优化批次 A–P、Arena XUN 与裸机 OS 原语扩展-->
+<!--summary: Xu 0.15.0（汇集 0.14.4–0.15.0 演进）正式移除旧版 or 错误处理关键字释放普通标识符，落地编译器/MIR/代码生成/运行时优化批次 A–P 与默认启用的 M:N 多核协程调度，采用零切片 Span Arena 重构 #encoding/xun，新增符号化 Panic 回溯、DWARF 复合类型与 #core 裸机 OS 原语，并通过六平台 121 项工作负载跨语言横测（726/726 零失败）。-->
+<p class="crumb"><a href="/blog">博客</a></p>
+<h1>Xu 0.15.0 发布 · 移除旧版 <code>or</code> 错误语法、优化批次 A–P、Arena XUN 与裸机 OS 原语扩展</h1>
+<p class="meta"><time datetime="2026-11-28">2026-11-28</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.15.0">Xu v0.15.0</a></p>
+
+<p>Xu 0.15.0 正式发布！本版本汇集 <code>0.14.4</code>–<code>0.15.0</code> 阶段的全部核心进展：在语言前端正式移除旧版 <code>or</code> 错误处理语法，将 <code>or</code> 释放为普通标识符；在编译器与运行时落地优化批次 A–P 并默认启用 Linux/macOS M:N 多核协程调度；以零切片 Span Arena 重构 <code>#encoding/xun</code> 并对齐 XUN v0.2.0-dev 规范；补齐面向 v1.0 的符号化 Panic 回溯、DWARF 复合类型、增强型 <code>xu-lsp</code> 与差分模糊/一致性门禁；同时大幅扩展 <code>#core</code> 裸机与系统原语。全部六大平台均已通过自举不动点验收与 <strong>121 项标准工作负载</strong>跨语言横测（<code>121 × 6 = 726</code> 次运行 <strong>0 失败</strong>）。</p>
+
+<p>有关 0.15.0 之前的二进制加固与 SLP 向量化改进，见 <a href="/blog/xu-0-14-3">Xu 0.14.3 发布说明</a>。新增 API 的用法见<a href="/docs/os">操作系统研发指南</a>、<a href="/docs/lang/concurrency">并发编程指南</a>与 <a href="/api/encoding/xun"><code>#encoding/xun</code> 参考</a>。</p>
+
+<h2>1. 破坏性变更：正式移除旧版 <code>or</code> 错误处理语法</h2>
+<ul>
+  <li><strong>释放 <code>or</code> 为普通标识符</strong>：从编译器与 LSP 关键字表移除 <code>or</code>；旧版 <code>or (err) { ... }</code> 与 <code>or &gt;&gt;</code> 语法现在会给出明确的解析期迁移诊断，引导改写为 <code>&gt;&gt;&gt; (err) { ... }</code> 与后缀 <code>&gt;&gt;&gt;</code>（抛出错误统一使用 <code>&gt;&gt; expr</code>）。</li>
+  <li><strong>全生态同步迁移</strong>：完成自举编译器、标准库、CLI 工具链、格式化器、多语言 README 与配套仓库（<code>examples</code>、<code>packages</code>、<code>vscode-xu</code>）的全面迁移，并在 <code>xu-lsp</code> 中提供将弃用 <code>or</code> 处理器一键升级为 <code>&gt;&gt;&gt;</code> 的快速修复（Code Action）。</li>
+</ul>
+
+<h2>2. 编译器、MIR、代码生成与运行时优化（批次 A–P + 0.14.4）</h2>
+<ul>
+  <li><strong>MIR 与过程间优化</strong>：新增 IPA ModRef 别名精化、冷调用与 <code>.okp</code> 内联、多次 push 预留容量合并（multi-push reserve）、完全循环展开、相关/正除数/堆边界检查消除（BCE），以及严格的 MIR 校验器（<code>XU_VERIFY_MIR=1</code>）。</li>
+  <li><strong>ARM64 与 x86-64 代码生成对齐</strong>：落地 ARM64 LFTR、后变址寻址与 NZCV 标志位复用，以及 x86-64 SSE2 <code>mem_copy</code>/<code>mem_zero</code>/十六进制解码、SHA-NI 硬件加速、浮点内存操作数、<code>MULH</code>、二地址寄存器分配、<code>cmov</code>、<code>fcmp-jcc</code> 与内联原子操作/TLS。</li>
+  <li><strong>M:N 多核运行时全面加固</strong>：Linux 与 macOS 默认启用 M:N 多核协程调度（<code>#sync/pool</code>），修复 M:N <code>EventSet</code> 耗尽活锁与 <code>task_yield()</code>/<code>task_drain()</code> 统计问题，引入 M 缓存行隔离与缓冲通道快路径，修复 macOS <code>SYS_SYSCALL_R1</code> 双返回值寄存器清零，并为 Windows 工作线程固定 64 KiB <code>G0_STACK</code> 提交大小。</li>
+</ul>
+
+<h2>3. v1.0 就绪能力、Arena 版 <code>#encoding/xun</code> 与 UI 细节完善</h2>
+<ul>
+  <li><strong>零切片 Span Arena <code>#encoding/xun</code></strong>：使用零切片 Span Arena 解析器与快速编码器重构 <a href="/api/encoding/xun"><code>#encoding/xun</code></a>，与 XUN v0.2.0-dev 规范保持完整一致。</li>
+  <li><strong>调试、LSP 与质量门禁</strong>：新增符号化 Panic 调用栈回溯、DWARF 复合类型信息发射、<code>xu-lsp</code> 工作区符号与快速修复、编译器差分模糊测试（<code>scripts/test_compiler_diff_fuzz.py</code>）以及 v1.0 语言一致性门禁（<code>scripts/test_conformance_v1.py</code>）。</li>
+  <li><strong>控件 <code>:focus-visible</code> 语义</strong>：为 <code>#ui/widgets</code> 控件新增 <code>:focus-visible</code>（<code>is_focus_visible()</code>）语义以区分键盘与指针聚焦，并修复分段式 <code>Tabs</code> 的双重焦点框问题。</li>
+</ul>
+
+<h2>4. 裸机与操作系统内核原语扩展（<code>#core</code>）</h2>
+<ul>
+  <li><strong>新增内核与驱动模块</strong>：新增 <a href="/api/core/mmu"><code>#core/mmu</code></a>、<a href="/api/core/backtrace"><code>#core/backtrace</code></a>、<a href="/api/core/net"><code>#core/net</code></a>（VirtIO PCI-Net、DHCP/TCP）、<a href="/api/core/disk"><code>#core/disk</code></a>、<a href="/api/core/crc"><code>#core/crc</code></a>、<a href="/api/core/uart"><code>#core/uart</code></a>，并在 <a href="/api/core/sync"><code>#core/sync</code></a> 中增加 <code>Semaphore</code>。</li>
+  <li><strong>架构与目标芯片控制</strong>：补齐 GICv3、PSCI/SBI、<code>#core/elf</code> 中的 PIE/RELRO 辅助与 <code>#core/pci</code> 中的 BAR 大小/MSI-X 解码，按目标芯片特性门控 x86-64/ARM64 <code>popcnt</code> 与密码指令，修复 ARM64 <code>sti</code>，并提供 ARM64/RV64 MMU+IRQ 裸机示例。</li>
+</ul>
+
+<h2>5. 六平台 121 项工作负载跨语言横测实测</h2>
+<p>下表基于 <a href="https://github.com/xulang-org/bench/actions/runs/46167554358">xulang-org/bench Actions Run #46167554358</a>（Xu 提交 <code>c07b4688</code>，2026-11-28）六大平台完整实测数据，全部 <code>121 × 6 = 726</code> 项测试 <strong>0 失败</strong>（<code>xu_failed_cases = 0</code>），比率为 <code>Xu / 对手最佳（Clang/rustc 取 O1/O2/O3 最小值）</code>，数值越小越快：</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>目标平台</th>
+      <th>完整用例</th>
+      <th>vs Clang 几何均值 / 中位（胜出）</th>
+      <th>vs rustc 几何均值 / 中位（胜出）</th>
+      <th>vs Go 几何均值 / 中位（胜出）</th>
+      <th>vs Swift 几何均值 / 中位（胜出）</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>121 / 121</td><td>1.018× / 1.114× (37/116)</td><td>0.919× / 1.058× (52/120)</td><td>0.621× / 0.767× (96/121)</td><td>0.450× / 0.610× (102/116)</td></tr>
+    <tr><td>Linux ARM64</td><td>121 / 121</td><td>0.836× / 0.996× (59/116)</td><td>0.768× / 0.978× (70/120)</td><td>0.538× / 0.710× (102/121)</td><td>0.357× / 0.547× (107/114)</td></tr>
+    <tr><td>Windows ARM64</td><td>121 / 121</td><td>0.936× / 0.986× (63/116)</td><td>0.881× / 0.954× (83/120)</td><td>0.715× / 0.789× (111/121)</td><td>—</td></tr>
+    <tr><td>macOS x86_64</td><td>121 / 121</td><td>1.008× / 1.052× (46/116)</td><td>0.902× / 1.039× (54/120)</td><td>0.715× / 0.806× (84/121)</td><td>0.407× / 0.617× (95/116)</td></tr>
+    <tr><td>Linux x86_64</td><td>121 / 121</td><td>0.848× / 1.044× (53/116)</td><td>0.820× / 1.016× (56/120)</td><td>0.557× / 0.730× (94/121)</td><td>0.348× / 0.560× (97/114)</td></tr>
+    <tr><td>Windows x86_64</td><td>121 / 121</td><td>0.940× / 1.016× (57/116)</td><td>0.898× / 0.980× (67/120)</td><td>0.668× / 0.763× (101/121)</td><td>—</td></tr>
+  </tbody>
+</table></div>
+
+<p>跨领域代表性工作负载实测中位耗时（括号内为相对同平台最优 Clang O1/O2/O3 比率，详见<a href="/benchmarks">全量多架构横测看板</a>）：</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>工作负载</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>7.86 ms (2.44×)</td><td>0.41 ms (0.57×)</td><td>17.48 ms (1.18×)</td><td>4.01 ms (0.93×)</td><td>0.27 ms (0.44×)</td><td>5.34 ms (0.92×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>4.63 ms (0.45×)</td><td>0.40 ms (0.03×)</td><td>13.84 ms (0.51×)</td><td>4.80 ms (0.35×)</td><td>0.22 ms (0.03×)</td><td>8.29 ms (0.47×)</td></tr>
+    <tr><td><code>fib</code></td><td>24.29 ms (1.05×)</td><td>10.86 ms (0.87×)</td><td>25.76 ms (0.94×)</td><td>35.55 ms (1.16×)</td><td>20.59 ms (1.12×)</td><td>33.33 ms (1.35×)</td></tr>
+    <tr><td><code>matmul</code></td><td>10.99 ms (1.12×)</td><td>6.13 ms (0.70×)</td><td>20.71 ms (1.00×)</td><td>18.20 ms (0.94×)</td><td>7.48 ms (1.20×)</td><td>12.52 ms (1.08×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>14.32 ms (1.56×)</td><td>13.71 ms (1.00×)</td><td>24.55 ms (0.95×)</td><td>43.13 ms (0.98×)</td><td>10.81 ms (1.00×)</td><td>12.61 ms (0.99×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>2.40 ms (0.68×)</td><td>0.63 ms (0.37×)</td><td>22.72 ms (1.23×)</td><td>14.16 ms (1.16×)</td><td>0.69 ms (0.33×)</td><td>7.42 ms (0.81×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>5.34 ms (0.24×)</td><td>1.85 ms (0.07×)</td><td>15.72 ms (0.34×)</td><td>9.94 ms (0.18×)</td><td>1.86 ms (0.10×)</td><td>9.84 ms (0.22×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>8.41 ms (1.31×)</td><td>6.14 ms (1.23×)</td><td>20.51 ms (1.03×)</td><td>15.02 ms (1.31×)</td><td>6.49 ms (1.42×)</td><td>13.36 ms (1.16×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>26.39 ms (1.23×)</td><td>22.36 ms (1.13×)</td><td>35.01 ms (1.02×)</td><td>33.35 ms (0.99×)</td><td>26.74 ms (0.93×)</td><td>32.02 ms (0.91×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>43.07 ms (1.12×)</td><td>38.37 ms (1.40×)</td><td>52.44 ms (1.29×)</td><td>76.09 ms (1.46×)</td><td>44.95 ms (1.35×)</td><td>39.36 ms (1.26×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>17.47 ms (1.33×)</td><td>11.17 ms (1.13×)</td><td>25.66 ms (1.05×)</td><td>29.46 ms (0.59×)</td><td>12.73 ms (1.40×)</td><td>24.24 ms (1.29×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>45.94 ms</td><td>41.12 ms</td><td>57.46 ms</td><td>101.38 ms</td><td>162.97 ms</td><td>104.95 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>6. 升级与下载</h2>
+<p>请从<a href="/download">官网下载中心</a>或 <a href="https://github.com/xulang-org/xu/releases/tag/v0.15.0">GitHub Releases v0.15.0</a> 统一更新编译器、标准库与 SDK 工具链，并校验 <a href="https://github.com/xulang-org/xu/releases/download/v0.15.0/SHA256SUMS">SHA256SUMS</a>。若现有代码仍包含旧版 <code>or (err) { }</code> 或 <code>or &gt;&gt;</code>，请迁移至 <code>&gt;&gt;&gt; (err) { }</code> / <code>&gt;&gt;&gt;</code>。</p>

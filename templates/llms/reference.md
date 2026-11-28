@@ -66,7 +66,7 @@ Packing multiple target slices and linking a native executable are separate capa
 
 ## Local AI inference and numerical APIs
 
-These features are available in Xu 0.14.3 using the matching compiler and standard library (built-in Mach-O ad-hoc signing requires no manual `codesign` on Apple Silicon). In the Xu source repository, set `XU` to your installed or built compiler and build from the repository root.
+These features are available in Xu 0.15.0 using the matching compiler and standard library (built-in Mach-O ad-hoc signing requires no manual `codesign` on Apple Silicon). In the Xu source repository, set `XU` to your installed or built compiler and build from the repository root.
 
 ```sh
 XU_STDLIB_ROOT="$PWD/src" "$XU" build --tensor-fusion examples/llm_engine/main.xu -o llm_engine
@@ -111,7 +111,7 @@ The API catalog at https://xulang.org/api/ is generated from the selected releas
 - `#sync`: Mutex, WaitGroup, Once, and atomic primitives
 - `#sync/pool`: M:N scheduler concurrency (`set_max_procs`, `max_procs`, `new_thread_pool`)
 - `#tensor`: Low-precision scalar types, strided `TensorView`, GGML blocks, and 47 pure-Xu AI primitives
-- `#core/*`: Freestanding kernel & UEFI substrate (`arch`, `sync`, `task`, `virtio`, `uefi`, `acpi`, `pci`, `fdt`, `elf`, `mmio`, `mem`, `alloc`)
+- `#core/*`: Freestanding kernel & UEFI substrate (`arch`, `sync`, `task`, `virtio`, `uefi`, `acpi`, `pci`, `fdt`, `elf`, `mmio`, `mem`, `alloc`, `mmu`, `backtrace`, `net`, `disk`, `crc`, `uart`)
 - `#time`: Wall-clock time, monotonic duration, timers, tickers, and sleep
 - `#runtime`: Compiler runtime statistics, allocator inspection, coroutine scheduling
 - `#database/sql`: SQL driver interfaces and connection pooling

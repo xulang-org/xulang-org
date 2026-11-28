@@ -150,7 +150,7 @@ DOC_LABELS_LANGS = {
 _CURATED_API_GROUPS = [
     ('xi-api', 'API', 'API', ['']),
     ('xi-cpu', '核心', 'Core', 'errors fmt flag cmp context sync sync/pool time runtime maps slices sort testing testing/fstest xacp'.split()),
-    ('xi-chip', '裸机与内核', 'Bare-metal & OS', 'core/acpi core/addr core/alloc core/arch core/ds core/elf core/fdt core/fmt core/mem core/mmio core/pci core/sync core/task core/uefi core/virtio'.split()),
+    ('xi-chip', '裸机与内核', 'Bare-metal & OS', 'core/acpi core/addr core/alloc core/arch core/backtrace core/crc core/disk core/ds core/elf core/fdt core/fmt core/mem core/mmio core/mmu core/net core/pci core/sync core/task core/uart core/uefi core/virtio'.split()),
     ('xi-file', '文本', 'Text', 'strings bytes strconv unicode regexp html'.split()),
     ('xi-terminal', 'IO / OS', 'IO / OS', 'io io/fs os os/exec os/signal os/user bufio path log'.split()),
     ('xi-globe', '网络', 'Net', 'net net/http net/http/cookiejar net/http/httptest net/netip net/url'.split()),

@@ -82,7 +82,7 @@ xu build main.xu -o hello
 
 接着阅读 [入门指南](https://xulang.org/zh/docs/start)、[语言参考](https://xulang.org/zh/docs/lang/syntax)，或运行 [官方示例](https://github.com/xulang-org/examples)。
 
-XU 正在 **0.x 阶段**持续演进（最新发布：**0.14.3**，带来 Linux/macOS M:N 多核协程调度与 `#sync/pool`、定型 `>>`/`>>>` 错误语法、`--threads N` LLM 与 K-quant SIMD、Phase 5–7 优化、Mach-O 内置签名与 UEFI/ACPI/PCI/FDT OS 原语）。已发布 SDK 见 [Releases](https://github.com/xulang-org/xu/releases)，平台与运行时覆盖见 [限制与现状](https://xulang.org/zh/docs/status)。[基准看板](https://xulang.org/zh/benchmarks) 保留实测负载、编译器版本与源码来源。
+XU 正在 **0.x 阶段**持续演进（最新发布：**0.15.0**，正式移除旧版 `or` 错误语法、落地 MIR/代码生成/运行时优化批次 A–P 与默认 M:N 多核调度、零切片 Span Arena 版 `#encoding/xun`、符号化回溯与 DWARF 复合类型，以及 `#core/{mmu,backtrace,net,disk,crc,uart}` 等裸机 OS 原语）。已发布 SDK 见 [Releases](https://github.com/xulang-org/xu/releases)，平台与运行时覆盖见 [限制与现状](https://xulang.org/zh/docs/status)。[基准看板](https://xulang.org/zh/benchmarks) 保留实测负载、编译器版本与源码来源。
 
 打开 [API 文档](https://xulang.org/zh/api/)，使用「搜索 API」查找包或直达本页声明。在输入框外按 `/` 打开搜索，方向键和 Enter 操作结果，Escape 关闭。手机上目录默认收起，便于直接阅读正文；声明标题可直达对应位置，「复制链接」可分享当前页面或声明。
 

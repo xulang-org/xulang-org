@@ -1,0 +1,90 @@
+<!--title: Xu 0.15.0 Released: Legacy or Removal, Optimizer Batches A–P, Arena XUN, and Bare-Metal OS Primitives-->
+<!--summary: Xu 0.15.0 (combining 0.14.4–0.15.0 advances) removes legacy or error syntax to free `or` as an identifier, lands MIR/codegen/runtime optimization Batches A–P with default M:N multi-core scheduling, rewrites #encoding/xun with a zero-slice span arena, adds symbolized panic backtraces, DWARF compound types, and expanded #core OS primitives, and passes all 121 cross-language benchmarks across six platforms with zero failures.-->
+<p class="crumb"><a href="/blog">Blog</a></p>
+<h1>Xu 0.15.0 Released: Legacy <code>or</code> Removal, Optimizer Batches A–P, Arena XUN, and Bare-Metal OS Primitives</h1>
+<p class="meta"><time datetime="2026-11-28">2026-11-28</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.15.0">Xu v0.15.0</a></p>
+
+<p>Xu 0.15.0 is officially released! Building on the runtime and UI milestones of <code>0.14.4</code>, this release completes the transition to unified error handling by removing the legacy <code>or</code> error keyword, delivers MIR, codegen, and runtime optimization Batches A–P alongside default Linux/macOS M:N multi-core coroutine scheduling, rebuilds <code>#encoding/xun</code> around a zero-slice span arena parser with XUN v0.2.0-dev parity, lands v1.0 readiness tooling (symbolized panic backtraces, DWARF compound types, enhanced <code>xu-lsp</code>, differential fuzzing, and conformance gates), and substantially expands <code>#core</code> bare-metal OS primitives. All six native platforms passed self-hosted fixed-point builds and the <strong>121-workload</strong> cross-language benchmark matrix with <strong>0 failures</strong> across 726 runs.</p>
+
+<p>See the <a href="/blog/xu-0-14-3">Xu 0.14.3 release notes</a> for the preceding binary hardening and SLP vectorization release. The <a href="/docs/os">OS development guide</a>, <a href="/docs/lang/concurrency">concurrency guide</a>, and <a href="/api/encoding/xun"><code>#encoding/xun</code> reference</a> cover the updated APIs.</p>
+
+<h2>1. Breaking Change: Legacy <code>or</code> Error Syntax Removed</h2>
+<ul>
+  <li><strong><code>or</code> Freed as an Identifier</strong>: Removed <code>or</code> from compiler and LSP keyword tables; legacy <code>or (err) { ... }</code> and <code>or &gt;&gt;</code> constructs now emit explicit parser diagnostics guiding code to <code>&gt;&gt;&gt; (err) { ... }</code> and postfix <code>&gt;&gt;&gt;</code> (with <code>&gt;&gt; expr</code> to throw errors).</li>
+  <li><strong>Ecosystem &amp; Tooling Migration</strong>: Migrated the self-hosted compiler, standard library, CLI tools, formatter, localized READMEs, and companion repositories (<code>examples</code>, <code>packages</code>, <code>vscode-xu</code>), and added quick-fix code actions in <code>xu-lsp</code> for migrating deprecated <code>or</code> handlers.</li>
+</ul>
+
+<h2>2. Compiler, MIR, Codegen &amp; Runtime Optimizations (Batches A–P + 0.14.4)</h2>
+<ul>
+  <li><strong>MIR &amp; Interprocedural Passes</strong>: Added IPA ModRef refinement, cold-call and <code>.okp</code> inlining, multi-push reserve, full loop unrolling, correlated / positive-division / heap bounds-check elimination, and a strict MIR verifier (<code>XU_VERIFY_MIR=1</code>).</li>
+  <li><strong>ARM64 &amp; x86-64 Codegen Parity</strong>: Landed ARM64 LFTR, post-index addressing, and NZCV flag reuse alongside x86-64 SSE2 <code>mem_copy</code>/<code>mem_zero</code>/hex decode, SHA-NI acceleration, FP memops, <code>MULH</code>, two-address register allocation, <code>cmov</code>, <code>fcmp-jcc</code>, and inline atomics/TLS.</li>
+  <li><strong>M:N Multi-Core Runtime Hardening</strong>: Enabled M:N coroutine scheduling by default on Linux and macOS (<code>#sync/pool</code>), fixed M:N <code>EventSet</code> drain livelocks and <code>task_yield()</code>/<code>task_drain()</code> accounting, added M cache-line isolation and buffered channel fast paths, fixed macOS <code>SYS_SYSCALL_R1</code> dual-return register clearing, and committed Windows <code>G0_STACK</code> (64 KiB) per worker thread.</li>
+</ul>
+
+<h2>3. v1.0 Readiness, Arena <code>#encoding/xun</code> &amp; UI Polish</h2>
+<ul>
+  <li><strong>Zero-Slice Span Arena <code>#encoding/xun</code></strong>: Rebuilt <a href="/api/encoding/xun"><code>#encoding/xun</code></a> with a zero-slice span arena parser, fast encoder, and XUN v0.2.0-dev specification parity.</li>
+  <li><strong>Debugging, LSP &amp; Conformance Gates</strong>: Added symbolized panic backtraces, DWARF compound type emission, <code>xu-lsp</code> workspace symbols and code actions, differential compiler fuzzing (<code>scripts/test_compiler_diff_fuzz.py</code>), and the v1.0 language conformance gate (<code>scripts/test_conformance_v1.py</code>).</li>
+  <li><strong>Widget Focus-Visible Semantics</strong>: Added <code>:focus-visible</code> (<code>is_focus_visible()</code>) semantics across <code>#ui/widgets</code> controls to distinguish keyboard vs. pointer focus, and fixed segmented <code>Tabs</code> double focus rings.</li>
+</ul>
+
+<h2>4. Expanded Freestanding &amp; Bare-Metal OS Primitives (<code>#core</code>)</h2>
+<ul>
+  <li><strong>New Kernel &amp; Driver Packages</strong>: Added <a href="/api/core/mmu"><code>#core/mmu</code></a>, <a href="/api/core/backtrace"><code>#core/backtrace</code></a>, <a href="/api/core/net"><code>#core/net</code></a> (VirtIO PCI-Net, DHCP/TCP), <a href="/api/core/disk"><code>#core/disk</code></a>, <a href="/api/core/crc"><code>#core/crc</code></a>, <a href="/api/core/uart"><code>#core/uart</code></a>, and <code>Semaphore</code> in <a href="/api/core/sync"><code>#core/sync</code></a>.</li>
+  <li><strong>Architecture &amp; Binary Controls</strong>: Added GICv3, PSCI/SBI, PIE/RELRO helpers in <code>#core/elf</code>, BAR size / MSI-X decoding in <code>#core/pci</code>, CPU-feature gating for x86-64/ARM64 <code>popcnt</code> and crypto instructions, ARM64 <code>sti</code> fixes, and ARM64/RV64 MMU+IRQ bare-metal demos.</li>
+</ul>
+
+<h2>5. Verified Six-Platform Cross-Language Benchmarks (121 Workloads)</h2>
+<p>Measured across all 121 canonical workloads on six platforms in <a href="https://github.com/xulang-org/bench/actions/runs/46167554358">xulang-org/bench Actions Run #46167554358</a> (Xu commit <code>c07b4688</code>, 2026-11-28), with <strong>0 failures across <code>121 × 6 = 726</code> runs</strong> (<code>xu_failed_cases = 0</code>). Ratios represent <code>Xu / best peer median</code> (minimum across <code>O1</code>/<code>O2</code>/<code>O3</code> for Clang and <code>rustc</code>); lower is faster:</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Platform</th>
+      <th>Coverage</th>
+      <th>vs Clang Geomean / Median (Wins)</th>
+      <th>vs rustc Geomean / Median (Wins)</th>
+      <th>vs Go Geomean / Median (Wins)</th>
+      <th>vs Swift Geomean / Median (Wins)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>121 / 121</td><td>1.018× / 1.114× (37/116)</td><td>0.919× / 1.058× (52/120)</td><td>0.621× / 0.767× (96/121)</td><td>0.450× / 0.610× (102/116)</td></tr>
+    <tr><td>Linux ARM64</td><td>121 / 121</td><td>0.836× / 0.996× (59/116)</td><td>0.768× / 0.978× (70/120)</td><td>0.538× / 0.710× (102/121)</td><td>0.357× / 0.547× (107/114)</td></tr>
+    <tr><td>Windows ARM64</td><td>121 / 121</td><td>0.936× / 0.986× (63/116)</td><td>0.881× / 0.954× (83/120)</td><td>0.715× / 0.789× (111/121)</td><td>—</td></tr>
+    <tr><td>macOS x86_64</td><td>121 / 121</td><td>1.008× / 1.052× (46/116)</td><td>0.902× / 1.039× (54/120)</td><td>0.715× / 0.806× (84/121)</td><td>0.407× / 0.617× (95/116)</td></tr>
+    <tr><td>Linux x86_64</td><td>121 / 121</td><td>0.848× / 1.044× (53/116)</td><td>0.820× / 1.016× (56/120)</td><td>0.557× / 0.730× (94/121)</td><td>0.348× / 0.560× (97/114)</td></tr>
+    <tr><td>Windows x86_64</td><td>121 / 121</td><td>0.940× / 1.016× (57/116)</td><td>0.898× / 0.980× (67/120)</td><td>0.668× / 0.763× (101/121)</td><td>—</td></tr>
+  </tbody>
+</table></div>
+
+<p>Representative workload medians across domains (ratios vs. same-platform best Clang <code>O1</code>–<code>O3</code> in parentheses; explore all 121 workloads on the <a href="/benchmarks">Benchmarks dashboard</a>):</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Workload</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>7.86 ms (2.44×)</td><td>0.41 ms (0.57×)</td><td>17.48 ms (1.18×)</td><td>4.01 ms (0.93×)</td><td>0.27 ms (0.44×)</td><td>5.34 ms (0.92×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>4.63 ms (0.45×)</td><td>0.40 ms (0.03×)</td><td>13.84 ms (0.51×)</td><td>4.80 ms (0.35×)</td><td>0.22 ms (0.03×)</td><td>8.29 ms (0.47×)</td></tr>
+    <tr><td><code>fib</code></td><td>24.29 ms (1.05×)</td><td>10.86 ms (0.87×)</td><td>25.76 ms (0.94×)</td><td>35.55 ms (1.16×)</td><td>20.59 ms (1.12×)</td><td>33.33 ms (1.35×)</td></tr>
+    <tr><td><code>matmul</code></td><td>10.99 ms (1.12×)</td><td>6.13 ms (0.70×)</td><td>20.71 ms (1.00×)</td><td>18.20 ms (0.94×)</td><td>7.48 ms (1.20×)</td><td>12.52 ms (1.08×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>14.32 ms (1.56×)</td><td>13.71 ms (1.00×)</td><td>24.55 ms (0.95×)</td><td>43.13 ms (0.98×)</td><td>10.81 ms (1.00×)</td><td>12.61 ms (0.99×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>2.40 ms (0.68×)</td><td>0.63 ms (0.37×)</td><td>22.72 ms (1.23×)</td><td>14.16 ms (1.16×)</td><td>0.69 ms (0.33×)</td><td>7.42 ms (0.81×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>5.34 ms (0.24×)</td><td>1.85 ms (0.07×)</td><td>15.72 ms (0.34×)</td><td>9.94 ms (0.18×)</td><td>1.86 ms (0.10×)</td><td>9.84 ms (0.22×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>8.41 ms (1.31×)</td><td>6.14 ms (1.23×)</td><td>20.51 ms (1.03×)</td><td>15.02 ms (1.31×)</td><td>6.49 ms (1.42×)</td><td>13.36 ms (1.16×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>26.39 ms (1.23×)</td><td>22.36 ms (1.13×)</td><td>35.01 ms (1.02×)</td><td>33.35 ms (0.99×)</td><td>26.74 ms (0.93×)</td><td>32.02 ms (0.91×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>43.07 ms (1.12×)</td><td>38.37 ms (1.40×)</td><td>52.44 ms (1.29×)</td><td>76.09 ms (1.46×)</td><td>44.95 ms (1.35×)</td><td>39.36 ms (1.26×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>17.47 ms (1.33×)</td><td>11.17 ms (1.13×)</td><td>25.66 ms (1.05×)</td><td>29.46 ms (0.59×)</td><td>12.73 ms (1.40×)</td><td>24.24 ms (1.29×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>45.94 ms</td><td>41.12 ms</td><td>57.46 ms</td><td>101.38 ms</td><td>162.97 ms</td><td>104.95 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>6. Upgrade &amp; Downloads</h2>
+<p>Upgrade compiler, standard library, and SDK tools together from the <a href="/download">Download center</a> or <a href="https://github.com/xulang-org/xu/releases/tag/v0.15.0">GitHub Releases v0.15.0</a>, and verify <a href="https://github.com/xulang-org/xu/releases/download/v0.15.0/SHA256SUMS">SHA256SUMS</a>. Migrate any remaining <code>or (err) { }</code> / <code>or &gt;&gt;</code> code to <code>&gt;&gt;&gt; (err) { }</code> / <code>&gt;&gt;&gt;</code>.</p>
