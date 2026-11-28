@@ -6,7 +6,8 @@
   var wasmUrl = new URL('xu-play.wasm', script.src);
   workerUrl.search = examplesUrl.search = wasmUrl.search = new URL(script.src).search;
   var available = script.getAttribute('data-wasm-available') !== 'false';
-  var en = document.documentElement.lang === 'en';
+  var isZh = /^zh\b/i.test((document.documentElement && document.documentElement.lang) || '');
+  var en = !isZh;
   function text(zh, english) { return en ? english : zh; }
 
   var sharedInline = null;
@@ -296,6 +297,7 @@
     var inputMode = false;
     var queuedInputs = [];
     var pointerActive = false;
+    var activePointerId = null;
     var dragCursor = '';
     var lastPointerPos = null;
     var lastClipboardSeq = 0;
@@ -303,6 +305,18 @@
     var lastDownAt = 0;
     var lastDownX = -999;
     var lastDownY = -999;
+    var interactionRunning = false;
+    var hoverTimer = null;
+    var leaveTimer = null;
+    var hasPointerHover = false;
+    var lastHoverPos = null;
+    var pendingHover = null;
+    var escapeStreak = 0;
+    var suppressBlurCancel = false;
+    var lastPasteAt = 0;
+    var pendingClipboardRead = null;
+    var imeProxy = null;
+    var imeComposing = false;
     button.disabled = true;
 
     function label(stopping) {
@@ -323,26 +337,49 @@
         ? text('就绪 · 点击「运行代码」', 'Ready · Tap Run Code')
         : text('就绪 · Ctrl / Cmd + Enter 运行', 'Ready · Ctrl / Cmd + Enter to run');
     }
-    function status(value) { if (meta) meta.textContent = value; }
+    function status(value) { if (meta && meta.textContent !== value) meta.textContent = value; }
     function show(value, error) {
-      output.textContent = value;
-      output.className = 'xu-play-out' + (error ? ' is-err' : '');
+      var nextClass = 'xu-play-out' + (error ? ' is-err' : '');
+      if (output.textContent !== value) output.textContent = value;
+      if (output.className !== nextClass) output.className = nextClass;
     }
     function clearUI() {
       if (window.XuPlayMobile) window.XuPlayMobile.cancelRun();
+      if (window.XuPlayCanvas && typeof window.XuPlayCanvas.stop === 'function') window.XuPlayCanvas.stop(canvas);
+      clearTimeout(hoverTimer);
+      hoverTimer = null;
+      clearTimeout(leaveTimer);
+      leaveTimer = null;
+      clearTimeout(pendingClipboardRead);
+      pendingClipboardRead = null;
       interactive = false;
+      interactionRunning = false;
       clicks = [];
       queuedInputs = [];
       inputMode = pointerActive = false;
+      activePointerId = null;
+      hasPointerHover = false;
+      lastHoverPos = null;
+      pendingHover = null;
+      escapeStreak = 0;
+      imeComposing = false;
+      if (imeProxy) imeProxy.value = '';
       dragCursor = '';
       lastPointerPos = null;
       lastClipboardSeq = 0;
       clickStreak = 0;
+      lastDownAt = 0;
+      lastDownX = -999;
+      lastDownY = -999;
       activeSource = null;
       if (panel) panel.hidden = true;
       if (canvas) canvas.setAttribute('aria-disabled', 'true');
       if (canvas) canvas.removeAttribute('data-widget-input');
       if (canvas && canvas.style) canvas.style.cursor = '';
+    }
+    function isInternalFocusTarget(target) {
+      return target === button || target === canvas || target === imeProxy ||
+        (!!target && typeof target.closest === 'function' && !!target.closest('.play-preview-actions'));
     }
     function fallbackCopyText(value) {
       if (typeof document === 'undefined' || !document.createElement || !document.body || typeof document.execCommand !== 'function') return;
@@ -355,11 +392,16 @@
         area.style.opacity = '0';
         area.style.pointerEvents = 'none';
       }
-      document.body.appendChild(area);
-      if (area.select) area.select();
-      try { document.execCommand('copy'); } catch (_) {}
-      if (area.parentNode) area.parentNode.removeChild(area);
-      if (prev && typeof prev.focus === 'function') prev.focus({preventScroll: true});
+      suppressBlurCancel = true;
+      try {
+        document.body.appendChild(area);
+        if (area.select) area.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        if (area.parentNode) area.parentNode.removeChild(area);
+        if (prev && typeof prev.focus === 'function') prev.focus({preventScroll: true});
+      } finally {
+        suppressBlurCancel = false;
+      }
     }
     function writeBrowserClipboard(value) {
       if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -384,7 +426,6 @@
       if (!window.XuPlayCanvas) throw new Error('Canvas host is unavailable');
       inputMode = !!result.ui.input;
       var committed = window.XuPlayCanvas.render(canvas, result.ui.commands);
-      lastRenderedCommands = committed ? result.ui.commands : null;
       panel.hidden = !committed;
       if (committed) syncClipboard();
       if (committed && workspace) {
@@ -394,16 +435,22 @@
       interactive = committed && result.ui.interactive && activeSource === currentSource();
       canvas.setAttribute('aria-disabled', String(!interactive));
       canvas.dataset.widgetInput = String(inputMode && interactive);
-      if (select) canvas.dataset.example = select.value;
-      if (workspace && workspace.currentExample) canvas.dataset.example = workspace.currentExample;
+      if (workspace && typeof workspace.getCurrentKey === 'function') canvas.dataset.example = workspace.getCurrentKey();
+      else if (workspace && workspace.currentExample) canvas.dataset.example = workspace.currentExample;
+      else if (select) canvas.dataset.example = select.value;
       if (canvas.style) {
         if (!interactive) canvas.style.cursor = '';
         else if (!inputMode) canvas.style.cursor = 'pointer';
         else updateCanvasCursor(lastPointerPos);
       }
-      if (uiStatus) uiStatus.textContent = result.ui.interactive
-        ? (inputMode ? text('真实控件 · 点击 / Tab 聚焦 · Enter/空格激活 · 方向键调节 · Esc 离开。', 'Real widgets · Click / Tab to focus · Enter/Space to activate · Arrows to adjust · Esc to leave.') : text('点击画布，或聚焦画布后按 Enter 点击中心。', 'Click the canvas, or focus it and press Enter to click its center.'))
-        : text('静态画面 · 修改代码后重新运行。', 'Static drawing · Edit the source and run again.');
+      if (uiStatus) {
+        var nextStatus = result.ui.interactive
+          ? (inputMode
+              ? text('真实控件 · 悬停/点击/滚轮交互 · Tab 切换 · Enter/空格激活 · 双击 Esc 或 Shift+Esc 离开画布。', 'Real widgets · Hover/click/wheel · Tab to focus · Enter/Space to activate · Double-Esc or Shift+Esc to leave.')
+              : text('点击画布，或聚焦画布后按 Enter 点击中心。', 'Click the canvas, or focus it and press Enter to click its center.'))
+          : text('静态画面 · 修改代码后重新运行。', 'Static drawing · Edit the source and run again.');
+        if (uiStatus.textContent !== nextStatus) uiStatus.textContent = nextStatus;
+      }
       return committed;
     }
     function clearWorker() {
@@ -411,6 +458,7 @@
       if (worker) worker.terminate();
       worker = null;
       ready = running = false;
+      interactionRunning = false;
       interactive = false;
       label(false);
     }
@@ -453,6 +501,7 @@
           } else maybeAutoRun();
         } else if (result.type === 'result') {
           running = false;
+          interactionRunning = false;
           if (!pointerActive && !queuedInputs.length) label(false);
           var value = result.stderr + result.stdout;
           if (result.truncated) value += text('\n…输出过长，已截断。', '\n…Output truncated.');
@@ -500,19 +549,59 @@
         if (workspace) workspace.setExample(select.value, example || source.value);
         else source.value = mainSource(example);
         if (library) library.setActive(select.value);
-        if (help) help.textContent = example ? example.description[en ? 'en' : 'zh'] : text('自定义项目', 'Custom project');
+        if (help) help.textContent = example ? (example.description ? (example.description[en ? 'en' : 'zh'] || example.description.en || example.description.zh || '') : '') : text('自定义项目', 'Custom project');
         show(text('点击「运行代码」查看结果。', 'Click Run Code to see the result.'), false);
         if (ready && !running) status(readyStatus());
       });
     }
     var autoRunCode = null;
     var hasAutoRun = false;
+    var pendingQuickExample = null;
     function maybeAutoRun() {
       if (!autoRunCode || hasAutoRun || !ready) return;
       hasAutoRun = true;
       setTimeout(function () {
         if (!button.disabled && !running) button.click();
       }, 60);
+    }
+    function selectExampleKey(key) {
+      if (select) {
+        select.value = key;
+        if (typeof Event === 'function' && typeof select.dispatchEvent === 'function') {
+          select.dispatchEvent(new Event('change'));
+        } else if (select.listeners && typeof select.listeners.change === 'function') {
+          select.listeners.change();
+        } else if (workspace && typeof workspace.setExample === 'function') {
+          workspace.setExample(key, examples[key]);
+        }
+      } else if (workspace && typeof workspace.setExample === 'function') {
+        workspace.setExample(key, examples[key]);
+      } else {
+        source.value = mainSource(examples[key]);
+      }
+    }
+    function launchQuickExample(key) {
+      if (!key) return;
+      if (examples[key]) {
+        pendingQuickExample = null;
+        selectExampleKey(key);
+        if (running) {
+          clearUI();
+          pendingRun = true;
+          startWorker();
+        } else if (ready) {
+          if (!button.disabled) run();
+        } else {
+          pendingRun = true;
+          if (!worker) load();
+        }
+      } else {
+        pendingQuickExample = key;
+        if (!ready && !worker) {
+          pendingRun = true;
+          load();
+        }
+      }
     }
 
     function load() {
@@ -566,6 +655,25 @@
             if (library) library.setActive('custom');
             if (help) help.textContent = text('来自文档与 API 的示例代码', 'Example code from documentation');
             maybeAutoRun();
+          } else if (pendingQuickExample && examples[pendingQuickExample]) {
+            var quickKey = pendingQuickExample;
+            pendingQuickExample = null;
+            if (select) select.value = quickKey;
+            if (workspace && typeof workspace.setExample === 'function') workspace.setExample(quickKey, examples[quickKey]);
+            else source.value = mainSource(examples[quickKey]);
+            if (library) library.setActive(quickKey);
+            if (help) help.textContent = examples[quickKey].description ? (examples[quickKey].description[en ? 'en' : 'zh'] || examples[quickKey].description.en || examples[quickKey].description.zh || '') : '';
+            autoRunCode = currentSource() || source.value;
+            hasAutoRun = true;
+            if (running) {
+              clearUI();
+              pendingRun = true;
+              startWorker();
+            } else if (ready) {
+              if (!button.disabled) run();
+            } else {
+              pendingRun = true;
+            }
           } else {
             try {
               var params = new URL(window.location.href).searchParams;
@@ -585,7 +693,7 @@
             var current = examples[select && select.value] || (select && select.value === 'custom' ? null : examples.hello);
             if (workspace && current) workspace.setExample(select.value || 'hello', current);
             if (library) library.setActive(select.value || 'hello');
-            if (help) help.textContent = current ? current.description[en ? 'en' : 'zh'] : text('自定义项目', 'Custom project');
+            if (help) help.textContent = current ? (current.description ? (current.description[en ? 'en' : 'zh'] || current.description.en || current.description.zh || '') : '') : text('自定义项目', 'Custom project');
           }
           if (autoRunCode && ready && !running && !hasAutoRun) { hasAutoRun = true; run(); }
         })
@@ -596,8 +704,14 @@
     }
     function run() {
       if (running) {
-        show(text('运行已停止。', 'Execution stopped.'), false);
-        startWorker();
+        if (interactionRunning) {
+          clearUI();
+          pendingRun = true;
+          startWorker();
+        } else {
+          show(text('运行已停止。', 'Execution stopped.'), false);
+          startWorker();
+        }
         return;
       }
       if (!ready) { load(); return; }
@@ -617,6 +731,7 @@
     }
     function execute(interaction) {
       running = true;
+      interactionRunning = !!interaction;
       if (canvas && !interaction) canvas.setAttribute('aria-disabled', 'true');
       if (!interaction) label(true);
       if (!interaction) {
@@ -634,12 +749,146 @@
     }
     button.addEventListener('click', run);
     source.addEventListener('input', clearUI);
+    var resetBtn = typeof document.getElementById === 'function' ? document.getElementById('xu-play-reset') : null;
+    if (resetBtn && typeof resetBtn.addEventListener === 'function') {
+      resetBtn.addEventListener('click', clearUI);
+    }
+    var quickButtons = typeof document.querySelectorAll === 'function' ? document.querySelectorAll('[data-quick-example]') : null;
+    if (quickButtons && typeof quickButtons.length === 'number') {
+      for (var qi = 0; qi < quickButtons.length; qi++) {
+        (function (btn) {
+          if (btn && typeof btn.addEventListener === 'function' && typeof btn.getAttribute === 'function' && btn.getAttribute('data-quick-example')) {
+            btn.addEventListener('click', function () {
+              launchQuickExample(btn.getAttribute('data-quick-example'));
+            });
+          }
+        })(quickButtons[qi]);
+      }
+    }
     if (canvas) {
+      var SHORTCUT_EDIT_KEYS = new Set([
+        'a', 'A', 'c', 'C', 'v', 'V', 'x', 'X', 'z', 'Z',
+        'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
+        'Backspace', 'Delete', 'Home', 'End'
+      ]);
+      var RELEASE_KEYS = new Set([
+        ' ', 'Enter', 'Tab', 'Escape',
+        'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
+        'Home', 'End', 'PageUp', 'PageDown'
+      ]);
       function clickAt(x, y) {
         if (!interactive || running || !ready || activeSource !== currentSource()) return;
         interactive = false;
         clicks.push({x: x, y: y});
-        execute();
+        if (canvas) canvas.setAttribute('aria-disabled', 'true');
+        execute(true);
+      }
+      function handleKeyDown(event, targetEl) {
+        if (event.key !== 'Escape') escapeStreak = 0;
+        if (inputMode) {
+          if (event.isComposing || imeComposing || event.key === 'Process') return;
+          if ((event.ctrlKey || event.metaKey) && !SHORTCUT_EDIT_KEYS.has(event.key)) return;
+          if (event.key === 'Escape') {
+            if (event.shiftKey || escapeStreak >= 1) {
+              escapeStreak = 0;
+              if (event.preventDefault) event.preventDefault();
+              if (typeof canvas.blur === 'function') canvas.blur();
+              if (imeProxy && typeof imeProxy.blur === 'function') imeProxy.blur();
+              return;
+            }
+            escapeStreak = 1;
+          }
+          if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.key === 'v' || event.key === 'V')) {
+            if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+              clearTimeout(pendingClipboardRead);
+              pendingClipboardRead = setTimeout(function () {
+                pendingClipboardRead = null;
+                if (Date.now() - lastPasteAt > 50) {
+                  Promise.resolve(navigator.clipboard.readText()).then(function (clipText) {
+                    if (clipText && Date.now() - lastPasteAt > 50) pasteTextIntoCanvas(clipText);
+                  }).catch(function () {});
+                }
+              }, 20);
+              return;
+            }
+            if (targetEl === imeProxy) return;
+          }
+          var mapped = inputEventKey(event);
+          if (mapped) {
+            if (event.preventDefault) event.preventDefault();
+            appendInput({kind: 78, key: mapped.key, modifiers: mapped.modifiers, repeat: event.repeat ? 1 : 0});
+          }
+        } else if (event.key === 'Enter' || event.key === ' ') {
+          if (event.preventDefault) event.preventDefault();
+          clickAt(320, 180);
+        }
+      }
+      function handleKeyUp(event) {
+        if (!inputMode || !RELEASE_KEYS.has(event.key)) return;
+        var key = inputKey(event.key);
+        if (key) {
+          if (event.preventDefault) event.preventDefault();
+          appendInput({kind: 79, key: key, modifiers: inputModifiers(event)});
+        }
+      }
+      function handlePaste(event) {
+        if (!inputMode) return;
+        lastPasteAt = Date.now();
+        clearTimeout(pendingClipboardRead);
+        pendingClipboardRead = null;
+        var clip = event.clipboardData && typeof event.clipboardData.getData === 'function' ? event.clipboardData.getData('text/plain') : '';
+        if (clip) {
+          if (event.preventDefault) event.preventDefault();
+          pasteTextIntoCanvas(clip);
+        }
+        if (imeProxy) imeProxy.value = '';
+      }
+      function handleBlur(event) {
+        if (suppressBlurCancel || isInternalFocusTarget(event && event.relatedTarget)) return;
+        lastPointerPos = null;
+        activePointerId = null;
+        clearTimeout(hoverTimer);
+        hoverTimer = null;
+        clearTimeout(leaveTimer);
+        leaveTimer = null;
+        pendingHover = null;
+        lastHoverPos = null;
+        hasPointerHover = false;
+        if (inputMode) { pointerActive = false; dragCursor = ''; appendInput({kind: 77}); }
+        if (canvas.style) canvas.style.cursor = '';
+      }
+      function ensureImeProxy() {
+        if (imeProxy) return imeProxy;
+        if (!canvas.parentNode || typeof document.createElement !== 'function' || typeof canvas.blur !== 'function') return null;
+        var proxy = document.createElement('textarea');
+        proxy.className = 'xu-play-ime-proxy';
+        proxy.setAttribute('aria-hidden', 'true');
+        proxy.setAttribute('tabindex', '-1');
+        proxy.setAttribute('autocomplete', 'off');
+        proxy.setAttribute('autocorrect', 'off');
+        proxy.setAttribute('autocapitalize', 'off');
+        proxy.setAttribute('spellcheck', 'false');
+        proxy.addEventListener('keydown', function (event) { handleKeyDown(event, proxy); });
+        proxy.addEventListener('keyup', handleKeyUp);
+        proxy.addEventListener('paste', handlePaste);
+        proxy.addEventListener('compositionstart', function () {
+          imeComposing = true;
+        });
+        proxy.addEventListener('compositionend', function (event) {
+          imeComposing = false;
+          if (inputMode && event && event.data) pasteTextIntoCanvas(event.data);
+          proxy.value = '';
+        });
+        proxy.addEventListener('input', function () {
+          if (imeComposing || !proxy.value) return;
+          var val = proxy.value;
+          proxy.value = '';
+          if (inputMode) pasteTextIntoCanvas(val);
+        });
+        proxy.addEventListener('blur', handleBlur);
+        canvas.parentNode.appendChild(proxy);
+        imeProxy = proxy;
+        return imeProxy;
       }
       canvas.addEventListener('click', function (event) {
         if (inputMode) return;
@@ -648,35 +897,8 @@
         clickAt(Math.max(0, Math.min(639, Math.floor((event.clientX - bounds.left) * 640 / bounds.width))),
           Math.max(0, Math.min(359, Math.floor((event.clientY - bounds.top) * 360 / bounds.height))));
       });
-      canvas.addEventListener('keydown', function (event) {
-        if (inputMode) {
-          if (event.isComposing) return;
-          if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.key === 'v' || event.key === 'V')) {
-            if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
-              event.preventDefault();
-              Promise.resolve(navigator.clipboard.readText()).then(function (clipText) {
-                if (clipText) pasteTextIntoCanvas(clipText);
-              }).catch(function () {});
-              return;
-            }
-          }
-          var mapped = inputEventKey(event);
-          if (mapped) {
-            if (!(event.ctrlKey || event.metaKey) || ['a','A','c','C','v','V','x','X','z','Z'].includes(event.key)) {
-              event.preventDefault();
-            }
-            appendInput({kind: 78, key: mapped.key, modifiers: mapped.modifiers, repeat: event.repeat ? 1 : 0});
-          }
-        } else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); clickAt(320, 180); }
-      });
-      canvas.addEventListener('paste', function (event) {
-        if (!inputMode) return;
-        var clip = event.clipboardData && typeof event.clipboardData.getData === 'function' ? event.clipboardData.getData('text/plain') : '';
-        if (clip) {
-          if (event.preventDefault) event.preventDefault();
-          pasteTextIntoCanvas(clip);
-        }
-      });
+      canvas.addEventListener('keydown', function (event) { handleKeyDown(event, canvas); });
+      canvas.addEventListener('paste', handlePaste);
       canvas.addEventListener('compositionend', function (event) {
         if (inputMode && event && event.data) pasteTextIntoCanvas(event.data);
       });
@@ -713,7 +935,9 @@
         var map = {
           ' ': 32, Escape: 256, Tab: 257, Enter: 258, Backspace: 259, Delete: 260,
           ArrowLeft: 261, ArrowRight: 262, ArrowUp: 263, ArrowDown: 264,
-          Home: 265, End: 266, PageUp: 267, PageDown: 268, Insert: 269
+          Home: 265, End: 266, PageUp: 267, PageDown: 268, Insert: 269,
+          F1: 288, F2: 289, F3: 290, F4: 291, F5: 292, F6: 293,
+          F7: 294, F8: 295, F9: 296, F10: 297, F11: 298, F12: 299
         };
         if (Object.prototype.hasOwnProperty.call(map, key)) return map[key];
         if (typeof key === 'string' && key.length === 1) {
@@ -724,8 +948,18 @@
         return 0;
       }
       function inputEventKey(event) {
-        var key = inputKey(event.key);
         var mods = inputModifiers(event);
+        if (typeof event.key === 'string' && event.key.length === 1) {
+          var code = event.key.charCodeAt(0);
+          if (code >= 65 && code <= 90 && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            return {key: code, modifiers: mods | 1};
+          }
+          if (!event.ctrlKey && !event.metaKey && !event.altKey && event.shiftKey &&
+              !((code >= 65 && code <= 90) || (code >= 97 && code <= 122) || (code >= 48 && code <= 57) || code === 32)) {
+            return {key: code, modifiers: mods | 16};
+          }
+        }
+        var key = inputKey(event.key);
         if (key) return {key: key, modifiers: mods};
         if (typeof event.key === 'string') {
           var chars = Array.from(event.key);
@@ -740,6 +974,8 @@
       }
       function canvasPoint(event) {
         if (!canvas || typeof canvas.getBoundingClientRect !== 'function') return null;
+        if (!event || typeof event.clientX !== 'number' || typeof event.clientY !== 'number' ||
+            !Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)) return null;
         var bounds = canvas.getBoundingClientRect();
         if (!bounds.width || !bounds.height) return null;
         return {
@@ -766,19 +1002,69 @@
       function pointerInput(kind, event, repeatCount) {
         var pt = canvasPoint(event);
         if (!pt) return;
-        var payload = {kind: kind,
+        var payload = {
+          kind: kind,
           x: pt.x,
           y: pt.y,
-          button: event.button === 0 ? 1 : event.button === 2 ? 2 : event.button === 1 ? 3 : 0, buttons: event.buttons || 0};
-        if (repeatCount > 1) payload.repeat = repeatCount;
+          button: event.button === 0 ? 1 : event.button === 2 ? 2 : event.button === 1 ? 3 : 0,
+          buttons: event.buttons || 0,
+          modifiers: inputModifiers(event)
+        };
+        if (repeatCount > 1) {
+          payload.repeat = repeatCount;
+          if (kind === 72 || kind === 73) payload.click_count = repeatCount;
+        }
         appendInput(payload);
+      }
+      function flushHover() {
+        hoverTimer = null;
+        if (!inputMode || pointerActive || !interactive || !pendingHover) return;
+        if (lastHoverPos && lastHoverPos.x === pendingHover.x && lastHoverPos.y === pendingHover.y &&
+            lastHoverPos.modifiers === pendingHover.modifiers) return;
+        lastHoverPos = pendingHover;
+        hasPointerHover = true;
+        appendInput({
+          kind: 74,
+          x: pendingHover.x,
+          y: pendingHover.y,
+          button: 0,
+          buttons: 0,
+          modifiers: pendingHover.modifiers
+        });
       }
       canvas.addEventListener('pointerdown', function (event) {
         if (!inputMode || ![0,1,2].includes(event.button) || (!running && !interactive)) return;
+        if (pointerActive && activePointerId !== null && event.pointerId !== undefined && event.pointerId !== activePointerId) return;
         event.preventDefault();
-        if (canvas.focus) canvas.focus({preventScroll: true});
+        escapeStreak = 0;
+        clearTimeout(hoverTimer);
+        hoverTimer = null;
+        clearTimeout(leaveTimer);
+        leaveTimer = null;
         setLastPointer(event);
         var pt = canvasPoint(event);
+        hasPointerHover = true;
+        lastHoverPos = pt ? {x: pt.x, y: pt.y, modifiers: inputModifiers(event)} : null;
+        var hitCursor = pt && window.XuPlayCanvas && typeof window.XuPlayCanvas.cursorAt === 'function'
+          ? window.XuPlayCanvas.cursorAt(canvas, pt.x, pt.y)
+          : '';
+        var proxy = hitCursor === 'text' ? ensureImeProxy() : null;
+        if (proxy && proxy.style && pt &&
+            typeof canvas.clientWidth === 'number' && canvas.clientWidth > 0 &&
+            typeof canvas.clientHeight === 'number' && canvas.clientHeight > 0 &&
+            typeof canvas.offsetLeft === 'number' && typeof canvas.offsetTop === 'number') {
+          var pxLeft = Math.max(canvas.offsetLeft, Math.min(canvas.offsetLeft + Math.max(0, canvas.clientWidth - 2), Math.round(canvas.offsetLeft + (pt.x / 640) * canvas.clientWidth)));
+          var pxTop = Math.max(canvas.offsetTop, Math.min(canvas.offsetTop + Math.max(0, canvas.clientHeight - 2), Math.round(canvas.offsetTop + (pt.y / 360) * canvas.clientHeight)));
+          proxy.style.left = pxLeft + 'px';
+          proxy.style.top = pxTop + 'px';
+        }
+        if (proxy && typeof proxy.focus === 'function') {
+          suppressBlurCancel = true;
+          try { proxy.focus({preventScroll: true}); } finally { suppressBlurCancel = false; }
+        } else if (canvas.focus) {
+          suppressBlurCancel = true;
+          try { canvas.focus({preventScroll: true}); } finally { suppressBlurCancel = false; }
+        }
         var now = Date.now();
         if (event.button === 0 && pt && now - lastDownAt <= 450 && Math.abs(pt.x - lastDownX) <= 6 && Math.abs(pt.y - lastDownY) <= 6) {
           clickStreak = Math.min(3, clickStreak + 1);
@@ -787,12 +1073,13 @@
         }
         lastDownAt = now;
         if (pt) { lastDownX = pt.x; lastDownY = pt.y; }
+        activePointerId = event.pointerId !== undefined && event.pointerId !== null ? event.pointerId : null;
         pointerActive = true;
-        dragCursor = pt && window.XuPlayCanvas && typeof window.XuPlayCanvas.cursorAt === 'function'
-          ? window.XuPlayCanvas.cursorAt(canvas, pt.x, pt.y)
-          : '';
+        dragCursor = hitCursor;
         updateCanvasCursor(event);
-        if (canvas.setPointerCapture) canvas.setPointerCapture(event.pointerId);
+        try {
+          if (canvas.setPointerCapture) canvas.setPointerCapture(event.pointerId);
+        } catch (_) {}
         pointerInput(72, event, clickStreak);
       });
       canvas.addEventListener('pointermove', function (event) {
@@ -801,11 +1088,27 @@
         if (inputMode && pointerActive) {
           if (queuedInputs.length && queuedInputs[queuedInputs.length - 1].kind === 74) queuedInputs.pop();
           pointerInput(74, event, 0);
+        } else if (inputMode && !pointerActive && interactive) {
+          var pt = canvasPoint(event);
+          pendingHover = pt ? {x: pt.x, y: pt.y, modifiers: inputModifiers(event)} : null;
+          if (leaveTimer) { clearTimeout(leaveTimer); leaveTimer = null; }
+          if (pendingHover && !hoverTimer) {
+            hoverTimer = setTimeout(flushHover, 48);
+          }
         }
       });
       canvas.addEventListener('pointerup', function (event) {
         if (!inputMode || !pointerActive) return;
+        if (activePointerId !== null && event.pointerId !== undefined && event.pointerId !== activePointerId) return;
+        activePointerId = null;
+        clearTimeout(hoverTimer);
+        hoverTimer = null;
+        clearTimeout(leaveTimer);
+        leaveTimer = null;
         setLastPointer(event);
+        var pt = canvasPoint(event);
+        hasPointerHover = true;
+        lastHoverPos = pt ? {x: pt.x, y: pt.y, modifiers: inputModifiers(event)} : null;
         pointerActive = false;
         dragCursor = '';
         pointerInput(73, event, 0);
@@ -813,7 +1116,21 @@
       });
       canvas.addEventListener('pointerleave', function () {
         lastPointerPos = null;
+        clearTimeout(hoverTimer);
+        hoverTimer = null;
+        pendingHover = null;
+        lastHoverPos = null;
         if (canvas.style && !pointerActive) canvas.style.cursor = '';
+        if (inputMode && !pointerActive && interactive && hasPointerHover) {
+          clearTimeout(leaveTimer);
+          leaveTimer = setTimeout(function () {
+            leaveTimer = null;
+            if (inputMode && !pointerActive && interactive && hasPointerHover) {
+              hasPointerHover = false;
+              appendInput({kind: 76, x: 0, y: 0, button: 0, buttons: 0, modifiers: 0});
+            }
+          }, 16);
+        }
       });
       canvas.addEventListener('contextmenu', function (event) {
         if (inputMode) event.preventDefault();
@@ -824,32 +1141,43 @@
         var bounds = canvas.getBoundingClientRect();
         if (!bounds.width || !bounds.height) return;
         var unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 360 : 1;
-        appendInput({kind: 80,
-          x: Math.max(0, Math.min(639, Math.floor((event.clientX - bounds.left) * 640 / bounds.width))),
-          y: Math.max(0, Math.min(359, Math.floor((event.clientY - bounds.top) * 360 / bounds.height))),
-          dx: Math.max(-100000, Math.min(100000, event.deltaX * unit)),
-          dy: Math.max(-100000, Math.min(100000, event.deltaY * unit))});
+        var cx = typeof event.clientX === 'number' && Number.isFinite(event.clientX) ? event.clientX : bounds.left + bounds.width / 2;
+        var cy = typeof event.clientY === 'number' && Number.isFinite(event.clientY) ? event.clientY : bounds.top + bounds.height / 2;
+        var rawDx = typeof event.deltaX === 'number' && Number.isFinite(event.deltaX) ? event.deltaX : 0;
+        var rawDy = typeof event.deltaY === 'number' && Number.isFinite(event.deltaY) ? event.deltaY : 0;
+        var input = {
+          kind: 80,
+          x: Math.max(0, Math.min(639, Math.floor((cx - bounds.left) * 640 / bounds.width))),
+          y: Math.max(0, Math.min(359, Math.floor((cy - bounds.top) * 360 / bounds.height))),
+          dx: Math.max(-100000, Math.min(100000, rawDx * unit)),
+          dy: Math.max(-100000, Math.min(100000, rawDy * unit)),
+          modifiers: inputModifiers(event)
+        };
+        if (running && queuedInputs.length) {
+          var last = queuedInputs[queuedInputs.length - 1];
+          if (last.kind === 80 && (last.modifiers || 0) === (input.modifiers || 0)) {
+            last.x = input.x;
+            last.y = input.y;
+            last.dx = Math.max(-100000, Math.min(100000, last.dx + input.dx));
+            last.dy = Math.max(-100000, Math.min(100000, last.dy + input.dy));
+            return;
+          }
+        }
+        appendInput(input);
       }, {passive: false});
       canvas.addEventListener('pointercancel', function () {
         lastPointerPos = null;
+        activePointerId = null;
         if (inputMode && pointerActive) { pointerActive = false; dragCursor = ''; appendInput({kind: 77}); }
         if (canvas.style) canvas.style.cursor = '';
       });
       canvas.addEventListener('lostpointercapture', function () {
+        activePointerId = null;
         if (inputMode && pointerActive) { pointerActive = false; dragCursor = ''; appendInput({kind: 77}); }
         updateCanvasCursor(lastPointerPos);
       });
-      canvas.addEventListener('keyup', function (event) {
-        if (!inputMode) return;
-        var key = inputKey(event.key);
-        if (key) { event.preventDefault(); appendInput({kind: 79, key: key, modifiers: inputModifiers(event)}); }
-      });
-      canvas.addEventListener('blur', function (event) {
-        if (event && event.relatedTarget === button) return;
-        lastPointerPos = null;
-        if (inputMode) { pointerActive = false; dragCursor = ''; appendInput({kind: 77}); }
-        if (canvas.style) canvas.style.cursor = '';
-      });
+      canvas.addEventListener('keyup', handleKeyUp);
+      canvas.addEventListener('blur', handleBlur);
     }
     source.addEventListener('keydown', function (event) {
       if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {

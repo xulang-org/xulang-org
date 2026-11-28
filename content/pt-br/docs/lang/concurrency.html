@@ -26,6 +26,13 @@ fn main() int {
   <li><strong>Call-Graph Bounded Stack Analysis & 16KB Tiny Slab</strong>: The compiler derives whole-program maximum call stack depths and local frame bounds; coroutines proven to have bounded stack usage without recursive growth are automatically allocated from a dedicated 16KB Tiny Slab pool (<code>task_spawn_tiny</code>), reducing high-concurrency memory footprints by 98.4%.</li>
 </ul>
 
+<h2 id="mn-scheduler">Escalonador multicore M:N e <code>#sync/pool</code> (0.14.4+ / 0.15.0)</h2>
+<p>O escalonamento de corrotinas multicore M:N (<a href="/api/sync/pool"><code>#sync/pool</code></a>) é ativado por padrão no Linux e no macOS a partir do Xu 0.14.4, permitindo que as corrotinas executem em paralelo em múltiplas threads de trabalho do sistema operacional:</p>
+<ul>
+  <li><strong>Escalonamento multicore padrão (0.14.4+)</strong>: Configure e consulte o paralelismo do escalonador via <code>pool.set_max_procs(N)</code> e <code>pool.max_procs()</code>, ou crie pools de trabalhadores limitados com <code>pool.new_thread_pool(N)</code>. Cache de alocação por trabalhador, sincronização thread-safe para heap/FFI/sinais/E/S e tratamento limpo de <code>task_drain()</code>/<code>task_yield()</code> mantêm temporizadores em segundo plano e esperas de E/S organizados quando <code>main</code> retorna.</li>
+  <li><strong>Endurecimento do escalonador e canais no 0.15.0</strong>: O Xu 0.15.0 corrige livelocks de drenagem de <code>EventSet</code>, otimiza caminhos rápidos de canais com buffer e adiciona isolamento de linha de cache no estado do trabalhador <code>M</code> junto com intrínsecas atômicas de hardware ARM64/x86-64.</li>
+</ul>
+
 <h2 id="send-receive">Send and receive: transfer owned data, share channel handles</h2>
 <p><code>ch &lt;- value</code> sends and <code>&lt;-ch</code> receives. Sending an owning value transfers ownership; scalars copy. Channel handles may be passed to workers and still used by the caller. References, including references nested inside containers, cannot cross the <code>xu</code> or channel boundary. This does not establish safety for arbitrary shared state in foreign code.</p>
 <pre id="send-pass"><code class="language-xu">@main

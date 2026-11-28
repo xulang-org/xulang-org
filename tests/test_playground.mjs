@@ -39,7 +39,8 @@ const expected = {
   'ui-gallery': 'Page: 0 | Count: 0 | Check: false | Switch: false | Slider: 40 | Radio: 0 | List: 0 | Scroll: 0\n',
   'ui-widgets': 'Count: 0 | Checkbox: false | Switch: false | Slider: 40\n',
   'ui-chart': 'Selected point: 0\n',
-  'ui-text-selection': 'Selected: Zero GC ownership | Clipboard: (empty)\n'
+  'ui-text-selection': 'Selected: Zero GC ownership | Clipboard: (empty)\n',
+  'ui-webgl-3d': 'WebGL 3D camera yaw=0.65 pitch=0.38 dist=6.50 axes=on\n'
 };
 
 for (const [name, example] of Object.entries(examples)) {

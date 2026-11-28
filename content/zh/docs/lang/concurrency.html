@@ -26,11 +26,11 @@ fn main() int {
   <li><strong>调用图有界栈与 16KB Tiny Slab</strong>：编译器通过跨过程调用图静态推导协程的最大调用栈深与局部帧上限；对于证明无外部调用或不可控递归的有界轻量协程，自动分配至极小的 16KB Slab 专用内存池（<code>task_spawn_tiny</code>），将百万并发协程的常驻内存开销直降 98.4%。</li>
 </ul>
 
-<h2 id="mn-scheduler">M:N 多核调度器与 <code>#sync/pool</code>（0.14.3+）</h2>
-<p>Xu 0.14.3 为 Linux 与 macOS 引入了 M:N 多核协程调度器及标准库模块 <a href="/api/sync/pool"><code>#sync/pool</code></a>，使高并发协程可在多个 OS 工作线程上真实并行执行：</p>
+<h2 id="mn-scheduler">M:N 多核调度器与 <code>#sync/pool</code>（0.14.4+ / 0.15.0）</h2>
+<p>自 Xu 0.14.4 起，Linux 与 macOS 默认启用多核 M:N 协程调度器（<a href="/api/sync/pool"><code>#sync/pool</code></a>），使协程可在多个 OS 工作线程上真实并行执行：</p>
 <ul>
-  <li><strong>多核调度控制</strong>：通过 <code>pool.set_max_procs(N)</code> 与 <code>pool.max_procs()</code> 配置和查询调度工作线程数，或使用 <code>pool.new_thread_pool(N)</code> 管理专用工作线程池。</li>
-  <li><strong>线程安全运行时与硬件原子指令</strong>：运行时堆分配器与 FFI 符号表解析全面加锁保护，内置 ARM64 / x86-64 硬件原子指令并修复 <code>net/poller</code> 跨线程唤醒竞争。</li>
+  <li><strong>默认多核调度（0.14.4+）</strong>：通过 <code>pool.set_max_procs(N)</code> 与 <code>pool.max_procs()</code> 配置和查询调度并行度，或使用 <code>pool.new_thread_pool(N)</code> 创建专用工作线程池；配套每工作线程分配缓存、线程安全的堆/FFI/信号/I/O 同步锁，以及规范的 <code>task_drain()</code> / <code>task_yield()</code> 休眠统计，确保后台定时器或 I/O 任务在 <code>main</code> 返回后干净退出。</li>
+  <li><strong>0.15.0 调度与通道加固</strong>：Xu 0.15.0 修复了 M:N 调度器 <code>EventSet</code> 排空活锁，优化了有界通道快路径，并在工作线程状态 <code>M</code> 上增加缓存行隔离（配合 ARM64 / x86-64 硬件原子指令）。</li>
 </ul>
 
 <h2 id="send-receive">发送与接收：转移 owned 数据，共享信道句柄</h2>

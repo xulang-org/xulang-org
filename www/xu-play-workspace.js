@@ -3,7 +3,8 @@
   'use strict';
   var root = document.getElementById('xu-play-workspace');
   if (!root) return;
-  var en = document.documentElement.lang === 'en';
+  var isZh = /^zh\b/i.test((document.documentElement && document.documentElement.lang) || '');
+  var en = !isZh;
   function text(zh, english) { return en ? english : zh; }
   function el(id) { return document.getElementById('xu-play-' + id); }
   var editor = el('src');
@@ -20,7 +21,9 @@
   var expanded = new Set(['']);
   var removed = null;
   var saveTimer;
-  var token = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|#[\w/]+|\b(?:fn|pub|const|if|else|match|for|while|break|continue|xu|true|false|struct|enum|impl|int|i64|f64|bool|string|byte)\b|\b\d+(?:\.\d+)?\b|@main|<<<|>>>|<<|>>/g;
+  var dirty = true;
+  var lastLineCount = -1;
+  var token = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|#[\w/]+|\b(?:fn|pub|const|if|else|match|for|in|while|break|continue|xu|true|false|struct|enum|impl|interface|type|defer|chan|unsafe|int|i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|string|byte|usize|rune)\b|\b(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?)\b|@main|<<<|>>>|<<|>>/g;
 
   function icon(name) {
     var node = document.createElement('i');
@@ -87,14 +90,19 @@
   }
   el('ex').value = currentKey;
 
-  function save() {
-    if (active !== 'xu.xun') files[active] = editor.value;
+  function save(force) {
+    if (active !== 'xu.xun' && files[active] !== editor.value) {
+      files[active] = editor.value;
+      dirty = true;
+    }
+    if (!force && !dirty) return;
     try {
       sessionStorage.setItem(storageKey, JSON.stringify({selected: currentKey, projects: projects}));
       el('save-state').textContent = text('本次会话自动保存', 'Autosaved for this session');
     } catch (_) {
       el('save-state').textContent = text('仅保留在当前页面', 'Kept in this page only');
     }
+    dirty = false;
   }
   function syncScroll() {
     lines.style.transform = 'translateY(' + -editor.scrollTop + 'px)';
@@ -107,22 +115,28 @@
     el('cursor').textContent = en ? 'Ln ' + row + ', Col ' + col : '行 ' + row + '，列 ' + col;
   }
   function updateCode() {
-    lines.textContent = Array.from({length: editor.value.split('\n').length}, function (_, i) { return i + 1; }).join('\n');
-    highlight.textContent = '';
     var source = editor.value;
+    var lineCount = source.split('\n').length;
+    if (lineCount !== lastLineCount) {
+      lastLineCount = lineCount;
+      lines.textContent = Array.from({length: lineCount}, function (_, i) { return i + 1; }).join('\n');
+    }
+    highlight.textContent = '';
+    var target = typeof document.createDocumentFragment === 'function' ? document.createDocumentFragment() : highlight;
     var previous = 0;
     if (/\.xu$/.test(active)) {
       token.lastIndex = 0;
       var match;
       while ((match = token.exec(source))) {
-        highlight.appendChild(document.createTextNode(source.slice(previous, match.index)));
+        target.appendChild(document.createTextNode(source.slice(previous, match.index)));
         var value = match[0];
-        var kind = value[0] === '/' ? 'comment' : value[0] === '"' ? 'string' : /^\d/.test(value) ? 'number' : /^(int|i64|f64|bool|string|byte)$/.test(value) ? 'type' : 'keyword';
-        highlight.appendChild(node('span', 'syn-' + kind, value));
+        var kind = value[0] === '/' ? 'comment' : value[0] === '"' ? 'string' : /^0x[0-9a-fA-F]+$|^\d/.test(value) ? 'number' : /^(int|i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|string|byte|usize|rune)$/.test(value) ? 'type' : 'keyword';
+        target.appendChild(node('span', 'syn-' + kind, value));
         previous = token.lastIndex;
       }
     }
-    highlight.appendChild(document.createTextNode(source.slice(previous) + '\n'));
+    target.appendChild(document.createTextNode(source.slice(previous) + '\n'));
+    if (target !== highlight) highlight.appendChild(target);
     updateCursor();
     syncScroll();
   }
@@ -227,6 +241,7 @@
     files = (!replacePlaceholder && projects[key]) || defaultFiles(template, key);
     placeholder = false;
     projects[key] = files;
+    dirty = true;
     if (key === 'custom' && !el('ex').querySelector('option[value="custom"]')) {
       var customOption = node('option', '', text('自定义项目', 'Custom project'));
       customOption.value = 'custom';
@@ -267,6 +282,7 @@
       placeholder = false;
       files = defaultFiles(template, currentKey);
       projects[currentKey] = files;
+      dirty = true;
       active = 'main.xu';
       editor.value = files[active];
       open(active);
@@ -280,6 +296,7 @@
     save();
     removed = {path: active, content: files[active]};
     delete files[active];
+    dirty = true;
     active = 'main.xu';
     editor.value = files[active];
     open(active);
@@ -290,6 +307,7 @@
     if (!removed) return;
     save();
     files[removed.path] = removed.content;
+    dirty = true;
     var path = removed.path;
     removed = null;
     el('undo-remove').hidden = true;
@@ -328,6 +346,7 @@
       el('undo-remove').hidden = true;
     }
     files[path] = path.endsWith('.xu') ? '@main\n\n' : '';
+    dirty = true;
     var parts = path.split('/');
     parts.slice(0, -1).forEach(function (_, i) { expanded.add(parts.slice(0, i + 1).join('/')); });
     cancelFile();
@@ -336,7 +355,10 @@
     editor.focus();
   });
   editor.addEventListener('input', function () {
-    if (active !== 'xu.xun') files[active] = editor.value;
+    if (active !== 'xu.xun') {
+      files[active] = editor.value;
+      dirty = true;
+    }
     updateCode();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(save, 250);
@@ -348,17 +370,40 @@
       event.preventDefault();
       editor.setRangeText('    ', editor.selectionStart, editor.selectionEnd, 'end');
       editor.dispatchEvent(new Event('input'));
+    } else if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey &&
+        !editor.readOnly && /\.xu$/.test(active) && typeof editor.setRangeText === 'function') {
+      var start = editor.selectionStart || 0;
+      var before = editor.value.slice(0, start);
+      var lineStart = before.lastIndexOf('\n') + 1;
+      var currentLine = before.slice(lineStart);
+      var indentMatch = /^[ \t]*/.exec(currentLine);
+      var indent = indentMatch ? indentMatch[0] : '';
+      if (/\{\s*$/.test(before)) indent += '    ';
+      if (indent) {
+        if (typeof event.preventDefault === 'function') event.preventDefault();
+        editor.setRangeText('\n' + indent, start, editor.selectionEnd || start, 'end');
+        if (typeof Event === 'function') {
+          editor.dispatchEvent(new Event('input'));
+        } else {
+          files[active] = editor.value;
+          dirty = true;
+          updateCode();
+          clearTimeout(saveTimer);
+          saveTimer = setTimeout(save, 250);
+        }
+      }
     }
   });
-  window.addEventListener('pagehide', save);
+  window.addEventListener('pagehide', function () { save(true); });
   window.XuPlayWorkspace = {
     setExample: setExample,
+    getCurrentKey: function () { return currentKey; },
     getSavedProjects: function () {
       var saved = Object.create(null);
       Object.keys(projects).forEach(function (key) { saved[key] = Object.assign({}, projects[key]); });
       return saved;
     },
-    setSource: function (source) { setExample('custom', source); files['main.xu'] = source; editor.value = source; updateCode(); save(); },
+    setSource: function (source) { setExample('custom', source); files['main.xu'] = source; editor.value = source; dirty = true; updateCode(); save(); },
     showConsole: showConsole,
     getSource: function () {
       save();

@@ -2,7 +2,7 @@
 <p class="crumb"><a href="/docs/start">Docs</a> / Language</p>
 <h1>Concurrency</h1>
 <p><code>xu f(args)</code> schedules a coroutine. Scheduling determines which ready task can make progress; parallelism means tasks execute at the same time on different CPU threads. Spawning a coroutine alone promises neither an execution order nor CPU parallelism. The spelling <code>xu.pkg.f</code> is a package-qualified call, not a spawn.</p>
-<p>All blocks below were checked with the official SDK v0.10.12. Save each as a separate <code>.xu</code> file. Use <code>xu check</code> for complete programs and <code>xu check --lib</code> for function-only examples. Expected diagnostics are actual substrings. Complete programs also passed native <code>xu run</code>; browser Run uses the WASM subset described below.</p>
+<p>All blocks below were checked with the official SDK v{{xu_version}}. Save each as a separate <code>.xu</code> file. Use <code>xu check</code> for complete programs and <code>xu check --lib</code> for function-only examples. Expected diagnostics are actual substrings. Complete programs also passed native <code>xu run</code>; browser Run uses the WASM subset described below.</p>
 
 <h2 id="scheduling">Scheduling and rendezvous</h2>
 <p>A zero-capacity channel needs a sender and a receiver to rendezvous. A receive on an open empty channel waits; a buffered send waits when the buffer is full. These channel waits let the scheduler run other ready coroutines. Use a channel to wait for a result before <code>main</code> returns, rather than assuming that spawn means completion.</p>
@@ -24,6 +24,13 @@ fn main() int {
 <ul>
   <li><strong>Direct Stack-to-Stack Zero-Copy Rendezvous</strong>: When a receiver waits on an unbuffered (<code>cap: 0</code>) channel, its destination stack slot address is directly registered with the channel; the waking sender dereferences and copies the value directly into the receiver stack, bypassing intermediate heap and buffer allocations.</li>
   <li><strong>Call-Graph Bounded Stack Analysis & 16KB Tiny Slab</strong>: The compiler derives whole-program maximum call stack depths and local frame bounds; coroutines proven to have bounded stack usage without recursive growth are automatically allocated from a dedicated 16KB Tiny Slab pool (<code>task_spawn_tiny</code>), reducing high-concurrency memory footprints by 98.4%.</li>
+</ul>
+
+<h2 id="mn-scheduler">M:N 멀티코어 스케줄러 및 <code>#sync/pool</code> (0.14.4+ / 0.15.0)</h2>
+<p>Xu 0.14.4부터 Linux 및 macOS에서 멀티코어 M:N 코루틴 스케줄링(<a href="/api/sync/pool"><code>#sync/pool</code></a>)이 기본으로 활성화되어, 코루틴이 여러 OS 워커 스레드에서 병렬로 실행될 수 있습니다:</p>
+<ul>
+  <li><strong>기본 멀티코어 스케줄링 (0.14.4+)</strong>: <code>pool.set_max_procs(N)</code> 및 <code>pool.max_procs()</code>로 스케줄러 병렬도를 설정하고 조회하거나, <code>pool.new_thread_pool(N)</code>으로 전용 워커 풀을 생성할 수 있습니다. 워커별 할당 캐시, 스레드 안전한 힙/FFI/시그널/I/O 동기화, 그리고 깔끔한 <code>task_drain()</code>/<code>task_yield()</code> 처리를 통해 <code>main</code> 반환 시에도 백그라운드 타이머와 I/O 대기가 질서 있게 정리됩니다.</li>
+  <li><strong>0.15.0 스케줄러 및 채널 안정화</strong>: Xu 0.15.0에서는 <code>EventSet</code> 드레인 라이브락(livelock)을 수정하고, 버퍼링된 채널의 빠른 경로(fast path)를 최적화했으며, ARM64/x86-64 하드웨어 원자적 인트린직과 함께 워커 상태 <code>M</code>에 캐시 라인 격리를 추가했습니다.</li>
 </ul>
 
 <h2 id="send-receive">Send and receive: transfer owned data, share channel handles</h2>

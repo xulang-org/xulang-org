@@ -10,7 +10,10 @@ const MAX_SOURCE = 128 * 1024;
 const MAX_OUTPUT = 256 * 1024;
 export const MAX_UI_EVENTS = 100000;
 const EVENT_BYTES = 80;
-const MAX_CACHED_GROWTH = 32 * 1024 * 1024;
+const MAX_CACHED_GROWTH = 64 * 1024 * 1024;
+const BEGIN_BYTES = encoder.encode('begin\n');
+const CANCEL_BYTES = encoder.encode('cancel\n');
+const PRESENT_BYTES = encoder.encode('present\n');
 // The SDK's wasm32-wasi backend reserves the space between its globals at
 // 4096 and static data at 131072. Linked entry points share the MIR
 // descriptor and suspended interpreter state in this reserved space.
@@ -37,6 +40,85 @@ function joinText(parts) {
   return decoder.decode(bytes);
 }
 
+function bytesEqual(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+function cloneDrawState(ds) {
+  return {
+    committed: ds.committed.slice(),
+    committedBytes: ds.committedBytes,
+    pending: ds.pending.slice(),
+    pendingBytes: ds.pendingBytes,
+    inFrame: ds.inFrame,
+    partial: ds.partial ? ds.partial.slice() : null,
+  };
+}
+
+function validateEvent(event) {
+  if (!event || !Number.isInteger(event.x ?? 0) || !Number.isInteger(event.y ?? 0) ||
+      Math.abs(event.x ?? 0) > 100000 || Math.abs(event.y ?? 0) > 100000 ||
+      (event.kind === undefined && (!Number.isInteger(event.x) || !Number.isInteger(event.y) ||
+        event.x < 0 || event.x >= 640 || event.y < 0 || event.y >= 360))) {
+    throw new Error('Invalid UI click coordinates');
+  }
+  if (event.kind !== undefined && (!Number.isInteger(event.kind) || event.kind < 72 || event.kind > 80)) {
+    throw new Error('Invalid UI event kind');
+  }
+  for (const field of ['dx', 'dy']) {
+    if (!Number.isFinite(event[field] ?? 0) || Math.abs(event[field] ?? 0) > 100000) {
+      throw new Error('Invalid UI scroll delta');
+    }
+  }
+  if (!Number.isInteger(event.key ?? 0) || (event.key ?? 0) < 0 || (event.key ?? 0) > 1114111) {
+    throw new Error('Invalid UI event field');
+  }
+  for (const field of ['modifiers', 'repeat', 'button', 'buttons', 'click_count']) {
+    if (!Number.isInteger(event[field] ?? 0) || (event[field] ?? 0) < 0 || (event[field] ?? 0) > 65535) {
+      throw new Error('Invalid UI event field');
+    }
+  }
+}
+
+function eventSlot5(event) {
+  return (event.kind === 72 || event.kind === 73) ? (event.click_count ?? event.repeat ?? 0) : (event.repeat ?? 0);
+}
+
+function encodeEvent(event, view, offset) {
+  const words = [
+    event.kind ?? 0, event.x ?? 0, event.y ?? 0, event.key ?? 0,
+    event.modifiers ?? 0, eventSlot5(event), event.button ?? 0, event.buttons ?? 0,
+  ];
+  for (let slot = 0; slot < 8; slot++) {
+    const value = words[slot];
+    view.setInt32(offset + slot * 8, value, true);
+    view.setInt32(offset + slot * 8 + 4, value < 0 ? -1 : 0, true);
+  }
+  view.setFloat64(offset + 64, event.dx ?? 0, true);
+  view.setFloat64(offset + 72, event.dy ?? 0, true);
+}
+
+function fillEventFields(events, start, fields) {
+  for (let i = start; i < events.length; i++) {
+    const event = events[i];
+    const base = i * 10;
+    fields[base] = event.kind ?? 0;
+    fields[base + 1] = event.x ?? 0;
+    fields[base + 2] = event.y ?? 0;
+    fields[base + 3] = event.key ?? 0;
+    fields[base + 4] = event.modifiers ?? 0;
+    fields[base + 5] = eventSlot5(event);
+    fields[base + 6] = event.button ?? 0;
+    fields[base + 7] = event.buttons ?? 0;
+    fields[base + 8] = event.dx ?? 0;
+    fields[base + 9] = event.dy ?? 0;
+  }
+}
+
 export async function createRuntime(bytesOrModule, {cache = true, checkpoints = true} = {}) {
   const module = bytesOrModule instanceof WebAssembly.Module
     ? bytesOrModule
@@ -61,45 +143,84 @@ export async function createRuntime(bytesOrModule, {cache = true, checkpoints = 
       const input = encoder.encode(source);
       if (input.length > MAX_SOURCE) throw new Error('Source exceeds 128 KiB');
       if (!Array.isArray(events) || events.length > MAX_UI_EVENTS) throw new Error('UI event limit exceeded');
-      const eventBytes = new Uint8Array(events.length * EVENT_BYTES);
-      const eventView = new DataView(eventBytes.buffer);
-      events.forEach((event, index) => {
-        if (!event || !Number.isInteger(event.x ?? 0) || !Number.isInteger(event.y ?? 0) ||
-            Math.abs(event.x ?? 0) > 100000 || Math.abs(event.y ?? 0) > 100000 ||
-            (event.kind === undefined && (!Number.isInteger(event.x) || !Number.isInteger(event.y) ||
-              event.x < 0 || event.x >= 640 || event.y < 0 || event.y >= 360))) {
-          throw new Error('Invalid UI click coordinates');
-        }
-        if (event.kind !== undefined && (!Number.isInteger(event.kind) || event.kind < 72 || event.kind > 80)) {
-          throw new Error('Invalid UI event kind');
-        }
-        for (const field of ['dx', 'dy']) {
-          if (!Number.isFinite(event[field] ?? 0) || Math.abs(event[field] ?? 0) > 100000) {
-            throw new Error('Invalid UI scroll delta');
-          }
-        }
-        if (!Number.isInteger(event.key ?? 0) || (event.key ?? 0) < 0 || (event.key ?? 0) > 1114111) {
-          throw new Error('Invalid UI event field');
-        }
-        for (const field of ['modifiers', 'repeat', 'button', 'buttons']) {
-          if (!Number.isInteger(event[field] ?? 0) || (event[field] ?? 0) < 0 || (event[field] ?? 0) > 65535) {
-            throw new Error('Invalid UI event field');
-          }
-        }
-        const offset = index * EVENT_BYTES;
-        const words = [event.kind, event.x, event.y, event.key, event.modifiers, event.repeat, event.button, event.buttons];
-        words.forEach((value, slot) => eventView.setBigInt64(offset + slot * 8, BigInt(value ?? 0), true));
-        eventView.setFloat64(offset + 64, event.dx ?? 0, true);
-        eventView.setFloat64(offset + 72, event.dy ?? 0, true);
-      });
+      for (let i = 0; i < events.length; i++) validateEvent(events[i]);
       const checkpoint = checkpoints ? cached?.checkpoint : undefined;
-      const resume = checkpoint && checkpoint.events.length <= eventBytes.length &&
-        checkpoint.events.every((byte, index) => byte === eventBytes[index]);
-      const replayed = resume ? eventBytes.subarray(checkpoint.events.length) : eventBytes;
+      const prefixLen = checkpoint ? checkpoint.eventFields.length / 10 : 0;
+      let resume = !!checkpoint && prefixLen <= events.length;
+      if (resume) {
+        const fields = checkpoint.eventFields;
+        for (let i = 0; i < prefixLen; i++) {
+          const event = events[i];
+          const base = i * 10;
+          if (fields[base] !== (event.kind ?? 0) ||
+              fields[base + 1] !== (event.x ?? 0) ||
+              fields[base + 2] !== (event.y ?? 0) ||
+              fields[base + 3] !== (event.key ?? 0) ||
+              fields[base + 4] !== (event.modifiers ?? 0) ||
+              fields[base + 5] !== eventSlot5(event) ||
+              fields[base + 6] !== (event.button ?? 0) ||
+              fields[base + 7] !== (event.buttons ?? 0) ||
+              !Object.is(fields[base + 8], event.dx ?? 0) ||
+              !Object.is(fields[base + 9], event.dy ?? 0)) {
+            resume = false;
+            break;
+          }
+        }
+      }
+      const encodeStart = resume ? prefixLen : 0;
+      const replayedCount = events.length - encodeStart;
+      const replayed = new Uint8Array(replayedCount * EVENT_BYTES);
+      const replayedView = new DataView(replayed.buffer);
+      for (let i = 0; i < replayedCount; i++) {
+        encodeEvent(events[encodeStart + i], replayedView, i * EVENT_BYTES);
+      }
       const argv = ['xu-playground', '/' + INPUT, '/' + EVENTS].map(value => encoder.encode(value + '\0'));
       const env = [encoder.encode('PWD=/\0')];
       const streams = OUTPUT_FDS.map(() => []);
       const streamSizes = OUTPUT_FDS.map(() => 0);
+      const drawState = {
+        committed: [],
+        committedBytes: 0,
+        pending: [],
+        pendingBytes: 0,
+        inFrame: false,
+        partial: null,
+      };
+      const pushDrawLine = lineBytes => {
+        if (bytesEqual(lineBytes, BEGIN_BYTES)) {
+          drawState.pending = [lineBytes];
+          drawState.pendingBytes = lineBytes.length;
+          drawState.inFrame = true;
+          return true;
+        }
+        if (bytesEqual(lineBytes, CANCEL_BYTES)) {
+          drawState.pending = [];
+          drawState.pendingBytes = 0;
+          drawState.inFrame = false;
+          return true;
+        }
+        if (bytesEqual(lineBytes, PRESENT_BYTES) && drawState.inFrame) {
+          if (drawState.pendingBytes + lineBytes.length > MAX_OUTPUT) return false;
+          drawState.pending.push(lineBytes);
+          drawState.pendingBytes += lineBytes.length;
+          drawState.committed = drawState.pending;
+          drawState.committedBytes = drawState.pendingBytes;
+          drawState.pending = [];
+          drawState.pendingBytes = 0;
+          drawState.inFrame = false;
+          return true;
+        }
+        if (drawState.inFrame) {
+          if (drawState.pendingBytes + lineBytes.length > MAX_OUTPUT) return false;
+          drawState.pending.push(lineBytes);
+          drawState.pendingBytes += lineBytes.length;
+          return true;
+        }
+        if (drawState.committedBytes + lineBytes.length > MAX_OUTPUT) return false;
+        drawState.committed.push(lineBytes);
+        drawState.committedBytes += lineBytes.length;
+        return true;
+      };
       const files = new Map([
         [INPUT_FD, {name: INPUT, data: input, position: 0, open: false}],
         [EVENTS_FD, {name: EVENTS, data: replayed, position: 0, open: false}],
@@ -218,6 +339,58 @@ export async function createRuntime(bytesOrModule, {cache = true, checkpoints = 
           for (let i = 0; i < count; i++) {
             const pointer = view().getUint32(iovs + i * 8, true);
             const size = view().getUint32(iovs + i * 8 + 4, true);
+            if (stream === 2) {
+              if (size > 0) {
+                const chunk = bytes(pointer, size);
+                if (!drawState.partial && chunk[chunk.length - 1] === 10 && chunk.indexOf(10) === chunk.length - 1) {
+                  if (!pushDrawLine(chunk.slice())) {
+                    u32(out, total);
+                    return total ? 0 : NO_SPACE;
+                  }
+                } else {
+                  let pos = 0;
+                  while (pos < chunk.length) {
+                    const nl = chunk.indexOf(10, pos);
+                    if (nl < 0) {
+                      const tail = chunk.subarray(pos);
+                      const partialLen = (drawState.partial ? drawState.partial.length : 0) + tail.length;
+                      const activeBytes = drawState.inFrame ? drawState.pendingBytes : drawState.committedBytes;
+                      if (activeBytes + partialLen > MAX_OUTPUT) {
+                        u32(out, total);
+                        return total ? 0 : NO_SPACE;
+                      }
+                      if (drawState.partial) {
+                        const merged = new Uint8Array(partialLen);
+                        merged.set(drawState.partial, 0);
+                        merged.set(tail, drawState.partial.length);
+                        drawState.partial = merged;
+                      } else {
+                        drawState.partial = tail.slice();
+                      }
+                      pos = chunk.length;
+                    } else {
+                      let line;
+                      if (drawState.partial) {
+                        const part = chunk.subarray(pos, nl + 1);
+                        line = new Uint8Array(drawState.partial.length + part.length);
+                        line.set(drawState.partial, 0);
+                        line.set(part, drawState.partial.length);
+                        drawState.partial = null;
+                      } else {
+                        line = chunk.slice(pos, nl + 1);
+                      }
+                      if (!pushDrawLine(line)) {
+                        u32(out, total);
+                        return total ? 0 : NO_SPACE;
+                      }
+                      pos = nl + 1;
+                    }
+                  }
+                }
+              }
+              total += size;
+              continue;
+            }
             const written = Math.min(size, MAX_OUTPUT - streamSizes[stream]);
             if (stream >= 2 && written < size) {
               u32(out, total);
@@ -261,6 +434,9 @@ export async function createRuntime(bytesOrModule, {cache = true, checkpoints = 
             for (const part of prefix.output[stream]) streams[stream].push(part);
             streamSizes[stream] = prefix.sizes[stream];
           }
+          if (resume) {
+            Object.assign(drawState, cloneDrawState(checkpoint.drawState));
+          }
         } else {
           exit = Number(exp.playground_prepare(MIR_ADDRESS));
           timings.compileMs = performance.now() - prepareStart;
@@ -280,8 +456,29 @@ export async function createRuntime(bytesOrModule, {cache = true, checkpoints = 
           if (size > 0) {
             // A preview may print, paint, or mutate the running program.
             // Retain only the streams and state from before the empty read.
+            let nextEvents;
+            let nextFields;
+            if (resume && replayedCount === 0) {
+              nextEvents = checkpoint.events;
+              nextFields = checkpoint.eventFields;
+            } else if (resume) {
+              nextEvents = new Uint8Array(events.length * EVENT_BYTES);
+              nextEvents.set(checkpoint.events, 0);
+              nextEvents.set(replayed, checkpoint.events.length);
+              nextFields = new Float64Array(events.length * 10);
+              nextFields.set(checkpoint.eventFields, 0);
+              fillEventFields(events, prefixLen, nextFields);
+            } else {
+              nextEvents = replayed;
+              nextFields = new Float64Array(events.length * 10);
+              fillEventFields(events, 0, nextFields);
+            }
             prepared.checkpoint = {
-              events: eventBytes, output: streams.map(parts => parts.slice()), sizes: streamSizes.slice(),
+              events: nextEvents,
+              eventFields: nextFields,
+              output: streams.map(parts => parts.slice()),
+              sizes: streamSizes.slice(),
+              drawState: cloneDrawState(drawState),
             };
             timings.checkpointBytes = size;
             exit = Number(exp.playground_preview(MIR_ADDRESS, STATE_ADDRESS));
@@ -312,7 +509,8 @@ export async function createRuntime(bytesOrModule, {cache = true, checkpoints = 
       const decodeStart = performance.now();
       const stdout = joinText(streams[0]);
       let stderr = joinText(streams[1]) + diagnostic;
-      const commands = joinText(streams[2]);
+      const drawParts = drawState.committed.length ? drawState.committed : drawState.pending;
+      const commands = joinText(drawState.partial && !drawState.committed.length ? [...drawParts, drawState.partial] : drawParts);
       const modes = joinText(streams[3]);
       if (guestExit && exit === 2 && stderr.includes('fatal error: out of memory')) {
         exit = 1;

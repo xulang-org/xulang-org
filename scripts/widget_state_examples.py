@@ -18,7 +18,7 @@ fn demo() int {
 '''
 
 
-def experience(name, description, setup, events, paint, message, ids='[1]', navigation='', helpers=''):
+def experience(name, description, setup, events, paint, message, ids='[1]', navigation='', helpers='', cursors='', sync=''):
     prefix = PREFIX.replace('fn demo() int {\n', helpers + 'fn demo() int {\n') if helpers else PREFIX
     return prefix + setup + f'''    $focus := widgets.focus_group(&identity,{ids}) >>>
     while true {{
@@ -27,16 +27,17 @@ def experience(name, description, setup, events, paint, message, ids='[1]', navi
         if event.kind == ui.EV_POINTER_CANCEL {{ focus.clear() }}
         nav := focus.input(&event)
         btn.set_focus(focus.current() == 1)
-''' + navigation + '''        if nav.consumed { -> }
+''' + sync + navigation + '''        if nav.consumed { -> }
         act := btn.input(&event)
         if act.request_focus { focus.focus(1) >>> }
-''' + events + f'''    }}
+''' + events + '''        btn.set_focus(focus.current() == 1)
+''' + sync + f'''    }}
     $frame := context.new_frame(16384)
     frame.begin() >>>
     frame.clear(styles.background) >>>
-    frame.fill_rect(28.0,70.0,584.0,240.0,styles.input.palette.normal) >>>
+''' + cursors + '''    frame.fill_rect(28.0,70.0,584.0,240.0,styles.input.palette.normal) >>>
     frame.stroke_rect(28.0,70.0,584.0,240.0,styles.button.palette.border,1.0) >>>
-    draw.text(32,22,20,"#282329","XUUI  /  {name}")
+''' + f'''    draw.text(32,22,20,"#282329","XUUI  /  {name}")
     draw.text(32,48,12,"#6d626e","{description}")
 ''' + paint + '    message := ' + message + '''
     draw.text(32,326,13,"#6d626e",message+"")
@@ -83,10 +84,12 @@ fn demo() int {
         if nav.consumed { -> }
         act := control.input(&event)
         if act.request_focus { focus.focus(1) >>> }
+        control.set_focus(focus.current() == 1)
     }
     $frame := context.new_frame(16384)
     frame.begin() >>>
     frame.clear(styles.background) >>>
+    frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"pointer") >>>
     frame.fill_rect(28.0,70.0,584.0,240.0,styles.input.palette.normal) >>>
     frame.stroke_rect(28.0,70.0,584.0,240.0,styles.button.palette.border,1.0) >>>
     draw.text(32,22,20,"#282329","XUUI  /  TreeView")
@@ -153,7 +156,11 @@ DATE_PAINT = '''    $value := "Choose date 选择日期"
     }
 '''
 DATE = experience('DatePicker', '标准日期拾取组件：支持日期展示、弹出日历网格选择与清空重置。', DATE_SETUP, DATE_EVENTS, DATE_PAINT,
-                  '"Date: "+value', '[1,2,3]', '''        reset.set_focus(focus.current() == 2)
+                  '"Date: "+value', '[1,2,3]', cursors='''    frame.cursor_rect(48.0,88.0,220.0,44.0,"pointer") >>>
+    frame.cursor_rect(288.0,88.0,120.0,44.0,"pointer") >>>
+    frame.cursor_rect(424.0,88.0,120.0,44.0,"pointer") >>>
+    if opened { frame.cursor_rect(48.0,136.0,308.0,220.0,"pointer") >>> }
+''', sync='''        reset.set_focus(focus.current() == 2)
         clear.set_focus(focus.current() == 3)
 ''')
 
@@ -199,7 +206,9 @@ TIME_PAINT = '''    t := btn.value()
     draw.text(48,202,12,"#6d626e","点击分段聚焦 · ↑ / ↓ 或右侧箭头调整 · 键盘直接输入数字")
 '''
 TIME = experience('TimePicker', '标准时间拾取组件：支持分秒滚轮调整、12/24小时制切换。', TIME_SETUP, TIME_EVENTS, TIME_PAINT,
-                  '"Time: "+stored', '[1,2]', '        mode.set_focus(focus.current() == 2)\n')
+                  '"Time: "+stored', '[1,2]', cursors='''    frame.cursor_rect(48.0,110.0,260.0,44.0,"pointer") >>>
+    frame.cursor_rect(320.0,110.0,120.0,44.0,"pointer") >>>
+''', sync='        mode.set_focus(focus.current() == 2)\n')
 
 
 TOOLTIP = experience('Tooltip', '点击或键盘聚焦显示提示；Escape 关闭。', '''    anchor := box(48.0,132.0,260.0,44.0)
@@ -238,7 +247,7 @@ TOOLTIP = experience('Tooltip', '点击或键盘聚焦显示提示；Escape 关�
             if shown { tip.set_focus(true, time.zero_instant()) >>> }
             else { tip.dismiss(time.zero_instant(), true) >>> }
         }
-''')
+''', cursors='    frame.cursor_rect(anchor.x,anchor.y,anchor.width,anchor.height,"pointer") >>>\n')
 
 
 TOAST_HELPERS = '''fn remove_toast(host &widgets.ToastHost, index int) widgets.ToastHost {
@@ -347,8 +356,15 @@ TOAST_PAINT = '''    $label := widgets.styled_label(&context,&"Enqueue notificat
 TOAST = experience('ToastHost', '新增通知与清空；最多显示三条，满时替换最早一条。',
                    TOAST_SETUP, TOAST_EVENTS, TOAST_PAINT,
                    '"Active toasts: "+str(host.pending_count())',
-                   '[1,2]', '        clear.set_focus(focus.current() == 2)\n',
-                   helpers=TOAST_HELPERS)
+                   '[1,2]',
+                   helpers=TOAST_HELPERS,
+                   cursors='''    frame.cursor_rect(48.0,96.0,200.0,44.0,"pointer") >>>
+    frame.cursor_rect(48.0,152.0,200.0,44.0,"pointer") >>>
+    if host.pending_count() > 0 { frame.cursor_rect(280.0,96.0,300.0,44.0,"pointer") >>> }
+    if host.pending_count() > 1 { frame.cursor_rect(280.0,152.0,300.0,44.0,"pointer") >>> }
+    if host.pending_count() > 2 { frame.cursor_rect(280.0,208.0,300.0,44.0,"pointer") >>> }
+''',
+                   sync='        clear.set_focus(focus.current() == 2)\n')
 
 
 WEB = experience('WebView', '静态子视图示意；原生网页加载、导航请在桌面 SDK 运行。', '''    $btn := widgets.button(&identity,1,&box(424.0,88.0,156.0,44.0)) >>>
@@ -361,7 +377,7 @@ WEB = experience('WebView', '静态子视图示意；原生网页加载、导航
     draw.text(64,160,16,"#282329","WebView content preview")
     draw.text(64,192,13,"#6d626e","Native webpage embedding requires the desktop SDK.")
     draw.text(64,224,13,"#6d626e","Preview refreshes: "+str(refreshes))
-''', '"WebView preview refreshes: "+str(refreshes)')
+''', '"WebView preview refreshes: "+str(refreshes)', cursors='    frame.cursor_rect(424.0,88.0,156.0,44.0,"pointer") >>>\n')
 
 
 STATE_CASES = {

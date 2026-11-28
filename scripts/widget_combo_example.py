@@ -12,10 +12,18 @@ SOURCE = '''@main
 fn box(x f64,y f64,w f64,h f64) layout.Rect {
     << layout.Rect{x:x,y:y,width:w,height:h}
 }
-fn letter(key int,shift bool) string {
-    if key < 32 || key > 126 { << "" }
+fn letter(key int,mods int,shift bool) string {
+    if (mods & 16) != 0 {
+        if key < 32 || (key >= 0xD800 && key <= 0xDFFF) || key > 0x10FFFF { << "" }
+        if key < 0x80 { << string_from_byte(key) }
+        if key < 0x800 { << string_from_bytes([0xC0 | (key >> 6),0x80 | (key & 0x3F)]) }
+        if key < 0x10000 { << string_from_bytes([0xE0 | (key >> 12),0x80 | ((key >> 6) & 0x3F),0x80 | (key & 0x3F)]) }
+        << string_from_bytes([0xF0 | (key >> 18),0x80 | ((key >> 12) & 0x3F),0x80 | ((key >> 6) & 0x3F),0x80 | (key & 0x3F)])
+    }
+    if key == 32 { << " " }
     if key >= 65 && key <= 90 && !shift { << string_from_byte(key+32) }
-    << string_from_byte(key)
+    if key >= 33 && key <= 126 { << string_from_byte(key) }
+    << ""
 }
 fn lower(value int) int {
     if value >= 65 && value <= 90 { << value+32 }
@@ -80,12 +88,12 @@ fn demo() int {
         $changed := false
         $editing := false
         if event.kind == ui.EV_KEY_DOWN && focus.current() == 1 {
-            if event.key == ui.KEY_BACKSPACE { text = remove_last(&text)
+            if (event.modifiers & 16) == 0 && event.key == ui.KEY_BACKSPACE { text = remove_last(&text)
                 changed = true
                 editing = true
-            } else if (event.modifiers & (ui.MOD_CONTROL | ui.MOD_META)) == 0 {
-                ch := letter(event.key,(event.modifiers & ui.MOD_SHIFT) != 0)
-                if ch.len > 0 && text.len < 64 { text = text+ch
+            } else if (event.modifiers & 16) != 0 || (event.modifiers & (ui.MOD_CONTROL | ui.MOD_META)) == 0 {
+                ch := letter(event.key,event.modifiers,(event.modifiers & ui.MOD_SHIFT) != 0)
+                if ch.len > 0 && text.len + ch.len <= 64 { text = text+ch
                     changed = true
                     editing = true }
             }

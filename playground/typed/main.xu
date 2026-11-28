@@ -66,10 +66,12 @@ fn prepare_source(source string, program $&mir.Mir) int {
     p.file_names.push("playground.xu")
     $draw := false
     $widgets := false
+    $webgl := false
     $ext_core := false
     for i in 0:p.imp_path.len {
         import_path := &p.imp_path[i]
         if *import_path == "playground" { draw = true }
+        if *import_path == "ui/webgl" { webgl = true }
         if *import_path == "errors" || *import_path == "math/bits" { ext_core = true }
         if *import_path == "ui" || *import_path == "ui/draw" || *import_path == "ui/widgets" ||
             *import_path == "ui/layout" || *import_path == "ui/internal/codec" ||
@@ -80,7 +82,8 @@ fn prepare_source(source string, program $&mir.Mir) int {
     }
     add_core($&p)
     if ext_core || widgets { add_extended_core($&p) }
-    if draw || widgets { add_browser_ui($&p, widgets) }
+    if draw || widgets || webgl { add_browser_ui($&p, widgets) }
+    if webgl { add_webgl_ui($&p) }
     if widgets {
         flags := playground_widget_flags(&file.tokens)
         playground_merge_widget_extensions($&p, &flags)
@@ -153,9 +156,9 @@ pub fn playground_checkpoint(replay &Replay) int {
 }
 
 pub fn playground_preview(program &Program, replay &Replay) int {
-    $preview := replay.state.preview()
+    $preview := replay.state.preview_cow()
     events := ""
-    << preview.drive(program, &events, false)
+    << preview.drive_with_base(program, &replay.state.pages, &events, false)
 }
 
 fn main() int {
