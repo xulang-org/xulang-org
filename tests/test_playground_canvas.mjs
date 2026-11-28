@@ -129,3 +129,52 @@ test('measureText helper reports font metrics with fontStack default', () => {
   assert.ok(metrics && typeof metrics.width === 'number');
   assert.ok(metrics.width > 0);
 });
+
+test('Canvas reuses staging buffer, avoids redundant visible dimension resets, and cancels spinner RAF on stop', () => {
+  let stagingCreated = 0;
+  let visibleWidthSets = 0;
+  let visibleHeightSets = 0;
+  let cancelledRaf = null;
+  let nextRaf = 0;
+  const noop = () => {};
+  const fakeCtx = new Proxy({
+    measureText: () => ({width: 10, actualBoundingBoxAscent: 10, actualBoundingBoxDescent: 2}),
+    getImageData: () => ({data: new Uint8ClampedArray(16)}),
+  }, {get: (t, k) => k in t ? t[k] : noop});
+  const doc = {
+    defaultView: {
+      devicePixelRatio: 1,
+      requestAnimationFrame: () => ++nextRaf,
+      cancelAnimationFrame: id => { cancelledRaf = id; },
+    },
+    createElement: () => {
+      stagingCreated += 1;
+      return {width: 0, height: 0, getContext: () => fakeCtx};
+    },
+  };
+  let w = 0, h = 0;
+  const canvas = {
+    ownerDocument: doc,
+    getContext: () => fakeCtx,
+    get width() { return w; },
+    set width(v) { visibleWidthSets += 1; w = v; },
+    get height() { return h; },
+    set height(v) { visibleHeightSets += 1; h = v; },
+  };
+  const cmds = 'begin\nfill_rect\t0\t0\t10\t10\t#ffffff\npresent\n';
+  assert.equal(host.render(canvas, cmds), true);
+  assert.equal(host.render(canvas, cmds), true);
+  assert.equal(stagingCreated, 1, 'staging canvas is reused across frames');
+  assert.equal(visibleWidthSets, 1, 'visible canvas width is only set when dimensions change');
+  assert.equal(visibleHeightSets, 1, 'visible canvas height is only set when dimensions change');
+
+  const dots = Array.from({length: 8}, (_, i) => {
+    const a = (i / 8) * 2 * Math.PI;
+    return `fill\t#${i === 0 ? 'be123c' : '857987'}\ncircle\t${(100 + Math.cos(a) * 14).toFixed(2)}\t${(100 + Math.sin(a) * 14).toFixed(2)}\t3`;
+  }).join('\n');
+  assert.equal(host.render(canvas, `begin\n${dots}\npresent\n`), true);
+  assert.equal(nextRaf, 1);
+  host.stop(canvas);
+  assert.equal(cancelledRaf, 1, 'stop(canvas) cancels active spinner RAF');
+  assert.equal(canvas.__xu_spinner_raf, null);
+});

@@ -4,7 +4,7 @@
   var root = document.getElementById('widget-experience');
   if (!root) return;
   var scriptURL = new URL(document.currentScript.src);
-  var zh = document.documentElement.lang !== 'en';
+  var zh = /^zh\b/i.test((document.documentElement && document.documentElement.lang) || '');
   var lang = zh ? 'zh' : 'en';
   function t(a, b) { return zh ? a : b; }
   function node(tag, text, className) {

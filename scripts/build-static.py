@@ -130,6 +130,8 @@ class RewriteHTML(HTMLParser):
                 return
             if self.asset_key:
                 raw = raw.replace("xu-play.wasm", "xu-play.wasm?v=" + self.asset_key)
+        if tag == 'script' and re.search(r'''src\s*=\s*["'][^"']*/xu-play-webgl\.js["']''', raw) and self.asset_key:
+            raw = raw.replace("xu-play-webgl.js", "xu-play-webgl.js?v=" + self.asset_key)
         if tag == 'script' and re.search(r'''src\s*=\s*["'][^"']*/xu-play-canvas\.js["']''', raw) and self.asset_key:
             raw = raw.replace("xu-play-canvas.js", "xu-play-canvas.js?v=" + self.asset_key)
         if tag == 'script' and re.search(r'''src\s*=\s*["'][^"']*/xu-play\.js["']''', raw):
@@ -205,7 +207,7 @@ def check_links(output: Path, base: str) -> None:
 
 def playground_asset_key(root: Path, wasm: Path) -> str:
     digest = hashlib.sha256()
-    for name in ('xu-play.js', 'xu-play-canvas.js', 'xu-play-workspace.js', 'xu-play-library.js', 'xu-play-preview.js', 'playground.css', 'widget-experience.js', 'widgets.css', 'playground-design.css', 'widgets.json', 'xu-play-worker.js', 'xu-play-runtime.mjs', 'xu-play-examples.json', 'xu-play.wasm'):
+    for name in ('xu-play.js', 'xu-play-webgl.js', 'xu-play-canvas.js', 'xu-play-workspace.js', 'xu-play-library.js', 'xu-play-preview.js', 'playground.css', 'widget-experience.js', 'widgets.css', 'playground-design.css', 'widgets.json', 'xu-play-worker.js', 'xu-play-runtime.mjs', 'xu-play-examples.json', 'xu-play.wasm'):
         asset = wasm if name == 'xu-play.wasm' else root / 'www' / name
         if asset.exists():
             digest.update(name.encode())

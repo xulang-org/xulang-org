@@ -15,7 +15,7 @@
   else if (docLang.indexOf('de') === 0) lang = 'de';
   else if (docLang.indexOf('ru') === 0) lang = 'ru';
   else if (docLang.indexOf('pt') === 0) lang = 'pt-br';
-  var en = lang === 'en';
+  var en = !(lang === 'zh' || lang === 'zh-tw');
   function text(zh, english) { return en ? english : zh; }
   function getProp(obj, prop) {
     if (!obj || !obj[prop]) return '';
@@ -85,7 +85,7 @@
     }
     if (project.exercise) {
       detail.appendChild(node('h4', '', text('试着修改', 'Try a change')));
-      detail.appendChild(node('p', 'play-template-exercise', project.exercise[lang]));
+      detail.appendChild(node('p', 'play-template-exercise', getProp(project, 'exercise')));
     }
     el('library-open').textContent = key === active ? text('继续编辑', 'Continue editing') : project.draft ? text('打开草稿', 'Open draft') : text('打开项目', 'Open project');
     el('library-open').appendChild(icon('arrow-right'));
@@ -99,8 +99,16 @@
         if (!drafts[key]) return false;
       } else if (project.hidden || (group !== 'all' && project.group !== group)) return false;
       var words = query.split(/\s+/);
-      var exercise = project.exercise ? [project.exercise.zh, project.exercise.en] : [];
-      var haystack = [key, project.title.zh, project.title.en, project.description.zh, project.description.en].concat(exercise).concat(filePaths(project)).join(' ').toLowerCase();
+      var exercise = project.exercise ? [project.exercise.zh, project.exercise.en, getProp(project, 'exercise')] : [];
+      var haystack = [
+        key,
+        project.title && project.title.zh,
+        project.title && project.title.en,
+        getProp(project, 'title'),
+        project.description && project.description.zh,
+        project.description && project.description.en,
+        getProp(project, 'description')
+      ].concat(exercise).concat(filePaths(project)).filter(Boolean).join(' ').toLowerCase();
       return words.every(function (word) { return haystack.includes(word); });
     });
     var navigation = el('library-groups');
@@ -137,6 +145,8 @@
       var project = projectFor(key);
       var button = node('button', 'play-template-item');
       button.type = 'button';
+      if (button.dataset) button.dataset.projectKey = key;
+      button._projectKey = key;
       button.setAttribute('aria-current', String(key === selected));
       var title = node('span', 'play-template-item-title', getProp(project, 'title'));
       var badge = project.expected && project.expected.kind === 'diagnostic' ? text('诊断练习', 'Diagnostic') : filePaths(project).length + text(' 个文件', ' files');
@@ -148,6 +158,10 @@
         Array.from(list.children).forEach(function (item) { item.setAttribute('aria-current', String(item === button)); });
         renderDetail(key);
         if (window.XuPlayMobile) window.XuPlayMobile.templateDetail();
+      });
+      button.addEventListener('dblclick', function () {
+        selected = key;
+        el('library-open').click();
       });
       list.appendChild(button);
     });
@@ -163,8 +177,38 @@
     dialog.showModal();
     el('library-search').focus();
   });
+  dialog.addEventListener('click', function (event) {
+    if (event && event.target === dialog && typeof dialog.close === 'function') dialog.close();
+  });
   el('library-close').addEventListener('click', function () { dialog.close(); });
   el('library-search').addEventListener('input', render);
+  el('library-search').addEventListener('keydown', function (event) {
+    if (!event) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      var list = el('library-list');
+      var items = Array.from((list && list.children) || []);
+      if (!items.length) return;
+      var currentIndex = items.findIndex(function (item) {
+        return typeof item.getAttribute === 'function' && item.getAttribute('aria-current') === 'true';
+      });
+      var step = event.key === 'ArrowDown' ? 1 : -1;
+      var nextIndex = currentIndex < 0 ? (step > 0 ? 0 : items.length - 1) : (currentIndex + step + items.length) % items.length;
+      var nextBtn = items[nextIndex];
+      var nextKey = (nextBtn.dataset && nextBtn.dataset.projectKey) || nextBtn._projectKey;
+      if (typeof event.preventDefault === 'function') event.preventDefault();
+      if (nextKey) {
+        selected = nextKey;
+        items.forEach(function (item) {
+          if (typeof item.setAttribute === 'function') item.setAttribute('aria-current', String(item === nextBtn));
+        });
+        renderDetail(selected);
+        if (typeof nextBtn.scrollIntoView === 'function') nextBtn.scrollIntoView({block: 'nearest'});
+      }
+    } else if (event.key === 'Enter' && !el('library-open').disabled) {
+      if (typeof event.preventDefault === 'function') event.preventDefault();
+      el('library-open').click();
+    }
+  });
   var navGroups = el('library-groups');
   if (navGroups) {
     navGroups.addEventListener('wheel', function (event) {

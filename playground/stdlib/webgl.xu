@@ -1,0 +1,187 @@
+@ui/webgl
+
+#ui/draw
+
+// Browser WebGL 3D scene and orbit-camera protocol built over @ui/draw.emit.
+pub struct OrbitCamera {
+    pub yaw f64
+    pub pitch f64
+    pub distance f64
+    pub target_x f64
+    pub target_y f64
+    pub target_z f64
+    pub fov f64
+    pub near f64
+    pub far f64
+    pub last_x f64
+    pub last_y f64
+    pub dragging bool
+}
+
+fn scalar(value f64) string {
+    if value != value { << "nan" }
+    $v := value
+    $sign := ""
+    if v < 0.0 {
+        sign = "-"
+        v = 0.0 - v
+    }
+    if v > 1000000000.0 { << "overflow" }
+    scaled := int(v * 1000000.0 + 0.5)
+    whole := sign + str(scaled / 1000000)
+    fraction := scaled % 1000000
+    if fraction == 0 { << whole }
+    digits := str(fraction + 1000000)
+    $end := digits.len
+    while end > 1 && digits[end - 1] == 48 { end -= 1 }
+    << whole + "." + digits[1:end]
+}
+
+fn clamp(value f64, lo f64, hi f64) f64 {
+    if value < lo { << lo }
+    if value > hi { << hi }
+    << value
+}
+
+fn gl_sin(x f64) f64 {
+    pi := 3.141592653589793
+    twopi := 6.283185307179586
+    half := 1.5707963267948966
+    q := int(x / twopi)
+    $y := x - f64(q) * twopi
+    if y > pi { y = y - twopi }
+    if y < 0.0 - pi { y = y + twopi }
+    if y > half { y = pi - y }
+    if y < 0.0 - half { y = 0.0 - pi - y }
+    x2 := y * y
+    $term := y
+    $sum := y
+    $n := 1
+    while n < 8 {
+        term = 0.0 - term * x2 / f64((2 * n) * (2 * n + 1))
+        sum = sum + term
+        n += 1
+    }
+    << sum
+}
+
+fn gl_cos(x f64) f64 {
+    << gl_sin(x + 1.5707963267948966)
+}
+
+pub fn default_camera() OrbitCamera {
+    << OrbitCamera{
+        yaw: 0.65,
+        pitch: 0.45,
+        distance: 7.5,
+        target_x: 0.0,
+        target_y: 0.0,
+        target_z: 0.0,
+        fov: 45.0,
+        near: 0.1,
+        far: 100.0,
+        last_x: 0.0,
+        last_y: 0.0,
+        dragging: false
+    }
+}
+
+pub fn camera_step(cam OrbitCamera, down bool, px f64, py f64, wheel_delta f64, shift_down bool) OrbitCamera {
+    $yaw := cam.yaw
+    $pitch := cam.pitch
+    $distance := cam.distance
+    $tx := cam.target_x
+    $ty := cam.target_y
+    $tz := cam.target_z
+    $last_x := cam.last_x
+    $last_y := cam.last_y
+    $dragging := cam.dragging
+
+    if wheel_delta != 0.0 {
+        distance = clamp(distance + wheel_delta * 0.01, 2.5, 22.0)
+    }
+
+    if !down {
+        dragging = false
+    } else if !dragging {
+        dragging = true
+        last_x = px
+        last_y = py
+    } else {
+        dx := px - last_x
+        dy := py - last_y
+        last_x = px
+        last_y = py
+        if shift_down {
+            pan := distance * 0.002
+            cy := gl_cos(yaw)
+            sy := gl_sin(yaw)
+            cp := gl_cos(pitch)
+            sp := gl_sin(pitch)
+            rx := cy
+            rz := 0.0 - sy
+            ux := (0.0 - sy) * sp
+            uy := cp
+            uz := (0.0 - cy) * sp
+            tx = tx - dx * pan * rx + dy * pan * ux
+            ty = ty + dy * pan * uy
+            tz = tz - dx * pan * rz + dy * pan * uz
+        } else {
+            yaw = yaw - dx * 0.008
+            pitch = clamp(pitch + dy * 0.008, -1.45, 1.45)
+        }
+    }
+
+    << OrbitCamera{
+        yaw: yaw,
+        pitch: pitch,
+        distance: distance,
+        target_x: tx,
+        target_y: ty,
+        target_z: tz,
+        fov: cam.fov,
+        near: cam.near,
+        far: cam.far,
+        last_x: last_x,
+        last_y: last_y,
+        dragging: dragging
+    }
+}
+
+pub fn begin_scene(width f64, height f64, bg_hex string, cam OrbitCamera) int {
+    bg := draw.clean(draw.hex_or_dash(bg_hex))
+    draw.emit("gl_begin\t" + scalar(width) + "\t" + scalar(height) + "\t" + bg + "\t" + scalar(cam.fov) + "\t" + scalar(cam.near) + "\t" + scalar(cam.far))
+    << draw.emit("gl_camera\t" + scalar(cam.yaw) + "\t" + scalar(cam.pitch) + "\t" + scalar(cam.distance) + "\t" + scalar(cam.target_x) + "\t" + scalar(cam.target_y) + "\t" + scalar(cam.target_z) + "\t" + scalar(cam.fov) + "\t" + scalar(cam.near) + "\t" + scalar(cam.far))
+}
+
+pub fn set_light(lx f64, ly f64, lz f64, ambient f64, diffuse f64) int {
+    << draw.emit("gl_light\t" + scalar(lx) + "\t" + scalar(ly) + "\t" + scalar(lz) + "\t" + scalar(ambient) + "\t" + scalar(diffuse))
+}
+
+pub fn grid(half_size f64, step f64, color_hex string) int {
+    << draw.emit("gl_grid\t" + scalar(half_size) + "\t" + scalar(step) + "\t" + draw.clean(draw.hex_or_dash(color_hex)))
+}
+
+pub fn axes(length f64) int {
+    << draw.emit("gl_axes\t" + scalar(length))
+}
+
+fn emit_cube(cx f64, cy f64, cz f64, sx f64, sy f64, sz f64, rx f64, ry f64, rz f64, color_hex string, wire_only string) int {
+    << draw.emit("gl_cube\t" + scalar(cx) + "\t" + scalar(cy) + "\t" + scalar(cz) + "\t" + scalar(sx) + "\t" + scalar(sy) + "\t" + scalar(sz) + "\t" + scalar(rx) + "\t" + scalar(ry) + "\t" + scalar(rz) + "\t" + draw.clean(draw.hex_or_dash(color_hex)) + "\t" + wire_only)
+}
+
+pub fn cube(cx f64, cy f64, cz f64, sx f64, sy f64, sz f64, rx f64, ry f64, rz f64, color_hex string) int {
+    << emit_cube(cx, cy, cz, sx, sy, sz, rx, ry, rz, color_hex, "0")
+}
+
+pub fn wire_cube(cx f64, cy f64, cz f64, sx f64, sy f64, sz f64, rx f64, ry f64, rz f64, color_hex string) int {
+    << emit_cube(cx, cy, cz, sx, sy, sz, rx, ry, rz, color_hex, "1")
+}
+
+pub fn hud(x f64, y f64, color_hex string, text string) int {
+    << draw.emit("gl_hud\t" + scalar(x) + "\t" + scalar(y) + "\t" + draw.clean(draw.hex_or_dash(color_hex)) + "\t" + draw.clean(text))
+}
+
+pub fn end_scene() int {
+    << draw.emit("gl_end")
+}

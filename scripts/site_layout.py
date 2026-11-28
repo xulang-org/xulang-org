@@ -1182,11 +1182,13 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
         alternate_links='\n  '.join(alternate_links),
         search_label=search_label,
         playground_assets=playground_assets,
-        page_assets=api_assets + ('<script src="/xu-play-canvas.js" defer></script>'
+        page_assets=api_assets + ('<script src="/xu-play-webgl.js" defer></script>'
+                     '<script src="/xu-play-canvas.js" defer></script>'
                      if is_home else '') + ('<link rel="stylesheet" href="/playground-design.css"><link rel="stylesheet" href="/widgets.css">'
                      if '/api/ui/widgets' in route else '') + ('<link rel="stylesheet" href="/playground.css">'
                      '<link rel="stylesheet" href="/playground-design.css">'
                      '<link rel="stylesheet" href="/widgets.css">'
+                     '<script src="/xu-play-webgl.js" defer></script>'
                      '<script src="/xu-play-canvas.js" defer></script>'
                      '<script src="/xu-play-preview.js" defer></script>'
                      '<script src="/xu-play-workspace.js" defer></script>'

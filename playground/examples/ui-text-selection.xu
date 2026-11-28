@@ -393,12 +393,12 @@ fn demo() int {
                 if row >= lines.len { row = lines.len - 1 }
                 col := hit_col(&context, &text_opts, &lines[row], event.x - text_x) >>>
                 pos := flat_index(&lines, row, col)
-                if event.repeat >= 3 {
+                if event.click_count >= 3 || event.repeat >= 3 {
                     span := line_bounds_flat(&lines, pos)
                     anchor = span[0]
                     head = span[1]
                     dragging = false
-                } else if event.repeat == 2 {
+                } else if event.click_count == 2 || event.repeat == 2 {
                     span := select_word_flat(&lines, pos)
                     anchor = span[0]
                     head = span[1]
@@ -505,6 +505,42 @@ fn demo() int {
                     else if head < max_pos { head = flat_to_next_char(&lines, head) }
                     if !mod_shift { anchor = head }
                 }
+            } else if !mod_text && (event.key == ui.KEY_UP || event.key == ui.KEY_DOWN) {
+                $cur_row := 0
+                $cur_col := 0
+                $b := 0
+                for ri in 0:lines.len {
+                    le := b + lines[ri].len
+                    if head <= le || ri + 1 == lines.len {
+                        cur_row = ri
+                        cur_col = head - b
+                        if cur_col < 0 { cur_col = 0 }
+                        if cur_col > lines[ri].len { cur_col = lines[ri].len }
+                        <-
+                    }
+                    b = le + 1
+                }
+                $target_row := -1
+                if event.key == ui.KEY_UP {
+                    if cur_row > 0 {
+                        target_row = cur_row - 1
+                    } else {
+                        head = 0
+                    }
+                } else {
+                    if cur_row + 1 < lines.len {
+                        target_row = cur_row + 1
+                    } else {
+                        head = max_pos
+                    }
+                }
+                if target_row >= 0 {
+                    $target_col := cur_col
+                    if target_col > lines[target_row].len { target_col = lines[target_row].len }
+                    aligned_col := snap_pos(&lines[target_row], target_col)
+                    head = flat_index(&lines, target_row, aligned_col)
+                }
+                if !mod_shift { anchor = head }
             } else if !mod_text && event.key == ui.KEY_HOME {
                 head = 0
                 if !mod_shift { anchor = head }

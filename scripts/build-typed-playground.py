@@ -26,7 +26,7 @@ PLAYGROUND_EXPORTS = (
 UI_SOURCES = (
     "draw", "browser", "desktop_ui", "design", "text_input", "frame",
     "desktop_draw_types", "desktop_math", "desktop_time", "clock",
-    "desktop_layout", "desktop_utf8", "desktop_codec",
+    "desktop_layout", "desktop_utf8", "desktop_codec", "webgl",
 )
 
 
@@ -98,7 +98,12 @@ def embed_sources(src: Path, out: Path) -> None:
         lines.append(f'    add_source(p, playground_std_{name}(), "{name}.xu")')
     lines.append("    if !full { << }")
     for name in UI_SOURCES[3:]:
+        if name == "webgl":
+            continue
         lines.append(f'    add_source(p, playground_std_{name}(), "{name}.xu")')
+    lines.append("}")
+    lines.append("fn add_webgl_ui(p $&parser.Parser) {")
+    lines.append('    add_source(p, playground_std_webgl(), "webgl.xu")')
     lines.append("}")
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
 

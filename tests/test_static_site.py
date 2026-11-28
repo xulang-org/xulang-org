@@ -213,6 +213,7 @@ class StaticSiteTests(unittest.TestCase):
         self.assertIn('href="/xulang-org/docs/start/"', home)
         self.assertIn('href="/xulang-org/zh/" hreflang="zh-CN"', home)
         self.assertRegex((output / 'playground/index.html').read_text(), r'src="/xulang-org/xu-play\.js\?v=[0-9a-f]{16}"')
+        self.assertRegex((output / 'playground/index.html').read_text(), r'src="/xulang-org/xu-play-webgl\.js\?v=[0-9a-f]{16}"')
         self.assertRegex((output / 'zh/api/fmt/index.html').read_text(), r'src="/xulang-org/xu-play\.js\?v=[0-9a-f]{16}" defer data-wasm-available="false"')
         self.assertIn('href="/xulang-org/site.css"', home)
         self.assertIn('class="btn pri" href="/xulang-org/download/"', home)
@@ -325,7 +326,7 @@ class StaticSiteTests(unittest.TestCase):
         self.assertIn(f'data-xu-version="{version}"', playground)
         for page in ('zh/api/fmt/index.html', 'zh/docs/start/index.html', 'playground/index.html'):
             self.assertNotIn('rel="preload" href="/repo/xu-play.wasm', (output / page).read_text(), page)
-        for asset in ('xu-play-worker.js', 'xu-play-runtime.mjs', 'xu-play-examples.json', 'xu-play.wasm'):
+        for asset in ('xu-play-worker.js', 'xu-play-runtime.mjs', 'xu-play-webgl.js', 'xu-play-examples.json', 'xu-play.wasm'):
             self.assertTrue((output / asset).is_file(), asset)
 
         # The generated artifact contributes to the cache key; stale binaries
@@ -409,6 +410,18 @@ class StaticSiteTests(unittest.TestCase):
             site.build(self.source, self.workspace / 'wrong-version', xu_version='0.8.99')
         with self.assertRaisesRegex(ValueError, 'invalid Xu release version'):
             site.build(self.source, self.workspace / 'invalid-version', xu_version='<script>')
+
+    def test_all_localized_playgrounds_have_full_workbench_and_quick_examples(self):
+        output = self.workspace / 'all-playgrounds'
+        site.build(self.source, output)
+        for lang in ('en', 'zh', 'zh-tw', 'ja', 'ko', 'de', 'es', 'fr', 'pt-br', 'ru'):
+            path = output / ('playground/index.html' if lang == 'en' else f'{lang}/playground/index.html')
+            self.assertTrue(path.is_file(), lang)
+            html = path.read_text(encoding='utf-8')
+            for element_id in ('xu-play-src', 'xu-play-out', 'xu-play-ui', 'xu-play-canvas', 'xu-play-library', 'xu-play-meta'):
+                self.assertIn(f'id="{element_id}"', html, (lang, element_id))
+            self.assertIn('data-quick-example="ui-gallery"', html, lang)
+            self.assertIn('data-quick-example="ui-webgl-3d"', html, lang)
 
 
 if __name__ == '__main__':

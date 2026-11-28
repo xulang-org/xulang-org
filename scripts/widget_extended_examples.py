@@ -983,6 +983,8 @@ fn demo() int {
             act := check.input(&event)
             if act.request_focus { focus.focus(2) >>> }
             if act.kind == widgets.ACTION_CHANGE { show_pwd = check.value() }
+            focused = focus.current() == 1
+            check.set_focus(focus.current() == 2)
         }
         $cur_display := text
         $dhead := head
@@ -1065,16 +1067,19 @@ fn demo() int {
     while true {
         event := playground.next_input()
         if event.kind == 0 { <- }
+        if event.kind == ui.EV_POINTER_CANCEL { focus.clear() }
         nav := focus.input(&event)
         control.set_focus(focus.current() == 1)
         if nav.consumed { -> }
         act := control.input(&event)
         if act.request_focus { focus.focus(1) >>> }
+        control.set_focus(focus.current() == 1)
         if act.kind == widgets.ACTION_ACTIVATE { favorited = !favorited }
     }
     $frame := context.new_frame(8192)
     frame.begin() >>>
     frame.clear(styles.background) >>>
+    frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"pointer") >>>
     frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,253,251)) >>>
     frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(217,208,217),1.0) >>>
     draw.text(32,22,20,"#282329","XUUI  /  IconButton")
@@ -1123,11 +1128,13 @@ fn demo() int {
     while true {
         event := playground.next_input()
         if event.kind == 0 { <- }
+        if event.kind == ui.EV_POINTER_CANCEL { focus.clear() }
         nav := focus.input(&event)
         control.set_focus(focus.current() == 1)
         if nav.consumed { -> }
         act := control.input(&event)
         if act.request_focus { focus.focus(1) >>> }
+        control.set_focus(focus.current() == 1)
         if act.kind == widgets.ACTION_ACTIVATE {
             running = !running
             if running {
@@ -1141,6 +1148,7 @@ fn demo() int {
     $frame := context.new_frame(8192)
     frame.begin() >>>
     frame.clear(styles.background) >>>
+    frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"pointer") >>>
     frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,253,251)) >>>
     frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(217,208,217),1.0) >>>
     draw.text(32,22,20,"#282329","XUUI  /  TaskButton")
@@ -1198,11 +1206,13 @@ fn demo() int {
     while true {
         event := playground.next_input()
         if event.kind == 0 { <- }
+        if event.kind == ui.EV_POINTER_CANCEL { focus.clear() }
         nav := focus.input(&event)
         btn.set_focus(focus.current() == 1)
         if nav.consumed { -> }
         act := btn.input(&event)
         if act.request_focus { focus.focus(1) >>> }
+        btn.set_focus(focus.current() == 1)
         if act.kind == widgets.ACTION_ACTIVATE {
             running = !running
             spin.set_running(running)
@@ -1215,6 +1225,7 @@ fn demo() int {
     $frame := context.new_frame(8192)
     frame.begin() >>>
     frame.clear(styles.background) >>>
+    frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"pointer") >>>
     frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,253,251)) >>>
     frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(217,208,217),1.0) >>>
     draw.text(32,22,20,"#282329","XUUI  /  Spinner")
