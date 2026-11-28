@@ -26,6 +26,13 @@ fn main() int {
   <li><strong>Call-Graph Bounded Stack Analysis & 16KB Tiny Slab</strong>: The compiler derives whole-program maximum call stack depths and local frame bounds; coroutines proven to have bounded stack usage without recursive growth are automatically allocated from a dedicated 16KB Tiny Slab pool (<code>task_spawn_tiny</code>), reducing high-concurrency memory footprints by 98.4%.</li>
 </ul>
 
+<h2 id="mn-scheduler">Planificador multinúcleo M:N y <code>#sync/pool</code> (0.14.4+ / 0.15.0)</h2>
+<p>La planificación de corrutinas M:N multinúcleo (<a href="/api/sync/pool"><code>#sync/pool</code></a>) está activada por defecto en Linux y macOS a partir de Xu 0.14.4, permitiendo que las corrutinas se ejecuten en paralelo entre múltiples hilos de trabajo del sistema operativo:</p>
+<ul>
+  <li><strong>Planificación multinúcleo por defecto (0.14.4+)</strong>: Configura y consulta el paralelismo del planificador mediante <code>pool.set_max_procs(N)</code> y <code>pool.max_procs()</code>, o crea grupos de trabajadores acotados con <code>pool.new_thread_pool(N)</code>. La caché de asignación por trabajador, la sincronización segura entre hilos para heap/FFI/señales/E/S y el manejo limpio de <code>task_drain()</code>/<code>task_yield()</code> mantienen en orden los temporizadores en segundo plano y los esperadores de E/S cuando <code>main</code> retorna.</li>
+  <li><strong>Endurecimiento del planificador y canales en 0.15.0</strong>: Xu 0.15.0 corrige bloqueos activos (livelocks) en el drenaje de <code>EventSet</code>, optimiza las rutas rápidas de canales con búfer y añade aislamiento de línea de caché en el estado de trabajador <code>M</code> junto con intrínsecas atómicas de hardware ARM64/x86-64.</li>
+</ul>
+
 <h2 id="send-receive">Send and receive: transfer owned data, share channel handles</h2>
 <p><code>ch &lt;- value</code> sends and <code>&lt;-ch</code> receives. Sending an owning value transfers ownership; scalars copy. Channel handles may be passed to workers and still used by the caller. References, including references nested inside containers, cannot cross the <code>xu</code> or channel boundary. This does not establish safety for arbitrary shared state in foreign code.</p>
 <pre id="send-pass"><code class="language-xu">@main

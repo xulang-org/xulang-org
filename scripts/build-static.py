@@ -8,6 +8,7 @@ import json
 import hashlib
 from html import escape, unescape
 from html.parser import HTMLParser
+import math
 from pathlib import Path
 import re
 import shutil
@@ -130,6 +131,8 @@ class RewriteHTML(HTMLParser):
                 return
             if self.asset_key:
                 raw = raw.replace("xu-play.wasm", "xu-play.wasm?v=" + self.asset_key)
+        if tag == 'script' and re.search(r'''src\s*=\s*["'][^"']*/xu-play-webgl\.js["']''', raw) and self.asset_key:
+            raw = raw.replace("xu-play-webgl.js", "xu-play-webgl.js?v=" + self.asset_key)
         if tag == 'script' and re.search(r'''src\s*=\s*["'][^"']*/xu-play-canvas\.js["']''', raw) and self.asset_key:
             raw = raw.replace("xu-play-canvas.js", "xu-play-canvas.js?v=" + self.asset_key)
         if tag == 'script' and re.search(r'''src\s*=\s*["'][^"']*/xu-play\.js["']''', raw):
@@ -205,12 +208,105 @@ def check_links(output: Path, base: str) -> None:
 
 def playground_asset_key(root: Path, wasm: Path) -> str:
     digest = hashlib.sha256()
-    for name in ('xu-play.js', 'xu-play-canvas.js', 'xu-play-workspace.js', 'xu-play-library.js', 'xu-play-preview.js', 'playground.css', 'widget-experience.js', 'widgets.css', 'playground-design.css', 'widgets.json', 'xu-play-worker.js', 'xu-play-runtime.mjs', 'xu-play-examples.json', 'xu-play.wasm'):
+    for name in ('xu-play.js', 'xu-play-webgl.js', 'xu-play-canvas.js', 'xu-play-workspace.js', 'xu-play-library.js', 'xu-play-preview.js', 'playground.css', 'widget-experience.js', 'widgets.css', 'playground-design.css', 'widgets.json', 'xu-play-worker.js', 'xu-play-runtime.mjs', 'xu-play-examples.json', 'xu-play.wasm'):
         asset = wasm if name == 'xu-play.wasm' else root / 'www' / name
         if asset.exists():
             digest.update(name.encode())
             digest.update(asset.read_bytes())
     return digest.hexdigest()[:16]
+
+
+def home_benchmark_values(benchmark: dict) -> dict[str, str]:
+    """Derive homepage proof-section metrics from the default benchmark platform."""
+    default_platform = benchmark.get('default_platform')
+    platforms = benchmark.get('platforms')
+    if not isinstance(platforms, dict) or default_platform not in platforms:
+        raise ValueError(f'Missing default benchmark platform: {default_platform}')
+    platform = platforms[default_platform]
+    benches = platform.get('benches')
+    if not isinstance(benches, list):
+        raise ValueError('Benchmark platform is missing benches list')
+
+    geos: dict[str, float] = {}
+    for peer in ('c', 'rust', 'go', 'swift'):
+        key = f'ratio_vs_{peer}'
+        pos = [
+            float(val)
+            for b in benches
+            if isinstance(b, dict)
+            and isinstance((val := b.get(key)), (int, float))
+            and not isinstance(val, bool)
+            and math.isfinite(val)
+            and val > 0
+        ]
+        if not pos:
+            raise ValueError(f'Missing positive {key} values for {default_platform}')
+        geos[peer] = math.exp(sum(math.log(v) for v in pos) / len(pos))
+
+    scale = max(1.0, *geos.values()) * 1.08
+    values: dict[str, str] = {
+        'bench_parity_pct': f'{100 / scale:.1f}',
+        'bench_platform_name': str(platform['platform_name']),
+        'bench_date': str(benchmark['metadata']['date']),
+    }
+    for peer, geo in geos.items():
+        values[f'bench_geo_{peer}'] = f'{geo:.2f}'
+        values[f'bench_geo_{peer}_pct'] = f'{geo / scale * 100:.1f}'
+
+    startup = next((b for b in benches if isinstance(b, dict) and b.get('name') == 'startup'), None)
+    if startup is None:
+        raise ValueError(f'Missing startup benchmark for {default_platform}')
+    xu_bytes = startup.get('xu_bytes')
+    xu_wall_ms = startup.get('xu_wall_ms')
+    if (
+        not isinstance(xu_bytes, (int, float)) or isinstance(xu_bytes, bool) or not math.isfinite(xu_bytes) or xu_bytes <= 0
+        or not isinstance(xu_wall_ms, (int, float)) or isinstance(xu_wall_ms, bool) or not math.isfinite(xu_wall_ms) or xu_wall_ms <= 0
+    ):
+        raise ValueError(f'Invalid startup benchmark metrics for {default_platform}')
+    values['bench_startup_kib'] = f'{xu_bytes / 1024:.1f}'
+    values['bench_startup_ms'] = f'{xu_wall_ms:.1f}'
+
+    footprint_map = {
+        'Xu': 'xu',
+        'Clang -O3': 'c',
+        'rustc -O3': 'rust',
+        'Swift -O': 'swift',
+        'Go build': 'go',
+    }
+    raw_footprint = platform.get('footprint')
+    if not isinstance(raw_footprint, list):
+        raise ValueError(f'Missing footprint data for {default_platform}')
+    by_impl = {
+        item.get('impl'): item.get('size')
+        for item in raw_footprint
+        if isinstance(item, dict)
+    }
+    parsed_sizes: dict[str, tuple[float, float]] = {}
+    for impl, key in footprint_map.items():
+        size_str = by_impl.get(impl)
+        if not isinstance(size_str, str) or '–' not in size_str:
+            raise ValueError(f'Missing or malformed footprint entry for {impl}')
+        parts = [part.strip() for part in size_str.split('–')]
+        if len(parts) != 2:
+            raise ValueError(f'Malformed footprint range for {impl}: {size_str}')
+        try:
+            lo = float(parts[0])
+            hi = float(parts[1])
+        except ValueError as exc:
+            raise ValueError(f'Non-numeric footprint range for {impl}: {size_str}') from exc
+        if not (math.isfinite(lo) and math.isfinite(hi) and lo > 0 and hi >= lo):
+            raise ValueError(f'Invalid footprint bounds for {impl}: {size_str}')
+        parsed_sizes[key] = (lo, hi)
+
+    max_hi = max(hi for _, hi in parsed_sizes.values())
+    if max_hi <= 1:
+        raise ValueError('Footprint max_hi must be greater than 1')
+    log_max = math.log10(max_hi)
+    for key, (lo, hi) in parsed_sizes.items():
+        values[f'bench_size_{key}'] = f'{lo:.0f}–{hi:.0f}'
+        values[f'bench_size_{key}_pct'] = f'{math.log10(hi) / log_max * 100:.1f}'
+
+    return values
 
 
 def build(root: Path, output: Path, base: str = '', require_playground: bool = False, xu_version: str | None = None) -> int:
@@ -287,9 +383,11 @@ def build(root: Path, output: Path, base: str = '', require_playground: bool = F
             raise ValueError(f'Benchmark measurement label does not match {measured}: {lang}')
     asset_key = playground_asset_key(root, wasm)
     shared = shared_content(root)
+    bench_values = home_benchmark_values(benchmark)
     for values in shared.values():
         values['benchmark_count'] = str(benchmark['metadata']['total_benches'])
         values['benchmark_group_count'] = str(len(platform_groups(benchmark['platforms'])))
+        values.update(bench_values)
     if output.exists():
         shutil.rmtree(output)
     output.mkdir(parents=True)
@@ -374,6 +472,10 @@ def generate_sitemap(output: Path, pages: dict[str, Path], base: str = '') -> No
                 en_route = route[len(l) + 1:] or '/'
                 break
 
+        # Skip meta-refresh redirect stubs marked noindex.
+        if en_route == '/docs/hello':
+            continue
+
         path = base + (route.rstrip('/') + '/' if route != '/' else '/')
         en_path = base + (en_route.rstrip('/') + '/' if en_route != '/' else '/')
 
@@ -383,13 +485,13 @@ def generate_sitemap(output: Path, pages: dict[str, Path], base: str = '') -> No
         if route in home_routes:
             priority = "1.0"
             changefreq = "daily"
-        elif any(route.endswith(x) for x in ('/docs/start', '/download', '/playground', '/benchmarks')):
+        elif en_route in ('/docs', '/docs/start', '/api', '/blog', '/download', '/playground', '/benchmarks'):
             priority = "0.9"
             changefreq = "weekly"
-        elif 'docs/' in route:
+        elif en_route.startswith('/docs/') or en_route.startswith('/blog/'):
             priority = "0.8"
             changefreq = "weekly"
-        elif 'api' in route:
+        elif en_route.startswith('/api/'):
             priority = "0.7"
             changefreq = "monthly"
         else:
@@ -407,7 +509,8 @@ def generate_sitemap(output: Path, pages: dict[str, Path], base: str = '') -> No
                 target_url = f"{origin}{target_path}"
                 alt_links.append(f'    <xhtml:link rel="alternate" hreflang="{hreflang}" href="{target_url}"/>')
 
-        alt_links.append(f'    <xhtml:link rel="alternate" hreflang="x-default" href="{en_url}"/>')
+        if en_route in pages:
+            alt_links.append(f'    <xhtml:link rel="alternate" hreflang="x-default" href="{en_url}"/>')
 
         entries.append(
             '  <url>\n'

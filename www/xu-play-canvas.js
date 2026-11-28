@@ -43,13 +43,62 @@
     }
     return out;
   }
+  var GL_COMMAND_RE = /^(?:gl_begin|gl_camera|gl_light|gl_grid|gl_axes|gl_cube|gl_hud|gl_end)(?:$|\s)/;
+  function isWebGLCommand(line) {
+    if (root.XuPlayWebGL && typeof root.XuPlayWebGL.isWebGLCommand === 'function') {
+      return root.XuPlayWebGL.isWebGLCommand(line);
+    }
+    return typeof line === 'string' && GL_COMMAND_RE.test(line.replace(/^\s+/, ''));
+  }
+  function isWebGLOp(op) {
+    return typeof op === 'string' && GL_COMMAND_RE.test(op);
+  }
+  function resolveFontCache(canvas) {
+    var themeKey = canvas.ownerDocument?.documentElement?.getAttribute?.('data-theme') || '';
+    var fontCache = canvas.__xu_font_cache;
+    if (!fontCache || fontCache.theme !== themeKey) {
+      var computed = canvas.ownerDocument?.defaultView?.getComputedStyle?.(canvas);
+      fontCache = {
+        theme: themeKey,
+        sans: computed?.getPropertyValue('--xu-font-sans').trim() || fontStack,
+        mono: computed?.getPropertyValue('--xu-font-mono').trim() || '"JetBrains Mono", "SFMono-Regular", Consolas, monospace'
+      };
+      canvas.__xu_font_cache = fontCache;
+    }
+    return fontCache;
+  }
   function frame(commands) {
     if (typeof commands !== 'string' || commands.length > 262144) throw Error('Invalid UI command buffer');
     var lines = commands.split('\n');
     if (lines.at(-1) === '') lines.pop();
     if (lines.length > 4096) throw Error('UI command count limit exceeded');
-    var pending = null, committed = null, depth = 0, pathActive = false;
+    var pending = null, committed = null, depth = 0, pathActive = false, glImplicit = false, glLoose = false;
     lines.forEach(function (line) {
+      if (isWebGLCommand(line)) {
+        var trimmed = line.replace(/\r$/, '').replace(/^\s+/, '');
+        var glParts = trimmed.indexOf('\t') !== -1 ? trimmed.split('\t') : trimmed.split(/\s+/);
+        var glOp = glParts[0];
+        if (glOp === 'gl_begin') {
+          if (!pending) {
+            pending = []; depth = 0; pathActive = false; glImplicit = true; glLoose = false;
+          }
+          pending.push({op: glOp, args: glParts.slice(1), raw: line});
+          return;
+        }
+        if (glOp === 'gl_end') {
+          if (!pending) throw Error('UI drawing requires begin');
+          pending.push({op: glOp, args: [], raw: line});
+          if (glImplicit) {
+            committed = pending; pending = null; depth = 0; pathActive = false; glImplicit = false; glLoose = false;
+          }
+          return;
+        }
+        if (!pending) {
+          pending = []; depth = 0; pathActive = false; glImplicit = true; glLoose = true;
+        }
+        pending.push({op: glOp, args: glParts.slice(1), raw: line});
+        return;
+      }
       var parts = line.split('\t'), op = parts.shift(), signature = signatures[op];
       // circle has a pen form and an explicit fill/stroke form, like the SDK.
       if (op === 'circle' && parts.length === 6) signature = 'nnnccn';
@@ -65,11 +114,11 @@
         } else if (value.length > 4096) throw Error('UI text limit exceeded');
         return value;
       });
-      if (op === 'begin') { pending = []; depth = 0; pathActive = false; return; }
-      if (op === 'cancel') { pending = null; depth = 0; pathActive = false; return; }
+      if (op === 'begin') { pending = []; depth = 0; pathActive = false; glImplicit = false; glLoose = false; return; }
+      if (op === 'cancel') { pending = null; depth = 0; pathActive = false; glImplicit = false; glLoose = false; return; }
       if (op === 'present') {
         if (!pending) throw Error('UI present requires begin');
-        committed = pending; pending = null; depth = 0; pathActive = false; return;
+        committed = pending; pending = null; depth = 0; pathActive = false; glImplicit = false; glLoose = false; return;
       }
       if (!pending) throw Error('UI drawing requires begin');
       if (op === 'path_begin') pathActive = true;
@@ -92,7 +141,23 @@
           (!Number.isInteger(args[2]) || args[2] < 0 || args[2] > 2 || !Number.isInteger(args[3]) || args[3] < 0 || args[3] > 2 || args[4] <= 0 || args[4] > 1000)) throw Error('Invalid UI stroke options');
       pending.push({op: op, args: args});
     });
+    if (glLoose && pending && pending.length) committed = pending;
     return committed;
+  }
+  var measureCanvas = null;
+  function cancelSpinnerRaf(canvas) {
+    if (canvas && canvas.__xu_spinner_raf) {
+      var caf = (canvas.ownerDocument?.defaultView?.cancelAnimationFrame) || (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : null);
+      if (caf) caf(canvas.__xu_spinner_raf);
+      canvas.__xu_spinner_raf = null;
+    }
+  }
+  function stop(canvas) {
+    if (!canvas) return;
+    cancelSpinnerRaf(canvas);
+    canvas.__xu_cursor_regions = [];
+    canvas.__xu_clipboard = null;
+    if (root.XuPlayWebGL && typeof root.XuPlayWebGL.stop === 'function') root.XuPlayWebGL.stop(canvas);
   }
   function findSpinner(display) {
     var circles = [];
@@ -114,13 +179,22 @@
       var cy = group.reduce(function (sum, c) { return sum + c.y; }, 0) / 8;
       var dists = group.map(function (c) { return Math.hypot(c.x - cx, c.y - cy); });
       var avgDist = dists.reduce(function (sum, d) { return sum + d; }, 0) / 8;
-      var isCircle = avgDist > 5 && dists.every(function (d) { return Math.abs(d - avgDist) < 1.0; });
+      var isCircle = avgDist > 5 && r <= avgDist * 0.45 && dists.every(function (d) { return Math.abs(d - avgDist) < 1.0; });
       if (!isCircle) continue;
+      var angles = group.map(function (c) { return Math.atan2(c.y - cy, c.x - cx); }).sort(function (a, b) { return a - b; });
+      var evenlySpaced = true;
+      var stepTarget = Math.PI / 4;
+      for (var k = 0; k < 8; k++) {
+        var diff = k < 7 ? (angles[k + 1] - angles[k]) : (angles[0] + 2 * Math.PI - angles[7]);
+        if (Math.abs(diff - stepTarget) > 0.35) { evenlySpaced = false; break; }
+      }
+      if (!evenlySpaced) continue;
       var fills = group.map(function (c) { return c.fill; });
       var allSame = fills.every(function (f) { return f === fills[0]; });
+      if (allSame) continue;
       return {
         cx: cx, cy: cy, radius: avgDist, dotR: r,
-        colors: fills, running: !allSame,
+        colors: fills, running: true,
         firstIndex: group[0].index
       };
     }
@@ -133,15 +207,38 @@
   // Kept separate so the benchmark can time validation and Canvas calls.
   function draw(canvas, display) {
     if (!display) return false; // cancel or an unfinished frame never commits.
-    if (canvas && canvas.__xu_spinner_raf) {
-      var caf = (canvas.ownerDocument?.defaultView?.cancelAnimationFrame) || (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : null);
-      if (caf) caf(canvas.__xu_spinner_raf);
-      canvas.__xu_spinner_raf = null;
+    cancelSpinnerRaf(canvas);
+    var glLines = [];
+    var drawDisplay = [];
+    for (var di = 0; di < display.length; di++) {
+      var item = display[di];
+      if (item && isWebGLOp(item.op)) {
+        glLines.push(item.raw || (item.op + (item.args && item.args.length ? '\t' + item.args.join('\t') : '')));
+      } else {
+        drawDisplay.push(item);
+      }
+    }
+    var fontCache = resolveFontCache(canvas);
+    if (glLines.length) {
+      if (!root.XuPlayWebGL || typeof root.XuPlayWebGL.render !== 'function') {
+        throw Error('WebGL renderer is unavailable');
+      }
+      canvas.__xu_cursor_regions = [];
+      canvas.__xu_clipboard = null;
+      var glCommitted = root.XuPlayWebGL.render(canvas, glLines, {fontStack: fontCache.sans});
+      if (!drawDisplay.length || !glCommitted) return glCommitted;
     }
     var ratio = Number(canvas.ownerDocument.defaultView?.devicePixelRatio) || 1;
     ratio = Math.max(1, Math.min(3, ratio));
-    var staging = canvas.ownerDocument.createElement('canvas');
-    staging.width = Math.round(WIDTH * ratio); staging.height = Math.round(HEIGHT * ratio);
+    var targetW = Math.round(WIDTH * ratio);
+    var targetH = Math.round(HEIGHT * ratio);
+    var staging = canvas.__xu_staging;
+    if (!staging) {
+      staging = canvas.ownerDocument.createElement('canvas');
+      canvas.__xu_staging = staging;
+    }
+    if (staging.width !== targetW) staging.width = targetW;
+    if (staging.height !== targetH) staging.height = targetH;
     var ctx = staging.getContext('2d');
     if (!ctx) throw Error('Canvas 2D is unavailable');
     ctx.imageSmoothingEnabled = true;
@@ -150,17 +247,21 @@
     origin();
     var pen = {fill: '#000000', stroke: '-', width: 1, font: 'sans'}, stack = [];
     var cursors = [], clipboard = null;
-    var computed = canvas.ownerDocument.defaultView?.getComputedStyle?.(canvas);
-    var family = computed?.getPropertyValue('--xu-font-sans').trim() || fontStack;
-    var monoFamily = computed?.getPropertyValue('--xu-font-mono').trim() || '"JetBrains Mono", "SFMono-Regular", Consolas, monospace';
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    var family = fontCache.sans;
+    var monoFamily = fontCache.mono;
+    if (glLines.length) {
+      ctx.clearRect(0, 0, WIDTH, HEIGHT);
+      ctx.drawImage(canvas, 0, 0, WIDTH, HEIGHT);
+    } else {
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
     function paint(fill, stroke, width) {
       if (fill !== '-') { ctx.fillStyle = fill; ctx.fill(); }
       if (stroke !== '-') { ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.stroke(); }
     }
-    var spin = findSpinner(display);
+    var spin = findSpinner(drawDisplay);
     var bgData = null, sx = 0, sy = 0;
-    display.forEach(function (command, cmdIndex) {
+    drawDisplay.forEach(function (command, cmdIndex) {
       if (spin && spin.running && !bgData && cmdIndex === spin.firstIndex) {
         sx = Math.max(0, Math.floor((spin.cx - spin.radius - spin.dotR - 2) * ratio));
         sy = Math.max(0, Math.floor((spin.cy - spin.radius - spin.dotR - 2) * ratio));
@@ -178,8 +279,10 @@
       else if (op === 'font') pen.font = a[0];
       else if (op === 'cursor_rect') {
         var m = typeof ctx.getTransform === 'function' ? ctx.getTransform() : null;
-        if (m && Number.isFinite(m.e) && Number.isFinite(m.f) && Number.isFinite(m.a) && m.a) {
-          cursors.push({x: m.e / ratio + a[0], y: m.f / ratio + a[1], width: a[2], height: a[3], cursor: a[4]});
+        var sxScale = (m && Number.isFinite(m.a) && m.a) ? (m.a / ratio) : 1;
+        var syScale = (m && Number.isFinite(m.d) && m.d) ? (m.d / ratio) : 1;
+        if (m && Number.isFinite(m.e) && Number.isFinite(m.f)) {
+          cursors.push({x: m.e / ratio + a[0] * sxScale, y: m.f / ratio + a[1] * syScale, width: a[2] * Math.abs(sxScale), height: a[3] * Math.abs(syScale), cursor: a[4]});
         } else {
           cursors.push({x: a[0], y: a[1], width: a[2], height: a[3], cursor: a[4]});
         }
@@ -228,21 +331,41 @@
             var cellWidth = a[2] * 0.6;
             var cells = 0;
             for (var ci = 0; ci < chars.length; ci++) {
-              var ch = chars[ci];
-              var span = charCells(ch.codePointAt(0) || 0);
+              var cluster = chars[ci];
+              var span = charCells(cluster.codePointAt(0) || 0);
               if (span === 0) {
-                ctx.fillText(ch, a[0] + Math.max(0, cells - 1) * cellWidth, y);
+                ctx.fillText(cluster, a[0] + Math.max(0, cells - 1) * cellWidth, y);
                 continue;
+              }
+              var hasZwj = false;
+              while (ci + 1 < chars.length) {
+                var nextCp = chars[ci + 1].codePointAt(0) || 0;
+                if (nextCp === 0x200D) {
+                  cluster += chars[ci + 1];
+                  if (ci + 2 < chars.length) {
+                    cluster += chars[ci + 2];
+                    ci += 2;
+                  } else {
+                    ci += 1;
+                  }
+                  span = Math.max(span, 2);
+                  hasZwj = true;
+                } else if (charCells(nextCp) === 0) {
+                  cluster += chars[ci + 1];
+                  ci += 1;
+                } else {
+                  break;
+                }
               }
               var drawX = a[0] + cells * cellWidth;
               var slotWidth = span * cellWidth;
-              if (typeof ctx.measureText === 'function') {
-                var chMetrics = ctx.measureText(ch);
+              if (!hasZwj && typeof ctx.measureText === 'function') {
+                var chMetrics = ctx.measureText(cluster);
                 if (chMetrics && Number.isFinite(chMetrics.width) && chMetrics.width > 0 && chMetrics.width < slotWidth) {
                   drawX += (slotWidth - chMetrics.width) * 0.5;
                 }
               }
-              ctx.fillText(ch, drawX, y);
+              ctx.fillText(cluster, drawX, y);
               cells += span;
             }
           } else {
@@ -284,7 +407,11 @@
     // Only the complete, validated last present reaches the visible canvas.
     var target = canvas.getContext('2d');
     if (!target) throw Error('Canvas 2D is unavailable');
-    canvas.width = staging.width; canvas.height = staging.height;
+    if (canvas.width !== staging.width) canvas.width = staging.width;
+    if (canvas.height !== staging.height) canvas.height = staging.height;
+    if (target !== ctx && typeof target.setTransform === 'function') target.setTransform(1, 0, 0, 1, 0, 0);
+    target.globalAlpha = 1;
+    target.globalCompositeOperation = 'source-over';
     target.imageSmoothingEnabled = true;
     target.imageSmoothingQuality = 'high';
     target.drawImage(staging, 0, 0);
@@ -296,6 +423,10 @@
       var getTime = perf && perf.now ? perf.now.bind(perf) : Date.now;
       var t0 = getTime();
       function loop(now) {
+        if (canvas.isConnected === false || canvas.hidden === true || (canvas.closest && canvas.closest('[hidden]'))) {
+          canvas.__xu_spinner_raf = null;
+          return;
+        }
         var elapsed = (typeof now === 'number' ? now : getTime()) - t0;
         var angle = ((elapsed % 900) / 900) * 2 * Math.PI;
         try { target.putImageData(bgData, sx, sy); } catch (e) {}
@@ -319,7 +450,7 @@
   }
   function measureText(text, size, font) {
     if (typeof document === 'undefined') return {width: (text ? text.length : 0) * (size || 14) * 0.6};
-    var measureCanvas = document.createElement('canvas');
+    if (!measureCanvas) measureCanvas = document.createElement('canvas');
     var ctx = measureCanvas.getContext('2d');
     if (!ctx) return {width: (text ? text.length : 0) * (size || 14) * 0.6};
     ctx.font = (size || 14) + 'px ' + (font || fontStack);
@@ -337,5 +468,5 @@
   function clipboardOf(canvas) {
     return canvas && canvas.__xu_clipboard ? canvas.__xu_clipboard : null;
   }
-  root.XuPlayCanvas = {render: render, frame: frame, draw: draw, measureText: measureText, cursorAt: cursorAt, clipboardOf: clipboardOf, fontStack: fontStack, width: WIDTH, height: HEIGHT, maxEvents: MAX_EVENTS};
+  root.XuPlayCanvas = {render: render, frame: frame, draw: draw, stop: stop, isWebGLCommand: isWebGLCommand, measureText: measureText, cursorAt: cursorAt, clipboardOf: clipboardOf, fontStack: fontStack, width: WIDTH, height: HEIGHT, maxEvents: MAX_EVENTS};
 })(typeof window === 'undefined' ? globalThis : window);

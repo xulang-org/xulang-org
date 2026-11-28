@@ -26,6 +26,13 @@ fn main() int {
   <li><strong>Call-Graph Bounded Stack Analysis & 16KB Tiny Slab</strong>: The compiler derives whole-program maximum call stack depths and local frame bounds; coroutines proven to have bounded stack usage without recursive growth are automatically allocated from a dedicated 16KB Tiny Slab pool (<code>task_spawn_tiny</code>), reducing high-concurrency memory footprints by 98.4%.</li>
 </ul>
 
+<h2 id="mn-scheduler">Ordonnanceur multicœur M:N et <code>#sync/pool</code> (0.14.4+ / 0.15.0)</h2>
+<p>L’ordonnancement de coroutines multicœur M:N (<a href="/api/sync/pool"><code>#sync/pool</code></a>) est activé par défaut sous Linux et macOS à partir de Xu 0.14.4, permettant l’exécution parallèle des coroutines sur plusieurs threads OS :</p>
+<ul>
+  <li><strong>Ordonnancement multicœur par défaut (0.14.4+)</strong> : configurez et consultez le parallélisme de l’ordonnanceur via <code>pool.set_max_procs(N)</code> et <code>pool.max_procs()</code>, ou créez des pools de workers bornés avec <code>pool.new_thread_pool(N)</code>. Le cache d’allocation par worker, la synchronisation thread-safe du tas, des appels FFI, des signaux et des E/S, ainsi que la gestion propre de <code>task_drain()</code>/<code>task_yield()</code> maintiennent l’ordre des minuteurs en arrière-plan et des attentes d’E/S lorsque <code>main</code> se termine.</li>
+  <li><strong>Durcissement de l’ordonnanceur et des canaux (0.15.0)</strong> : Xu 0.15.0 corrige les livelocks de drainage d’<code>EventSet</code>, optimise les chemins rapides des canaux tamponnés et ajoute une isolation par ligne de cache sur l’état worker <code>M</code> ainsi que des intrinsèques atomiques matériels ARM64/x86-64.</li>
+</ul>
+
 <h2 id="send-receive">Send and receive: transfer owned data, share channel handles</h2>
 <p><code>ch &lt;- value</code> sends and <code>&lt;-ch</code> receives. Sending an owning value transfers ownership; scalars copy. Channel handles may be passed to workers and still used by the caller. References, including references nested inside containers, cannot cross the <code>xu</code> or channel boundary. This does not establish safety for arbitrary shared state in foreign code.</p>
 <pre id="send-pass"><code class="language-xu">@main

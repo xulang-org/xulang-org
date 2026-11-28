@@ -22,7 +22,7 @@ When answering questions about or generating Xu code:
 - **Bindings and reassignment**. Declare a mutable binding with `$name := value` and reassign it with `name = new_value`.
 - **Return and Throw**: Use `<< expr` to return from a function (never `return expr`). Use `>> err` to throw a new error (never `throw err` or bare `>>> err` at statement level). Use `<<< code` to exit the process with an exit status code.
 - **Loop Control**: Use `<-` to break out of a loop (never `break`). Use `->` to continue to the next iteration (never `continue`).
-- **Error Handling**: Use `val := may_fail() >>> (err) { << err }` to handle errors at a call site, or postfix `val := may_fail() >>>` to propagate errors to the caller (never `try/catch` or `if err != nil`). Obtain the error message string with `err.msg()`.
+- **Error Handling**: Xu 0.15.0 removed legacy `or` error handling syntax (freeing `or` as an ordinary identifier). Always use `val := may_fail() >>> (err) { << err }` to handle errors at a call site, or postfix `val := may_fail() >>>` to propagate errors to the caller (never `or (err)`, `or >>`, `try/catch`, or `if err != nil`). Obtain the error message string with `err.msg()`.
 - **Borrowing**: `&T` denotes a shared read-only borrow; `$&T` denotes an exclusive mutable borrow.
 - **Coroutines and Channels**: Start coroutines with `xu f()` (never `go f()`). Create typed channels with `chan Type{cap: N}`. Send with `ch <- value`, receive with `val := <-ch`.
 - **Imports**: Standard library imports use a leading `#` (e.g. `#fmt`, `#strings`, `#net/http`, `#io`, `#time`, `#sync`).
@@ -50,10 +50,10 @@ Use `chan int{cap: N}`, `ch <- value` to send, and `<-ch` to receive. The exampl
 - `xu build main.xu -o app`: compile a native executable.
 - `xu run main.xu`: compile and execute.
 - `xu check main.xu`: check syntax, types, and ownership.
-- `xu debug main.xu`: build with debug information and launch LLDB, with GDB as fallback; an installed debugger is required.
+- `xu debug main.xu`: build with debug information (DWARF compound types and symbolized panic backtraces in Xu 0.15.0+) and launch LLDB, with GDB as fallback; an installed debugger is required.
 - `xu test test.example.xu -v`: execute tests. Test and benchmark functions belong in `test.<name>.xu`, in `@main`, without parameters or return types.
 - `xu fmt main.xu`: format source.
-- `xu lsp`: serve LSP over stdin/stdout. Completion mainly covers keywords, built-ins, and current-file declarations. References use identifier text matching in the current file and same-directory Xu files; rename edits only the current file. Review edits for unrelated identifiers with the same spelling.
+- `xu lsp`: serve LSP over stdin/stdout, including workspace symbol search and quick-fix code actions (such as migrating legacy `or` handlers to `>>>`). Completion mainly covers keywords, built-ins, and current-file declarations; references use identifier text matching in the current file and same-directory Xu files, and rename edits only the current file.
 - `xu install`: resolve dependencies already declared in `xu.xun`, populate `vendor/`, and write `xu.lock`.
 - `xu get <module>@<version>`: syntax template for adding a dependency with a verified published SemVer tag. Replace both placeholders. A module's declared version does not establish that a matching Git tag exists.
 - `xu native`: compile/archive native modules, pack `.xulib` slices, and inspect/extract them. One-step static linking with `xu build`/`xu run` currently supports `macos-arm64` and `macos-x64` only. Other targets require object emission, conversion, and external linking.
@@ -62,7 +62,7 @@ Use the official packages bundled with the selected SDK, or the matching immutab
 
 ## SDK, playground, and development scope
 
-The browser playground implements a language subset with cooperative channel scheduling. Native execution on Linux/macOS includes the M:N multi-core coroutine scheduler and `#sync/pool` (`pool.set_max_procs(N)`, `pool.max_procs()`, `pool.new_thread_pool(N)`) alongside thread-safe heap/FFI locking and hardware atomics; real multithreading, networking, C FFI, and desktop UI require the native SDK. See https://xulang.org/playground/ for the current sandbox limits.
+The browser playground implements a language subset with cooperative channel scheduling and interactive `#ui` Canvas 2D, `#ui/widgets`, and `#ui/webgl` 3D demos. Native execution on Linux/macOS includes the M:N multi-core coroutine scheduler and `#sync/pool` (`pool.set_max_procs(N)`, `pool.max_procs()`, `pool.new_thread_pool(N)`) alongside thread-safe heap/FFI locking and hardware atomics; real multithreading, networking, C FFI, and desktop UI require the native SDK. See https://xulang.org/playground/ for the current sandbox limits.
 
 Operating system development uses the released freestanding toolchain. Build ELF64 kernels with `--profile=freestanding` and `--target=x64-none`, `arm64-none`, or `riscv64-none`, or UEFI images with `--target=x64-uefi` / `arm64-uefi` (`--no-sse`, `--stack-size`, `@interrupt`, `@panic_handler`, `@weak`, `@naked`, `#core/{arch,sync,task,virtio,uefi,acpi,pci,fdt,elf,mmio,mem,alloc,mmu,backtrace,net,disk,crc,uart}`). See https://xulang.org/docs/os/.
 
@@ -78,6 +78,7 @@ The published dashboard contains {{benchmark_group_count}} display groups with {
 
 ## Documentation index
 
+- Documentation hub: https://xulang.org/docs/
 - Getting started: https://xulang.org/docs/start/
 - Installation: https://xulang.org/docs/install/
 - Language syntax: https://xulang.org/docs/lang/syntax/

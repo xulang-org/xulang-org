@@ -8,7 +8,8 @@
   var fit = document.getElementById('xu-play-preview-fit');
   var actual = document.getElementById('xu-play-preview-actual');
   var expand = document.getElementById('xu-play-preview-expand');
-  var en = document.documentElement.lang === 'en';
+  var isZh = /^zh\b/i.test((document.documentElement && document.documentElement.lang) || '');
+  var en = !isZh;
   var expanded = false;
   var panButton = document.getElementById('xu-play-preview-pan');
   var panHint = document.getElementById('xu-play-preview-pan-hint');

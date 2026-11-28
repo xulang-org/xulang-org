@@ -91,11 +91,13 @@ fn demo() int {
     while true {
         event := playground.next_input()
         if event.kind == 0 { <- }
+        if event.kind == ui.EV_POINTER_CANCEL { focus.clear() }
         navigation := focus.input(&event)
         control.set_focus(focus.current() == 1)
         if navigation.consumed { -> }
         action := control.input(&event) >>>
         if action.request_focus { focus.focus(1) >>> }
+        control.set_focus(focus.current() == 1)
         if action.kind == widgets.ACTION_ACTIVATE { last = int(action.value) }
 '''
     if slug == 'button-group':
@@ -106,7 +108,16 @@ fn demo() int {
     $frame := context.new_frame(8192)
     frame.begin() >>>
     frame.clear(styles.background) >>>
-    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,253,251)) >>>
+'''
+    if slug == 'split-view':
+        code += '    handle := control.layout().handle\n    frame.cursor_rect(handle.x,handle.y,handle.width,handle.height,"ew-resize") >>>\n'
+    elif slug == 'range-slider':
+        code += '    frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"ew-resize") >>>\n'
+    elif slug == 'chart':
+        code += '    frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"crosshair") >>>\n'
+    elif slug in ('stepper', 'select', 'radio-group', 'pagination', 'breadcrumbs', 'button-group', 'table', 'menu', 'context-menu', 'split-button', 'multi-select', 'color-picker'):
+        code += '    frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"pointer") >>>\n'
+    code += '''    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,253,251)) >>>
     frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(217,208,217),1.0) >>>
 '''
     code += f'    draw.text(32,22,20,"#282329","XUUI  /  {name}")\n'

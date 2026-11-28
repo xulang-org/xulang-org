@@ -4,14 +4,15 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 
 const source = readFileSync(new URL('../www/theme.js', import.meta.url), 'utf8');
-function visit({path = '/', locale = 'zh-CN', saved = {}, cookies = {}, storageBlocked = false, cookiesBlocked = false, base = '', choice = 'en'} = {}) {
+function visit({path = '/', locale = 'zh-CN', saved = {}, cookies = {}, storageBlocked = false, cookiesBlocked = false, base = '', choice = 'en', matchMedia} = {}) {
   const events = {};
+  const setAttributeCalls = [];
   const link = {href: `https://example.org${base}${choice === 'en' ? '/' : '/zh/'}`,
     getAttribute() { return choice === 'en' ? 'en' : 'zh-CN'; },
     addEventListener(name, handler) { events[name] = handler; }};
   const document = {
     currentScript: {src: `https://example.org${base}/theme.js`},
-    documentElement: {lang: 'en', setAttribute() {}},
+    documentElement: {lang: 'en', setAttribute(name, value) { setAttributeCalls.push([name, value]); }},
     getElementById(id) { return id === 'language-switch' ? link : null; },
     querySelectorAll() { return []; },
     addEventListener(name, handler) { events[name] = handler; },
@@ -20,13 +21,14 @@ function visit({path = '/', locale = 'zh-CN', saved = {}, cookies = {}, storageB
   };
   const redirects = [];
   const window = {location: {href: `https://example.org${path}`, replace: p => redirects.push(p)}, addEventListener() {}};
+  if (matchMedia) window.matchMedia = matchMedia;
   const localStorage = {
     getItem(k) { if (storageBlocked) throw Error('blocked'); return saved[k]; },
     setItem(k,v) { if (storageBlocked) throw Error('blocked'); saved[k] = v; }
   };
   vm.runInNewContext(source, {document, window, localStorage, navigator: {language: locale}, URL});
   events.DOMContentLoaded();
-  return {redirects, link, click: () => events.click(), saved, cookies};
+  return {redirects, link, click: () => events.click(), saved, cookies, setAttributeCalls};
 }
 
 test('Chinese browser automatically chooses ZH only on the bare home, preserving query and fragment', () => {
@@ -65,4 +67,18 @@ test('invalid stored values do not suppress locale detection; theme stays indepe
   assert.deepEqual(visit({saved: {'xu-lang': 'bad', 'xu-theme': 'dark'}}).redirects, ['/zh/']);
   const state = visit({saved: {'xu-theme': 'dark'}, path: '/zh/'}); state.click();
   assert.equal(state.saved['xu-theme'], 'dark');
+});
+test('system dark preference applies data-theme=dark when no theme preference is saved', () => {
+  const darkState = visit({
+    locale: 'en-US',
+    matchMedia: query => ({matches: query === '(prefers-color-scheme: dark)'}),
+  });
+  assert.deepEqual(darkState.setAttributeCalls, [['data-theme', 'dark']]);
+
+  const savedLightState = visit({
+    locale: 'en-US',
+    saved: {'xu-theme': 'light'},
+    matchMedia: query => ({matches: query === '(prefers-color-scheme: dark)'}),
+  });
+  assert.deepEqual(savedLightState.setAttributeCalls, [['data-theme', 'light']]);
 });

@@ -140,12 +140,14 @@ def source(name, slug, description=''):
     event_code += '''    while true {
         event := playground.next_input()
         if event.kind == 0 { <- }
+        if event.kind == ui.EV_POINTER_CANCEL { focus.clear() }
         navigation := focus.input(&event)
 '''
     focus_control = 'control' if interactive else 'trigger'
     event_code += f'        {focus_control}.set_focus(focus.current() == {focus_id})\n        if navigation.consumed {{ -> }}\n'
     event_code += f'        action := {focus_control}.input(&event)' + (' >>>' if kind in ('list', 'scroll') else '') + '\n'
     event_code += f'        if action.request_focus {{ focus.focus({focus_id}) >>> }}\n'
+    event_code += f'        {focus_control}.set_focus(focus.current() == {focus_id})\n'
     event_code += '        if action.kind == widgets.ACTION_ACTIVATE { count += 1 }\n'
     if kind == 'progress':
         event_code += '        if action.kind == widgets.ACTION_ACTIVATE { control.set_value(f64(count % 11) / 10.0) >>> }\n'
@@ -165,6 +167,12 @@ def source(name, slug, description=''):
     else:
         message = '"Count: " + str(count)'
     code += '    $frame := context.new_frame(8192)\n    frame.begin() >>>\n    frame.clear(styles.background) >>>\n'
+    if slug == 'slider':
+        code += '    frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"ew-resize") >>>\n'
+    elif slug in ('button', 'checkbox', 'switch', 'radio', 'tabs', 'segmented', 'list-box'):
+        code += '    frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"pointer") >>>\n'
+    elif slug in ('progress', 'badge'):
+        code += '    frame.cursor_rect(48.0,260.0,240.0,40.0,"pointer") >>>\n'
     code += '    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,253,251)) >>>\n'
     code += '    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(217,208,217),1.0) >>>\n'
     code += f'    draw.text(32,22,20,"#282329","XUUI  /  {name}")\n'
@@ -199,7 +207,7 @@ def source(name, slug, description=''):
 def generate(root=ROOT, check=False):
     path = root / 'www/xu-play-examples.json'
     catalog = json.loads(path.read_text(encoding='utf-8'))
-    for extra_id in ('ui-widgets', 'ui-text-selection'):
+    for extra_id in ('ui-widgets', 'ui-gallery', 'ui-chart', 'ui-text-selection', 'ui-webgl-3d'):
         catalog['projects'][extra_id]['files']['main.xu'] = (
             root / f'playground/examples/{extra_id}.xu').read_text(encoding='utf-8')
     widgets = json.loads((root / 'templates/widgets.json').read_text(encoding='utf-8'))

@@ -374,6 +374,7 @@ def detect_lang(route: str, en: bool | str | None = None) -> str:
 
 def sidebar(route: str, en: bool | str | None = None, xu_version: str = '', root: Path | None = None) -> str:
     lang = detect_lang(route, en)
+    resolved_root = root or Path(__file__).resolve().parents[1]
     prefix = f'/{lang}' if lang != 'en' else ''
     rest = route.removeprefix(prefix) if prefix else route
     groups = []
@@ -381,8 +382,9 @@ def sidebar(route: str, en: bool | str | None = None, xu_version: str = '', root
 
     group_labels = DOC_GROUPS_LANGS.get(lang, DOC_GROUPS_LANGS['en'])
     doc_labels = DOC_LABELS_LANGS.get(lang, {})
+    has_docs_hub = (resolved_root / f'content/{lang}/docs/index.html').is_file()
 
-    if rest.startswith('/docs/'):
+    if rest == '/docs' or rest.startswith('/docs/'):
         research_label, os_label, ai_label = RESEARCH_LABELS[lang]
         research_prefix = '/zh' if lang in ('zh', 'zh-tw') else ''
         groups.append(('xi-flask', research_label, [
@@ -392,6 +394,9 @@ def sidebar(route: str, en: bool | str | None = None, xu_version: str = '', root
         for icon, zh, english, links in DOC_GROUPS:
             group_title = group_labels.get(zh, english if lang == 'en' else zh)
             group_links = []
+            if zh == '起步' and has_docs_hub:
+                overview_label = '概览' if lang in ('zh', 'zh-tw') else 'Overview'
+                group_links.append((prefix + '/docs', overview_label))
             for href, zh_label, english_label in links:
                 if lang in ('zh', 'zh-tw'):
                     fallback = zh_label if lang == 'zh' else doc_labels.get(href, zh_label)
@@ -444,7 +449,7 @@ def sidebar(route: str, en: bool | str | None = None, xu_version: str = '', root
         if matched_idx >= 0:
             is_open = (idx == matched_idx)
         else:
-            is_open = (idx < 2) if (rest.startswith('/docs/') or rest.startswith('/api')) else True
+            is_open = (idx < 2) if (rest == '/docs' or rest.startswith('/docs/') or rest.startswith('/api')) else True
 
         open_cls = ' is-open' if is_open else ''
         expanded_attr = 'true' if is_open else 'false'
@@ -651,6 +656,97 @@ IN_LANGUAGES = {
     'fr': 'fr', 'de': 'de', 'ru': 'ru', 'pt-br': 'pt-BR'
 }
 
+META_KEYWORDS = {
+    'en': 'Xu, xulang, systems programming, operating system development, bare-metal kernels, AI inference, AOT compiler, zero GC, WebAssembly',
+    'zh': 'Xu, Xu语言, 系统编程, 操作系统研发, 裸机内核, AI 推理, AOT 编译器, 零 GC, WebAssembly',
+    'zh-tw': 'Xu, Xu語言, 系統編程, 作業系統研發, 裸機核心, AI 推論, AOT 編譯器, 零 GC, WebAssembly',
+    'ja': 'Xu, xulang, システムプログラミング, OS開発, ベアメタルカーネル, AI推論, AOTコンパイラ, ゼロGC, WebAssembly',
+    'ko': 'Xu, xulang, 시스템 프로그래밍, 운영체제 개발, 베어메탈 커널, AI 추론, AOT 컴파일러, 제로 GC, WebAssembly',
+    'es': 'Xu, xulang, programación de sistemas, desarrollo de sistemas operativos, núcleos bare-metal, inferencia de IA, compilador AOT, sin GC, WebAssembly',
+    'fr': 'Xu, xulang, programmation système, développement OS, noyaux bare-metal, inférence IA, compilateur AOT, zéro GC, WebAssembly',
+    'de': 'Xu, xulang, Systemprogrammierung, Betriebssystementwicklung, Bare-Metal-Kernel, KI-Inferenz, AOT-Compiler, ohne GC, WebAssembly',
+    'ru': 'Xu, xulang, системное программирование, разработка ОС, ядра bare-metal, ИИ-инференс, AOT-компилятор, без GC, WebAssembly',
+    'pt-br': 'Xu, xulang, programação de sistemas, sistemas operacionais, kernels bare-metal, inferência de IA, compilador AOT, sem GC, WebAssembly',
+}
+
+OG_IMAGE_ALT = {
+    'en': 'Xu Programming Language — Native AOT systems language for OS kernels, concurrency, and AI inference',
+    'zh': 'Xu 编程语言 — 面向操作系统内核、多核并发与 AI 研发的原生 AOT 系统语言',
+    'zh-tw': 'Xu 程式語言 — 面向作業系統核心、多核並行與 AI 研發的原生 AOT 系統語言',
+    'ja': 'Xu プログラミング言語 — OS カーネル・並行処理・AI 向けのネイティブ AOT システム言語',
+    'ko': 'Xu 프로그래밍 언어 — OS 커널·동시성·AI 개발을 위한 네이티브 AOT 시스템 언어',
+    'es': 'Lenguaje Xu — Lenguaje de sistemas AOT nativo para núcleos de SO, concurrencia e IA',
+    'fr': 'Langage Xu — Langage système AOT natif pour noyaux OS, concurrence et IA',
+    'de': 'Programmiersprache Xu — Native AOT-Systemsprache für OS-Kernel, Nebenläufigkeit und KI',
+    'ru': 'Язык программирования Xu — Нативный AOT-язык для ядер ОС, конкурентности и ИИ',
+    'pt-br': 'Linguagem Xu — Linguagem de sistemas AOT nativa para kernels de SO, concorrência e IA',
+}
+
+BREADCRUMB_HOME = {
+    'en': 'Home', 'zh': '首页', 'zh-tw': '首頁', 'ja': 'ホーム', 'ko': '홈',
+    'es': 'Inicio', 'fr': 'Accueil', 'de': 'Startseite', 'ru': 'Главная', 'pt-br': 'Início',
+}
+
+BREADCRUMB_DOCS = {
+    'en': 'Docs', 'zh': '文档', 'zh-tw': '文件', 'ja': 'ドキュメント', 'ko': '문서',
+    'es': 'Documentación', 'fr': 'Documentation', 'de': 'Dokumentation', 'ru': 'Документация', 'pt-br': 'Documentação',
+}
+
+BREADCRUMB_BLOG = {
+    'en': 'Blog', 'zh': '博客', 'zh-tw': '部落格', 'ja': 'ブログ', 'ko': '블로그',
+    'es': 'Blog', 'fr': 'Blog', 'de': 'Blog', 'ru': 'Блог', 'pt-br': 'Blog',
+}
+
+_BRAND_TOKEN_RE = re.compile(r'(?i)(?<![a-z0-9])xu(?![a-z0-9])')
+_SUMMARY_COMMENT_RE = re.compile(r'<!--summary:\s*(.*?)-->', re.S)
+_DATE_TIME_RE = re.compile(r'<time[^>]*datetime=["\'](\d{4}-\d{2}-\d{2})["\']')
+_DATE_META_RE = re.compile(r'<p[^>]*class=["\']meta["\'][^>]*>[^<]*?(\d{4}-\d{2}-\d{2})')
+_PARA_RE = re.compile(r'<p([^>]*)>(.*?)</p>', re.S)
+
+
+def format_page_title(title: str, bare_path: str) -> str:
+    """Append concise Xu brand context to titles that do not already mention Xu."""
+    if _BRAND_TOKEN_RE.search(title):
+        return title
+    if bare_path.startswith('api/'):
+        return f'{title} — Xu API'
+    return f'{title} — Xu'
+
+
+def _truncate_seo_text(text: str, lang: str) -> str:
+    cleaned = ' '.join(text.replace('`', '').split())
+    limit = 96 if lang in ('zh', 'zh-tw', 'ja', 'ko') else 158
+    if len(cleaned) <= limit:
+        return cleaned
+    cut = cleaned[:limit - 1]
+    if lang not in ('zh', 'zh-tw', 'ja', 'ko') and ' ' in cut:
+        word_cut = cut.rsplit(' ', 1)[0]
+        if len(word_cut) >= limit // 2:
+            cut = word_cut
+    return cut.rstrip(' ,.;:-—，。、；：') + '…'
+
+
+def _extract_blog_description(body: str, title: str, lang: str) -> str:
+    summary = _SUMMARY_COMMENT_RE.search(body)
+    if summary:
+        return _truncate_seo_text(unescape(summary.group(1)), lang)
+    for attrs, inner in _PARA_RE.findall(body):
+        if re.search(r'class=["\'][^"\']*\b(?:crumb|meta|banner)\b', attrs):
+            continue
+        plain = unescape(re.sub(r'<[^>]+>', ' ', inner))
+        if plain.strip():
+            return _truncate_seo_text(plain, lang)
+    return {
+        'en': f"{title} — Engineering updates and release notes from the Xu programming language team.",
+        'zh': f"{title} — Xu 编程语言团队技术动态与版本发布说明。",
+        'zh-tw': f"{title} — Xu 程式語言團隊技術動態與版本釋出說明。",
+    }.get(lang, f"{title} — Xu Programming Language blog.")
+
+
+def _extract_blog_date(body: str) -> str:
+    match = _DATE_TIME_RE.search(body) or _DATE_META_RE.search(body)
+    return match.group(1) if match else ''
+
 
 def get_seo_meta(route: str, title: str, en: bool | str, xu_version: str, body: str = '') -> dict[str, str]:
     origin = "https://xulang.org"
@@ -669,14 +765,17 @@ def get_seo_meta(route: str, title: str, en: bool | str, xu_version: str, body: 
         key = f"url_{l.replace('-', '_')}"
         urls[key] = f"{origin}/{l}{bare_route.rstrip('/')}/" if bare_route != '/' else f"{origin}/{l}/"
 
+    bare_path = bare_route.strip('/')
+
     if route == '/404':
         canonical_url = f"{origin}/404.html"
-    elif lang == 'en':
-        canonical_url = url_en
+        robots_meta = 'noindex, nofollow'
+    elif bare_path == 'docs/hello':
+        canonical_url = f"{origin}/docs/tutorial/01/" if lang == 'en' else f"{origin}/{lang}/docs/tutorial/01/"
+        robots_meta = 'noindex, follow'
     else:
-        canonical_url = urls[f"url_{lang.replace('-', '_')}"]
-
-    bare_path = bare_route.strip('/')
+        canonical_url = url_en if lang == 'en' else urls[f"url_{lang.replace('-', '_')}"]
+        robots_meta = 'index, follow, max-image-preview:large'
 
     if not bare_path:
         desc = {
@@ -692,35 +791,144 @@ def get_seo_meta(route: str, title: str, en: bool | str, xu_version: str, body: 
             'pt-br': 'Xu é uma linguagem de sistemas para sistemas operacionais, concorrência multicore e IA com AOT nativo e propriedade inferida.',
         }[lang]
     elif bare_path == 'benchmarks':
-        desc = (f"{title} — Cross-language runtime, CPU time, peak memory and binary-size measurements across Linux, macOS and Windows."
-                if lang == 'en' else f"{title} — Xu 跨语言运行耗时、CPU 时间、峰值内存与二进制体积实测。")
+        desc = {
+            'en': 'Cross-language runtime, CPU time, peak memory, and binary-size measurements for Xu vs Clang, rustc, Go, and Swift across 6 native ARM64 and x86_64 platforms.',
+            'zh': 'Xu 跨语言性能横测：对比 Clang、rustc、Go 与 Swift 在 Linux、macOS 与 Windows 六大 ARM64/x86_64 平台上的运行耗时、峰值内存与二进制体积。',
+            'zh-tw': 'Xu 跨語言效能評測：對比 Clang、rustc、Go 與 Swift 在 Linux、macOS 與 Windows 六大 ARM64/x86_64 平台的執行耗時、峰值記憶體與二進位體積。',
+            'ja': 'Linux・macOS・Windows の ARM64/x86_64 計 6 環境における Xu と Clang・rustc・Go・Swift の実行時間・メモリ使用量・バイナリサイズ比較。',
+            'ko': 'Linux·macOS·Windows ARM64 및 x86_64 6개 플랫폼에서 Clang·rustc·Go·Swift와 비교한 Xu 실행 시간·메모리·바이너리 크기 벤치마크.',
+            'es': 'Comparativa de rendimiento entre Xu, Clang, rustc, Go y Swift en 6 plataformas nativas ARM64 y x86_64 de Linux, macOS y Windows.',
+            'fr': 'Mesures de performance de Xu face à Clang, rustc, Go et Swift sur 6 plateformes natives ARM64 et x86_64 (Linux, macOS et Windows).',
+            'de': 'Sprachübergreifende Laufzeit-, Speicher- und Binärgrößen-Benchmarks für Xu gegen Clang, rustc, Go und Swift auf 6 ARM64- und x86_64-Plattformen.',
+            'ru': 'Сравнение производительности Xu с Clang, rustc, Go и Swift на 6 платформах ARM64 и x86_64 (Linux, macOS, Windows): время, память и размер бинарников.',
+            'pt-br': 'Medições de desempenho de Xu contra Clang, rustc, Go e Swift em 6 plataformas nativas ARM64 e x86_64 de Linux, macOS e Windows.',
+        }[lang]
     elif bare_path == 'playground':
-        desc = (f"Interactive in-browser WebAssembly playground for Xu v{xu_version}. Compile, borrow-check, and execute Xu code client-side."
-                if lang == 'en' else f"Xu 编程语言 (v{xu_version}) 在线 WebAssembly 演练场。")
+        desc = {
+            'en': f"Interactive in-browser WebAssembly playground for Xu v{xu_version}. Compile, borrow-check, and run Xu code, Canvas 2D, widgets, and WebGL 3D client-side.",
+            'zh': f"Xu 编程语言 (v{xu_version}) 在线 WebAssembly 演练场：在浏览器本地编译、所有权检查并运行 Xu 代码、Canvas 2D、控件与 WebGL 3D 示例。",
+            'zh-tw': f"Xu 程式語言 (v{xu_version}) 線上 WebAssembly 演練場：於瀏覽器本機編譯、檢查所有權並執行 Xu 程式碼、Canvas 2D、控制項與 WebGL 3D 範例。",
+            'ja': f"Xu v{xu_version} のインタラクティブな WebAssembly プレイグラウンド。ブラウザ上でコンパイル、所有権チェック、Canvas 2D・WebGL 3D を実行できます。",
+            'ko': f"Xu v{xu_version} 브라우저 WebAssembly 플레이그라운드. 클라이언트 측에서 Xu 코드 컴파일, 소유권 검사, Canvas 2D 및 WebGL 3D를 실행해 보세요.",
+            'es': f"Playground interactivo en WebAssembly para Xu v{xu_version}. Compila, verifica propiedad y ejecuta código Xu, Canvas 2D y WebGL 3D en el navegador.",
+            'fr': f"Bac à sable WebAssembly interactif pour Xu v{xu_version}. Compilez, vérifiez la propriété et exécutez du code Xu, Canvas 2D et WebGL 3D dans le navigateur.",
+            'de': f"Interaktiver WebAssembly-Playground für Xu v{xu_version}. Xu-Code, Canvas 2D, Widgets und WebGL 3D direkt im Browser kompilieren und ausführen.",
+            'ru': f"Интерактивная WebAssembly-песочница для Xu v{xu_version}. Компиляция, проверка владения и запуск кода Xu, Canvas 2D и WebGL 3D прямо в браузере.",
+            'pt-br': f"Playground WebAssembly interativo para Xu v{xu_version}. Compile, verifique propriedade e execute código Xu, Canvas 2D e WebGL 3D no navegador.",
+        }[lang]
     elif bare_path == 'download':
-        desc = (f"Download official Xu v{xu_version} compiler SDK and toolchain for macOS, Linux, and Windows."
-                if lang == 'en' else f"下载官方 Xu (v{xu_version}) 编译器 SDK 与工具链。")
+        desc = {
+            'en': f"Download official Xu v{xu_version} compiler SDK and toolchain for macOS, Linux, and Windows with SHA-256 verification.",
+            'zh': f"下载官方 Xu (v{xu_version}) 编译器 SDK 与工具链，支持 macOS、Linux 与 Windows，并附带 SHA-256 校验和。",
+            'zh-tw': f"下載官方 Xu (v{xu_version}) 編譯器 SDK 與工具鏈，支援 macOS、Linux 與 Windows 並附 SHA-256 校驗碼。",
+            'ja': f"macOS・Linux・Windows 向けの公式 Xu v{xu_version} コンパイラ SDK とツールチェーンをダウンロード（SHA-256 検証付き）。",
+            'ko': f"macOS, Linux, Windows용 공식 Xu v{xu_version} 컴파일러 SDK 및 툴체인을 다운로드하세요 (SHA-256 검증 지원).",
+            'es': f"Descarga el SDK y la cadena de herramientas oficiales de Xu v{xu_version} para macOS, Linux y Windows con verificación SHA-256.",
+            'fr': f"Téléchargez le SDK et la chaîne d’outils officiels Xu v{xu_version} pour macOS, Linux et Windows avec vérification SHA-256.",
+            'de': f"Offizielles Xu v{xu_version} Compiler-SDK und Toolchain für macOS, Linux und Windows mit SHA-256-Prüfsummen herunterladen.",
+            'ru': f"Скачайте официальный SDK и инструментарий Xu v{xu_version} для macOS, Linux и Windows с проверкой контрольных сумм SHA-256.",
+            'pt-br': f"Baixe o SDK e toolchain oficiais do Xu v{xu_version} para macOS, Linux e Windows com verificação SHA-256.",
+        }[lang]
+    elif bare_path == 'releases':
+        desc = {
+            'en': f"Release history, compiler improvements, standard library updates, and migration notes for Xu through v{xu_version}.",
+            'zh': f"Xu 编程语言历史版本发布记录：汇总至 v{xu_version} 的编译器演进、标准库更新、修复项与迁移说明。",
+            'zh-tw': f"Xu 程式語言版本釋出記錄：彙整至 v{xu_version} 的編譯器演進、標準函式庫更新與遷移說明。",
+            'ja': f"Xu v{xu_version} までのリリース履歴、コンパイラ改善、標準ライブラリ更新、移行ガイド一覧。",
+            'ko': f"Xu v{xu_version}까지의 릴리스 기록, 컴파일러 개선 사항, 표준 라이브러리 업데이트 및 마이그레이션 안내.",
+            'es': f"Historial de versiones, mejoras del compilador, actualizaciones de biblioteca estándar y notas de migración de Xu hasta v{xu_version}.",
+            'fr': f"Historique des versions, améliorations du compilateur et notes de migration de Xu jusqu’à la v{xu_version}.",
+            'de': f"Versionsverlauf, Compiler-Verbesserungen, Standardbibliothek-Updates und Migrationshinweise für Xu bis v{xu_version}.",
+            'ru': f"История выпусков Xu до версии v{xu_version}: улучшения компилятора, обновления стандартной библиотеки и заметки по миграции.",
+            'pt-br': f"Histórico de lançamentos, melhorias no compilador, atualizações da biblioteca padrão e notas de migração do Xu até a v{xu_version}.",
+        }[lang]
+    elif bare_path == 'docs':
+        desc = {
+            'en': f"Xu v{xu_version} documentation hub: quickstart, 16-lesson tutorial, language specification, OS and AI guides, CLI tools, and stdlib API.",
+            'zh': f"Xu (v{xu_version}) 文档中心：快速起步、16 课实战教程、语言规范、操作系统与 AI 研发指南、工具链与标准库 API。",
+            'zh-tw': f"Xu (v{xu_version}) 文件中心：快速開始、16 課實戰教學、語言規範、作業系統與 AI 研發指南、CLI 工具與標準函式庫 API。",
+            'ja': f"Xu v{xu_version} ドキュメントハブ：クイックスタート、全16回チュートリアル、言語仕様、OS/AI 開発ガイド、CLI と標準ライブラリ API。",
+            'ko': f"Xu v{xu_version} 문서 허브: 빠른 시작, 16강 튜토리얼, 언어 사양, OS·AI 개발 가이드, CLI 도구 및 표준 라이브러리 API.",
+            'es': f"Centro de documentación de Xu v{xu_version}: inicio rápido, tutorial de 16 lecciones, especificación del lenguaje, guías de SO e IA y API estándar.",
+            'fr': f"Centre de documentation Xu v{xu_version} : démarrage rapide, tutoriel en 16 leçons, spécification du langage, guides OS/IA, CLI et API standard.",
+            'de': f"Xu v{xu_version} Dokumentationszentrum: Schnelleinstieg, 16-Lektionen-Tutorial, Sprachspezifikation, OS-/KI-Leitfäden, CLI und Standard-API.",
+            'ru': f"Центр документации Xu v{xu_version}: быстрый старт, учебник из 16 уроков, спецификация языка, руководства по ОС и ИИ, CLI и API.",
+            'pt-br': f"Central de documentação do Xu v{xu_version}: início rápido, tutorial de 16 lições, especificação da linguagem, guias de SO/IA, CLI e API.",
+        }[lang]
     elif bare_path == 'docs/start':
-        desc = (f"Get started with Xu v{xu_version}: language introduction, environment setup, writing and compiling your first zero-GC program."
-                if lang == 'en' else f"Xu (v{xu_version}) 快速起步：语言介绍、环境配置与第一个零 GC 程序。")
+        desc = {
+            'en': f"Get started with Xu v{xu_version}: language introduction, environment setup, and writing and compiling your first zero-GC program.",
+            'zh': f"Xu (v{xu_version}) 快速起步：语言介绍、环境配置与编写编译第一个零 GC 程序。",
+            'zh-tw': f"Xu (v{xu_version}) 快速開始：語言介紹、環境設定與編寫編譯第一個零 GC 程式。",
+            'ja': f"Xu v{xu_version} 入門ガイド：言語概要、環境構築、最初のゼロ GC プログラムの作成とネイティブコンパイル。",
+            'ko': f"Xu v{xu_version} 빠른 시작: 언어 소개, 환경 설정 및 첫 번째 제로 GC 프로그램 작성·컴파일.",
+            'es': f"Primeros pasos con Xu v{xu_version}: introducción al lenguaje, configuración del entorno y compilación de tu primer programa sin GC.",
+            'fr': f"Bien démarrer avec Xu v{xu_version} : présentation du langage, configuration et compilation de votre premier programme zéro GC.",
+            'de': f"Erste Schritte mit Xu v{xu_version}: Spracheinführung, Einrichtung der Umgebung und erstes Programm ohne Garbage Collector.",
+            'ru': f"Начало работы с Xu v{xu_version}: обзор языка, настройка окружения и компиляция первой программы без сборщика мусора.",
+            'pt-br': f"Primeiros passos com Xu v{xu_version}: introdução à linguagem, configuração de ambiente e compilação do primeiro programa sem GC.",
+        }[lang]
     elif bare_path == 'docs/os':
         desc = ('Build a freestanding Xu kernel for x64, ARM64, RISC-V 64, or UEFI. Explore ELF output, memory-mapped I/O, ACPI/PCI, and core hardware APIs.'
-                if lang == 'en' else '使用 Xu 构建 x64、ARM64、RISC-V 64 或 UEFI 裸机内核，了解 ELF 产物、内存映射 I/O、ACPI/PCI 与核心硬件 API。')
+                if lang != 'zh' else '使用 Xu 构建 x64、ARM64、RISC-V 64 或 UEFI 裸机内核，了解 ELF 产物、内存映射 I/O、ACPI/PCI 与核心硬件 API。')
     elif bare_path == 'docs/ai':
         desc = ('Pure-Xu AI stack in Xu v' + xu_version + ': #tensor primitives, MIR SIMD fusion, multi-core CPU (--threads N) & Metal/CUDA/Vulkan GPU inference, VLM, GBNF, training, and Agent/RAG packages.'
-                if lang == 'en' else 'Xu v' + xu_version + ' 纯 Xu 全栈 AI 体系：#tensor 数值原语、MIR SIMD 融合、多核 CPU (--threads N) 与 Metal/CUDA/Vulkan GPU 推理、VLM、GBNF、微调及 Agent/RAG 扩展包。')
+                if lang != 'zh' else 'Xu v' + xu_version + ' 纯 Xu 全栈 AI 体系：#tensor 数值原语、MIR SIMD 融合、多核 CPU (--threads N) 与 Metal/CUDA/Vulkan GPU 推理、VLM、GBNF、微调及 Agent/RAG 扩展包。')
     elif bare_path.startswith('docs/faq'):
-        desc = ("Xu FAQ: bare-metal OS & kernel development, ownership, borrow checking, shared-state synchronization, native/FFI safety boundaries, and toolchain features."
-                if lang == 'en' else "Xu 常见问题：操作系统与裸机开发、所有权与借用检查、共享状态同步、原生 / FFI 安全边界与工具链特性。")
+        desc = {
+            'en': "Xu FAQ: bare-metal OS & kernel development, ownership, borrow checking, shared-state synchronization, native/FFI safety boundaries, and toolchain features.",
+            'zh': "Xu 常见问题：操作系统与裸机开发、所有权与借用检查、共享状态同步、原生 / FFI 安全边界与工具链特性。",
+            'zh-tw': "Xu 常見問題：作業系統與裸機開發、所有權與借用檢查、共享狀態同步、原生 / FFI 安全邊界與工具鏈特性。",
+            'ja': "Xu FAQ：ベアメタル OS・カーネル開発、所有権と借用検査、共有状態の同期、FFI 安全境界、ツールチェーン機能。",
+            'ko': "Xu FAQ: 베어메탈 OS 및 커널 개발, 소유권, 빌림 검사, 공유 상태 동기화, 네이티브/FFI 안전 경계 및 툴체인 기능.",
+            'es': "Preguntas frecuentes de Xu: desarrollo de SO y núcleos bare-metal, propiedad, verificación de préstamos, FFI y herramientas.",
+            'fr': "FAQ Xu : développement OS et noyaux bare-metal, propriété, vérification d’emprunts, synchronisation, FFI et outillage.",
+            'de': "Xu FAQ: Bare-Metal-OS- und Kernel-Entwicklung, Eigentum, Borrow-Checking, Synchronisation, FFI-Grenzen und Toolchain.",
+            'ru': "Частые вопросы по Xu: разработка ОС и ядер bare-metal, владение, проверка заимствований, синхронизация, FFI и инструментарий.",
+            'pt-br': "Perguntas frequentes do Xu: desenvolvimento de SO e kernels bare-metal, propriedade, borrow checking, FFI e ferramentas.",
+        }[lang]
     elif bare_path.startswith('docs/tutorial'):
-        desc = (f"{title} — Hands-on step-by-step tutorial for the Xu programming language, covering syntax, ownership, concurrency, and real-world networking."
-                if lang == 'en' else f"{title} — Xu 编程语言实战系列教程，系统讲解语法结构、所有权机制、高并发通道与系统级网络编程。")
+        desc = {
+            'en': f"{title} — Hands-on step-by-step tutorial for the Xu programming language, covering syntax, ownership, concurrency, and systems networking.",
+            'zh': f"{title} — Xu 编程语言实战系列教程，系统讲解语法结构、所有权机制、高并发通道与系统级网络编程。",
+            'zh-tw': f"{title} — Xu 程式語言實戰教學課程，系統講解語法結構、所有權機制、高並行通道與系統級網路編程。",
+            'ja': f"{title} — 構文、所有権、チャネル並行処理、システムネットワークを段階的に学ぶ Xu 実践チュートリアル。",
+            'ko': f"{title} — 문법, 소유권, 채널 동시성 및 시스템 네트워킹을 단계별로 다루는 Xu 실전 튜토리얼.",
+            'es': f"{title} — Tutorial práctico paso a paso de Xu sobre sintaxis, propiedad, concurrencia y programación de red.",
+            'fr': f"{title} — Tutoriel pratique Xu étape par étape couvrant la syntaxe, la propriété, la concurrence et le réseau système.",
+            'de': f"{title} — Praxisnahes Schritt-für-Schritt-Tutorial zu Xu über Syntax, Eigentum, Nebenläufigkeit und Systemnetzwerke.",
+            'ru': f"{title} — Пошаговое практическое руководство по Xu: синтаксис, владение, конкурентность и системные сети.",
+            'pt-br': f"{title} — Tutorial prático passo a passo de Xu cobrindo sintaxe, propriedade, concorrência e redes de sistema.",
+        }[lang]
     elif bare_path.startswith('docs/lang'):
-        desc = (f"{title} — Official language specification, memory model, concurrency architecture, and formal grammar for Xu."
-                if lang == 'en' else f"{title} — Xu 编程语言官方规范：语法定义、内存模型与所有权语义、并发调度架构与 EBNF 文法。")
+        desc = {
+            'en': f"{title} — Official language specification, memory model, concurrency architecture, and formal grammar for Xu.",
+            'zh': f"{title} — Xu 编程语言官方规范：语法定义、内存模型与所有权语义、并发调度架构与 EBNF 文法。",
+            'zh-tw': f"{title} — Xu 程式語言官方規範：語法定義、記憶體模型與所有權語意、並行排程架構與 EBNF 文法。",
+            'ja': f"{title} — Xu 公式言語仕様：構文定義、メモリモデルと所有権、並行実行アーキテクチャと EBNF 文法。",
+            'ko': f"{title} — Xu 공식 언어 사양: 문법 정의, 메모리 모델과 소유권, 동시성 아키텍처 및 EBNF 형식 문법.",
+            'es': f"{title} — Especificación oficial del lenguaje Xu: sintaxis, modelo de memoria, concurrencia y gramática EBNF.",
+            'fr': f"{title} — Spécification officielle du langage Xu : syntaxe, modèle mémoire, concurrence et grammaire EBNF.",
+            'de': f"{title} — Offizielle Sprachspezifikation für Xu: Syntax, Speichermodell, Nebenläufigkeit und EBNF-Grammatik.",
+            'ru': f"{title} — Официальная спецификация языка Xu: синтаксис, модель памяти, конкурентность и грамматика EBNF.",
+            'pt-br': f"{title} — Especificação oficial da linguagem Xu: sintaxe, modelo de memória, concorrência e gramática EBNF.",
+        }[lang]
+    elif bare_path.startswith('docs'):
+        desc = {
+            'en': f"{title} — Official Xu v{xu_version} engineering documentation, tooling reference, and runtime guarantees.",
+            'zh': f"{title} — Xu v{xu_version} 官方研发文档、工具链参考与运行时边界说明。",
+            'zh-tw': f"{title} — Xu v{xu_version} 官方研發文件、工具鏈參考與執行期邊界說明。",
+            'ja': f"{title} — Xu v{xu_version} 公式ドキュメント、ツールチェーンリファレンスおよび実行時ガイド。",
+            'ko': f"{title} — Xu v{xu_version} 공식 문서, 툴체인 레퍼런스 및 런타임 가이드.",
+            'es': f"{title} — Documentación oficial de Xu v{xu_version}, referencia de herramientas y guías del entorno.",
+            'fr': f"{title} — Documentation officielle de Xu v{xu_version}, référence d’outillage et guides d’exécution.",
+            'de': f"{title} — Offizielle Xu v{xu_version} Dokumentation, Werkzeug-Referenz und Laufzeit-Leitfäden.",
+            'ru': f"{title} — Официальная документация Xu v{xu_version}, справочник инструментов и руководства.",
+            'pt-br': f"{title} — Documentação oficial do Xu v{xu_version}, referência de ferramentas e guias de execução.",
+        }[lang]
     elif bare_path == 'api/preview' or bare_path.startswith('api/preview/'):
         desc = (f'Unreleased Xu development API reference: {title}. Use the SDK version and source digest shown on the page.'
-                if lang == 'en' else f'Xu 开发预览 API：{title}。尚未发布，请使用页面标明的 SDK 版本与源码摘要。')
+                if lang != 'zh' else f'Xu 开发预览 API：{title}。尚未发布，请使用页面标明的 SDK 版本与源码摘要。')
     elif bare_path == 'api/xacp':
         if lang == 'en':
             desc = f"Xu v{xu_version} SDK #xacp safety core: sessions, permissions, XUN checks, and frame limits. Native transport and UI integration remain unverified."
@@ -730,23 +938,47 @@ def get_seo_meta(route: str, title: str, en: bool | str, xu_version: str, body: 
             desc = f"Xu v{xu_version} SDK #xacp safety core: sessions, permissions, XUN checks, and frame limits."
     elif bare_path.startswith('api'):
         desc = (f"Official API reference for {title} in the Xu v{xu_version} standard library and extended package ecosystem."
-                if lang == 'en' else f"Xu 编程语言 (v{xu_version}) 标准库与扩展包官方 API 参考文档：{title}。")
-    elif bare_path.startswith('blog'):
-        desc = (f"{title} — Engineering blog post and release updates from the Xu programming language team."
-                if lang == 'en' else f"{title} — Xu 编程语言团队官方技术博客与版本发布动态。")
+                if lang != 'zh' else f"Xu 编程语言 (v{xu_version}) 标准库与扩展包官方 API 参考文档：{title}。")
+    elif bare_path == 'blog':
+        desc = (
+            "Engineering blog, release notes, compiler deep dives, and ecosystem milestones from the Xu programming language team."
+            if lang != 'zh' else
+            "Xu 编程语言团队官方技术博客：版本发布说明、编译器架构演进与生态动态。"
+        )
+    elif bare_path.startswith('blog/'):
+        desc = _extract_blog_description(body, title, lang)
     else:
-        desc = f"{title} — Xu Programming Language documentation, guides, and tools."
+        desc = {
+            'en': f"{title} — Xu Programming Language documentation, guides, and tools.",
+            'zh': f"{title} — Xu 编程语言文档、指南与工具参考。",
+            'zh-tw': f"{title} — Xu 程式語言文件、指南與工具參考。",
+            'ja': f"{title} — Xu プログラミング言語のドキュメント・ガイド・ツール。",
+            'ko': f"{title} — Xu 프로그래밍 언어 문서, 가이드 및 도구.",
+            'es': f"{title} — Documentación, guías y herramientas del lenguaje Xu.",
+            'fr': f"{title} — Documentation, guides et outils du langage Xu.",
+            'de': f"{title} — Dokumentation, Leitfäden und Werkzeuge für Xu.",
+            'ru': f"{title} — Документация, руководства и инструменты языка Xu.",
+            'pt-br': f"{title} — Documentação, guias e ferramentas da linguagem Xu.",
+        }[lang]
 
-    keywords = (
-        "Xu, xulang, systems programming, operating system development, bare-metal kernels, AI inference, AOT compiler, zero GC, WebAssembly"
-        if lang not in ('zh', 'zh-tw') else
-        ("Xu, Xu语言, 系统编程, 操作系统研发, 裸机内核, AI 推理, AOT 编译器, 零 GC, WebAssembly"
-         if lang == 'zh' else
-         "Xu, Xu語言, 系統編程, 作業系統研發, 裸機內核, AI 推理, AOT 編譯器, 零 GC, WebAssembly")
-    )
-
-    og_type = "website" if bare_path in ('', 'playground', 'benchmarks', 'download', '404') else "article"
+    keywords = META_KEYWORDS.get(lang, META_KEYWORDS['en'])
+    og_image_alt = OG_IMAGE_ALT.get(lang, OG_IMAGE_ALT['en'])
+    og_type = "website" if bare_path in ('', 'playground', 'benchmarks', 'download', 'releases', '404') else "article"
     og_locale = OG_LOCALES.get(lang, 'en_US')
+    og_image = f"{origin}/img/og-card.png"
+    publisher_obj = {
+        "@type": "Organization",
+        "@id": f"{origin}/#organization",
+        "name": "Xu Programming Language",
+        "url": f"{origin}/",
+        "logo": f"{origin}/xu_classic.svg"
+    }
+    author_obj = {
+        "@type": "Organization",
+        "@id": f"{origin}/#organization",
+        "name": "Xu Programming Language Organization",
+        "url": f"{origin}/"
+    }
 
     faq_parser = FAQParser()
     faq_parser.feed(body)
@@ -767,6 +999,11 @@ def get_seo_meta(route: str, title: str, en: bool | str, xu_version: str, body: 
         }
 
     in_lang_code = IN_LANGUAGES.get(lang, 'en')
+    home_lbl = BREADCRUMB_HOME.get(lang, 'Home')
+    docs_lbl = BREADCRUMB_DOCS.get(lang, 'Docs')
+    blog_lbl = BREADCRUMB_BLOG.get(lang, 'Blog')
+    home_target = f'/{lang}' if lang != 'en' else '/'
+    self_path = (f'/{lang}/' if lang != 'en' else '/') + bare_path
 
     if not bare_path:
         schema = {
@@ -822,101 +1059,177 @@ def get_seo_meta(route: str, title: str, en: bool | str, xu_version: str, body: 
             ]
         }
     elif bare_path == 'docs/faq':
-        schema = {
-            "@context": "https://schema.org",
-            "@type": "FAQPage",
-            "headline": title,
-            "description": desc,
-            "url": canonical_url,
-            "inLanguage": in_lang_code,
-            "mainEntity": faq_entities,
-            "publisher": {
-                "@type": "Organization",
-                "name": "Xu Programming Language",
-                "url": f"{origin}/",
-                "logo": f"{origin}/xu_classic.svg"
-            }
-        }
-    elif bare_path.startswith('api'):
-        home_lbl = 'Home' if lang == 'en' else ('首页' if lang == 'zh' else 'Home')
-        home_target = f'/{lang}' if lang != 'en' else '/'
-        api_target = f'/{lang}/api' if lang in ('en', 'zh') else '/api'
-        api_crumbs = [(home_lbl, home_target), ('API', api_target)]
-        if bare_path != 'api':
-            api_crumbs.append((title, ((f'/{lang}/' if lang != 'en' else '/') + bare_path)))
+        docs_target = f'/{lang}/docs' if lang != 'en' else '/docs'
+        doc_crumbs = [(home_lbl, home_target), (docs_lbl, docs_target), (title, self_path)]
         schema = {
             "@context": "https://schema.org",
             "@graph": [
                 {
-                    "@type": ["TechArticle", "APIReference"],
-                    "headline": title,
-                    "name": title,
-                    "description": desc,
-                    "url": canonical_url,
-                    "inLanguage": in_lang_code,
-                    "programmingLanguage": "Xu",
-                    "softwareVersion": xu_version,
-                    "targetPlatform": ["Linux", "macOS", "Windows", "WebAssembly"],
-                    "publisher": {
-                        "@type": "Organization",
-                        "name": "Xu Programming Language",
-                        "url": f"{origin}/",
-                        "logo": f"{origin}/xu_classic.svg"
-                    }
-                },
-                make_breadcrumbs_schema(origin, api_crumbs)
-            ]
-        }
-    elif bare_path.startswith('docs'):
-        home_lbl = 'Home' if lang == 'en' else ('首页' if lang == 'zh' else 'Home')
-        docs_lbl = 'Docs' if lang == 'en' else ('文档' if lang == 'zh' else 'Docs')
-        home_target = f'/{lang}' if lang != 'en' else '/'
-        docs_target = f'/{lang}/docs/start' if lang != 'en' else '/docs/start'
-        doc_crumbs = [(home_lbl, home_target), (docs_lbl, docs_target)]
-        if bare_path != 'docs/start':
-            doc_crumbs.append((title, ((f'/{lang}/' if lang != 'en' else '/') + bare_path)))
-        schema = {
-            "@context": "https://schema.org",
-            "@graph": [
-                {
-                    "@type": "TechArticle",
+                    "@type": "FAQPage",
                     "headline": title,
                     "description": desc,
                     "url": canonical_url,
                     "inLanguage": in_lang_code,
-                    "programmingLanguage": "Xu",
-                    "softwareVersion": xu_version,
-                    "publisher": {
-                        "@type": "Organization",
-                        "name": "Xu Programming Language",
-                        "url": f"{origin}/",
-                        "logo": f"{origin}/xu_classic.svg"
-                    }
+                    "mainEntity": faq_entities,
+                    "publisher": publisher_obj
                 },
                 make_breadcrumbs_schema(origin, doc_crumbs)
             ]
         }
-    else:
+    elif bare_path.startswith('api'):
+        api_target = '/zh/api' if lang == 'zh' else '/api'
+        api_crumbs = [(home_lbl, home_target), ('API', api_target)]
+        if bare_path == 'api':
+            primary_node = {
+                "@type": "CollectionPage",
+                "headline": title,
+                "name": title,
+                "description": desc,
+                "url": canonical_url,
+                "mainEntityOfPage": canonical_url,
+                "inLanguage": in_lang_code,
+                "image": og_image,
+                "programmingLanguage": "Xu",
+                "softwareVersion": xu_version,
+                "publisher": publisher_obj
+            }
+        else:
+            api_crumbs.append((title, self_path))
+            primary_node = {
+                "@type": ["TechArticle", "APIReference"],
+                "headline": title,
+                "name": title,
+                "description": desc,
+                "url": canonical_url,
+                "mainEntityOfPage": canonical_url,
+                "inLanguage": in_lang_code,
+                "image": og_image,
+                "author": author_obj,
+                "programmingLanguage": "Xu",
+                "softwareVersion": xu_version,
+                "targetPlatform": ["Linux", "macOS", "Windows", "WebAssembly"],
+                "publisher": publisher_obj
+            }
         schema = {
             "@context": "https://schema.org",
-            "@type": "Article" if bare_path.startswith('blog') else "WebPage",
+            "@graph": [
+                primary_node,
+                make_breadcrumbs_schema(origin, api_crumbs)
+            ]
+        }
+    elif bare_path.startswith('docs'):
+        docs_target = f'/{lang}/docs' if lang != 'en' else '/docs'
+        doc_crumbs = [(home_lbl, home_target), (docs_lbl, docs_target)]
+        if bare_path == 'docs':
+            primary_node = {
+                "@type": "CollectionPage",
+                "headline": title,
+                "name": title,
+                "description": desc,
+                "url": canonical_url,
+                "mainEntityOfPage": canonical_url,
+                "inLanguage": in_lang_code,
+                "image": og_image,
+                "publisher": publisher_obj
+            }
+        else:
+            doc_crumbs.append((title, self_path))
+            primary_node = {
+                "@type": "TechArticle",
+                "headline": title,
+                "description": desc,
+                "url": canonical_url,
+                "mainEntityOfPage": canonical_url,
+                "inLanguage": in_lang_code,
+                "image": og_image,
+                "author": author_obj,
+                "programmingLanguage": "Xu",
+                "softwareVersion": xu_version,
+                "publisher": publisher_obj
+            }
+        schema = {
+            "@context": "https://schema.org",
+            "@graph": [
+                primary_node,
+                make_breadcrumbs_schema(origin, doc_crumbs)
+            ]
+        }
+    elif bare_path.startswith('blog'):
+        blog_target = '/zh/blog' if lang == 'zh' else '/blog'
+        blog_crumbs = [(home_lbl, home_target), (blog_lbl, blog_target)]
+        if bare_path == 'blog':
+            primary_node = {
+                "@type": "Blog",
+                "headline": title,
+                "name": title,
+                "description": desc,
+                "url": canonical_url,
+                "mainEntityOfPage": canonical_url,
+                "inLanguage": in_lang_code,
+                "image": og_image,
+                "publisher": publisher_obj
+            }
+        else:
+            blog_crumbs.append((title, self_path))
+            primary_node = {
+                "@type": "BlogPosting",
+                "headline": title,
+                "description": desc,
+                "url": canonical_url,
+                "mainEntityOfPage": canonical_url,
+                "inLanguage": in_lang_code,
+                "image": og_image,
+                "author": author_obj,
+                "publisher": publisher_obj
+            }
+            pub_date = _extract_blog_date(body)
+            if pub_date:
+                primary_node["datePublished"] = pub_date
+        schema = {
+            "@context": "https://schema.org",
+            "@graph": [
+                primary_node,
+                make_breadcrumbs_schema(origin, blog_crumbs)
+            ]
+        }
+    elif route == '/404':
+        schema = {
+            "@context": "https://schema.org",
+            "@type": "WebPage",
             "headline": title,
             "description": desc,
             "url": canonical_url,
             "inLanguage": in_lang_code,
-            "publisher": {
-                "@type": "Organization",
-                "name": "Xu Programming Language",
-                "url": f"{origin}/",
-                "logo": f"{origin}/xu_classic.svg"
-            }
+            "publisher": publisher_obj
+        }
+    else:
+        schema = {
+            "@context": "https://schema.org",
+            "@graph": [
+                {
+                    "@type": "WebPage",
+                    "headline": title,
+                    "name": title,
+                    "description": desc,
+                    "url": canonical_url,
+                    "mainEntityOfPage": canonical_url,
+                    "inLanguage": in_lang_code,
+                    "image": og_image,
+                    "publisher": publisher_obj
+                },
+                make_breadcrumbs_schema(origin, [(home_lbl, home_target), (title, self_path)])
+            ]
         }
 
     schema_json_ld = f'<script type="application/ld+json">\n{json.dumps(schema, ensure_ascii=False, indent=2)}\n  </script>'
+    page_title = format_page_title(title, bare_path)
 
     return {
+        'page_title': escape(page_title),
         'meta_description': escape(desc, quote=True),
         'meta_keywords': escape(keywords, quote=True),
+        'robots_meta': robots_meta,
+        'og_image_alt': escape(og_image_alt, quote=True),
         'canonical_url': canonical_url,
         'og_type': og_type,
         'og_locale': og_locale,
@@ -925,8 +1238,9 @@ def get_seo_meta(route: str, title: str, en: bool | str, xu_version: str, body: 
     }
 
 
-def doc_breadcrumbs(route: str, en: bool | str | None = None) -> str:
+def doc_breadcrumbs(route: str, en: bool | str | None = None, root: Path | None = None) -> str:
     lang = detect_lang(route, en)
+    resolved_root = root or Path(__file__).resolve().parents[1]
     prefix = f'/{lang}' if lang != 'en' else ''
     rel = route.removeprefix(prefix + '/docs').strip('/')
     group_name = ''
@@ -946,9 +1260,10 @@ def doc_breadcrumbs(route: str, en: bool | str | None = None) -> str:
         return ''
     docs_title = "Docs" if lang in ('en', 'es', 'fr', 'de', 'pt-br') else ("文档" if lang == 'zh' else ("文件" if lang == 'zh-tw' else ("ドキュメント" if lang == 'ja' else ("문서" if lang == 'ko' else "Документация"))))
     aria_label = "Documentation hierarchy" if lang == 'en' else ("文档层级导航" if lang == 'zh' else "Hierarchy")
+    docs_href = f'{prefix}/docs' if (resolved_root / f'content/{lang}/docs/index.html').is_file() else f'{prefix}/docs/start'
     return (
         f'<nav class="doc-breadcrumbs" aria-label="{aria_label}">'
-        f'<a href="{prefix}/docs/start">{docs_title}</a>'
+        f'<a href="{docs_href}">{docs_title}</a>'
         f'<span class="sep" aria-hidden="true">/</span>'
         f'<span>{escape(group_name)}</span>'
         f'<span class="sep" aria-hidden="true">/</span>'
@@ -1011,6 +1326,72 @@ NAV_TAB_LABELS = {
 }
 
 
+DOC_TOC_LABELS = {
+    'en': 'On this page',
+    'zh': '本页目录',
+    'zh-tw': '本頁目錄',
+    'ja': 'このページの内容',
+    'ko': '이 페이지의 내용',
+    'es': 'En esta página',
+    'fr': 'Sur cette page',
+    'de': 'Auf dieser Seite',
+    'ru': 'На этой странице',
+    'pt-br': 'Nesta página',
+}
+
+_H2_RE = re.compile(r'(?s)<h2(\s[^>]*)?>(.*?)</h2>')
+_ID_ATTR_RE = re.compile(r'\bid\s*=\s*(?:"([^"]*)"|\'([^\']*)\')')
+
+
+def _build_doc_toc(body: str, lang: str) -> tuple[str, str]:
+    used_ids = {
+        g1 or g2
+        for g1, g2 in _ID_ATTR_RE.findall(body)
+        if (g1 or g2)
+    }
+    toc_items: list[tuple[str, str]] = []
+    counter = 0
+
+    def assign_h2(match: re.Match[str]) -> str:
+        nonlocal counter
+        attrs = match.group(1) or ''
+        inner = match.group(2)
+        plain_text = ' '.join(unescape(re.sub(r'<[^>]+>', '', inner)).split())
+        id_match = _ID_ATTR_RE.search(attrs)
+        if id_match:
+            hid = id_match.group(1) if id_match.group(1) is not None else id_match.group(2)
+            if hid:
+                used_ids.add(hid)
+                toc_items.append((hid, plain_text))
+                return match.group(0)
+        slug = re.sub(r'[^a-z0-9]+', '-', plain_text.lower()).strip('-')
+        if not slug or slug in used_ids:
+            counter += 1
+            while f'section-{counter}' in used_ids:
+                counter += 1
+            hid = f'section-{counter}'
+        else:
+            hid = slug
+        used_ids.add(hid)
+        toc_items.append((hid, plain_text))
+        return f'<h2 id="{escape(hid, quote=True)}"{attrs}>{inner}</h2>'
+
+    updated_body = _H2_RE.sub(assign_h2, body)
+    if len(toc_items) < 3:
+        return body, ''
+    label = DOC_TOC_LABELS.get(lang, DOC_TOC_LABELS['en'])
+    items = ''.join(
+        f'<li><a href="#{escape(hid, quote=True)}">{escape(text)}</a></li>'
+        for hid, text in toc_items
+    )
+    toc_html = (
+        f'<nav class="doc-toc" aria-label="{escape(label, quote=True)}">'
+        f'<p class="doc-toc-title">{escape(label)}</p>'
+        f'<ol>{items}</ol></nav>'
+    )
+    return updated_body, toc_html
+
+
 def render(root: Path, title: str, route: str, body: str, xu_version: str) -> str:
     lang = detect_lang(route)
     en = lang == 'en'
@@ -1020,8 +1401,10 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
     api_assets = ''
     rest = route.removeprefix(prefix) if prefix else route
 
+    has_docs_hub = (root / f'content/{lang}/docs/index.html').is_file()
+
     if rest.startswith('/docs/'):
-        doc_crumb_html = doc_breadcrumbs(route, lang)
+        doc_crumb_html = doc_breadcrumbs(route, lang, root)
         if doc_crumb_html:
             if re.search(r'<p\s+class=[\'"]crumb[\'"]>.*?</p>\s*', body):
                 body = re.sub(r'<p\s+class=[\'"]crumb[\'"]>.*?</p>\s*', doc_crumb_html, body, count=1)
@@ -1044,7 +1427,7 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
     nav = []
     tabs = NAV_TAB_LABELS.get(lang, NAV_TAB_LABELS['en'])
     nav_items = [
-        ('/docs/start', 'book', tabs[0]),
+        ('/docs', 'book', tabs[0]),
         ('/api', 'api', tabs[1]),
         ('/playground', 'play', tabs[2]),
         ('/benchmarks', 'benchmark', tabs[3]),
@@ -1054,10 +1437,12 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
     for href, icon, tab_label in nav_items:
         if lang not in ('en', 'zh') and href in ('/api', '/blog'):
             target = href
+        elif href == '/docs' and not has_docs_hub:
+            target = prefix + '/docs/start'
         else:
             target = prefix + href
-        if href == '/docs/start':
-            active = route == target or route.startswith(prefix + '/docs/')
+        if href == '/docs':
+            active = route == target or route == prefix + '/docs' or route.startswith(prefix + '/docs/')
         elif href == '/api':
             active = route == target or route.startswith('/api/') or (prefix and route.startswith(prefix + '/api/'))
         elif href == '/blog':
@@ -1071,19 +1456,37 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
     is_home = route in ('/', '/zh', '/ru') or any(route == f'/{l}' for l in ALL_LANGS)
     is_play = any(route == f'/{l}/playground' for l in ALL_LANGS if l != 'en') or route == '/playground'
     is_bench = any(route == f'/{l}/benchmarks' for l in ALL_LANGS if l != 'en') or route == '/benchmarks'
+    is_download = route == prefix + '/download'
+    is_blog_index = route == prefix + '/blog'
+    is_docs_hub = route == prefix + '/docs'
 
     if is_home:
-        main = '<main class="home">' + body + '</main>'
+        main = '<main class="home home-index">' + body + '</main>'
     elif is_play:
         main = '<main class="home playground-page">' + body + '</main>'
     elif is_bench:
         main = '<main class="home bench-page">' + body + '</main>'
     else:
-        cls = 'doc download' if route == prefix + '/download' else ('doc api-page' if api_route else 'doc')
-        main = '<div class="page page-with-side">' + sidebar(route, lang, xu_version, root) + f'<main class="{cls}">' + body + '</main></div>'
+        cls = (
+            'doc download' if is_download
+            else ('doc api-page' if api_route
+                  else ('doc blog-index' if is_blog_index
+                        else ('doc docs-hub' if is_docs_hub else 'doc')))
+        )
+        toc_html = ''
+        if not api_route and not is_download and not is_blog_index and not is_docs_hub:
+            body, toc_html = _build_doc_toc(body, lang)
+        page_cls = 'page page-with-side page-with-toc' if toc_html else 'page page-with-side'
+        main = (
+            f'<div class="{page_cls}">'
+            + sidebar(route, lang, xu_version, root)
+            + f'<main class="{cls}">' + body + '</main>'
+            + toc_html + '</div>'
+        )
 
     # Relative paths for dropdown
     bare_route = rest.rstrip('/')
+    bare_clean = bare_route.strip('/')
     dropdown_urls = {}
     active_flags = {}
     translated_languages = []
@@ -1096,8 +1499,13 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
         if route == '/404':
             dropdown_urls[key] = '/' if l == 'en' else f'/{l}/'
         else:
-            t_file = bare_route.strip('/') + '.html' if bare_route else 'home.html'
-            exists = (root / f'content/{l}' / t_file).is_file()
+            if not bare_clean:
+                exists = (root / f'content/{l}/home.html').is_file()
+            else:
+                exists = (
+                    (root / f'content/{l}' / (bare_clean + '.html')).is_file()
+                    or (root / f'content/{l}' / bare_clean / 'index.html').is_file()
+                )
             if exists:
                 translated_languages.append(l)
                 dropdown_urls[key] = (bare_route or '') + '/' if l == 'en' else f'/{l}' + (bare_route or '') + '/'
@@ -1119,12 +1527,21 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
         other = '/zh' if lang == 'en' else '/'
 
     meta = get_seo_meta(route, title, lang, xu_version, body)
-    alternate_links = [
-        f'<link rel="alternate" hreflang="{IN_LANGUAGES[l]}" href="{meta["url_" + l.replace("-", "_")]}">'
-        for l in translated_languages
-    ]
-    if 'en' in translated_languages:
-        alternate_links.append(f'<link rel="alternate" hreflang="x-default" href="{meta["url_en"]}">')
+    indexable_alternates = route != '/404' and bare_clean != 'docs/hello'
+    alternate_links = []
+    og_locale_alternates = []
+    if indexable_alternates:
+        alternate_links = [
+            f'<link rel="alternate" hreflang="{IN_LANGUAGES[l]}" href="{meta["url_" + l.replace("-", "_")]}">'
+            for l in translated_languages
+        ]
+        if 'en' in translated_languages:
+            alternate_links.append(f'<link rel="alternate" hreflang="x-default" href="{meta["url_en"]}">')
+        og_locale_alternates = [
+            f'<meta property="og:locale:alternate" content="{OG_LOCALES[l]}">'
+            for l in translated_languages
+            if l != lang and l in OG_LOCALES
+        ]
     template = Template((root / 'templates/page.html').read_text(encoding='utf-8'))
     playground_assets = '<script src="/xu-play.js" defer></script>'
 
@@ -1154,10 +1571,11 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
         if lang not in ('zh', 'zh-tw') else
         '<a href="/LICENSE">MIT 開源協議</a> · 零 GC · 所有權推斷 · 自研 AOT'
     )
+    docs_footer_href = prefix + ('/docs' if has_docs_hub else '/docs/start')
     if lang == 'zh':
         footer_text = '<a href="/LICENSE">MIT 开源协议</a> · 零 GC · 所有权推断 · 自研 AOT'
         footer_nav_items = [
-            (prefix + '/docs/start', '文档'), (prefix + '/api', '标准库 API'),
+            (docs_footer_href, '文档'), (prefix + '/api', '标准库 API'),
             (prefix + '/playground', '演练场'), (prefix + '/benchmarks', '性能横测'),
             (prefix + '/download', '下载'), (prefix + '/releases', '版本记录'),
             (prefix + '/blog', '博客'),
@@ -1165,7 +1583,7 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
     else:
         api_blog_prefix = ''
         footer_nav_items = [
-            (prefix + '/docs/start', 'Docs'), (api_blog_prefix + '/api', 'API'),
+            (docs_footer_href, 'Docs'), (api_blog_prefix + '/api', 'API'),
             (prefix + '/playground', 'Playground'), (prefix + '/benchmarks', 'Benchmarks'),
             (prefix + '/download', 'Download'), (prefix + '/releases', 'Releases'),
             (api_blog_prefix + '/blog', 'Blog'),
@@ -1180,13 +1598,16 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
         footer_identity='XU' if is_home else 'XU v' + escape(xu_version),
         nav=''.join(nav), main=main,
         alternate_links='\n  '.join(alternate_links),
+        og_locale_alternates='\n  '.join(og_locale_alternates),
         search_label=search_label,
         playground_assets=playground_assets,
-        page_assets=api_assets + ('<script src="/xu-play-canvas.js" defer></script>'
+        page_assets=api_assets + ('<script src="/xu-play-webgl.js" defer></script>'
+                     '<script src="/xu-play-canvas.js" defer></script>'
                      if is_home else '') + ('<link rel="stylesheet" href="/playground-design.css"><link rel="stylesheet" href="/widgets.css">'
                      if '/api/ui/widgets' in route else '') + ('<link rel="stylesheet" href="/playground.css">'
                      '<link rel="stylesheet" href="/playground-design.css">'
                      '<link rel="stylesheet" href="/widgets.css">'
+                     '<script src="/xu-play-webgl.js" defer></script>'
                      '<script src="/xu-play-canvas.js" defer></script>'
                      '<script src="/xu-play-preview.js" defer></script>'
                      '<script src="/xu-play-workspace.js" defer></script>'
