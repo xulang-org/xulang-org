@@ -22,6 +22,7 @@ const CALL_CLOCK = -7
 const CALL_SCALAR = -8
 const CALL_RETAIN = -9
 const CALL_LOOKUP = -10
+const CALL_NOOP = -11
 
 struct FunctionPlan {
     local_offsets []int
@@ -39,6 +40,7 @@ fn call_target(functions &ds.StrMap, label &string) int {
     if *label == "_xu_ui_draw_scalar" { << CALL_SCALAR }
     if *label == "_xu_ui_draw_retain" { << CALL_RETAIN }
     if *label == "_xu_ui_draw_lookup" { << CALL_LOOKUP }
+    if *label == "_runtime_core_missing_host_xu_mark" || *label == "_xu_runtime_core_host_xu_mark" { << CALL_NOOP }
     << functions.lookup(label)
 }
 
@@ -745,6 +747,8 @@ fn (s $&Machine) step(program &Program, events &string, batch_start int, checkpo
                 s.store(s.call_args[0], 8, s.labels[(id - 1) * 2])
                 s.store(s.call_args[0] + 8, 8, s.labels[(id - 1) * 2 + 1])
             } else { s.string_result(s.call_args[0], "") }
+        } else if target == CALL_NOOP && count == 0 {
+            s.set_temp(frame, ins.a, 0)
         } else {
             if target < 0 {
                 s.fail("unsupported playground function: " + ins.sval)
