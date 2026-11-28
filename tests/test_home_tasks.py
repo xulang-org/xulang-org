@@ -93,6 +93,19 @@ class HomeTaskTests(unittest.TestCase):
                     self.assertIn(f'value="{option}"', home)
                 self.assert_links_resolve(home, lang)
 
+    def test_home_showcase_code_window_and_proof_section(self):
+        examples = json.loads((ROOT / 'www/xu-play-examples.json').read_text(encoding='utf-8'))['projects']
+        expected_code = examples['chan-pipeline']['files']['main.xu']
+        for lang in ('en', 'zh'):
+            with self.subTest(lang=lang):
+                home = source(lang, 'home.html')
+                self.assertIn('class="code-window"', home)
+                self.assertIn('id="proof"', home)
+                match = re.search(r'<a\b[^>]*\bclass="code-window-run"[^>]*\bhref="([^"]+)"', home)
+                self.assertIsNotNone(match)
+                query = parse_qs(urlsplit(unescape(match[1])).query)
+                self.assertEqual(query['code'][0], expected_code)
+
     def test_matrix_covers_all_integrations_and_transport_with_explicit_unknowns(self):
         expected = {p.stem for p in (ROOT / 'content/en/api/packages').glob('*.html')}
         unknowns = {}

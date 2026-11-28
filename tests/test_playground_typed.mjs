@@ -255,3 +255,149 @@ test('widget-input supports selection, clipboard copy/cut/paste, UTF-8 deletion,
   assert.equal(pwdRes.stdout, 'Password: masked (15 chars)\n');
   assert.doesNotMatch(pwdRes.ui.commands, /^clipboard\t/m);
 });
+
+test('SplitView double-click resets ratio via click_count and repeat', () => {
+  const src = sourceFor('widget-split-view');
+  for (const dbl of [
+    {kind: 72, x: 266, y: 176, button: 1, buttons: 1, click_count: 2},
+    {kind: 72, x: 266, y: 176, button: 1, buttons: 1, repeat: 2},
+  ]) {
+    const res = runtime.run(src, {events: [dbl, {kind: 73, x: 266, y: 176, button: 1}]});
+    assert.equal(res.exit, 0, res.stderr);
+    assert.equal(res.stdout, 'Ratio: 50\n');
+  }
+});
+
+test('Chart Ctrl+Wheel zooms and double-click resets viewport', () => {
+  const src = sourceFor('widget-chart');
+  const focused = runtime.run(src, {events: [{kind: 78, key: 257}, {kind: 79, key: 257}]});
+  assert.equal(focused.exit, 0, focused.stderr);
+  const zoomed = runtime.run(src, {events: [
+    {kind: 80, x: 300, y: 180, dy: -120, modifiers: 2},
+  ]});
+  assert.equal(zoomed.exit, 0, zoomed.stderr);
+  assert.notEqual(zoomed.ui.commands, focused.ui.commands, 'Ctrl+Wheel should zoom chart viewport');
+  const reset = runtime.run(src, {events: [
+    {kind: 80, x: 300, y: 180, dy: -120, modifiers: 2},
+    {kind: 72, x: 300, y: 180, button: 1, buttons: 1, click_count: 2},
+    {kind: 73, x: 300, y: 180, button: 1},
+  ]});
+  assert.equal(reset.exit, 0, reset.stderr);
+  assert.equal(reset.ui.commands, focused.ui.commands, 'double-click should reset chart viewport');
+});
+
+test('widget-input Shift+Click extends selection and ComboBox filters Chinese UTF-8 input', () => {
+  const inputSrc = sourceFor('widget-input');
+  const firstX = 62 + 2 * 9;
+  const secondX = 62 + 9 * 9;
+  const selCopy = runtime.run(inputSrc, {events: [
+    {kind: 72, x: firstX, y: 136, button: 1, buttons: 1},
+    {kind: 73, x: firstX, y: 136, button: 1},
+    {kind: 72, x: secondX, y: 136, button: 1, buttons: 1, modifiers: 1},
+    {kind: 73, x: secondX, y: 136, button: 1, modifiers: 1},
+    {kind: 78, key: 67, modifiers: 2},
+  ]});
+  assert.equal(selCopy.exit, 0, selCopy.stderr);
+  assert.match(selCopy.ui.commands, /^clipboard\t1\tveloper$/m);
+
+  const comboSrc = sourceFor('widget-combo-box');
+  const combo = runtime.run(comboSrc, {events: [
+    {kind: 78, key: 257}, {kind: 79, key: 257},
+    ...Array.from({length: 13}, () => ({kind: 78, key: 259})),
+    {kind: 78, key: 0x5386, modifiers: 16},
+    {kind: 78, key: 0x53F2, modifiers: 16},
+    {kind: 78, key: 258}, {kind: 79, key: 258},
+  ]});
+  assert.equal(combo.exit, 0, combo.stderr);
+  assert.equal(combo.stdout, 'Selected: History 历史\n');
+});
+
+test('ui-counter supports 400 clicks without fd 5 overflow or cumulative step-limit failure', async () => {
+  const fast = await createRuntime(module);
+  const counterSrc = sourceFor('ui-counter');
+  const events = [];
+  let last;
+  for (let batch = 0; batch < 8; batch++) {
+    for (let i = 0; i < 50; i++) events.push({x: 320, y: 200});
+    last = fast.run(counterSrc, {events, profile: true});
+    assert.equal(last.exit, 0, last.stderr);
+    assert.equal(last.stdout, `Count: ${(batch + 1) * 50}\n`);
+    assert.equal(last.timings.resumeHit, batch > 0);
+    assert.equal(last.timings.replayedEvents, 50);
+  }
+  assert.equal(last.stdout, 'Count: 400\n');
+  assert.ok(last.ui.commands.trimEnd().split('\n').length < 30, 'fd 5 retains only the latest committed frame');
+  assert.ok(canvas.XuPlayCanvas.frame(last.ui.commands).some(c => c.op === 'text' && c.args[4] === 'Count: 400'));
+});
+
+test('long interactive widget sessions do not hit cumulative step limit across incremental runs', async () => {
+  const fast = await createRuntime(module);
+  const src = sourceFor('ui-gallery');
+  const click = (x, y) => [{kind: 72, x, y, button: 1, buttons: 1}, {kind: 73, x, y, button: 1}];
+  const events = [];
+  for (let i = 0; i < 60; i++) {
+    events.push(...click(100, 125));
+    const res = fast.run(src, {events, profile: true});
+    assert.equal(res.exit, 0, res.stderr);
+  }
+  const final = fast.run(src, {events});
+  assert.match(final.stdout, /Count: 60/);
+});
+
+test('ui-chart focuses on initial pointerdown, emits cursor_rect, and clears focus on pointer cancel', () => {
+  const src = sourceFor('ui-chart');
+  const initial = runtime.run(src);
+  assert.equal(initial.exit, 0, initial.stderr);
+  assert.match(initial.ui.commands, /^cursor_rect\t32\t86\t550\t180\tpointer$/m);
+
+  const clicked = runtime.run(src, {events: [
+    {kind: 72, x: 120, y: 180, button: 1, buttons: 1},
+    {kind: 73, x: 120, y: 180, button: 1},
+  ]});
+  assert.equal(clicked.exit, 0, clicked.stderr);
+  const focused = runtime.run(src, {events: [{kind: 78, key: 257}, {kind: 79, key: 257}]});
+  assert.match(focused.ui.commands, /^path_stroke\t#be123cff\t2/m);
+  assert.match(clicked.ui.commands, /^path_stroke\t#be123cff\t2/m, 'first click immediately renders focused border without 1-frame lag');
+
+  const cancelled = runtime.run(src, {events: [
+    {kind: 72, x: 120, y: 180, button: 1, buttons: 1},
+    {kind: 77},
+  ]});
+  assert.equal(cancelled.exit, 0, cancelled.stderr);
+  assert.doesNotMatch(cancelled.ui.commands, /^path_stroke\t#be123cff\t2/m, 'pointer cancel clears chart focus');
+});
+
+test('ui-text-selection supports KEY_UP/KEY_DOWN (with Shift) and click_count 2/3 selection', () => {
+  const src = sourceFor('ui-text-selection');
+  const arrowDown = runtime.run(src, {events: [
+    {kind: 72, x: 150, y: 112, button: 1, buttons: 1},
+    {kind: 73, x: 150, y: 112, button: 1},
+    {kind: 78, key: 264, modifiers: 1},
+    {kind: 78, key: 67, modifiers: 2},
+  ]});
+  assert.equal(arrowDown.exit, 0, arrowDown.stderr);
+  assert.match(arrowDown.ui.commands, /^clipboard\t1\ts natively to ARM64/m, 'Shift+Down selects across lines');
+
+  const dblClick = runtime.run(src, {events: [
+    {kind: 72, x: 120, y: 112, button: 1, buttons: 1, click_count: 2},
+    {kind: 73, x: 120, y: 112, button: 1},
+  ]});
+  assert.equal(dblClick.exit, 0, dblClick.stderr);
+  assert.equal(dblClick.stdout, 'Selected: compiles | Clipboard: (empty)\n');
+
+  const triClick = runtime.run(src, {events: [
+    {kind: 72, x: 120, y: 112, button: 1, buttons: 1, click_count: 3},
+    {kind: 73, x: 120, y: 112, button: 1},
+  ]});
+  assert.equal(triClick.exit, 0, triClick.stderr);
+  assert.equal(triClick.stdout, 'Selected: Xu compiles natively to ARM64, x64, and WASM. | Clipboard: (empty)\n');
+
+  const arrowUp = runtime.run(src, {events: [
+    {kind: 72, x: 120, y: 140, button: 1, buttons: 1},
+    {kind: 73, x: 120, y: 140, button: 1},
+    {kind: 78, key: 263, modifiers: 1},
+    {kind: 78, key: 67, modifiers: 2},
+  ]});
+  assert.equal(arrowUp.exit, 0, arrowUp.stderr);
+  assert.match(arrowUp.ui.commands, /^clipboard\t1\t/m, 'Shift+Up selects upward across lines');
+});

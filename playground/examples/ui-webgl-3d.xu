@@ -1,0 +1,111 @@
+@main
+#ui
+#ui/webgl
+#playground
+
+fn reset_camera() webgl.OrbitCamera {
+    $cam := webgl.default_camera()
+    cam.yaw = 0.65
+    cam.pitch = 0.38
+    cam.distance = 6.5
+    << cam
+}
+
+fn fmt2(v f64) string {
+    $neg := false
+    $x := v
+    if x < 0.0 {
+        neg = true
+        x = 0.0 - x
+    }
+    scaled := int(x * 100.0 + 0.5)
+    whole := scaled / 100
+    frac := scaled % 100
+    $fstr := str(frac)
+    if frac < 10 { fstr = "0" + fstr }
+    $out := str(whole) + "." + fstr
+    if neg && scaled > 0 { out = "-" + out }
+    << out
+}
+
+fn main() int {
+    $cam := reset_camera()
+    $show_axes := true
+    $down := false
+    $px := 0.0
+    $py := 0.0
+
+    while true {
+        event := playground.next_input()
+        if event.kind == 0 { <- }
+
+        if event.kind == ui.EV_POINTER_DOWN && event.button == ui.BUTTON_LEFT {
+            if event.click_count >= 2 || event.repeat >= 2 {
+                cam = reset_camera()
+                down = false
+            } else {
+                down = true
+                px = event.x
+                py = event.y
+                shift_down := (event.modifiers & ui.MOD_SHIFT) != 0
+                cam = webgl.camera_step(cam, true, px, py, 0.0, shift_down)
+            }
+        } else if event.kind == ui.EV_POINTER_MOVE && down {
+            px = event.x
+            py = event.y
+            shift_down := (event.modifiers & ui.MOD_SHIFT) != 0
+            cam = webgl.camera_step(cam, true, px, py, 0.0, shift_down)
+        } else if event.kind == ui.EV_POINTER_UP || event.kind == ui.EV_POINTER_CANCEL {
+            down = false
+            px = event.x
+            py = event.y
+            cam = webgl.camera_step(cam, false, px, py, 0.0, false)
+        } else if event.kind == ui.EV_POINTER_SCROLL {
+            shift_down := (event.modifiers & ui.MOD_SHIFT) != 0
+            cam = webgl.camera_step(cam, down, px, py, event.dy, shift_down)
+        } else if event.kind == ui.EV_KEY_DOWN {
+            has_cmd := (event.modifiers & (ui.MOD_CONTROL | ui.MOD_META | ui.MOD_ALT)) != 0
+            if !has_cmd && event.repeat == 0 {
+                if event.key == 82 {
+                    cam = reset_camera()
+                    down = false
+                } else if event.key == 87 {
+                    show_axes = !show_axes
+                }
+            }
+        }
+    }
+
+    webgl.begin_scene(640.0, 360.0, "#141821", cam)
+    webgl.set_light(4.0, 7.0, 5.0, 0.34, 0.72)
+    webgl.grid(4.0, 1.0, "#2f3848")
+    if show_axes {
+        webgl.axes(2.2)
+    }
+
+    // Studio plinth and hero geometric sculpture
+    webgl.cube(0.0, 0.12, 0.0, 2.4, 0.24, 2.4, 0.0, 0.0, 0.0, "#2a3242")
+    webgl.cube(0.0, 0.95, 0.0, 1.1, 1.1, 1.1, 0.25, 0.60, 0.12, "#e11d48")
+    webgl.wire_cube(0.0, 0.95, 0.0, 1.55, 1.55, 1.55, -0.18, 0.35, 0.0, "#f59e0b")
+
+    // Orbital accent blocks
+    webgl.cube(-1.85, 0.75, 0.65, 0.65, 0.95, 0.65, 0.15, -0.45, 0.20, "#38bdf8")
+    webgl.cube(1.65, 0.62, -1.10, 0.75, 0.75, 0.75, 0.0, 0.55, 0.30, "#34d399")
+    webgl.cube(1.35, 1.45, 1.15, 0.52, 0.52, 0.52, 0.40, 0.30, -0.25, "#a78bfa")
+    webgl.wire_cube(-1.35, 1.55, -1.20, 0.58, 0.58, 0.58, 0.35, 0.80, 0.20, "#fb7185")
+
+    $axes_state := "off"
+    $axes_hud := "OFF"
+    if show_axes {
+        axes_state = "on"
+        axes_hud = "ON"
+    }
+    telemetry := "yaw=" + fmt2(cam.yaw) + "  pitch=" + fmt2(cam.pitch) + "  dist=" + fmt2(cam.distance) + "  axes=" + axes_hud
+    webgl.hud(18.0, 16.0, "#f5f0ed", "Xu / WebGL 3D Studio")
+    webgl.hud(18.0, 38.0, "#cbd5e1", telemetry)
+    webgl.hud(18.0, 332.0, "#94a3b8", "Drag: Orbit  |  Shift+Drag: Pan  |  Wheel: Zoom  |  R / DblClick: Reset  |  W: Axes")
+    webgl.end_scene()
+
+    println("WebGL 3D camera yaw=" + fmt2(cam.yaw) + " pitch=" + fmt2(cam.pitch) + " dist=" + fmt2(cam.distance) + " axes=" + axes_state)
+    << 0
+}

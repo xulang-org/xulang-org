@@ -1,7 +1,14 @@
 import {createRequire} from 'node:module';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-const {normalize, prepare, search, isSearchKey, isCloseKey, declarationKind} = createRequire(import.meta.url)('../www/api-browser.js');
+const {normalize, prepare, search, isSearchKey, isCloseKey, declarationKind, initialCatalogQuery} = createRequire(import.meta.url)('../www/api-browser.js');
+
+test('initialCatalogQuery extracts and trims URL ?q= parameter for SearchAction', () => {
+  assert.equal(initialCatalogQuery('?q=net%2Fhttp'), 'net/http');
+  assert.equal(initialCatalogQuery('?foo=1&q=%20strings%20'), 'strings');
+  assert.equal(initialCatalogQuery(''), '');
+  assert.equal(initialCatalogQuery('?foo=bar'), '');
+});
 
 test('declaration filters distinguish functions, receivers, types and constants', () => {
   for (const title of ['split', 'constant_time_compare']) assert.equal(declarationKind(title), 'function');

@@ -51,7 +51,7 @@ class Element {
   click() { if (!this.disabled) this.listeners.click(); }
 }
 
-async function mount({blocks, en = false, available = true, supported = true, ui = false, workspace} = {}) {
+async function mount({blocks, en = false, lang = en ? 'en' : 'zh-CN', available = true, supported = true, ui = false, workspace, resetButton = false, quickExamples = []} = {}) {
   const elements = {};
   for (const id of blocks ? [] : ['src', 'ex', 'run', 'out', 'meta']) {
     elements['xu-play-' + id] = {
@@ -60,6 +60,15 @@ async function mount({blocks, en = false, available = true, supported = true, ui
       click() { if (!this.disabled) this.listeners.click(); }
     };
   }
+  if (resetButton) {
+    elements['xu-play-reset'] = new Element('button');
+  }
+  const quickNodes = quickExamples.map(slug => {
+    const btn = new Element('button');
+    btn.setAttribute('data-quick-example', slug);
+    btn.getAttribute = name => btn.attributes[name] ?? null;
+    return btn;
+  });
   if (ui) {
     for (const id of ['ui', 'canvas', 'ui-status']) elements['xu-play-' + id] = new Element(id);
     elements['xu-play-ui'].hidden = true;
@@ -118,10 +127,10 @@ async function mount({blocks, en = false, available = true, supported = true, ui
   const context = {
     document: {
       currentScript: {src: 'https://example.org/repo/xu-play.js?v=fixture', getAttribute: () => String(available)},
-      documentElement: {lang: en ? 'en' : 'zh-CN', setAttribute() {}}, readyState: 'loading',
+      documentElement: {lang, setAttribute() {}}, readyState: 'loading',
       getElementById: id => elements[id],
       createElement: tag => new Element(tag),
-      querySelectorAll: () => pres,
+      querySelectorAll: sel => sel === '[data-quick-example]' ? quickNodes : pres,
       addEventListener(name, handler) { (pageEvents[name] ||= []).push(handler); }
     },
     window: {Worker: supported ? Worker : null, WebAssembly: wasm, location: Object.freeze({href: 'https://example.org/repo/zh/docs/tutorial/01/'}), addEventListener() {}}, Worker, URL,
@@ -132,18 +141,21 @@ async function mount({blocks, en = false, available = true, supported = true, ui
         return {ok: true, arrayBuffer: async () => new ArrayBuffer(8)};
       }
       assert.equal(String(url), 'https://example.org/repo/xu-play-examples.json?v=fixture');
-      return {ok: true, json: async () => ({hello: {source: '@main', description: {zh: 'Hello', en: 'Hello'}}})};
+      return {ok: true, json: async () => ({
+        hello: {source: '@main', description: {zh: 'Hello', en: 'Hello'}},
+        'ui-counter': {source: '@main\n// counter', description: {zh: '计数器', en: 'Counter'}}
+      })};
     },
     setTimeout(handler, delay) { const id = ++nextTimer; timers.set(id, {handler, delay}); return id; },
     clearTimeout(id) { timers.delete(id); }
   };
-  if (ui) context.window.XuPlayCanvas = {maxEvents: 100000, render(canvas, commands) { canvas.commands = commands; return true; }};
+  if (ui) context.window.XuPlayCanvas = {maxEvents: 100000, stopped: 0, render(canvas, commands) { canvas.commands = commands; return true; }, stop() { this.stopped += 1; }};
   if (workspace) context.window.XuPlayWorkspace = workspace;
   if (blocks) vm.runInNewContext(readFileSync(new URL('../www/theme.js', import.meta.url), 'utf8'), context);
   vm.runInNewContext(readFileSync(new URL('../www/xu-play.js?v=fixture', import.meta.url), 'utf8'), context);
   for (const handler of pageEvents.DOMContentLoaded) handler();
   await new Promise(setImmediate);
-  return {elements, workers, timers, fetches, pres, context, copied};
+  return {elements, workers, timers, fetches, pres, context, copied, quickNodes};
 }
 
 test('Stop terminates the busy worker, preserves code, and permits another run', async () => {
@@ -824,4 +836,175 @@ test('canvas hover cursor, clipboard sync, and paste integrate cleanly with brow
   canvas.listeners.compositionend({data: '赞'});
   const sent = workers[0].messages.at(-1).events.slice(-3);
   assert.deepEqual(Array.from(sent, e => [e.key, e.modifiers]), [[0x4E2D, 16], [33, 16], [0x8D5E, 16]]);
+});
+
+test('pointer/wheel modifiers, throttled idle hover/leave, wheel coalescing, and clearUI stop', async () => {
+  const {elements, workers, timers, context} = await mount({ui: true});
+  const canvas = elements['xu-play-canvas'];
+  elements['xu-play-src'].value = 'widget source';
+  elements['xu-play-run'].click();
+  const res = {type: 'result', exit: 0, stdout: 'ok', stderr: '', ui: {commands: 'frame', interactive: true, input: true}};
+  workers[0].respond(res);
+
+  // Idle hover uses 48ms timer, leave uses 16ms timer
+  canvas.listeners.pointermove({clientX: 60, clientY: 80, shiftKey: true});
+  const hoverTimer = [...timers.values()].find(t => t.delay === 48);
+  assert.ok(hoverTimer, 'idle pointermove schedules 48ms hover timer');
+  hoverTimer.handler();
+  let evs = workers[0].messages.at(-1).events;
+  assert.equal(evs.at(-1).kind, 74);
+  assert.equal(evs.at(-1).modifiers, 1);
+  workers[0].respond(res);
+
+  canvas.listeners.pointerleave();
+  const leaveTimer = [...timers.values()].find(t => t.delay === 16);
+  assert.ok(leaveTimer, 'pointerleave schedules 16ms leave timer');
+  leaveTimer.handler();
+  evs = workers[0].messages.at(-1).events;
+  assert.equal(evs.at(-1).kind, 76);
+  workers[0].respond(res);
+
+  // Pointerdown + drag + up carry modifiers
+  const ptr = {clientX: 50, clientY: 80, button: 0, buttons: 1, pointerId: 2, shiftKey: true, preventDefault() {}};
+  canvas.listeners.pointerdown(ptr);
+  assert.equal(workers[0].messages.at(-1).events.at(-1).modifiers, 1);
+  canvas.listeners.pointermove({...ptr, clientX: 70});
+  canvas.listeners.pointerup({...ptr, clientX: 70, buttons: 0});
+  workers[0].respond(res);
+  evs = workers[0].messages.at(-1).events;
+  assert.equal(evs.at(-2).modifiers, 1);
+  assert.equal(evs.at(-1).modifiers, 1);
+  workers[0].respond(res);
+
+  // Consecutive queued wheel events with same modifiers coalesce
+  canvas.listeners.wheel({clientX: 100, clientY: 80, deltaX: 2, deltaY: 10, deltaMode: 0, ctrlKey: true, preventDefault() {}});
+  canvas.listeners.wheel({clientX: 110, clientY: 90, deltaX: 3, deltaY: 15, deltaMode: 0, ctrlKey: true, preventDefault() {}});
+  canvas.listeners.wheel({clientX: 120, clientY: 100, deltaX: 1, deltaY: 5, deltaMode: 0, ctrlKey: true, preventDefault() {}});
+  workers[0].respond(res);
+  evs = workers[0].messages.at(-1).events;
+  assert.equal(evs.at(-1).kind, 80);
+  assert.equal(evs.at(-1).modifiers, 2);
+  assert.equal(evs.at(-1).dx, 4);
+  assert.equal(evs.at(-1).dy, 20);
+  assert.equal(evs.at(-1).x, 220);
+  workers[0].respond(res);
+
+  const stopsBefore = context.window.XuPlayCanvas.stopped;
+  elements['xu-play-src'].listeners.input();
+  assert.equal(context.window.XuPlayCanvas.stopped, stopsBefore + 1, 'clearUI calls XuPlayCanvas.stop');
+});
+
+test('clipboard fallback, preview toolbar focus, double Escape, F10/keyup filtering, paste dedup, and clickAt', async () => {
+  const {elements, workers, timers, context} = await mount({ui: true});
+  const canvas = elements['xu-play-canvas'];
+  let blurred = 0;
+  canvas.blur = () => { blurred += 1; canvas.focused = false; };
+  context.document.body = {appendChild() {}, removeChild() {}};
+  context.document.execCommand = () => { canvas.listeners.blur({relatedTarget: null}); return true; };
+  context.navigator.clipboard = {
+    writeText: async () => { throw new Error('denied'); },
+    readText: async () => 'via-api'
+  };
+  context.window.XuPlayCanvas.clipboardOf = () => ({seq: 1, text: 'secret'});
+
+  elements['xu-play-src'].value = 'widget source';
+  elements['xu-play-run'].click();
+  const res = {type: 'result', exit: 0, stdout: 'ok', stderr: '', ui: {commands: 'frame', interactive: true, input: true}};
+  workers[0].respond(res);
+  await new Promise(setImmediate);
+  assert.equal(workers[0].messages.at(-1).events.length, 0, 'fallbackCopyText must not emit EV_POINTER_CANCEL');
+
+  // Preview toolbar focus does not cancel widget state
+  const previewBtn = new Element('button');
+  previewBtn.closest = sel => (sel === '.play-preview-actions' ? {} : null);
+  const countBeforeBlur = workers[0].messages.length;
+  canvas.listeners.blur({relatedTarget: previewBtn});
+  assert.equal(workers[0].messages.length, countBeforeBlur, 'toolbar focus must not emit EV_POINTER_CANCEL');
+
+  // First Escape goes to Xu, second consecutive Escape blurs canvas
+  canvas.listeners.keydown({key: 'Escape', preventDefault() {}});
+  assert.equal(blurred, 0);
+  assert.equal(workers[0].messages.at(-1).events.at(-1).key, 256);
+  workers[0].respond(res);
+  canvas.listeners.keydown({key: 'Escape', preventDefault() {}});
+  assert.equal(blurred, 1, 'second consecutive Escape leaves canvas');
+
+  // Ordinary letter keyup does not trigger redundant worker run; F10 maps to 297
+  canvas.listeners.keydown({key: 'a', preventDefault() {}});
+  workers[0].respond(res);
+  const msgsAfterA = workers[0].messages.length;
+  canvas.listeners.keyup({key: 'a', preventDefault() {}});
+  assert.equal(workers[0].messages.length, msgsAfterA, 'ordinary letter keyup skips redundant EV_KEY_UP');
+  canvas.listeners.keydown({key: 'F10', shiftKey: true, preventDefault() {}});
+  assert.equal(workers[0].messages.at(-1).events.at(-1).key, 297);
+  assert.equal(workers[0].messages.at(-1).events.at(-1).modifiers, 1);
+  workers[0].respond(res);
+
+  // Ctrl+V followed by native paste does not double-paste
+  canvas.listeners.keydown({key: 'v', ctrlKey: true, preventDefault() {}});
+  canvas.listeners.paste({clipboardData: {getData: () => 'xy'}, preventDefault() {}});
+  const pasteTimer = [...timers.values()].find(t => t.delay === 20);
+  if (pasteTimer) pasteTimer.handler();
+  await new Promise(setImmediate);
+  assert.equal(workers[0].messages.at(-1).events.filter(e => e.modifiers === 16).length, 2);
+  workers[0].respond(res);
+
+  // Legacy next_click mode (ui-counter) does not flash Running...
+  elements['xu-play-src'].value = 'counter source';
+  elements['xu-play-run'].click();
+  workers[0].respond({type: 'result', exit: 0, stdout: 'Count: 0\n', stderr: '', ui: {commands: 'frame', interactive: true, input: false}});
+  canvas.listeners.click({clientX: 170, clientY: 120});
+  assert.equal(elements['xu-play-out'].textContent, 'Count: 0\n', 'clickAt must not flash Running...');
+  assert.equal(canvas.attributes['aria-disabled'], 'true');
+});
+
+test('non-zh/en locale falls back to English, reset clears UI, quick example runs, and IME proxy positions near text click', async () => {
+  const {elements, workers, context, quickNodes} = await mount({
+    lang: 'ja',
+    ui: true,
+    resetButton: true,
+    quickExamples: ['ui-counter']
+  });
+  const button = elements['xu-play-run'];
+  assert.doesNotMatch(elements['xu-play-meta'].textContent, /[\u4e00-\u9fff]/, 'Japanese page must fall back to English, not Chinese');
+  assert.match(button.innerHTML, /Run Code/);
+
+  // Wrap canvas in a container so ensureImeProxy appends proxy child and exposes style positioning.
+  const origCreate = context.document.createElement;
+  context.document.createElement = tag => {
+    const el = origCreate(tag);
+    if (tag === 'textarea') el.style = {};
+    return el;
+  };
+  const container = new Element('div');
+  const canvas = elements['xu-play-canvas'];
+  container.appendChild(canvas);
+  canvas.blur = () => {};
+  canvas.clientWidth = 640;
+  canvas.clientHeight = 360;
+  canvas.offsetLeft = 10;
+  canvas.offsetTop = 20;
+  context.window.XuPlayCanvas.cursorAt = (_cv, x) => (x >= 100 ? 'text' : '');
+
+  // Quick-launch switches example and triggers run.
+  quickNodes[0].click();
+  assert.equal(elements['xu-play-ex'].value, 'ui-counter');
+  assert.equal(elements['xu-play-src'].value, '@main\n// counter');
+  assert.match(workers[0].messages.at(-1).source, /counter/);
+
+  workers[0].respond({type: 'result', exit: 0, stdout: 'ready', stderr: '', ui: {commands: 'frame', interactive: true, input: true}});
+  assert.match(elements['xu-play-ui-status'].textContent, /Double-Esc or Shift\+Esc to leave/);
+
+  // Pointerdown inside text cursor region positions IME proxy near click coordinates.
+  canvas.listeners.pointerdown({clientX: 170, clientY: 110, button: 0, buttons: 1, pointerId: 3, preventDefault() {}});
+  const proxy = container.children.find(child => child.className === 'xu-play-ime-proxy');
+  assert.ok(proxy, 'IME proxy textarea should be created');
+  assert.equal(proxy.style.left, '330px');
+  assert.equal(proxy.style.top, '200px');
+
+  // Reset button clears UI overlay and calls XuPlayCanvas.stop.
+  const stopsBefore = context.window.XuPlayCanvas.stopped;
+  elements['xu-play-reset'].listeners.click();
+  assert.equal(elements['xu-play-ui'].hidden, true);
+  assert.equal(context.window.XuPlayCanvas.stopped, stopsBefore + 1);
 });

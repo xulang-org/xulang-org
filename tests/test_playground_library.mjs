@@ -22,11 +22,11 @@ class Element {
   close() { this.open = false; }
 }
 
-function mount(saved = {}) {
+function mount(saved = {}, lang = 'en') {
   const elements = Object.create(null);
   const get = name => elements['xu-play-' + name] ||= new Element();
   const context = {
-    document: {getElementById: id => get(id.replace('xu-play-', '')), createElement: () => new Element(), documentElement: {lang: 'en'}},
+    document: {getElementById: id => get(id.replace('xu-play-', '')), createElement: () => new Element(), documentElement: {lang}},
     window: {}, Event: class { constructor(type) { this.type = type; } }
   };
   vm.runInNewContext(readFileSync(new URL('../www/xu-play-library.js', import.meta.url), 'utf8'), context);
@@ -120,4 +120,43 @@ test('search finds UI components by localized exercise keywords like 图表', ()
   page.search('图表');
   assert.ok(page.get('library-list').children.length >= 1);
   assert.match(page.get('library-detail').textContent, /Chart/);
+});
+
+test('non-en/zh locales display exercise text and support keyboard navigation, dblclick, and backdrop close', () => {
+  const page = mount({}, 'ja');
+  assert.ok(page.get('library-detail').textContent.includes('Try a change'));
+  const helloExercise = catalog.projects.hello.exercise.en;
+  assert.ok(page.get('library-detail').textContent.includes(helloExercise));
+
+  const searchInput = page.get('library-search');
+  const firstSelected = page.get('library-list').children.find(b => b.getAttribute('aria-current') === 'true').textContent;
+  searchInput.dispatchEvent({type: 'keydown', key: 'ArrowDown', preventDefault() {}});
+  const secondBtn = page.get('library-list').children.find(b => b.getAttribute('aria-current') === 'true');
+  assert.notEqual(secondBtn.textContent, firstSelected);
+
+  searchInput.dispatchEvent({type: 'keydown', key: 'ArrowUp', preventDefault() {}});
+  const backBtn = page.get('library-list').children.find(b => b.getAttribute('aria-current') === 'true');
+  assert.equal(backBtn.textContent, firstSelected);
+
+  // Backdrop click closes dialog without changing selected project
+  const dialog = page.get('library');
+  dialog.dispatchEvent({type: 'click', target: dialog});
+  assert.equal(dialog.open, false);
+
+  // Reopen, move down once, and press Enter to open
+  page.get('browse').click();
+  let changed = false;
+  page.get('ex').addEventListener('change', () => { changed = true; });
+  searchInput.dispatchEvent({type: 'keydown', key: 'ArrowDown', preventDefault() {}});
+  searchInput.dispatchEvent({type: 'keydown', key: 'Enter', preventDefault() {}});
+  assert.equal(changed, true);
+  assert.equal(dialog.open, false);
+
+  // Reopen and dblclick a template item to open directly
+  page.get('browse').click();
+  changed = false;
+  const targetItem = page.get('library-list').children[2];
+  targetItem.dispatchEvent({type: 'dblclick'});
+  assert.equal(changed, true);
+  assert.equal(dialog.open, false);
 });

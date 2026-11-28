@@ -42,7 +42,11 @@
     if (/^(?:struct@?|enum)\s/.test(title)) return 'type';
     return /^\(/.test(title) ? 'method' : 'function';
   }
-  if (typeof module === 'object' && module.exports) module.exports = {normalize: normalize, prepare: prepare, search: search, isSearchKey: isSearchKey, isCloseKey: isCloseKey, declarationKind: declarationKind};
+  function initialCatalogQuery(searchString) {
+    if (!searchString) return '';
+    return (new URLSearchParams(searchString).get('q') || '').trim();
+  }
+  if (typeof module === 'object' && module.exports) module.exports = {normalize: normalize, prepare: prepare, search: search, isSearchKey: isSearchKey, isCloseKey: isCloseKey, declarationKind: declarationKind, initialCatalogQuery: initialCatalogQuery};
   if (typeof document === 'undefined') return;
 
   var opener = document.querySelector('[data-api-search]');
@@ -188,9 +192,18 @@
     }
     catalogQuery.addEventListener('input', function (event) { if (!event.isComposing) renderCatalog(); });
     catalogQuery.addEventListener('compositionend', renderCatalog);
-    catalogClear.addEventListener('click', function () { catalogQuery.value = ''; renderCatalog(); catalogQuery.focus(); });
+    catalogClear.addEventListener('click', function () {
+      catalogQuery.value = '';
+      if (window.location.search && new URLSearchParams(window.location.search).has('q')) {
+        history.replaceState(null, '', window.location.pathname + window.location.hash);
+      }
+      renderCatalog();
+      catalogQuery.focus();
+    });
     window.addEventListener('hashchange', catalogHash);
     catalog.querySelector('[data-api-catalog-search]').hidden = false;
+    var initialQuery = initialCatalogQuery(window.location.search);
+    if (initialQuery) catalogQuery.value = initialQuery;
     catalogHash();
   }
 

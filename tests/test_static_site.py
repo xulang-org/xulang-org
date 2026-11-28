@@ -75,6 +75,11 @@ class StaticSiteTests(unittest.TestCase):
         self.assertIn(f'{group_count} groups', home)
         self.assertIn(f'{benchmark_count} 个负载变体', chinese)
         self.assertIn(f'{group_count} 个项目组', chinese)
+        bench_c = site.home_benchmark_values(benchmarks_data)['bench_geo_c'] + '×'
+        self.assertNotIn('{{bench_', home)
+        self.assertNotIn('{{bench_', chinese)
+        self.assertIn(bench_c, home)
+        self.assertIn(bench_c, chinese)
         self.assertIn('<html lang="zh-CN"', chinese)
         self.assertIn('href="/zh/docs/start/"', chinese)
         self.assertIn('href="/" hreflang="en"', chinese)
@@ -213,6 +218,7 @@ class StaticSiteTests(unittest.TestCase):
         self.assertIn('href="/xulang-org/docs/start/"', home)
         self.assertIn('href="/xulang-org/zh/" hreflang="zh-CN"', home)
         self.assertRegex((output / 'playground/index.html').read_text(), r'src="/xulang-org/xu-play\.js\?v=[0-9a-f]{16}"')
+        self.assertRegex((output / 'playground/index.html').read_text(), r'src="/xulang-org/xu-play-webgl\.js\?v=[0-9a-f]{16}"')
         self.assertRegex((output / 'zh/api/fmt/index.html').read_text(), r'src="/xulang-org/xu-play\.js\?v=[0-9a-f]{16}" defer data-wasm-available="false"')
         self.assertIn('href="/xulang-org/site.css"', home)
         self.assertIn('class="btn pri" href="/xulang-org/download/"', home)
@@ -325,7 +331,7 @@ class StaticSiteTests(unittest.TestCase):
         self.assertIn(f'data-xu-version="{version}"', playground)
         for page in ('zh/api/fmt/index.html', 'zh/docs/start/index.html', 'playground/index.html'):
             self.assertNotIn('rel="preload" href="/repo/xu-play.wasm', (output / page).read_text(), page)
-        for asset in ('xu-play-worker.js', 'xu-play-runtime.mjs', 'xu-play-examples.json', 'xu-play.wasm'):
+        for asset in ('xu-play-worker.js', 'xu-play-runtime.mjs', 'xu-play-webgl.js', 'xu-play-examples.json', 'xu-play.wasm'):
             self.assertTrue((output / asset).is_file(), asset)
 
         # The generated artifact contributes to the cache key; stale binaries
@@ -409,6 +415,171 @@ class StaticSiteTests(unittest.TestCase):
             site.build(self.source, self.workspace / 'wrong-version', xu_version='0.8.99')
         with self.assertRaisesRegex(ValueError, 'invalid Xu release version'):
             site.build(self.source, self.workspace / 'invalid-version', xu_version='<script>')
+
+    def test_all_localized_playgrounds_have_full_workbench_and_quick_examples(self):
+        output = self.workspace / 'all-playgrounds'
+        site.build(self.source, output)
+        for lang in ('en', 'zh', 'zh-tw', 'ja', 'ko', 'de', 'es', 'fr', 'pt-br', 'ru'):
+            path = output / ('playground/index.html' if lang == 'en' else f'{lang}/playground/index.html')
+            self.assertTrue(path.is_file(), lang)
+            html = path.read_text(encoding='utf-8')
+            for element_id in ('xu-play-src', 'xu-play-out', 'xu-play-ui', 'xu-play-canvas', 'xu-play-library', 'xu-play-meta'):
+                self.assertIn(f'id="{element_id}"', html, (lang, element_id))
+            self.assertIn('data-quick-example="ui-gallery"', html, lang)
+            self.assertIn('data-quick-example="ui-webgl-3d"', html, lang)
+
+    def test_doc_toc_generated_for_long_docs_and_omitted_from_api(self):
+        output = self.workspace / 'doc-toc'
+        site.build(self.source, output)
+
+        for doc_rel, label in (('docs/start/index.html', 'On this page'),
+                               ('docs/lang/memory/index.html', 'On this page'),
+                               ('zh/docs/start/index.html', '本页目录')):
+            html = (output / doc_rel).read_text(encoding='utf-8')
+            self.assertIn('class="page page-with-side page-with-toc"', html, doc_rel)
+            self.assertIn(f'<nav class="doc-toc" aria-label="{label}">', html, doc_rel)
+            self.assertIn(f'<p class="doc-toc-title">{label}</p>', html, doc_rel)
+            toc = re.search(r'<nav class="doc-toc".*?</nav>', html, re.S)[0]
+            hrefs = re.findall(r'href="#([^"]+)"', toc)
+            self.assertGreaterEqual(len(hrefs), 3, doc_rel)
+            for anchor in hrefs:
+                self.assertIn(f'id="{anchor}"', html, (doc_rel, anchor))
+
+        for omitted in ('api/fmt/index.html', 'download/index.html', 'blog/index.html', 'index.html'):
+            html = (output / omitted).read_text(encoding='utf-8')
+            self.assertNotIn('class="doc-toc"', html, omitted)
+            self.assertNotIn('page-with-toc', html, omitted)
+
+        self.assertIn('<main class="home home-index">', (output / 'index.html').read_text(encoding='utf-8'))
+        self.assertIn('<main class="doc blog-index">', (output / 'blog/index.html').read_text(encoding='utf-8'))
+
+    def test_docs_hub_and_navigation(self):
+        output = self.workspace / 'docs-hub'
+        site.build(self.source, output)
+
+        home = (output / 'index.html').read_text(encoding='utf-8')
+        zh_home = (output / 'zh/index.html').read_text(encoding='utf-8')
+        self.assertIn('href="/docs/"', home)
+        self.assertIn('href="/zh/docs/"', zh_home)
+
+        for rel, prefix in (('docs/index.html', '/docs/'), ('zh/docs/index.html', '/zh/docs/')):
+            path = output / rel
+            self.assertTrue(path.is_file(), rel)
+            html = path.read_text(encoding='utf-8')
+            self.assertIn('class="docs-hub-grid"', html, rel)
+            self.assertIn('<main class="doc docs-hub">', html, rel)
+            self.assertNotIn('class="doc-toc"', html, rel)
+            self.assertIn(f'class="on" aria-current="page" href="{prefix}"', html, rel)
+            main_html = re.search(r'<main class="doc docs-hub">.*?</main>', html, re.S)[0]
+            hrefs = re.findall(r'href="(/[^"#?]*)"', main_html)
+            self.assertGreaterEqual(len(hrefs), 25, rel)
+            for href in hrefs:
+                target = output / href.strip('/') / 'index.html'
+                self.assertTrue(target.is_file(), f'{rel} -> missing {href}')
+
+    def test_seo_invariants(self):
+        output = self.workspace / 'seo-invariants'
+        site.build(self.source, output)
+        all_hreflangs = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'pt-BR', 'x-default']
+
+        # 1. Index hub hreflang + x-default + dropdown links
+        for rel, dropdown_target in (('docs/index.html', 'href="/ja/docs/"'),
+                                     ('zh/docs/index.html', 'href="/docs/"')):
+            html = (output / rel).read_text(encoding='utf-8')
+            alternates = re.findall(r'<link rel="alternate" hreflang="([^"]+)"', html)
+            self.assertEqual(alternates, all_hreflangs, rel)
+            dropdown = html.split('id="lang-dropdown"', 1)[1].split('</div>', 1)[0]
+            self.assertIn(dropdown_target, dropdown, rel)
+
+        for rel, expected_drop in (('api/index.html', 'href="/zh/api/"'),
+                                   ('zh/api/index.html', 'href="/api/"'),
+                                   ('blog/index.html', 'href="/zh/blog/"'),
+                                   ('zh/blog/index.html', 'href="/blog/"')):
+            html = (output / rel).read_text(encoding='utf-8')
+            alternates = re.findall(r'<link rel="alternate" hreflang="([^"]+)"', html)
+            self.assertEqual(alternates, ['en', 'zh-CN', 'x-default'], rel)
+            dropdown = html.split('id="lang-dropdown"', 1)[1].split('</div>', 1)[0]
+            self.assertIn(expected_drop, dropdown, rel)
+
+        # 2. Localized meta descriptions without Simplified Chinese leakage
+        leaked_zh = ('演练场', '下载官方', '文档中心', '常见问题', '跨语言运行耗时', '实战系列教程', '官方规范')
+        for rel in ('benchmarks/index.html', 'de/benchmarks/index.html', 'ja/docs/index.html',
+                    'ko/playground/index.html', 'fr/download/index.html', 'es/docs/start/index.html',
+                    'pt-br/releases/index.html', 'ru/docs/tutorial/01/index.html', 'zh-tw/docs/faq/index.html'):
+            html = (output / rel).read_text(encoding='utf-8')
+            desc = re.search(r'<meta name="description" content="([^"]*)"', html)[1]
+            for phrase in leaked_zh:
+                self.assertNotIn(phrase, desc, (rel, desc))
+        bench_desc = re.search(r'<meta name="description" content="([^"]*)"',
+                               (output / 'benchmarks/index.html').read_text(encoding='utf-8'))[1]
+        self.assertNotIn('Benchmarks — Cross-Language', bench_desc)
+
+        # 3. EN API BreadcrumbList must use canonical /api/ instead of redirect /en/api/
+        for rel in ('api/index.html', 'api/net/http/index.html'):
+            html = (output / rel).read_text(encoding='utf-8')
+            ld = re.search(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)[1]
+            self.assertIn('"https://xulang.org/api/"', ld, rel)
+            self.assertNotIn('/en/api/', ld, rel)
+
+        # 4. Indexability, robots meta, og:image:alt, and redirect canonicals
+        self.assertIn('<meta name="robots" content="noindex, nofollow">',
+                      (output / '404.html').read_text(encoding='utf-8'))
+        self.assertIn('<meta name="robots" content="noindex, follow">',
+                      (output / 'fonts/demo.html').read_text(encoding='utf-8'))
+        for rel, target_canon in (('docs/hello/index.html', 'https://xulang.org/docs/tutorial/01/'),
+                                  ('zh/docs/hello/index.html', 'https://xulang.org/zh/docs/tutorial/01/')):
+            html = (output / rel).read_text(encoding='utf-8')
+            self.assertIn('<meta name="robots" content="noindex, follow">', html, rel)
+            self.assertIn(f'<link rel="canonical" href="{target_canon}">', html, rel)
+            self.assertNotRegex(html, r'<link rel="alternate" hreflang=', rel)
+        for rel in ('index.html', 'docs/index.html', 'api/net/http/index.html'):
+            html = (output / rel).read_text(encoding='utf-8')
+            self.assertIn('<meta name="robots" content="index, follow, max-image-preview:large">', html, rel)
+            self.assertIn('<meta property="og:image:alt"', html, rel)
+            self.assertIn('<meta name="twitter:image:alt"', html, rel)
+            self.assertIn('<meta property="og:locale:alternate"', html, rel)
+
+        # 5. Brand-aware titles
+        self.assertIn('<title>Documentation — Xu</title>', (output / 'docs/index.html').read_text(encoding='utf-8'))
+        self.assertIn('<title>#net/http — Xu API</title>', (output / 'api/net/http/index.html').read_text(encoding='utf-8'))
+        home_title = re.search(r'<title>(.*?)</title>', (output / 'index.html').read_text(encoding='utf-8'))[1]
+        self.assertNotIn('— Xu — Xu', home_title)
+
+        # 6. BlogPosting, Blog, and CollectionPage schemas
+        for rel, expected_date in (('blog/xu-0-15-0/index.html', '2026-11-28'),
+                                   ('blog/xu-0-10-5/index.html', '2026-10-25')):
+            html = (output / rel).read_text(encoding='utf-8')
+            schema = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)[1])
+            types = [node.get('@type') for node in schema['@graph']]
+            self.assertEqual(types, ['BlogPosting', 'BreadcrumbList'], rel)
+            self.assertEqual(schema['@graph'][0]['datePublished'], expected_date, rel)
+            desc = unescape(re.search(r'<meta name="description" content="([^"]*)"', html)[1])
+            self.assertLessEqual(len(desc), 165, (rel, desc))
+            self.assertNotIn('Engineering blog post and release updates', desc, rel)
+
+        docs_schema = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>',
+                                           (output / 'docs/index.html').read_text(encoding='utf-8'), re.S)[1])
+        self.assertEqual([n.get('@type') for n in docs_schema['@graph']], ['CollectionPage', 'BreadcrumbList'])
+        blog_schema = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>',
+                                           (output / 'blog/index.html').read_text(encoding='utf-8'), re.S)[1])
+        self.assertEqual([n.get('@type') for n in blog_schema['@graph']], ['Blog', 'BreadcrumbList'])
+
+        # 7. Sitemap priorities & hello exclusion
+        sitemap = (output / 'sitemap.xml').read_text(encoding='utf-8')
+        self.assertNotIn('/docs/hello/', sitemap)
+        for hub in ('https://xulang.org/docs/', 'https://xulang.org/zh/docs/',
+                    'https://xulang.org/api/', 'https://xulang.org/zh/api/',
+                    'https://xulang.org/blog/', 'https://xulang.org/zh/blog/'):
+            block = re.search(rf'<url>\s*<loc>{re.escape(hub)}</loc>(.*?)</url>', sitemap, re.S)
+            self.assertIsNotNone(block, hub)
+            self.assertIn('<priority>0.9</priority>', block[1], hub)
+            self.assertIn('<changefreq>weekly</changefreq>', block[1], hub)
+
+        # 8. All 10 localized releases pages have exactly one <h1>
+        for lang in ('en', 'zh', 'zh-tw', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'pt-br'):
+            rel = 'releases/index.html' if lang == 'en' else f'{lang}/releases/index.html'
+            main_html = re.search(r'<main\b.*?</main>', (output / rel).read_text(encoding='utf-8'), re.S)[0]
+            self.assertEqual(len(re.findall(r'<h1\b', main_html)), 1, rel)
 
 
 if __name__ == '__main__':

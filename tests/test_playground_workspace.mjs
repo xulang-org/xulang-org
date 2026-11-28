@@ -187,3 +187,72 @@ test('reset restores default template code after edits', () => {
   page.get('xu-play-reset').click();
   assert.match(page.workspace.getSource(), /1 \+ 2/);
 });
+
+test('repeated getSource() calls without edits do not serialize sessionStorage repeatedly', () => {
+  const writes = [];
+  const storage = new Map();
+  const elements = Object.create(null);
+  const get = id => elements[id] ||= new Element();
+  get('xu-play-workspace').setAttribute('data-xu-version', '0.14.3');
+  get('xu-play-src').value = '@main\nfn main() int { << 0 }\n';
+  const context = {
+    document: {documentElement: {lang: 'en'}, getElementById: get,
+      createElement: tag => new Element(tag), createTextNode: value => { const el = new Element(); el.textContent = value; return el; }},
+    window: {addEventListener() {}}, sessionStorage: {
+      getItem: key => storage.get(key) || null,
+      setItem: (key, value) => { writes.push(key); storage.set(key, value); }
+    }, setTimeout() { return 1; }, clearTimeout() {}
+  };
+  vm.runInNewContext(readFileSync(new URL('../www/xu-play-workspace.js', import.meta.url), 'utf8'), context);
+  const baseWrites = writes.length;
+  for (let i = 0; i < 10; i++) context.window.XuPlayWorkspace.getSource();
+  assert.equal(writes.length, baseWrites, 'clean getSource() must not trigger sessionStorage.setItem');
+  get('xu-play-src').value = '@main\nfn main() int { << 1 }\n';
+  get('xu-play-src').dispatchEvent({type: 'input'});
+  context.window.XuPlayWorkspace.getSource();
+  assert.equal(writes.length, baseWrites + 1, 'edited source saves once');
+  context.window.XuPlayWorkspace.getSource();
+  assert.equal(writes.length, baseWrites + 1, 'subsequent getSource() calls remain clean');
+});
+
+test('workspace exposes current key, highlights expanded tokens, and auto-indents on Enter', () => {
+  const storage = new Map();
+  const elements = Object.create(null);
+  const get = id => elements[id] ||= new Element();
+  get('xu-play-workspace').setAttribute('data-xu-version', '0.14.3');
+  get('xu-play-src').value = '@main\nfn main() int {\n    x := 0xFF\n    << 0\n}\n';
+  const context = {
+    document: {
+      documentElement: {lang: 'en'}, getElementById: get,
+      createElement: tag => new Element(tag),
+      createTextNode: value => { const el = new Element(); el.textContent = value; return el; },
+      createDocumentFragment: () => new Element('fragment')
+    },
+    window: {addEventListener() {}},
+    sessionStorage: {getItem: k => storage.get(k) || null, setItem: (k, v) => storage.set(k, v)},
+    setTimeout() { return 1; }, clearTimeout() {},
+    Event: class { constructor(type) { this.type = type; } }
+  };
+  vm.runInNewContext(readFileSync(new URL('../www/xu-play-workspace.js', import.meta.url), 'utf8'), context);
+  const ws = context.window.XuPlayWorkspace;
+  assert.equal(ws.getCurrentKey(), 'hello');
+  ws.setExample('bindings', {source: '@main\nfn f(ch chan int, n usize) int {\n    for i in 0:1 { << 0x2A }\n}'});
+  assert.equal(ws.getCurrentKey(), 'bindings');
+  const spans = get('xu-play-highlight').children.flatMap(c => c.tag === 'fragment' ? c.children : [c]);
+  assert.ok(spans.some(c => c.className === 'syn-keyword' && c.textContent === 'chan'));
+  assert.ok(spans.some(c => c.className === 'syn-keyword' && c.textContent === 'in'));
+  assert.ok(spans.some(c => c.className === 'syn-type' && c.textContent === 'usize'));
+  assert.ok(spans.some(c => c.className === 'syn-number' && c.textContent === '0x2A'));
+
+  const ed = get('xu-play-src');
+  ed.value = 'fn demo() {\n    if true {';
+  ed.selectionStart = ed.selectionEnd = ed.value.length;
+  ed.setRangeText = (text, s, e) => {
+    ed.value = ed.value.slice(0, s) + text + ed.value.slice(e);
+    ed.selectionStart = ed.selectionEnd = s + text.length;
+  };
+  let prevented = false;
+  ed.dispatchEvent({type: 'keydown', key: 'Enter', preventDefault() { prevented = true; }});
+  assert.equal(prevented, true);
+  assert.equal(ed.value, 'fn demo() {\n    if true {\n        ');
+});

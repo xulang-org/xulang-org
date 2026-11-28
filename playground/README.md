@@ -40,10 +40,10 @@ down the page. Phone tabs retain their flexible panel height.
 Menu and ButtonGroup navigation guard a local positive item count before modulo.
 
 Open `/playground/?example=ui-gallery` (or `/zh/playground/?example=ui-gallery`)
-for a three-page control gallery. `ui-widgets`, `ui-draw`, and `ui-counter`
-remain available. Explicit example links load and run; ordinary selection waits
-for Run Code. The reviewable source is `examples/ui-gallery.xu`; its JSON entry
-is checked against that file.
+for a three-page control gallery. `ui-widgets`, `ui-draw`, `ui-counter`,
+`ui-chart`, `ui-text-selection`, and `ui-webgl-3d` remain available. Explicit
+example links load and run; ordinary selection waits for Run Code. The reviewable
+source is `examples/ui-gallery.xu`; its JSON entry is checked against that file.
 The basic controls example is kept in `examples/ui-widgets.xu` and synchronized
 into the catalog by `scripts/gen-widget-examples.py`. Its active and checked
 fills use XUUI brand/on-brand colors rather than the SDK's default blue theme.
@@ -137,6 +137,9 @@ the browser VM and with the native product compiler to check input semantics.
 ## Thin browser host
 
 - `stdlib/draw.xu`: the existing integer `#ui/draw` command API.
+- `stdlib/webgl.xu`: browser `@ui/webgl` 3D scene API (`OrbitCamera`,
+  `default_camera`, `camera_step`, `begin_scene`, `set_light`, `grid`, `axes`,
+  `cube`, `wire_cube`, `hud`, `end_scene`), exercised by `examples/ui-webgl-3d.xu`.
 - `stdlib/frame.xu`: browser implementations of `draw.Context`, `Frame`,
   `TextLayout`, and geometric `Path` recording. Text layouts use VM-owned scalar
   handles matching the copy semantics of desktop resources; string ownership
@@ -156,12 +159,32 @@ the browser VM and with the native product compiler to check input semantics.
   equivalence testing. Decoded 56-byte instructions cache their intrinsic ID at
   offset 48, avoiding repeated function-name comparisons during interpretation.
 - `www/xu-play-canvas.js`: validates complete display lists before drawing the
-  final committed frame. It supports fractional geometry, cubic paths, and
-  recorded text. Commands never contain HTML, executable JS, or widget IDs.
-- `www/xu-play.js`: scales pointer positions, captures pointer drags, and maps
+  final committed frame. It supports fractional geometry, cubic paths,
+  recorded text, transform-aware `cursor_rect` hit regions (scaled and
+  translated via `ctx.getTransform()` relative to the canvas backing ratio),
+  and `clipboard` write commands (`XuPlayCanvas.clipboardOf(canvas)`).
+  `XuPlayCanvas.stop(canvas)` cancels active spinner `requestAnimationFrame`
+  loops and resets canvas state. Commands never contain HTML, executable JS,
+  or widget IDs.
+- `www/xu-play.js`: scales pointer positions, captures pointer drags, tracks
+  multi-click streaks (`click_count` on pointer down/up), emits throttled idle
+  hover events (48 ms move throttle, 16 ms pointer-leave emission), and maps
   native browser key down/up events to stable Xu key codes. Pending input is
-  queued; motion is coalesced. Wheel events become bounded logical pixel deltas
-  and enter real `ui.InputEvent.dx/dy`, including fractional values. Blur/capture cancellation reaches widgets too.
+  queued; consecutive pending motion and wheel deltas are coalesced. Wheel
+  events become bounded logical pixel deltas and enter real
+  `ui.InputEvent.dx/dy`, including fractional values. Blur/capture cancellation
+  reaches widgets too. Single `Escape` is forwarded to Xu controls first;
+  pressing `Escape` twice or `Shift+Escape` blurs the canvas/IME proxy to leave
+  canvas focus. For editable text widgets (`text` cursor hits), an off-screen
+  `<textarea class="xu-play-ime-proxy">` handles IME composition and mobile
+  soft-keyboard input, while clipboard sync bridges `clipboard` commands and
+  `paste` / `navigator.clipboard` reads. Clicking `#xu-play-reset` clears the
+  active UI preview (`clearUI()`), and `[data-quick-example]` buttons in
+  `#xu-play-preview-idle` load and run UI demos directly.
+- `www/xu-play-library.js`: supports `ArrowDown`/`ArrowUp`/`Enter` keyboard
+  navigation from `#xu-play-library-search`, double-click (`dblclick`) on a
+  template item to open it immediately, and backdrop clicks to close the
+  template dialog.
 
 Button geometry is measured by the desktop `widgets.button_size()` using the
 host TextLayout metrics. The browser text adapter currently implements a
@@ -172,8 +195,9 @@ Canvas centers the visible glyph bounds vertically within the 1.25 × size line
 box, using an alphabetic baseline. If glyph bounds are unavailable, it falls
 back to font bounds and then an em-box estimate. The horizontal layout origin
 and enclosing clips still come from Xu. This is deterministic
-basic text layout, not native shaping, wrapping, bidi, grapheme-cell measurement,
-or IME. TextOptions fields other than size are outside this subset.
+basic text layout, not native OS text shaping, wrapping, bidi, grapheme-cell
+measurement, or desktop `TextInput` sessions. TextOptions fields other than size
+are outside this subset.
 Focused component examples use measured text layouts rather than raw top-aligned
 text. Single-line fields, floating labels, ColorPicker channel labels and toast
 messages center their line boxes within their actual control bounds. Raw
@@ -203,25 +227,34 @@ places, while widget geometry and state retain binary64 precision.
 
 Identical source reuses checked MIR in one WASM instance. Single-task programs
 pause before an exhausted input read. Appended input resumes the checkpoint,
-and a copy of the paused state runs the exhaustion and painting tail. Changes
-to previous input replay from zero. Programs that use tasks or channels, or
-exceed the 8 MiB checkpoint budget, use full replay. Edits and traps discard
-the cached instance. State, measurement, hit testing, focus, activation, and
-painting execute in Xu. The browser displays the final committed frame. The gallery paints
-once after consuming history, which bounds draw output independently of event
-count. Run Code, source edits, and example changes reset the session.
+and `playground_preview` creates a Copy-on-Write view (`replay.state.preview_cow()`
+over `replay.state.pages` via `drive_with_base`) to run the exhaustion and
+painting tail without mutating the paused checkpoint pages. Changes to previous
+input replay from zero. Programs that use tasks or channels, or exceed the 8 MiB
+checkpoint budget, use full replay. Edits, `#xu-play-reset`, and traps discard
+the cached UI state/instance. State, measurement, hit testing, focus,
+activation, and painting execute in Xu. The browser displays the final committed
+frame. The gallery paints once after consuming history, which bounds draw output
+independently of event count. Run Code, source edits, and example changes reset
+the session.
 
 - Fixed 640 × 360 logical canvas, responsive display and pointer coordinates.
 - At most 100,000 input records. A widget press and release each use one
-  record. Counter clicks and drag motion also use one record each.
+  record. Counter clicks, drag motion, and throttled idle hover moves also use
+  one record each.
 - Tab / Shift+Tab cycle controls in the gallery. Enter/Space activate the
   focused Button/Checkbox/Switch. Arrows, Home/End, and PageUp/PageDown adjust
-  Slider. Esc is handled by the focused Xu control, allowing dialogs to restore
-  trigger focus. Click requests focus through the widgets API. Complete pointer
-  gestures, keys and drag releases are queued during replay; consecutive pending
-  motion is coalesced. Interactive updates preserve the previous output while
-  the worker redraws. Stopping/editing discards pending input.
-- The worker allows 10 seconds for ordinary programs and 30 seconds for widget programs. The VM step limit and 256 MiB maximum linear memory bound execution.
+  Slider. Single `Escape` is handled first by the focused Xu control (e.g.,
+  closing menus/overlays or restoring trigger focus); double-`Escape` or
+  `Shift+Escape` leaves canvas/IME-proxy focus. Click requests focus through the
+  widgets API. Complete pointer gestures, keys, paste bursts, and drag releases
+  are queued during replay; consecutive pending motion and wheel deltas are
+  coalesced. Interactive updates preserve the previous output while the worker
+  redraws. Stopping/editing/resetting discards pending input.
+- The worker allows 10 seconds for ordinary programs and 30 seconds for widget
+  programs. Each `drive` / `drive_with_base` invocation enforces a fresh
+  per-batch VM step budget (`MAX_STEPS = 10,000,000`), and WASM linear memory
+  grows dynamically on demand from ~10 MiB initial up to 256 MiB maximum.
 
 Reading a documentation page does not preload WASM. Running an example starts
 the shared worker on demand; explicit playground example links still run when
@@ -236,9 +269,13 @@ once and reuses it for subsequent interactions.
 Programs without explicit module imports skip the UI declarations during
 preparation. Native map literals still load their runtime algorithms. Imported
 module examples retain the existing browser library subset.
-- Commands: 256 KiB / 4096 lines; transform stack: 32; text size: 1–256.
-- No continuous animation, hover tracking while idle, native services/windows,
-  WebView, full styled widgets, editable text input, or persistent external effects.
+- Commands: 256 KiB / 4096 lines; transform stack: 32; text size: 1–256. Virtual
+  fd 5 buffers `begin\n`..`present\n` frames and replaces the committed frame
+  buffer atomically per `present\n` (`cancel\n` discards pending commands).
+- No continuous animation (outside the bounded spinner), native services or
+  windows, `ui/webview`, desktop `TextInput` sessions, or persistent external
+  effects; editable text demos use browser-assisted selection, clipboard, and
+  IME/soft-keyboard input.
 - The Canvas surface is keyboard operable, with state mirrored in stdout, but
   individual widgets do not yet expose a DOM accessibility tree.
 
@@ -259,10 +296,13 @@ python3 -m http.server 18110 --bind 127.0.0.1 --directory dist
 ```
 
 The SDK compiles the interpreter to `wasm32-wasi`. The link step exposes the
-worker entry points, caps linear memory at 256 MiB, and adds Xu build provenance.
+worker entry points, sets initial linear memory to the compiled module minimum
+(~10 MiB) with dynamic growth capped at 256 MiB (4096 pages), and adds Xu build
+provenance.
 The build runs the lockfile-pinned Binaryen optimizer using Node.js 22+.
 The browser's WASI adapter provides two read-only virtual files for source and
-input events and bounded streams for console output and Canvas commands.
+input events and bounded streams for console output and per-frame Canvas
+commands (replacing fd 5's committed display list on each `present\n`).
 The SDK handles type checking, typed MIR lowering, and native map semantics.
 Input timestamps use a deterministic replay clock.
 The build records the compiler version, optimizer version/flags, initial and
@@ -323,8 +363,10 @@ batch and can pause before an exhausted read. `playground_checkpoint` reports
 the size of that state, and `playground_preview` runs a copy to finish the frame.
 The worker preserves output produced before the checkpoint.
 
-Each input record has eight i64 slots: kind, x, y, key, modifiers, repeat, button,
-buttons, followed by two f64 slots for dx and dy. Pointer coordinates become f64 slots in `ui.InputEvent`; the browser
+Each input record has eight i64 slots: kind, x, y, key, modifiers,
+repeat/click_count (slot 5 holds `click_count` for pointer down/up kinds 72/73
+and `repeat` otherwise), button, buttons, followed by two f64 slots for dx and
+dy. Pointer coordinates become f64 slots in `ui.InputEvent`; the browser
 canvas identity is `(window_id:1, canvas_id:1, generation:1)`. Legacy
 `next_click()` consumes x/y from the same record and returns `(x,y,ok)`.
 Failures return no UI frame. The worker and Xu interpreter share the input

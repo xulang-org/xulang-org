@@ -65,3 +65,27 @@ test('cursor_rect hit testing and clipboard escaping validate inputs safely',()=
   assert.throws(()=>host.frame('begin\ncursor_rect\t0\t0\t10\t10\tjavascript:bad\npresent'),/Invalid UI cursor/);
   assert.throws(()=>host.frame('begin\nfont\tcomic\npresent'),/Invalid UI font/);
 });
+test('cursor_rect accounts for canvas scale transforms',()=>{
+  const {canvas}=harness({actualBoundingBoxAscent:10,actualBoundingBoxDescent:2});
+  // Simulate a 2x scale transform on the mock context by providing getTransform().
+  let scaleA=1,scaleD=1,tx=0,ty=0;
+  const origCreate=canvas.ownerDocument.createElement;
+  canvas.ownerDocument.createElement=()=>{
+    const st=origCreate();
+    const c=st.getContext();
+    c.scale=(sx,sy)=>{scaleA*=sx;scaleD*=sy;};
+    c.translate=(dx,dy)=>{tx+=dx*scaleA;ty+=dy*scaleD;};
+    c.getTransform=()=>({a:scaleA,d:scaleD,e:tx,f:ty});
+    return st;
+  };
+  host.render(canvas,'begin\ntranslate\t10\t20\nscale\t200\t150\ncursor_rect\t5\t10\t30\t20\tpointer\npresent\n');
+  assert.equal(host.cursorAt(canvas,20,35),'pointer');
+  assert.equal(host.cursorAt(canvas,79,64),'pointer');
+  assert.equal(host.cursorAt(canvas,85,66),'');
+});
+test('mono mode keeps ZWJ emoji clusters together without splitting into separate cells',()=>{
+  const {canvas,calls}=harness({actualBoundingBoxAscent:11,actualBoundingBoxDescent:3,width:18});
+  host.render(canvas,'begin\nfont\tmono\nlayout_text\t10\t20\t15\t#282329\t36\t👨‍👩‍👧a\nfont\tsans\npresent\n');
+  const paints=calls.filter(c=>c.op==='paint');
+  assert.deepEqual(paints.map(p=>[p.args[0],p.args[1]]),[['👨‍👩‍👧',10],['a',28]]);
+});

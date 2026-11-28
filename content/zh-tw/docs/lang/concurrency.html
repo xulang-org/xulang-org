@@ -2,7 +2,7 @@
 <p class="crumb"><a href="/docs/start">文件</a> / 語言</p>
 <h1>併發</h1>
 <p><code>xu f(args)</code> 排程一個協程。排程決定哪個就緒任務可以推進；並行是多個任務同時在不同 CPU 執行緒上執行。啟動協程本身既不保證執行順序，也不承諾 CPU 並行。<code>xu.pkg.f</code> 是包限定呼叫，不是啟動協程。</p>
-<p>下列程式碼塊均使用官方 SDK v0.10.12 檢查。每個塊單獨儲存為一個 <code>.xu</code> 檔案；完整程式用 <code>xu check</code>，僅含函式的示例用 <code>xu check --lib</code>。預期診斷均為實際輸出的子串。完整程式也透過本機 <code>xu run</code>；瀏覽器執行使用下述 WASM 子集。</p>
+<p>下列程式碼塊均使用官方 SDK v{{xu_version}} 檢查。每個塊單獨儲存為一個 <code>.xu</code> 檔案；完整程式用 <code>xu check</code>，僅含函式的示例用 <code>xu check --lib</code>。預期診斷均為實際輸出的子串。完整程式也透過本機 <code>xu run</code>；瀏覽器執行使用下述 WASM 子集。</p>
 
 <h2 id="scheduling">排程與無緩衝會合</h2>
 <p>容量為零的通道要求傳送方與接收方會合。對開放的空通道接收會等待；緩衝區滿時傳送也會等待。這些通道等待會讓排程器推進其他就緒協程。應透過通道等待結果，再讓 <code>main</code> 返回；啟動並不代表任務已完成。</p>
@@ -24,6 +24,13 @@ fn main() int {
 <ul>
   <li><strong>直接棧-棧零拷貝會合（Zero-Copy Rendezvous）</strong>：當接收方在 <code>cap: 0</code> 無緩衝通道上等待時，其目標棧槽位位址直接暴露給傳送方；傳送方在喚醒接收方時透過單指令記憶體解引用直接向目標棧拷貝資料，完全跳過堆分配與中介緩衝。</li>
   <li><strong>呼叫圖有界棧與 16KB Tiny Slab</strong>：編譯器透過跨過程呼叫圖靜態推導協程的最大呼叫棧深與局部訊框上限；對於證明無外部呼叫或不可控遞迴的有界輕量協程，自動分配至極小的 16KB Slab 專用記憶體池（<code>task_spawn_tiny</code>），將百萬並行協程的常駐記憶體開銷直降 98.4%。</li>
+</ul>
+
+<h2 id="mn-scheduler">M:N 多核排程器與 <code>#sync/pool</code>（0.14.4+ / 0.15.0）</h2>
+<p>自 Xu 0.14.4 起，Linux 與 macOS 預設啟用多核 M:N 協程排程器（<a href="/api/sync/pool"><code>#sync/pool</code></a>），使協程可在多個 OS 工作執行緒上真實平行執行：</p>
+<ul>
+  <li><strong>預設多核排程（0.14.4+）</strong>：透過 <code>pool.set_max_procs(N)</code> 與 <code>pool.max_procs()</code> 設定和查詢排程平行度，或使用 <code>pool.new_thread_pool(N)</code> 建立專用工作執行緒池；配套每工作執行緒分配快取、執行緒安全的堆積/FFI/訊號/I/O 同步鎖，以及規範的 <code>task_drain()</code> / <code>task_yield()</code> 休眠統計，確保後臺計時器或 I/O 任務在 <code>main</code> 返回後乾淨退出。</li>
+  <li><strong>0.15.0 排程與通道加固</strong>：Xu 0.15.0 修復了 M:N 排程器 <code>EventSet</code> 排空活鎖，最佳化了有界通道快路徑，並在工作執行緒狀態 <code>M</code> 上增加快取行隔離（配合 ARM64 / x86-64 硬體原子指令）。</li>
 </ul>
 
 <h2 id="send-receive">傳送與接收：轉移 owned 資料，共享通道控制代碼</h2>
