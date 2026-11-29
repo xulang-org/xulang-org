@@ -187,17 +187,20 @@ the browser VM and with the native product compiler to check input semantics.
   template dialog.
 
 Button geometry is measured by the desktop `widgets.button_size()` using the
-host TextLayout metrics. The browser text adapter currently implements a
-single-line monospace grid (0.6 × font size per Unicode code point, height
-1.25 × size). Canvas uses the XUUI sans-serif font stack at its natural glyph
-proportions, without horizontally squeezing text to the estimated advance.
-Canvas centers the visible glyph bounds vertically within the 1.25 × size line
-box, using an alphabetic baseline. If glyph bounds are unavailable, it falls
-back to font bounds and then an em-box estimate. The horizontal layout origin
-and enclosing clips still come from Xu. This is deterministic
-basic text layout, not native OS text shaping, wrapping, bidi, grapheme-cell
-measurement, or desktop `TextInput` sessions. TextOptions fields other than size
-are outside this subset.
+host TextLayout metrics. The browser text adapter models single-line
+proportional sans-serif glyph advances (`ASCII_ADVANCE` and East Asian Wide =
+1.0em, height 1.25 × size) when `TextOptions.family` is sans-serif, and uses
+the deterministic single-line monospace grid (0.6 × font size per cell, 2
+cells for East Asian Wide) for `"mono"` / `"monospace"` and masked layouts.
+Canvas uses the XUUI sans-serif font stack at its natural glyph proportions,
+without horizontally squeezing text to the estimated advance. Canvas centers the
+visible glyph bounds vertically within the 1.25 × size line box, using an
+alphabetic baseline. If glyph bounds are unavailable, it falls back to font
+bounds and then an em-box estimate. The horizontal layout origin and enclosing
+clips still come from Xu. This is deterministic basic text layout, not native
+OS text shaping, wrapping, bidi, grapheme-cell measurement, or desktop
+`TextInput` sessions. TextOptions fields other than `size` and `family` are
+outside this subset.
 Focused component examples use measured text layouts rather than raw top-aligned
 text. Single-line fields, floating labels, ColorPicker channel labels and toast
 messages center their line boxes within their actual control bounds. Raw

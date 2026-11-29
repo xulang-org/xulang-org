@@ -220,22 +220,53 @@ fn extract_range(lines &[]string, lo int, hi int) string {
     << out
 }
 
-fn delete_range(lines $&[]string, lo int, hi int) int {
-    if hi <= lo { << 0 }
+fn locate_flat(lines &[]string, pos int) []int {
     $base := 0
     for i in 0:lines.len {
-        line := lines[i]
+        line := &lines[i]
         line_end := base + line.len
-        if hi > base && lo < line_end {
-            $s := lo - base
-            if s < 0 { s = 0 }
-            $e := hi - base
-            if e > line.len { e = line.len }
-            lines[i] = line[0:s] + line[e:line.len]
+        if pos <= line_end || i + 1 == lines.len {
+            $col := pos - base
+            if col < 0 { col = 0 }
+            if col > line.len { col = line.len }
+            << [i, col]
         }
         base = line_end + 1
     }
-    << 0
+    << [0, 0]
+}
+
+fn delete_range(lines &[]string, lo int, hi int) []string {
+    $next := []string{}
+    if hi <= lo || lines.len == 0 {
+        for i in 0:lines.len { next.push(lines[i]) }
+        << next
+    }
+    start := locate_flat(lines, lo)
+    end := locate_flat(lines, hi)
+    sr := start[0]
+    sc := start[1]
+    er := end[0]
+    ec := end[1]
+    for i in 0:sr { next.push(lines[i]) }
+    next.push(lines[sr][0:sc] + lines[er][ec:lines[er].len])
+    for i in (er + 1):lines.len { next.push(lines[i]) }
+    << next
+}
+
+fn split_line(lines &[]string, pos int) []string {
+    if lines.len == 0 {
+        << ["", ""]
+    }
+    loc := locate_flat(lines, pos)
+    r := loc[0]
+    c := loc[1]
+    $next := []string{}
+    for i in 0:r { next.push(lines[i]) }
+    next.push(lines[r][0:c])
+    next.push(lines[r][c:lines[r].len])
+    for i in (r + 1):lines.len { next.push(lines[i]) }
+    << next
 }
 
 fn insert_char(lines $&[]string, pos int, ch &string) int {
@@ -329,6 +360,8 @@ fn demo() int {
     $focused := true
     $clipboard := ""
     $clip_seq := 0
+    $scroll_y := 0.0
+    view_h := text_box.height - 22.0
 
     while true {
         event := playground.next_input()
@@ -371,13 +404,13 @@ fn demo() int {
                 hi = tmp
             }
             if hi > lo {
-                delete_range($&lines, lo, hi)
+                lines = delete_range(&lines, lo, hi)
                 max_pos = total_len(&lines)
                 anchor = lo
                 head = lo
             } else if head > 0 {
                 prev := flat_to_prev_char(&lines, head)
-                delete_range($&lines, prev, head)
+                lines = delete_range(&lines, prev, head)
                 max_pos = total_len(&lines)
                 head = prev
                 anchor = head
@@ -388,7 +421,7 @@ fn demo() int {
 
         if event.kind == ui.EV_POINTER_DOWN {
             if text_box.contains(event.x, event.y) {
-                $row := int((event.y - text_y) / line_h)
+                $row := int((event.y - text_y + scroll_y) / line_h)
                 if row < 0 { row = 0 }
                 if row >= lines.len { row = lines.len - 1 }
                 col := hit_col(&context, &text_opts, &lines[row], event.x - text_x) >>>
@@ -417,13 +450,20 @@ fn demo() int {
                 dragging = false
             }
         } else if event.kind == ui.EV_POINTER_MOVE && dragging {
-            $row := int((event.y - text_y) / line_h)
+            $row := int((event.y - text_y + scroll_y) / line_h)
             if row < 0 { row = 0 }
             if row >= lines.len { row = lines.len - 1 }
             col := hit_col(&context, &text_opts, &lines[row], event.x - text_x) >>>
             head = flat_index(&lines, row, col)
         } else if event.kind == ui.EV_POINTER_UP || event.kind == ui.EV_POINTER_CANCEL {
             dragging = false
+        } else if event.kind == ui.EV_POINTER_SCROLL && text_box.contains(event.x, event.y) {
+            total_h := f64(lines.len) * line_h
+            $max_sy := total_h - view_h
+            if max_sy < 0.0 { max_sy = 0.0 }
+            scroll_y += event.dy
+            if scroll_y < 0.0 { scroll_y = 0.0 }
+            if scroll_y > max_sy { scroll_y = max_sy }
         } else if event.kind == ui.EV_KEY_DOWN && focused {
             mod_cmd := (event.modifiers & (ui.MOD_CONTROL | ui.MOD_META)) != 0
             mod_word := (event.modifiers & (ui.MOD_CONTROL | ui.MOD_ALT)) != 0
@@ -449,14 +489,14 @@ fn demo() int {
                 if hi > lo {
                     clipboard = extract_range(&lines, lo, hi)
                     clip_seq += 1
-                    delete_range($&lines, lo, hi)
+                    lines = delete_range(&lines, lo, hi)
                     max_pos = total_len(&lines)
                     anchor = lo
                     head = lo
                 }
             } else if !mod_text && event.key == ui.KEY_BACKSPACE {
                 if hi > lo {
-                    delete_range($&lines, lo, hi)
+                    lines = delete_range(&lines, lo, hi)
                     max_pos = total_len(&lines)
                     anchor = lo
                     head = lo
@@ -464,14 +504,14 @@ fn demo() int {
                     $from := flat_to_prev_char(&lines, head)
                     if mod_line { from = line_bounds_flat(&lines, head)[0] }
                     else if mod_word { from = prev_word_flat(&lines, head) }
-                    delete_range($&lines, from, head)
+                    lines = delete_range(&lines, from, head)
                     max_pos = total_len(&lines)
                     head = from
                     anchor = head
                 }
             } else if !mod_text && event.key == ui.KEY_DELETE {
                 if hi > lo {
-                    delete_range($&lines, lo, hi)
+                    lines = delete_range(&lines, lo, hi)
                     max_pos = total_len(&lines)
                     anchor = lo
                     head = lo
@@ -479,10 +519,21 @@ fn demo() int {
                     $to := flat_to_next_char(&lines, head)
                     if mod_line { to = line_bounds_flat(&lines, head)[1] }
                     else if mod_word { to = next_word_flat(&lines, head) }
-                    delete_range($&lines, head, to)
+                    lines = delete_range(&lines, head, to)
                     max_pos = total_len(&lines)
                     anchor = head
                 }
+            } else if !mod_text && !mod_cmd && event.key == ui.KEY_ENTER {
+                if hi > lo {
+                    lines = delete_range(&lines, lo, hi)
+                    max_pos = total_len(&lines)
+                    anchor = lo
+                    head = lo
+                }
+                lines = split_line(&lines, head)
+                max_pos = total_len(&lines)
+                head += 1
+                anchor = head
             } else if !mod_text && event.key == ui.KEY_ESCAPE {
                 anchor = head
             } else if !mod_text && event.key == ui.KEY_LEFT {
@@ -551,7 +602,7 @@ fn demo() int {
                 ch := char_from_key(event.key, event.modifiers, mod_shift)
                 if ch.len > 0 {
                     if hi > lo {
-                        delete_range($&lines, lo, hi)
+                        lines = delete_range(&lines, lo, hi)
                         max_pos = total_len(&lines)
                         anchor = lo
                         head = lo
@@ -562,6 +613,16 @@ fn demo() int {
                     anchor = head
                 }
             }
+            $head_loc := locate_flat(&lines, head)
+            caret_top := f64(head_loc[0]) * line_h
+            caret_bottom := caret_top + line_h
+            if caret_bottom - scroll_y > view_h { scroll_y = caret_bottom - view_h }
+            if caret_top - scroll_y < 0.0 { scroll_y = caret_top }
+            total_h := f64(lines.len) * line_h
+            $max_sy := total_h - view_h
+            if max_sy < 0.0 { max_sy = 0.0 }
+            if scroll_y > max_sy { scroll_y = max_sy }
+            if scroll_y < 0.0 { scroll_y = 0.0 }
         }
     }
 
@@ -593,10 +654,12 @@ fn demo() int {
     frame.fill_rect(text_box.x, text_box.y, text_box.width, text_box.height, draw.rgb(255, 255, 255)) >>>
     frame.stroke_rect(text_box.x, text_box.y, text_box.width, text_box.height, border, 1.5) >>>
 
+    frame.push() >>>
+    frame.clip_rect(text_box.x + 2.0, text_box.y + 2.0, text_box.width - 4.0, text_box.height - 4.0) >>>
     $base := 0
     for i in 0:lines.len {
         line := lines[i]
-        ly := text_y + f64(i) * line_h
+        ly := text_y + f64(i) * line_h - scroll_y
         line_end := base + line.len
         if hi > base && lo < line_end {
             $s := lo - base
@@ -617,6 +680,7 @@ fn demo() int {
         }
         base = line_end + 1
     }
+    frame.pop() >>>
 
     btn_all.paint_styled($&frame, $&lbl_all, &styles) >>>
     btn_copy.paint_styled($&frame, $&lbl_copy, &styles) >>>

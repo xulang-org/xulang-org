@@ -112,11 +112,16 @@ fn main() int {
 '''
 
 
-DATE_SETUP = '''    $btn := widgets.date_picker(&context,&identity,1,&box(48.0,88.0,220.0,44.0),time.date(2026,10,31,0,0,0,0)) >>>
-    btn.set_clearable(true)
-    btn.apply_styles(&styles) >>>
-    $reset := widgets.button(&identity,2,&box(288.0,88.0,120.0,44.0)) >>>
-    $clear := widgets.button(&identity,3,&box(424.0,88.0,120.0,44.0)) >>>
+DATE_SETUP = '''    $picker_styles := playground.light_styles()
+    picker_styles.density = 0.60
+    picker_styles.font.size = 11.5
+    picker_styles.button.border_width = 2.0
+    picker_styles.input.border_width = 2.0
+    $btn := widgets.date_picker(&context,&identity,1,&box(48.0,78.0,212.0,36.0),time.date(2026,10,31,0,0,0,0)) >>>
+    btn.set_clearable(false)
+    btn.apply_styles(&picker_styles) >>>
+    $reset := widgets.button(&identity,2,&box(280.0,78.0,124.0,36.0)) >>>
+    $clear := widgets.button(&identity,3,&box(418.0,78.0,124.0,36.0)) >>>
     $opened := false
 '''
 DATE_EVENTS = '''        if act.kind == widgets.ACTION_ACTIVATE {
@@ -144,22 +149,25 @@ DATE_EVENTS = '''        if act.kind == widgets.ACTION_ACTIVATE {
 '''
 DATE_PAINT = '''    $value := "Choose date 选择日期"
     if btn.has_value() { value = btn.display_text() >>> }
-    btn.paint_styled($&frame,&styles) >>>
+    btn.paint_styled($&frame,&picker_styles) >>>
     $reset_label := widgets.styled_label(&context,&"Reset 重置")
     $clear_label := widgets.styled_label(&context,&"Clear 清空")
     reset.paint_styled($&frame,$&reset_label,&styles) >>>
     clear.paint_styled($&frame,$&clear_label,&styles) >>>
-    draw.text(48,150,14,"#282329","选择日期：点击展开日历网格 · 支持月份切换与日期点选")
-    draw.text(48,172,12,"#6d626e","顶部操作：Reset 恢复 2026-10-31 · Clear 清空选择 · Escape 关闭")
+    draw.text(280,140,13,"#282329","点击展开日历网格，支持切月与点选")
+    draw.text(280,166,12,"#6d626e","Reset 恢复 2026-10-31 · Clear 清空 · Esc 关闭")
     if opened {
-        btn.paint_popup_styled($&frame,&styles) >>>
+        btn.paint_popup_styled($&frame,&picker_styles) >>>
     }
 '''
 DATE = experience('DatePicker', '标准日期拾取组件：支持日期展示、弹出日历网格选择与清空重置。', DATE_SETUP, DATE_EVENTS, DATE_PAINT,
-                  '"Date: "+value', '[1,2,3]', cursors='''    frame.cursor_rect(48.0,88.0,220.0,44.0,"pointer") >>>
-    frame.cursor_rect(288.0,88.0,120.0,44.0,"pointer") >>>
-    frame.cursor_rect(424.0,88.0,120.0,44.0,"pointer") >>>
-    if opened { frame.cursor_rect(48.0,136.0,308.0,220.0,"pointer") >>> }
+                  '"Date: "+value', '[1,2,3]', cursors='''    frame.cursor_rect(48.0,78.0,212.0,36.0,"pointer") >>>
+    frame.cursor_rect(280.0,78.0,124.0,36.0,"pointer") >>>
+    frame.cursor_rect(418.0,78.0,124.0,36.0,"pointer") >>>
+    if opened {
+        pop := btn.popup_bounds()
+        frame.cursor_rect(pop.x,pop.y,pop.width,pop.height,"pointer") >>>
+    }
 ''', sync='''        reset.set_focus(focus.current() == 2)
         clear.set_focus(focus.current() == 3)
 ''')
@@ -213,7 +221,7 @@ TIME = experience('TimePicker', '标准时间拾取组件：支持分秒滚轮�
 
 TOOLTIP = experience('Tooltip', '点击或键盘聚焦显示提示；Escape 关闭。', '''    anchor := box(48.0,132.0,260.0,44.0)
     $btn := widgets.button(&identity,1,&anchor) >>>
-    tip_size := layout.Size{width: 320.0, height: 32.0}
+    tip_size := layout.Size{width: 332.0, height: 40.0}
     viewport := box(0.0,0.0,640.0,360.0)
     $tip := widgets.tooltip(&identity,2,&anchor,&tip_size,&viewport) >>>
     $tip_label := widgets.styled_label(&context,&"Focus help · Escape closes this tooltip.")
@@ -221,18 +229,22 @@ TOOLTIP = experience('Tooltip', '点击或键盘聚焦显示提示；Escape 关�
 ''', '''        if act.request_focus || act.kind == widgets.ACTION_ACTIVATE {
             shown = true
             tip.set_focus(true, time.zero_instant()) >>>
+            _ := tip.tick(time.zero_instant(), true) >>>
         }
         if event.kind == ui.EV_KEY_DOWN && event.key == ui.KEY_ESCAPE {
             shown = false
             tip.dismiss(time.zero_instant(), true) >>>
+            _ := tip.tick(time.zero_instant(), true) >>>
         }
         if event.kind == ui.EV_POINTER_DOWN && !box(48.0,132.0,260.0,44.0).contains(event.x,event.y) {
             shown = false
             tip.dismiss(time.zero_instant(), true) >>>
+            _ := tip.tick(time.zero_instant(), true) >>>
         }
         if event.kind == ui.EV_POINTER_CANCEL {
             shown = false
             tip.dismiss(time.zero_instant(), true) >>>
+            _ := tip.tick(time.zero_instant(), true) >>>
         }
 ''', '''    $label := widgets.styled_label(&context,&"Show help 查看提示")
     btn.paint_styled($&frame,$&label,&styles) >>>
@@ -246,6 +258,7 @@ TOOLTIP = experience('Tooltip', '点击或键盘聚焦显示提示；Escape 关�
             shown = focus.current() == 1
             if shown { tip.set_focus(true, time.zero_instant()) >>> }
             else { tip.dismiss(time.zero_instant(), true) >>> }
+            _ := tip.tick(time.zero_instant(), true) >>>
         }
 ''', cursors='    frame.cursor_rect(anchor.x,anchor.y,anchor.width,anchor.height,"pointer") >>>\n')
 

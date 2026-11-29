@@ -29,8 +29,13 @@ class HomeTaskTests(unittest.TestCase):
                     self.assertIn(f'<code>{capability}</code>', research)
                 self.assertLess(home.index('class="hero-install"'), home.index('id="research"'))
                 self.assertLess(home.index('id="research"'), home.index('class="pillars"'))
-                if lang in ('en', 'zh'):
-                    self.assertEqual(home.count('class="pillar"'), 9)
+                self.assertLess(home.index('class="pillars"'), home.index('id="capabilities-atlas"'))
+                self.assertEqual(home.count('class="pillar"'), 11)
+                self.assertEqual(home.count('class="pillar-link"'), 11)
+                self.assertEqual(len(re.findall(r'class="atlas-filter(?:\s|")', home)), 7)
+                self.assertEqual(home.count('class="atlas-group"'), 6)
+                self.assertEqual(home.count('class="atlas-group-link"'), 6)
+                self.assertEqual(home.count('class="atlas-item"'), 36)
 
     def assert_links_resolve(self, markup, lang):
         for href in re.findall(r'href="([^"]+)"', markup):
@@ -39,6 +44,8 @@ class HomeTaskTests(unittest.TestCase):
                 continue
             route = re.sub(r'^/(en|zh)(?=/)', '', url.path).strip('/')
             target = ROOT / 'content' / lang / (route + '.html')
+            if not target.is_file():
+                target = ROOT / 'content' / lang / route / 'index.html'
             self.assertTrue(target.is_file(), (lang, href))
             if url.fragment:
                 self.assertRegex(target.read_text(), rf'id=[\'"]{re.escape(url.fragment)}[\'"]', href)

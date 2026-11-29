@@ -629,6 +629,24 @@ test('Diagrams, C code, manifests, and outputs retain copy without run or edit b
   assert.ok(wrappers[4].querySelector('.code-copy-btn'));
 });
 
+test('inline doc blocks with non-WASM imports or unsafe features are marked local-only without Run/Edit buttons', async () => {
+  const blocks = [
+    {source: '@main\n#net\n#net/http\nfn main() int { << 0 }'},
+    {source: '@main\n#fmt\nfn main() int { << 0 }'},
+    {source: '@main\nfn main() int {\n    unsafe { x := 1 }\n    << 0\n}'},
+    {source: '@main\nfn id(p *raw void) *raw void { << p }\nfn main() int { << 0 }'},
+    {source: '@main\n#math\n#strings\nfn main() int {\n    // #net is only in a comment and "unsafe {}" is in a string\n    println("#fmt unsafe {}")\n    << 0\n}'}
+  ];
+  const {pres} = await mount({blocks});
+  const wrappers = pres.map(p => p.closest('.code-block-wrapper'));
+  for (let i = 0; i < 4; i += 1) {
+    assert.equal(wrappers[i].querySelector('.code-run-btn'), null, 'block ' + i + ' should not have Run');
+    assert.equal(wrappers[i].querySelector('.code-edit-btn'), null, 'block ' + i + ' should not have Edit');
+  }
+  assert.ok(wrappers[4].querySelector('.code-run-btn'), 'WASM subset block should have Run');
+  assert.ok(wrappers[4].querySelector('.code-edit-btn'), 'WASM subset block should have Edit');
+});
+
 
 test('project UI previews and event replays use the complete workspace source', async () => {
   let program = '@main\nfn main() int { << helper() }\nfn helper() int { << 0 }';
