@@ -196,6 +196,9 @@
     // Initialize scroll reveal for [data-reveal] elements
     initScrollReveal();
 
+    // Initialize interactive 6-platform homepage proof switcher
+    initHomeProof();
+
     // Initialize platform recommendation highlight on download page
     initDownloadRecommendation();
 
@@ -1434,6 +1437,145 @@
         heading.appendChild(anchor);
       }
     });
+  }
+
+  function initHomeProof() {
+    if (typeof document === 'undefined') return;
+    var proofEl = document.getElementById('proof');
+    var dataEl = document.getElementById('home-proof-data');
+    if (!proofEl || !dataEl) return;
+
+    var payload;
+    try {
+      payload = JSON.parse(dataEl.textContent || '{}');
+    } catch (e) {
+      return;
+    }
+    var platforms = Array.isArray(payload.platforms) ? payload.platforms : [];
+    if (!platforms.length) return;
+
+    var byId = {};
+    platforms.forEach(function (item) {
+      byId[item.id] = item;
+    });
+
+    var grid = proofEl.querySelector('.proof-grid');
+    if (!grid) return;
+
+    var htmlLang = ((document.documentElement && document.documentElement.lang) || 'en').toLowerCase();
+    var isZhHans = htmlLang === 'zh' || htmlLang === 'zh-cn';
+    var isZhHant = htmlLang === 'zh-tw' || htmlLang === 'zh-hant';
+    var winWord = isZhHant ? '勝' : (isZhHans ? '胜' : 'win');
+    var passWord = isZhHant ? '通過' : (isZhHans ? '通过' : 'passed');
+
+    var toolbar = document.createElement('div');
+    toolbar.className = 'proof-toolbar';
+
+    var tablist = document.createElement('div');
+    tablist.className = 'proof-platform-tabs';
+    tablist.setAttribute('role', 'tablist');
+    tablist.setAttribute('aria-label', isZhHans || isZhHant ? '实测目标平台' : 'Measured target platform');
+
+    var tabs = [];
+    platforms.forEach(function (plat, idx) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'proof-plat-btn';
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('data-pid', plat.id);
+      btn.setAttribute('aria-selected', 'false');
+      btn.textContent = plat.shortLabel;
+      btn.addEventListener('click', function () {
+        selectPlatform(plat.id);
+      });
+      btn.addEventListener('keydown', function (e) {
+        var nextIdx = -1;
+        if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+        else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = tabs.length - 1;
+        if (nextIdx >= 0) {
+          e.preventDefault();
+          tabs[nextIdx].focus();
+          selectPlatform(tabs[nextIdx].getAttribute('data-pid'));
+        }
+      });
+      tablist.appendChild(btn);
+      tabs.push(btn);
+    });
+
+    var metaPills = document.createElement('div');
+    metaPills.className = 'proof-meta-pills';
+    var passBadge = document.createElement('span');
+    passBadge.className = 'proof-meta-badge';
+    var versionSpan = document.createElement('span');
+    metaPills.appendChild(passBadge);
+    metaPills.appendChild(versionSpan);
+
+    toolbar.appendChild(tablist);
+    toolbar.appendChild(metaPills);
+    proofEl.insertBefore(toolbar, grid);
+
+    var speedRows = Array.from(proofEl.querySelectorAll('.proof-speed .proof-row'));
+    var sizeRows = Array.from(proofEl.querySelectorAll('.proof-size .proof-row'));
+    var speedPeers = ['c', 'rust', 'go', 'swift'];
+    var sizePeers = ['xu', 'c', 'rust', 'swift', 'go'];
+    var subtitleEl = proofEl.querySelector('.home-section-head p:not(.home-kicker)');
+    var displayedPlatName = (byId[payload.defaultPlatform] || platforms[0]).platformName;
+
+    function selectPlatform(pid) {
+      var plat = byId[pid] || platforms[0];
+      if (!plat) return;
+
+      tabs.forEach(function (btn) {
+        var active = btn.getAttribute('data-pid') === plat.id;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', String(active));
+      });
+
+      passBadge.textContent = plat.passed + '/' + plat.total + ' ' + passWord;
+      versionSpan.textContent = 'Xu v' + payload.xuVersion + ' · ' + plat.date;
+
+      if (subtitleEl && displayedPlatName && subtitleEl.textContent.indexOf(displayedPlatName) !== -1) {
+        subtitleEl.textContent = subtitleEl.textContent.replace(displayedPlatName, plat.platformName);
+        displayedPlatName = plat.platformName;
+      }
+
+      speedRows.forEach(function (row, idx) {
+        var peer = speedPeers[idx];
+        var stat = plat.speed && plat.speed[peer];
+        var bar = row.querySelector('.proof-bar');
+        var val = row.querySelector('.proof-value');
+        if (!stat || !bar || !val) return;
+        bar.style.setProperty('--w', stat.pct + '%');
+        bar.style.setProperty('--parity', plat.parityPct + '%');
+        var available = stat.ratio !== null && stat.ratio !== undefined;
+        row.classList.toggle('is-na', !available);
+        val.classList.toggle('is-faster', available && stat.ratio <= 1.0);
+        val.textContent = '';
+        val.appendChild(document.createTextNode(stat.label));
+        if (available && stat.compared > 0) {
+          var sub = document.createElement('span');
+          sub.className = 'proof-win-sub';
+          sub.textContent = stat.wins + '/' + stat.compared + ' ' + winWord;
+          val.appendChild(sub);
+        }
+      });
+
+      sizeRows.forEach(function (row, idx) {
+        var peer = sizePeers[idx];
+        var stat = plat.size && plat.size[peer];
+        var bar = row.querySelector('.proof-bar');
+        var val = row.querySelector('.proof-value');
+        if (!stat || !bar || !val) return;
+        bar.style.setProperty('--w', stat.pct + '%');
+        var available = stat.label && stat.label !== '—';
+        row.classList.toggle('is-na', !available);
+        val.textContent = stat.label || '—';
+      });
+    }
+
+    selectPlatform(payload.defaultPlatform || platforms[0].id);
   }
 })();
 

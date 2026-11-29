@@ -149,16 +149,16 @@ DOC_LABELS_LANGS = {
 
 _CURATED_API_GROUPS = [
     ('xi-api', 'API', 'API', ['']),
-    ('xi-cpu', '核心', 'Core', 'errors fmt flag cmp context sync sync/pool time runtime maps slices sort testing testing/fstest xacp'.split()),
-    ('xi-chip', '裸机与内核', 'Bare-metal & OS', 'core/acpi core/addr core/alloc core/arch core/backtrace core/crc core/disk core/ds core/elf core/fdt core/fmt core/mem core/mmio core/mmu core/net core/pci core/sync core/task core/uart core/uefi core/virtio'.split()),
-    ('xi-file', '文本', 'Text', 'strings bytes strconv unicode regexp html'.split()),
-    ('xi-terminal', 'IO / OS', 'IO / OS', 'io io/fs os os/exec os/signal os/user bufio path log'.split()),
+    ('xi-cpu', '核心', 'Core', 'errors fmt flag cmp context ffi/dl simd sync sync/pool time runtime maps slices sort testing testing/fstest xacp'.split()),
+    ('xi-chip', '裸机与内核', 'Bare-metal & OS', 'core/acpi core/addr core/ahci core/alloc core/arch core/backtrace core/crc core/disk core/ds core/elf core/fdt core/fmt core/mem core/mmio core/mmu core/net core/nvme core/pci core/rtc core/sync core/task core/uart core/uefi core/virtio core/xhci'.split()),
+    ('xi-file', '文本', 'Text', 'strings bytes bytes/aligned bytes/span strconv unicode regexp html'.split()),
+    ('xi-terminal', 'IO / OS', 'IO / OS', 'io io/fs os os/exec os/mmap os/signal os/user bufio path log'.split()),
     ('xi-globe', '网络', 'Net', 'net net/http net/http/cookiejar net/http/httptest net/netip net/url'.split()),
     ('xi-binary', '编码', 'Encoding', 'encoding/json encoding/hex encoding/base64'.split()),
     ('xi-shield-check', '密码与国密', 'Crypto', 'crypto/aes crypto/cipher crypto/sm2 crypto/sm3 crypto/sm4 crypto/sm9 crypto/zuc crypto/gmtls crypto/tls crypto/rand crypto/rsa crypto/sha256 crypto/sha512 crypto/sha1 crypto/sha3 crypto/md5 crypto/hmac crypto/x509 crypto/x509/pkix crypto/ecdsa crypto/ed25519 crypto/des crypto/rc4 crypto/subtle crypto/password crypto/jwt'.split()),
     ('xi-package', '压缩 / 图像 / 数学 / 张量', 'Compress / image / math / tensor', 'compress/gzip image math tensor'.split()),
     ('xi-database', '数据库', 'Database', 'database/sql database/sql/driver'.split()),
-    ('xi-package', '图形与窗口', 'Graphics & Window', 'gpu gpu/layout window window/events'.split()),
+    ('xi-package', '图形与窗口', 'Graphics & Window', 'gpu gpu/layout gpu/video window window/events'.split()),
     ('xi-package', '扩展包', 'Extensions', ['packages/' + name for name in
         'a2a agent anthropic cassandra chroma clickhouse cohere consul cuda_native dns elasticsearch etcd eval gateway gemini gpu grpc guardrails influxdb kafka llm_metal mcp meilisearch memcached metal metal_native milvus mongodb mqtt mysql nacos nats neo4j openai postgres prometheus prompt qdrant rabbitmq rag redis s3 smtp sqlite sqlite_native synth transport vulkan_native websocket zookeeper'.split()]),
     ('xi-xuui', 'UI', 'UI', 'ui ui/draw ui/layout ui/chart ui/phone ui/widgets ui/webview'.split()),
