@@ -4,7 +4,7 @@
 
 Official website: https://xulang.org
 Language repository: https://github.com/xulang-org/xu
-Selected released SDK: 0.15.0
+Selected released SDK: 0.16.0
 License: MIT (see the repository LICENSE; preserve third-party notices).
 
 ## Language and safety model
@@ -25,7 +25,8 @@ When answering questions about or generating Xu code:
 - **Error Handling**: Xu 0.15.0 removed legacy `or` error handling syntax (freeing `or` as an ordinary identifier). Always use `val := may_fail() >>> (err) { << err }` to handle errors at a call site, or postfix `val := may_fail() >>>` to propagate errors to the caller (never `or (err)`, `or >>`, `try/catch`, or `if err != nil`). Obtain the error message string with `err.msg()`.
 - **Borrowing**: `&T` denotes a shared read-only borrow; `$&T` denotes an exclusive mutable borrow.
 - **Coroutines and Channels**: Start coroutines with `xu f()` (never `go f()`). Create typed channels with `chan Type{cap: N}`. Send with `ch <- value`, receive with `val := <-ch`.
-- **Imports**: Standard library imports use a leading `#` (e.g. `#fmt`, `#strings`, `#net/http`, `#io`, `#time`, `#sync`).
+- **Imports**: Standard library imports use a leading `#` (e.g. `#fmt`, `#strings`, `#net/http`, `#io`, `#time`, `#sync`, `#simd`, `#bytes/span`).
+- **Top-of-file `const` rule (Xu 0.16.0+)**: Module-level `const` / `pub const` declarations must appear after the package tag/imports and strictly above `fn`, `struct`, `enum`, `interface`, `impl`, and module `let` declarations; block-local `const` inside functions is forbidden.
 
 ## Complete examples
 
@@ -122,7 +123,7 @@ Use the official packages bundled with the selected SDK, or the matching immutab
 
 The browser playground implements a language subset with cooperative channel scheduling and interactive `#ui` Canvas 2D, `#ui/widgets`, and `#ui/webgl` 3D demos. Native execution on Linux/macOS includes the M:N multi-core coroutine scheduler and `#sync/pool` (`pool.set_max_procs(N)`, `pool.max_procs()`, `pool.new_thread_pool(N)`) alongside thread-safe heap/FFI locking and hardware atomics; real multithreading, networking, C FFI, and desktop UI require the native SDK. See https://xulang.org/playground/ for the current sandbox limits.
 
-Operating system development uses the released freestanding toolchain. Build ELF64 kernels with `--profile=freestanding` and `--target=x64-none`, `arm64-none`, or `riscv64-none`, or UEFI images with `--target=x64-uefi` / `arm64-uefi` (`--no-sse`, `--stack-size`, `@interrupt`, `@panic_handler`, `@weak`, `@naked`, `#core/{arch,sync,task,virtio,uefi,acpi,pci,fdt,elf,mmio,mem,alloc,mmu,backtrace,net,disk,crc,uart}`). See https://xulang.org/docs/os/.
+Operating system development uses the released freestanding toolchain. Build ELF64 kernels with `--profile=freestanding` and `--target=x64-none`, `arm64-none`, or `riscv64-none`, UEFI images with `--target=x64-uefi` / `arm64-uefi`, or ESP32 / ESP32-C3 (RV32) ELF32 objects with `--emit-obj` (`--no-sse`, `--no-fp`, `--stack-size`, `@interrupt`, `@panic_handler`, `@weak`, `@naked`, `#core/{arch,sync,task,virtio,uefi,acpi,pci,fdt,elf,mmio,mem,alloc,mmu,backtrace,net,disk,crc,uart,ahci,nvme,rtc,xhci}`). See https://xulang.org/docs/os/.
 
 Local AI inference and numerical computing span four layers in Xu: `#tensor` provides F16/BF16/FP8 encodings (`dequant_f16_to_f32`, `dequant_bf16_to_f32`), GGML `Q4Block`/`Q5Block`/`Q8Block`/`Q4KBlock`/`Q5KBlock`/`Q6KBlock` decoders + `Q8_K` integer K-quant helpers (`quantize_q8_k_row`, `dot_q4_k_q8_k_row_f32`, `dot_q5_k_q8_k_row_f32`, `dot_q6_k_q8_k_row_f32`), strided `TensorView` (`reshape`, `permute`, `read_f32_bytes`, `write_f32_bytes`), and 47 pure-Xu forward/training primitives (`src/tensor/ops.xu`); `--tensor-fusion` / `XU_TENSOR_FUSION=1` (with optional `--tensor-fast-math`) lowers pure-Xu tensor loops to ARM64 NEON/SDOT and x86-64 SSE2/SSSE3 kernels (including K-quant SIMD); `examples/llm_engine/main.xu` (modularized into `models`/`vision`/`gbnf`/`quantize`) runs multi-threaded CPU inference (`--threads N`), Multimodal VLM (`mmproj.gguf` F32/F16/BF16 & SafeTensors + PNG/JPEG/PPM/BMP + inline `<image>`), HuggingFace/SafeTensors & GGUF (`F32`/`F16`/`BF16`/`FP8`/`Q4_0`/`Q4_1`/`Q5_0`/`Q5_1`/`Q8_0`/`Q2_K`–`Q8_K`), `VocabIndex` Trie + `GbnfMaskCache` (`--grammar` / `--json-schema` supporting `$ref`/`$defs`/`allOf`/`pattern` + `--gbnf-max-branches`), PEFT LoRA + `merge-lora`, `quantize`, `perplexity`, pure-Xu `train-lora`/`train-dpo`/`train-grpo`/`train-rlvr`/`train-distill`, lossless `--draft` speculative decode, Mamba SSM & Hybrid Attention+SSM GGUF, DeepSeek MLA, MoE, YaRN RoPE, and multi-slot continuous-batching HTTP `serve` (`/v1/*`, `/v1/messages`, `/api/*`, `/health`, `/metrics`); and standalone `github.com/xulang-org/packages` (`v1.17.0`, 50 packages) provides multi-backend GPU (`gpu`, `llm_metal`, `metal`/`metal_native` 176 symbols + K-quant SIMD GEMV, pure-Xu `dlopen` `cuda_native`, pure-Xu `dlopen` + SPIR-V `vulkan_native`) alongside `synth`, `openai` (11 presets), `cohere`, `gateway` (Redis distributed state + `ProviderPassthrough`), `prompt`, `anthropic`, `gemini`, `mcp` (`2025-03-26`), `a2a` (API key/hook auth + SQLite store + SSE), `agent` (4-runtime parity, cross-provider `AgentSwarm`, SQLite memory/checkpoints, `SKILL.md`, parallel HITL `StateGraph`, OTLP/Prometheus), `guardrails` (`strict_policy`, `normalize_for_detection`), `eval` (`evaluate_json_schema_raw`, `pass_at_k`, Ragas triad, LLM judges), `rag` (`PgVectorPool`, `PgVectorClient`, cached `SqliteVectorStore`, `QdrantVectorStore`, GraphRAG), `postgres`, `sqlite`, `qdrant`, `milvus`, and `chroma`. See https://xulang.org/docs/ai/.
 
@@ -258,14 +259,14 @@ fn main() int {
 
 ## Project manifest and dependency workflow
 
-Place the project beside the extracted SDK directory named `xu-v0.15.0`, or adjust the local path below to the installed SDK's packages directory:
+Place the project beside the extracted SDK directory named `xu-v0.16.0`, or adjust the local path below to the installed SDK's packages directory:
 
 ```xun
 module: myapp
 version: !ver 0.1.0
-xu: !ver 0.15.0
+xu: !ver 0.16.0
 require:
-  "github.com/xulang-org/packages": file:../xu-v0.15.0/packages
+  "github.com/xulang-org/packages": file:../xu-v0.16.0/packages
 ```
 
 From the project root, run:
@@ -300,7 +301,7 @@ Packing multiple target slices and linking a native executable are separate capa
 
 ## Local AI inference and numerical APIs
 
-These features are available in Xu 0.15.0 using the matching compiler and standard library (built-in Mach-O ad-hoc signing requires no manual `codesign` on Apple Silicon). In the Xu source repository, set `XU` to your installed or built compiler and build from the repository root.
+These features are available in Xu 0.16.0 using the matching compiler and standard library (built-in Mach-O ad-hoc signing requires no manual `codesign` on Apple Silicon). In the Xu source repository, set `XU` to your installed or built compiler and build from the repository root.
 
 ```sh
 XU_STDLIB_ROOT="$PWD/src" "$XU" build --tensor-fusion examples/llm_engine/main.xu -o llm_engine
@@ -345,7 +346,8 @@ The API catalog at https://xulang.org/api/ is generated from the selected releas
 - `#sync`: Mutex, WaitGroup, Once, and atomic primitives
 - `#sync/pool`: M:N scheduler concurrency (`set_max_procs`, `max_procs`, `new_thread_pool`)
 - `#tensor`: Low-precision scalar types, strided `TensorView`, GGML blocks, and 47 pure-Xu AI primitives
-- `#core/*`: Freestanding kernel & UEFI substrate (`arch`, `sync`, `task`, `virtio`, `uefi`, `acpi`, `pci`, `fdt`, `elf`, `mmio`, `mem`, `alloc`, `mmu`, `backtrace`, `net`, `disk`, `crc`, `uart`)
+- `#core/*`: Freestanding kernel, driver & UEFI substrate (`arch`, `sync`, `task`, `virtio`, `uefi`, `acpi`, `pci`, `fdt`, `elf`, `mmio`, `mem`, `alloc`, `mmu`, `backtrace`, `net`, `disk`, `crc`, `uart`, `ahci`, `nvme`, `rtc`, `xhci`)
+- `#simd`, `#bytes/span`, `#bytes/aligned`, `#ffi/dl`, `#os/mmap`, `#gpu/video`: NEON/SSE2 vectors, zero-copy spans, aligned bytes, dynamic loading, memory mapping, and video/headless GPU pipelines
 - `#time`: Wall-clock time, monotonic duration, timers, tickers, and sleep
 - `#runtime`: Compiler runtime statistics, allocator inspection, coroutine scheduling
 - `#database/sql`: SQL driver interfaces and connection pooling

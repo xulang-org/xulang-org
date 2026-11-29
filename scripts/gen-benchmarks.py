@@ -324,6 +324,7 @@ BENCH_LANGS_CONFIG = [
     {
         "key": "Xu",
         "name": "Xu",
+        "short_name": "Xu",
         "cls": "fill-xu",
         "row_cls": "row-xu",
         "color": "var(--bench-xu)",
@@ -332,6 +333,7 @@ BENCH_LANGS_CONFIG = [
     {
         "key": "c",
         "name": "C (best O1–O3)",
+        "short_name": "Clang",
         "cls": "fill-c",
         "row_cls": "row-c",
         "color": "#0ea5e9",
@@ -340,6 +342,7 @@ BENCH_LANGS_CONFIG = [
     {
         "key": "rust",
         "name": "Rust (best O1–O3)",
+        "short_name": "Rust",
         "cls": "fill-rust",
         "row_cls": "row-rust",
         "color": "#f97316",
@@ -348,6 +351,7 @@ BENCH_LANGS_CONFIG = [
     {
         "key": "swift",
         "name": "Swift (-O)",
+        "short_name": "Swift",
         "cls": "fill-swift",
         "row_cls": "row-swift",
         "color": "#ec4899",
@@ -356,6 +360,7 @@ BENCH_LANGS_CONFIG = [
     {
         "key": "go",
         "name": "Go",
+        "short_name": "Go",
         "cls": "fill-go",
         "row_cls": "row-go",
         "color": "#10b981",
@@ -1167,6 +1172,7 @@ def render_workload_bars_matrix(b_name: str, platforms: dict, en: bool) -> str:
         for lcfg in BENCH_LANGS_CONFIG:
             lk = lcfg["key"]
             name = lcfg["name"]
+            short_name = lcfg.get("short_name", name)
             fill_cls = lcfg["cls"]
             row_cls = lcfg["row_cls"]
 
@@ -1183,7 +1189,7 @@ def render_workload_bars_matrix(b_name: str, platforms: dict, en: bool) -> str:
 
             bar_rows.append(
                 f'<div class="bench-bar-row {row_cls}">'
-                f'  <div class="bench-bar-label">{name}</div>'
+                f'  <div class="bench-bar-label" title="{html.escape(name, quote=True)}">{html.escape(short_name)}</div>'
                 f'  <div class="bench-bar-track">'
                 f'    <div class="bench-bar-fill {fill_cls}" style="width: {def_pct:.1f}%;" {" ".join(attrs)}></div>'
                 f'  </div>'
@@ -1792,7 +1798,7 @@ def render_page(data: dict, lang: str) -> str:
     category_sections = []
     populated_cats = []
     groups = platform_groups(platforms)
-    all_pill_label = "All Domains" if en else "全部分类"
+    all_pill_label = "All" if en else "全部"
     anchor_buttons = [
         f'<button type="button" class="bench-anchor-pill bench-cat-filter-pill active" data-cat="all" aria-pressed="true" onclick="selectBenchCategory(\'all\', false)">'
         f'<span>{all_pill_label}</span> <span class="badge">{group_count}</span>'
@@ -1806,12 +1812,11 @@ def render_page(data: dict, lang: str) -> str:
             category_sections.append(sec_html)
             populated_cats.append(cat_cfg)
             pill_name = cat_cfg["pill_en"] if en else cat_cfg["pill_zh"]
-            icon = cat_cfg["icon"]
             count = len([g for g in groups if g['category'] == ck])
             count_tag = f'<span class="badge">{count}</span>' if count else ""
             anchor_buttons.append(
                 f'<button type="button" class="bench-anchor-pill bench-cat-filter-pill" data-cat="{ck}" aria-pressed="false" onclick="selectBenchCategory(\'{ck}\', true)">'
-                f'{icon} <span>{pill_name}</span> {count_tag}'
+                f'<span>{pill_name}</span> {count_tag}'
                 f'</button>'
             )
 
@@ -1890,11 +1895,11 @@ def render_page(data: dict, lang: str) -> str:
 window.BENCH_SOURCES = __SOURCES_JSON__;
 
 var BENCH_MODAL_LANGS = [
-  { key: 'xu', name: 'Xu', icon: '🟣' },
-  { key: 'c', name: 'C (-O3)', icon: '🔵' },
-  { key: 'rust', name: 'Rust (-O3)', icon: '🟠' },
-  { key: 'swift', name: 'Swift (-O)', icon: '🌸' },
-  { key: 'go', name: 'Go', icon: '🟢' }
+  { key: 'xu', name: 'Xu' },
+  { key: 'c', name: 'C (-O3)' },
+  { key: 'rust', name: 'Rust (-O3)' },
+  { key: 'swift', name: 'Swift (-O)' },
+  { key: 'go', name: 'Go' }
 ];
 
 var currentBenchWorkload = '';
@@ -1921,7 +1926,7 @@ function openBenchCodeModal(wname, desc) {
         btn.type = 'button';
         btn.className = 'bench-modal-lang-tab' + (lcfg.key === currentBenchLang ? ' active' : '');
         btn.setAttribute('data-lang', lcfg.key);
-        btn.innerHTML = '<span>' + lcfg.icon + '</span> <span>' + lcfg.name + '</span>';
+        btn.innerHTML = '<span class="bench-lang-dot dot-' + lcfg.key + '" aria-hidden="true"></span><span>' + lcfg.name + '</span>';
         btn.onclick = function() { switchBenchModalLang(lcfg.key); };
         tabsWrap.appendChild(btn);
       }
@@ -2035,10 +2040,14 @@ function switchWorkloadTableMetric(wname, metricKey) {
 
 function selectBenchPlatform(pid) {
   document.querySelectorAll('.bench-platform-pill, .bench-scorecard-card, .bench-scorecard-reset').forEach(function(b) {
-    if (b.getAttribute('data-pid') === pid) {
+    var active = b.getAttribute('data-pid') === pid;
+    if (active) {
       b.classList.add('active');
     } else {
       b.classList.remove('active');
+    }
+    if (b.classList.contains('bench-platform-pill')) {
+      b.setAttribute('aria-pressed', active ? 'true' : 'false');
     }
   });
   document.querySelectorAll('.bench-bar-fill').forEach(function(el) {
@@ -2083,23 +2092,23 @@ function jumpToBenchSection(secKey) {
 
     platform_pills = []
     pills_cfg = [
-        ("all", "All Architectures" if en else "全架构综合", "xi-globe"),
-        ("macos-arm64", "macOS ARM64", "xi-apple"),
-        ("linux-arm64", "Linux ARM64", "xi-linux"),
-        ("windows-arm64", "Win ARM64", "xi-windows"),
-        ("macos-x64", "macOS x64", "xi-apple"),
-        ("linux-x64", "Linux x64", "xi-linux"),
-        ("windows-x64", "Win x64", "xi-windows"),
+        ("all", "All" if en else "全架构"),
+        ("macos-arm64", "macOS ARM64"),
+        ("linux-arm64", "Linux ARM64"),
+        ("windows-arm64", "Win ARM64"),
+        ("macos-x64", "macOS x64"),
+        ("linux-x64", "Linux x64"),
+        ("windows-x64", "Win x64"),
     ]
-    for pid, plabel, picon in pills_cfg:
+    for pid, plabel in pills_cfg:
         active_cls = " active" if pid == "all" else ""
+        pressed_val = "true" if pid == "all" else "false"
         platform_pills.append(
-            f'<button type="button" class="bench-platform-pill{active_cls}" data-pid="{pid}" onclick="selectBenchPlatform(\'{pid}\')">'
-            f'  <i class="xi {picon}"></i> <span>{plabel}</span>'
+            f'<button type="button" class="bench-platform-pill{active_cls}" data-pid="{pid}" aria-pressed="{pressed_val}" onclick="selectBenchPlatform(\'{pid}\')">'
+            f'<span>{plabel}</span>'
             f'</button>'
         )
 
-    selector_label = "Platform:" if en else "实测平台:"
     overview_summary = (
         f"Coverage Matrix & Footprint Analysis · {workload_count} workloads · Binary Size & Peak RSS"
         if en else
@@ -2131,44 +2140,44 @@ function jumpToBenchSection(secKey) {
 
 {scorecard_html}
 
+<div class="bench-explorer-header">
+  <div class="bench-sticky-title-group">
+    <h2 class="bench-dock-heading">{'Benchmark Explorer' if en else '性能评测浏览器'}</h2>
+    <span class="meta bench-dock-stats">{f'{len(populated_cats)} Domains · {group_count} Groups · {workload_count} Workloads' if en else f'{len(populated_cats)} 个领域 · {group_count} 组 · {workload_count} 项'}</span>
+  </div>
+  <button type="button" class="bench-jump-link" onclick="jumpToBenchSection('radar')">
+    {SVG_RADAR} <span>{'Coverage & Footprint' if en else '覆盖与内存'}</span>
+  </button>
+</div>
+
 <div class="bench-tabs-wrapper">
-  <div class="bench-sticky-topline">
-    <div class="bench-sticky-title-group">
-      <h2 style="margin: 0; font-size: 15px; font-weight: 700;">{'Benchmark Explorer' if en else '性能评测浏览器'}</h2>
-      <span class="meta" style="margin: 0; font-size: 11.5px;">{f'{len(populated_cats)} Domains · {group_count} Groups · {workload_count} Workloads' if en else f'{len(populated_cats)} 个领域 · {group_count} 个项目组 · {workload_count} 项'}</span>
+  <div class="bench-control-row">
+    <div class="bench-platform-pills" role="group" aria-label="{'Target platform' if en else '实测平台'}">
+      {''.join(platform_pills)}
     </div>
-    <div class="bench-toolbar-actions">
-      <button type="button" class="bench-util-btn" id="bench-matrix-toggle-btn" aria-pressed="false" data-label-cards="{'Card Charts' if en else '图表卡片'}" data-label-matrix="{'Dense Matrix' if en else '紧凑对比表'}" onclick="toggleBenchMatrixView(this)">
-        <i class="xi xi-table"></i> <span>{'Dense Matrix' if en else '紧凑对比表'}</span>
-      </button>
-      <button type="button" class="bench-util-btn" id="bench-compact-btn" aria-pressed="false" data-label-full="{'Full View' if en else '展开条形图'}" data-label-compact="{'Compact' if en else '仅看列表'}" onclick="toggleBenchCompactMode(this)">
-        <span>{'Compact' if en else '仅看列表'}</span>
-      </button>
-      <button type="button" class="bench-util-btn" id="bench-groups-toggle-btn" data-expanded="false" data-label-expand="{'Expand Groups' if en else '展开全部组'}" data-label-collapse="{'Collapse Groups' if en else '折叠全部组'}" onclick="toggleAllBenchGroups(this)">
-        <span>{'Expand Groups' if en else '展开全部组'}</span>
-      </button>
-      <button type="button" class="bench-anchor-pill" onclick="jumpToBenchSection('radar')">
-        {SVG_RADAR} <span>{'Coverage & Footprint' if en else '覆盖与内存'}</span>
-      </button>
+    <div class="bench-control-right">
+      <div class="bench-search-toolbar">
+        <label class="bench-search-label" for="bench-search">{SVG_SEARCH}<span class="sr-only">{'Search workloads' if en else '搜索负载'}</span>
+          <input id="bench-search" type="search" oninput="searchBenchAll(this.value)" placeholder="{'Filter workloads...' if en else '搜索负载...'}">
+        </label>
+        <div class="bench-filter-status" id="bench-filter-status" hidden data-tpl-shown="{'Showing {shown} / {total}' if en else '{shown} / {total} 项'}" data-label-reset="{'Reset' if en else '重置'}"></div>
+      </div>
+      <div class="bench-toolbar-actions">
+        <button type="button" class="bench-util-btn" id="bench-matrix-toggle-btn" aria-pressed="false" data-label-cards="{'Cards' if en else '图表'}" data-label-matrix="{'Matrix' if en else '对比表'}" onclick="toggleBenchMatrixView(this)">
+          <i class="xi xi-table"></i> <span>{'Matrix' if en else '对比表'}</span>
+        </button>
+        <button type="button" class="bench-util-btn" id="bench-compact-btn" aria-pressed="false" data-label-full="{'Full' if en else '展开'}" data-label-compact="{'Compact' if en else '精简'}" onclick="toggleBenchCompactMode(this)">
+          <span>{'Compact' if en else '精简'}</span>
+        </button>
+        <button type="button" class="bench-util-btn" id="bench-groups-toggle-btn" data-expanded="false" data-label-expand="{'Expand' if en else '展开组'}" data-label-collapse="{'Collapse' if en else '折叠组'}" onclick="toggleAllBenchGroups(this)">
+          <span>{'Expand' if en else '展开组'}</span>
+        </button>
+      </div>
     </div>
   </div>
   <div class="bench-anchor-bar">
     <div class="bench-anchor-links" role="group" aria-label="{'Filter benchmarks by domain' if en else '按工程领域筛选负载'}">
       {''.join(anchor_buttons)}
-    </div>
-  </div>
-  <div class="bench-dock-bottom">
-    <div class="bench-platform-selector-bar">
-      <div class="bench-platform-selector-label"><i class="xi xi-sliders xi-brand"></i> <span>{selector_label}</span></div>
-      <div class="bench-platform-pills">
-        {''.join(platform_pills)}
-      </div>
-    </div>
-    <div class="bench-search-toolbar">
-      <label class="bench-search-label" for="bench-search">{SVG_SEARCH}<span class="sr-only">{'Search workloads' if en else '搜索负载'}</span>
-        <input id="bench-search" type="search" oninput="searchBenchAll(this.value)" placeholder="{'Filter workloads, e.g. startup, matmul, aes...' if en else '按名称或算法实时过滤 (如 startup, matmul, aes)...'}">
-      </label>
-      <div class="bench-filter-status" id="bench-filter-status" hidden data-tpl-shown="{'Showing {shown} / {total}' if en else '显示 {shown} / {total} 项'}" data-label-reset="{'Reset' if en else '重置'}"></div>
     </div>
   </div>
 </div>

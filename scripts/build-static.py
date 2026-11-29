@@ -216,18 +216,14 @@ def playground_asset_key(root: Path, wasm: Path) -> str:
     return digest.hexdigest()[:16]
 
 
-def home_benchmark_values(benchmark: dict) -> dict[str, str]:
-    """Derive homepage proof-section metrics from the default benchmark platform."""
-    default_platform = benchmark.get('default_platform')
-    platforms = benchmark.get('platforms')
-    if not isinstance(platforms, dict) or default_platform not in platforms:
-        raise ValueError(f'Missing default benchmark platform: {default_platform}')
-    platform = platforms[default_platform]
+def _platform_proof_metrics(platform: dict, fallback_date: str) -> dict:
+    """Compute geometric mean speedups, startup metrics, and binary size ranges for one platform."""
     benches = platform.get('benches')
     if not isinstance(benches, list):
         raise ValueError('Benchmark platform is missing benches list')
 
     geos: dict[str, float] = {}
+    peer_stats: dict[str, dict] = {}
     for peer in ('c', 'rust', 'go', 'swift'):
         key = f'ratio_vs_{peer}'
         pos = [
@@ -239,32 +235,31 @@ def home_benchmark_values(benchmark: dict) -> dict[str, str]:
             and math.isfinite(val)
             and val > 0
         ]
-        if not pos:
-            raise ValueError(f'Missing positive {key} values for {default_platform}')
-        geos[peer] = math.exp(sum(math.log(v) for v in pos) / len(pos))
+        if pos:
+            geo = math.exp(sum(math.log(v) for v in pos) / len(pos))
+            geos[peer] = geo
+            wins = sum(1 for v in pos if v <= 1.0)
+            peer_stats[peer] = {'ratio': geo, 'label': f'{geo:.2f}×', 'wins': wins, 'compared': len(pos)}
+        else:
+            peer_stats[peer] = {'ratio': None, 'label': '—', 'wins': 0, 'compared': 0}
 
-    scale = max(1.0, *geos.values()) * 1.08
-    values: dict[str, str] = {
-        'bench_parity_pct': f'{100 / scale:.1f}',
-        'bench_platform_name': str(platform['platform_name']),
-        'bench_date': str(benchmark['metadata']['date']),
-    }
-    for peer, geo in geos.items():
-        values[f'bench_geo_{peer}'] = f'{geo:.2f}'
-        values[f'bench_geo_{peer}_pct'] = f'{geo / scale * 100:.1f}'
+    if not geos:
+        raise ValueError('Platform has no positive cross-language ratio comparisons')
+    scale = max(1.0, *geos.values()) * 1.15
+    for peer, stats in peer_stats.items():
+        ratio = stats['ratio']
+        stats['pct'] = round((ratio / scale * 100.0) if ratio is not None else 0.0, 1)
 
     startup = next((b for b in benches if isinstance(b, dict) and b.get('name') == 'startup'), None)
     if startup is None:
-        raise ValueError(f'Missing startup benchmark for {default_platform}')
+        raise ValueError('Missing startup benchmark')
     xu_bytes = startup.get('xu_bytes')
     xu_wall_ms = startup.get('xu_wall_ms')
     if (
         not isinstance(xu_bytes, (int, float)) or isinstance(xu_bytes, bool) or not math.isfinite(xu_bytes) or xu_bytes <= 0
         or not isinstance(xu_wall_ms, (int, float)) or isinstance(xu_wall_ms, bool) or not math.isfinite(xu_wall_ms) or xu_wall_ms <= 0
     ):
-        raise ValueError(f'Invalid startup benchmark metrics for {default_platform}')
-    values['bench_startup_kib'] = f'{xu_bytes / 1024:.1f}'
-    values['bench_startup_ms'] = f'{xu_wall_ms:.1f}'
+        raise ValueError('Invalid startup benchmark metrics')
 
     footprint_map = {
         'Xu': 'xu',
@@ -275,7 +270,7 @@ def home_benchmark_values(benchmark: dict) -> dict[str, str]:
     }
     raw_footprint = platform.get('footprint')
     if not isinstance(raw_footprint, list):
-        raise ValueError(f'Missing footprint data for {default_platform}')
+        raise ValueError('Missing footprint data')
     by_impl = {
         item.get('impl'): item.get('size')
         for item in raw_footprint
@@ -284,6 +279,8 @@ def home_benchmark_values(benchmark: dict) -> dict[str, str]:
     parsed_sizes: dict[str, tuple[float, float]] = {}
     for impl, key in footprint_map.items():
         size_str = by_impl.get(impl)
+        if size_str is None:
+            continue
         if not isinstance(size_str, str) or '–' not in size_str:
             raise ValueError(f'Missing or malformed footprint entry for {impl}')
         parts = [part.strip() for part in size_str.split('–')]
@@ -302,11 +299,93 @@ def home_benchmark_values(benchmark: dict) -> dict[str, str]:
     if max_hi <= 1:
         raise ValueError('Footprint max_hi must be greater than 1')
     log_max = math.log10(max_hi)
-    for key, (lo, hi) in parsed_sizes.items():
-        values[f'bench_size_{key}'] = f'{lo:.0f}–{hi:.0f}'
-        values[f'bench_size_{key}_pct'] = f'{math.log10(hi) / log_max * 100:.1f}'
+    size_stats: dict[str, dict] = {}
+    for key in ('xu', 'c', 'rust', 'swift', 'go'):
+        if key in parsed_sizes:
+            lo, hi = parsed_sizes[key]
+            size_stats[key] = {
+                'label': f'{lo:.0f}–{hi:.0f}',
+                'pct': round(math.log10(hi) / log_max * 100.0, 1),
+            }
+        else:
+            size_stats[key] = {'label': '—', 'pct': 0.0}
 
+    total = len(benches)
+    failed = int(platform.get('xu_failed_benches', 0) or 0)
+    return {
+        'platformName': str(platform['platform_name']),
+        'date': str(platform.get('date') or fallback_date),
+        'total': total,
+        'passed': max(0, total - failed),
+        'parityPct': round(100.0 / scale, 1),
+        'speed': peer_stats,
+        'size': size_stats,
+        'startup': {
+            'kib': f'{xu_bytes / 1024:.1f}',
+            'ms': f'{xu_wall_ms:.1f}',
+        },
+    }
+
+
+def home_benchmark_values(benchmark: dict) -> dict[str, str]:
+    """Derive homepage proof-section metrics from the default benchmark platform."""
+    default_platform = benchmark.get('default_platform')
+    platforms = benchmark.get('platforms')
+    if not isinstance(platforms, dict) or default_platform not in platforms:
+        raise ValueError(f'Missing default benchmark platform: {default_platform}')
+    metrics = _platform_proof_metrics(platforms[default_platform], str(benchmark['metadata']['date']))
+    for peer in ('c', 'rust', 'go', 'swift'):
+        if metrics['speed'][peer]['ratio'] is None:
+            raise ValueError(f'Missing positive ratio_vs_{peer} values for {default_platform}')
+    for key in ('xu', 'c', 'rust', 'swift', 'go'):
+        if metrics['size'][key]['label'] == '—':
+            raise ValueError(f'Missing footprint size entry for {key} on {default_platform}')
+
+    values: dict[str, str] = {
+        'bench_parity_pct': f"{metrics['parityPct']:.1f}",
+        'bench_platform_name': metrics['platformName'],
+        'bench_date': str(benchmark['metadata']['date']),
+        'bench_startup_kib': metrics['startup']['kib'],
+        'bench_startup_ms': metrics['startup']['ms'],
+    }
+    for peer, stats in metrics['speed'].items():
+        values[f'bench_geo_{peer}'] = f"{stats['ratio']:.2f}"
+        values[f'bench_geo_{peer}_pct'] = f"{stats['pct']:.1f}"
+    for key, stats in metrics['size'].items():
+        values[f'bench_size_{key}'] = stats['label']
+        values[f'bench_size_{key}_pct'] = f"{stats['pct']:.1f}"
     return values
+
+
+def home_proof_payload(benchmark: dict) -> dict:
+    """Build the interactive multi-platform dataset embedded in the homepage #proof section."""
+    short_labels = {
+        'macos-arm64': 'macOS ARM64',
+        'linux-arm64': 'Linux ARM64',
+        'windows-arm64': 'Win ARM64',
+        'macos-x64': 'macOS x64',
+        'linux-x64': 'Linux x64',
+        'windows-x64': 'Win x64',
+    }
+    meta = benchmark['metadata']
+    platforms = benchmark['platforms']
+    ordered_ids = [pid for pid in short_labels if pid in platforms] + [
+        pid for pid in platforms if pid not in short_labels
+    ]
+    entries = []
+    for pid in ordered_ids:
+        metrics = _platform_proof_metrics(platforms[pid], str(meta['date']))
+        entries.append({
+            'id': pid,
+            'shortLabel': short_labels.get(pid, pid),
+            **metrics,
+        })
+    return {
+        'defaultPlatform': benchmark.get('default_platform') or (ordered_ids[0] if ordered_ids else ''),
+        'xuVersion': str(meta['xu_version']),
+        'totalBenches': int(meta['total_benches']),
+        'platforms': entries,
+    }
 
 
 def build(root: Path, output: Path, base: str = '', require_playground: bool = False, xu_version: str | None = None) -> int:
@@ -384,6 +463,7 @@ def build(root: Path, output: Path, base: str = '', require_playground: bool = F
     asset_key = playground_asset_key(root, wasm)
     shared = shared_content(root)
     bench_values = home_benchmark_values(benchmark)
+    proof_payload_json = json.dumps(home_proof_payload(benchmark), ensure_ascii=False).replace('</', '<\\/')
     for values in shared.values():
         values['benchmark_count'] = str(benchmark['metadata']['total_benches'])
         values['benchmark_group_count'] = str(len(platform_groups(benchmark['platforms'])))
@@ -410,6 +490,13 @@ def build(root: Path, output: Path, base: str = '', require_playground: bool = F
                .replace('{{playground_version}}', xu_version))
         for key, value in shared[lang].items():
             raw = raw.replace('{{' + key + '}}', value)
+        if 'id="proof"' in raw and 'id="home-proof-data"' not in raw:
+            raw = re.sub(
+                r'(<section\b[^>]*\bid="proof"[\s\S]*?)(</section>)',
+                lambda m: f'{m[1]}<script type="application/json" id="home-proof-data">{proof_payload_json}</script>\n{m[2]}',
+                raw,
+                count=1,
+            )
         title = TITLE.match(raw)
         body = raw[title.end():] if title else raw
         body = playground_options(root, body, lang)

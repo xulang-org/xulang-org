@@ -30,10 +30,77 @@ UI_SOURCES = (
 )
 
 
+OMIT_CORE_FILES = frozenset({
+    "base64.xu", "md5.xu", "host_iface.xu", "host_fs.xu", "host_ui.xu",
+    "host_net.xu", "host_wasi.xu", "host_win.xu", "sched_netpoll.xu",
+    "intrin_event.xu", "ffi.xu", "host_xacp.xu",
+})
+
+SANDBOX_CORE_STUBS = """@runtime/core
+
+const ES_MAX = 64
+const WF_GENERATE_CONSOLE_CTRL_EVENT = 24
+const WF_OPEN_PROCESS = 25
+const W_CLOSE_HANDLE = 10
+const W_EXIT_PROCESS = 0
+const W_GET_CURRENT_PROCESS_ID = 26
+const W_GET_PROC_ADDRESS = 41
+const W_LOAD_LIBRARY = 40
+const W_SLEEP = 25
+const W_TERMINATE_PROCESS = 34
+const W_VIRTUAL_ALLOC = 4
+const W_VIRTUAL_FREE = 5
+const W_WAIT_FOR_SINGLE_OBJECT = 32
+
+pub fn ffi_call(fp int, block int) {}
+pub fn ffi_flush() {}
+fn ffi_loader(i int) int { << 0 }
+
+fn host_fd_timeo_clear(fd int) {}
+fn host_wasi() bool { << false }
+fn host_win() bool { << false }
+
+fn netpoll_blocking_wid(s int) int { << -1 }
+fn netpoll_fd_close(fd int) {}
+fn netpoll_has_io_waiters(s int) bool { << false }
+fn netpoll_has_waiters(s int) bool { << false }
+fn netpoll_is_polling(s int, mt int) bool { << false }
+fn netpoll_park_waiter_mt(s int, mt int, wid int, t int) {}
+fn netpoll_poll_mt(s int, mt int, wid int, blocking bool) bool { << false }
+fn netpoll_poll_st(s int, blocking bool) {}
+fn netpoll_timer_count(s int) int { << 0 }
+fn netpoll_waiter_count(s int) int { << 0 }
+fn netpoll_wake(s int) {}
+pub fn task_poll_wait(fd int, events int, timeout_ms int) int { << -38 }
+fn task_wait_timer_mt(done int, deadline int) {}
+
+fn win_call(slot int, a int, b int, c int, d int, e int, f int) int { << 0 }
+fn win_callp(f int, a int, b int, c int, d int, e int, g int) int { << 0 }
+fn win_close(fd int) int { << 0 }
+fn win_cwd(out int) {}
+fn win_exec(app int, cmd int, dir int, out_fd int, in_fd int, err_fd int, file int, both bool, cancel_ptr int, has_deadline bool, deadline int) int { << 0 }
+fn win_fn(slot int, dll string, name string) int { << 0 }
+fn win_host_name(out int) {}
+fn win_init_args() {}
+fn win_lseek(fd int, off int, whence int) int { << 0 }
+fn win_now_ns() int { << 0 }
+fn win_now_wall() int { << 0 }
+fn win_open(path int, flags int) int { << 0 }
+fn win_poll(fd int, events int, timeout_ms int) int { << 0 }
+fn win_poll_batch_fds(pfd int, tasks int, count int, timeout_ms int) int { << 0 }
+fn win_random(buf int, n int) int { << 0 }
+fn win_read(fd int, p int, n int) int { << 0 }
+fn win_signal_configure(interest int) {}
+fn win_signal_pending(wait_ms int) int { << 0 }
+fn win_sleep(ns int) {}
+fn win_write(fd int, p int, n int) int { << 0 }
+fn xacp_output_append(fd int, buf int, size int) {}
+"""
+
+
 def embed_sources(src: Path, out: Path) -> None:
     core_files = [
-        *(src / "runtime/core").glob("*.xu"),
-        *(src / "internal/uiabi").glob("*.xu"),
+        *(p for p in (src / "runtime/core").glob("*.xu") if p.name not in OMIT_CORE_FILES),
         *(src / "errors").glob("*.xu"),
         src / "runtime/str_algo.xu",
         src / "runtime/map_algo.xu",
@@ -84,6 +151,8 @@ def embed_sources(src: Path, out: Path) -> None:
             text = text.replace("bits.trailing_zeros(hits)", "intrin_trailing_zeros(hits)") + "\n" + helper
         literal = json.dumps(text, ensure_ascii=False).replace("$", "\\$")
         lines.append(f'    add_source(p, {literal}, "{name}")')
+    stub_lit = json.dumps(SANDBOX_CORE_STUBS, ensure_ascii=False).replace("$", "\\$")
+    lines.append(f'    add_source(p, {stub_lit}, "runtime/core/sandbox_stubs.xu")')
     lines.append("}")
     lines.append("fn add_extended_core(p $&parser.Parser) {")
     for path in sorted(ext_files):

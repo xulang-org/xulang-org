@@ -1,7 +1,7 @@
 <!--title: #strconv-->
 <p class="crumb">API</p>
 <h1><code>#strconv</code></h1>
-<!--xu-api-version: 0.15.0-->
+<!--xu-api-version: 0.16.0-->
 <p class="banner">Xu {{xu_version}} API</p>
 <p class="meta">import: <code>#strconv</code></p>
 <p class="meta">counts: 27 functions, 0 methods, 0 types, 0 constants, 0 method sets</p>
@@ -12,7 +12,7 @@
 <p>These sources come from the official examples repository and can be copied or downloaded. Run them with a local Xu SDK in the complete project; network, database, and desktop examples require the corresponding services or assets.</p>
 <details class="api-example" id="example-a2be48ce1c23" open>
 <summary><code>16_ui_webview/component_workshop/main.xu</code></summary>
-<p class="meta">Required SDK: Xu 0.10.13-dev.3 · <a href="https://github.com/xulang-org/examples/tree/4ec19e3907fd7cfaa015ffe02805cdb81b2f18b8/examples/16_ui_webview/component_workshop">Complete project</a> · <a href="/api-examples/sources/examples/16_ui_webview/component_workshop/main.xu" download>Download source</a> · <a href="/api-examples/sources/examples/16_ui_webview/component_workshop/events.xu" download>events.xu</a> · <a href="/api-examples/sources/examples/16_ui_webview/component_workshop/events_tools.xu" download>events_tools.xu</a> · <a href="/api-examples/sources/examples/16_ui_webview/component_workshop/layout.xu" download>layout.xu</a> · <a href="/api-examples/sources/examples/16_ui_webview/component_workshop/model.xu" download>model.xu</a> · <a href="/api-examples/sources/examples/16_ui_webview/component_workshop/style.xu" download>style.xu</a> · <a href="/api-examples/sources/examples/16_ui_webview/component_workshop/view.xu" download>view.xu</a></p>
+<p class="meta">Required SDK: Xu 0.10.13-dev.3 · <a href="https://github.com/xulang-org/examples/tree/021ef4a725adc391de687f9d0fbadc915d6c6855/examples/16_ui_webview/component_workshop">Complete project</a> · <a href="/api-examples/sources/examples/16_ui_webview/component_workshop/main.xu" download>Download source</a> · <a href="/api-examples/sources/examples/16_ui_webview/component_workshop/events.xu" download>events.xu</a> · <a href="/api-examples/sources/examples/16_ui_webview/component_workshop/events_tools.xu" download>events_tools.xu</a> · <a href="/api-examples/sources/examples/16_ui_webview/component_workshop/layout.xu" download>layout.xu</a> · <a href="/api-examples/sources/examples/16_ui_webview/component_workshop/model.xu" download>model.xu</a> · <a href="/api-examples/sources/examples/16_ui_webview/component_workshop/style.xu" download>style.xu</a> · <a href="/api-examples/sources/examples/16_ui_webview/component_workshop/view.xu" download>view.xu</a></p>
 <div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>main.xu</span></div><pre tabindex="0" aria-label="16_ui_webview/component_workshop/main.xu"><code class="language-xu">@main
 
 <span class="syn-import"><span class="hash">#</span>ui</span>
@@ -1303,9 +1303,9 @@ parse_int: invalid integer
 <dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
 </dl>
 <h3>Returns</h3>
-<p>Double-quoted text, escaping backslashes and double quotes and representing non-ASCII bytes as <code>\xHH</code>.</p>
+<p>Double-quoted text preserving printable UTF-8 runes while escaping backslashes, quotes, control/non-printable runes (<code>\a</code>, <code>\b</code>, <code>\t</code>, <code>\n</code>, <code>\v</code>, <code>\f</code>, <code>\r</code>, <code>\xHH</code>, <code>\uXXXX</code>, <code>\UXXXXXXXX</code>), and invalid UTF-8 bytes (<code>\xHH</code>).</p>
 <h3>Usage notes</h3><ul>
-<li>Non-ASCII characters are escaped byte by byte; use <code>quote_to_ascii</code> for Unicode code point <code>\u</code>/<code>\U</code> escapes.</li>
+<li>Printable Unicode characters remain UTF-8; use <code>quote_to_ascii</code> when ASCII-only <code>\u</code>/<code>\U</code> escaping is required.</li>
 </ul>
 <h3>Call example</h3><p>Round-trip quoted text</p>
 <div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre><code class="language-xu">@main
@@ -1322,7 +1322,7 @@ parse_int: invalid integer
     println(decoded)
 }
 </code></pre></div>
-<p>Expected output:</p><pre><samp>&quot;\xe7\x94\xb2&quot;
+<p>Expected output:</p><pre><samp>&quot;甲&quot;
 甲
 </samp></pre>
 </article>
@@ -1330,18 +1330,18 @@ parse_int: invalid integer
 <h2><code>unquote</code></h2>
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> unquote(s &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
 <h3>Purpose</h3>
-<p>Remove double quotes and decode supported escapes, for example text produced by <code>quote</code>.</p>
+<p>Remove double quotes or backticks and decode escapes, for example text produced by <code>quote</code> or <code>quote_to_ascii</code>.</p>
 <h3>Parameters</h3>
 <dl class="api-params">
-<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Complete text including opening and closing double quotes.</dd>
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Complete text enclosed in matching double quotes or backticks.</dd>
 </dl>
 <h3>Returns</h3>
-<p>The decoded string without the surrounding double quotes.</p>
+<p>The decoded string without surrounding quotes (backtick raw strings strip <code>\r</code>).</p>
 <h3>Usage notes</h3><ul>
-<li>Supports <code>\n</code>, <code>\t</code>, <code>\r</code>, <code>\\</code>, <code>\&quot;</code> and <code>\xHH</code>; this implementation does not decode <code>\uXXXX</code> or <code>\UXXXXXXXX</code>.</li>
+<li>Double-quoted mode supports <code>\a</code>, <code>\b</code>, <code>\f</code>, <code>\n</code>, <code>\r</code>, <code>\t</code>, <code>\v</code>, <code>\\</code>, <code>\&quot;</code>, <code>\xHH</code>, <code>\uXXXX</code>, <code>\UXXXXXXXX</code>, and 3-digit octal <code>\ooo</code>, and rejects unescaped newlines.</li>
 </ul>
 <h3>Error handling</h3><ul>
-<li>Missing double quotes throw <code>strconv: invalid quoted string</code>; unsupported or incomplete escapes throw <code>strconv: invalid escape</code>.</li>
+<li>Missing matching quotes, unescaped newlines, or nested backticks throw <code>strconv: invalid quoted string</code>; unsupported, invalid, or incomplete escapes throw <code>strconv: invalid escape</code>.</li>
 </ul>
 </article>
 <article class="api-item" id="quote_rune">
@@ -1404,7 +1404,7 @@ parse_int: invalid integer
 <h3>Returns</h3>
 <p>Quoted ASCII text, using <code>\u</code> or <code>\U</code> for non-ASCII characters and <code>\xHH</code> for invalid UTF-8 bytes.</p>
 <h3>Usage notes</h3><ul>
-<li>The current <code>unquote</code> does not support <code>\u</code>/<code>\U</code>; use <code>quote</code> for round trips within this package.</li>
+<li><code>unquote</code> decodes the <code>\uXXXX</code>, <code>\UXXXXXXXX</code>, and <code>\xHH</code> escapes produced by this function for full round trips within this package.</li>
 </ul>
 </article>
 <article class="api-item" id="append_quote_to_ascii">
@@ -1440,7 +1440,7 @@ parse_int: invalid integer
 <p>Extract a complete quoted prefix, retaining its quotes for processing text that follows.</p>
 <h3>Parameters</h3>
 <dl class="api-params">
-<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Text beginning with a double or single quote.</dd>
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Text beginning with a double quote, single quote, or backtick.</dd>
 </dl>
 <h3>Returns</h3>
 <p>Prefix through the first unescaped matching closing quote, including both quotes.</p>
@@ -1448,7 +1448,7 @@ parse_int: invalid integer
 <li>This finds quote boundaries without decoding or fully validating escapes.</li>
 </ul>
 <h3>Error handling</h3><ul>
-<li>Missing opening or closing quotes, or an incomplete trailing backslash, throw <code>strconv: invalid quoted prefix</code>.</li>
+<li>Missing opening or closing quotes, unescaped newlines in quoted strings, or an incomplete trailing backslash throw <code>strconv: invalid quoted prefix</code>.</li>
 </ul>
 </article>
 <article class="api-item" id="can_backquote">
@@ -1461,9 +1461,9 @@ parse_int: invalid integer
 <dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
 </dl>
 <h3>Returns</h3>
-<p><code>true</code> when there are no backquotes, ASCII control bytes or DEL; empty text returns <code>true</code>.</p>
+<p><code>true</code> when there are no backquotes, non-tab ASCII control bytes, DEL, BOM (U+FEFF), or invalid UTF-8 bytes; empty text returns <code>true</code>.</p>
 <h3>Usage notes</h3><ul>
-<li>Tabs and newlines are among the rejected control bytes.</li>
+<li>Horizontal tabs (<code>\t</code>) are allowed; newlines (<code>\n</code>/<code>\r</code>) and other ASCII control bytes are rejected.</li>
 </ul>
 </article>
 <article class="api-item" id="append_int">

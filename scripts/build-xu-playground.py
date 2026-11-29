@@ -104,6 +104,96 @@ def build(root: Path, xu: Path, compiler: Path):
     print(f'Xu playground built (with scalar WASM helpers): {wasm}')
 
 
+def _split_consts_and_decls(body: str) -> tuple[str, str]:
+    """Separate top-level const declarations from non-const declarations."""
+    lines = body.splitlines(keepends=True)
+    brace = paren = bracket = 0
+    in_blk = in_raw = in_dq = False
+    spans = []  # (line_idx, kind)
+    for idx, raw_line in enumerate(lines):
+        raw = raw_line.rstrip('\r\n')
+        start_top = (brace == 0 and paren == 0 and bracket == 0 and not in_blk and not in_raw and not in_dq)
+        code_chars = []
+        i = 0
+        n = len(raw)
+        while i < n:
+            if in_blk:
+                end_i = raw.find('*/', i)
+                if end_i == -1:
+                    i = n
+                    break
+                in_blk = False
+                i = end_i + 2
+                continue
+            if in_raw:
+                if raw[i] == '`':
+                    in_raw = False
+                i += 1
+                continue
+            if in_dq:
+                if raw[i] == '\\' and i + 1 < n:
+                    i += 2
+                    continue
+                if raw[i] == '"':
+                    in_dq = False
+                i += 1
+                continue
+            if i + 1 < n and raw[i:i + 2] == '/*':
+                in_blk = True
+                i += 2
+                continue
+            if i + 1 < n and raw[i:i + 2] == '//':
+                break
+            ch = raw[i]
+            if ch == '"':
+                code_chars.append('""')
+                in_dq = True
+                i += 1
+                continue
+            if ch == '`':
+                code_chars.append('``')
+                in_raw = True
+                i += 1
+                continue
+            if ch == '{': brace += 1
+            elif ch == '}': brace = max(0, brace - 1)
+            elif ch == '(': paren += 1
+            elif ch == ')': paren = max(0, paren - 1)
+            elif ch == '[': bracket += 1
+            elif ch == ']': bracket = max(0, bracket - 1)
+            code_chars.append(ch)
+            i += 1
+        code = ''.join(code_chars).strip()
+        if not start_top or not code:
+            continue
+        if re.match(r'^(?:pub\s+)?const\b', code):
+            spans.append((idx, 'const'))
+        elif re.match(r'^(?:@|pub\b(?!\s+const\b)|fn\b|struct\b|enum\b|union\b|extern\b|static\b|static_assert\b|unsafe\b|interface\b|impl\b|let\b)', code):
+            spans.append((idx, 'other'))
+    if not spans:
+        return '', body
+    starts = []
+    for s_idx, _ in spans:
+        c_idx = s_idx
+        limit = spans[len(starts) - 1][0] + 1 if starts else 0
+        while c_idx > limit and lines[c_idx - 1].lstrip().startswith('//'):
+            c_idx -= 1
+        while starts and c_idx > limit and lines[c_idx - 1].strip() == '':
+            c_idx -= 1
+        starts.append(c_idx)
+    consts = []
+    decls = []
+    if starts[0] > 0:
+        decls.append(''.join(lines[:starts[0]]))
+    for i, st in enumerate(starts):
+        ed = starts[i + 1] if i + 1 < len(starts) else len(lines)
+        block = ''.join(lines[st:ed])
+        if not block.endswith('\n'):
+            block += '\n'
+        (consts if spans[i][1] == 'const' else decls).append(block)
+    return ''.join(consts), ''.join(decls)
+
+
 def embedded_stdlib(root: Path, xu: Path, merge='playground_merge', include_maps=True):
     embedded = '@main\n#xu/ast\n#xu/parser\n\n'
     for name, source in [('runtime', 'src/runtime/str_algo.xu'), ('errors', 'src/errors/mod.xu')]:
@@ -114,14 +204,26 @@ def embedded_stdlib(root: Path, xu: Path, merge='playground_merge', include_maps
         embedded += f'fn playground_std_{name}() string {{\n    << ' + xu_literal(source.read_text(encoding='utf-8')) + '\n}\n\n'
     selection = json.loads((root / 'playground/stdlib/desktop-sources.json').read_text(encoding='utf-8'))
     base_body = re.sub(r'(?m)^[@#][^\n]*\n', '', (root / 'playground/stdlib/desktop_widgets.xu').read_text(encoding='utf-8'))
-    embedded += 'fn playground_std_widgets_base_body() string {\n    << ' + xu_literal(base_body) + '\n}\n\n'
+    base_consts, base_decls = _split_consts_and_decls(base_body)
+    has_base_consts = bool(base_consts.strip())
+    if has_base_consts:
+        embedded += 'fn playground_std_widgets_base_consts() string {\n    << ' + xu_literal(base_consts) + '\n}\n\n'
+    embedded += 'fn playground_std_widgets_base_decls() string {\n    << ' + xu_literal(base_decls) + '\n}\n\n'
     families = selection.get('families', {})
     chunks = selection.get('extension_chunks', [])
+    chunk_parts = {}
     for chunk in chunks:
         name = chunk['name']
         source = root / 'playground/stdlib' / ('desktop_' + name + '.xu')
         content = re.sub(r'(?m)^[@#][^\n]*\n', '', source.read_text(encoding='utf-8'))
-        embedded += f'fn playground_std_{name}() string {{\n    << ' + xu_literal(content) + '\n}\n\n'
+        c_part, d_part = _split_consts_and_decls(content)
+        has_c = bool(c_part.strip())
+        has_d = bool(d_part.strip())
+        chunk_parts[name] = (has_c, has_d)
+        if has_c:
+            embedded += f'fn playground_std_{name}_consts() string {{\n    << ' + xu_literal(c_part) + '\n}\n\n'
+        if has_d:
+            embedded += f'fn playground_std_{name}_decls() string {{\n    << ' + xu_literal(d_part) + '\n}\n\n'
     embedded += 'fn playground_widget_flags(tokens &[]ast.Token) []bool {\n    $flags := []bool{}\n'
     for family, names in families.items():
         condition = ' || '.join('token.sval == ' + json.dumps(name) for name in names)
@@ -143,9 +245,16 @@ def embedded_stdlib(root: Path, xu: Path, merge='playground_merge', include_maps
             if external == module: continue
             required = {family for chunk in chunks if chunk['module'] == external for family in chunk['families']}
             embedded += f'    if {condition(required)} {{ {name} = {name} + "#{external}\\n" }}\n'
-        if module == 'ui/widgets': embedded += f'    {name} = {name} + playground_std_widgets_base_body()\n'
+        if module == 'ui/widgets' and has_base_consts:
+            embedded += f'    {name} = {name} + playground_std_widgets_base_consts()\n'
         for part in parts:
-            embedded += f'    if {condition(part["families"])} {{ {name} = {name} + playground_std_{part["name"]}() }}\n'
+            if chunk_parts[part['name']][0]:
+                embedded += f'    if {condition(part["families"])} {{ {name} = {name} + playground_std_{part["name"]}_consts() }}\n'
+        if module == 'ui/widgets':
+            embedded += f'    {name} = {name} + playground_std_widgets_base_decls()\n'
+        for part in parts:
+            if chunk_parts[part['name']][1]:
+                embedded += f'    if {condition(part["families"])} {{ {name} = {name} + playground_std_{part["name"]}_decls() }}\n'
         required = {family for part in parts for family in part['families']}
         if module == 'ui/widgets': embedded += f'    {merge}(p,{name},"{module}.xu")\n'
         else: embedded += f'    if {condition(required)} {{ {merge}(p,{name},"{module}.xu") }}\n'

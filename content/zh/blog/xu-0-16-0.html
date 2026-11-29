@@ -1,0 +1,45 @@
+<!--title: Xu 0.16.0 发布 · 顶层 const 置顶约束、优化批次 Q–T、SIMD/Span/媒体与 ESP32-C3/内核驱动-->
+<!--summary: Xu 0.16.0 强制要求文件级 const 声明位于其他顶层声明之前，落地编译器/MIR/运行时优化批次 Q–T（无锁 MPMC 通道、ARM64 30-FP 寄存器分配、模块化 M:N 调度器、SLP 多路 DAG 向量化与后测循环 BCE），新增 #simd、#bytes/span、#bytes/aligned、#gpu/video、#ffi/dl、#os/mmap、ESP32-C3 ELF32 --emit-obj 与 #core/{nvme,ahci,rtc,xhci}，并全面加固标准库。-->
+<p class="crumb"><a href="/blog">博客</a></p>
+<h1>Xu 0.16.0 发布 · 顶层 <code>const</code> 置顶约束、优化批次 Q–T、SIMD/Span/媒体与 ESP32-C3/内核驱动</h1>
+<p class="meta"><time datetime="2026-11-28">2026-11-28</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.16.0">Xu v0.16.0</a></p>
+
+<p>Xu 0.16.0 正式发布！本版本在解析器中正式确立模块级 <code>const</code> 声明置顶规范，在编译器、MIR 与运行时落地优化批次 Q–T（覆盖 ARM64、x86-64、LoongArch64 与 RISC-V），新增硬件向量 <a href="/api/simd"><code>#simd</code></a>、零拷贝视图 <a href="/api/bytes/span"><code>#bytes/span</code></a> / <a href="/api/bytes/aligned"><code>#bytes/aligned</code></a>、无头 GPU 媒体管线 <a href="/api/gpu/video"><code>#gpu/video</code></a>、动态加载 <a href="/api/ffi/dl"><code>#ffi/dl</code></a> 与内存映射 <a href="/api/os/mmap"><code>#os/mmap</code></a>，扩展 ESP32 与 ESP32-C3 (RV32) ELF32 目标文件输出，并进一步完善裸机 <code>#core</code> 存储/时钟驱动与异常陷阱机制。</p>
+
+<p>有关上一版本移除旧版 <code>or</code> 错误语法及优化批次 A–P，见 <a href="/blog/xu-0-15-0">Xu 0.15.0 发布说明</a>。最新语法与模块参考见<a href="/docs/lang/structure">程序结构指南</a>、<a href="/docs/os">操作系统研发指南</a>与 <a href="/api">API 文档</a>。</p>
+
+<h2>1. 破坏性语言变更：文件顶层 <code>const</code> 声明置顶约束</h2>
+<ul>
+  <li><strong>统一声明次序</strong>：解析器现在强制要求文件级 <code>const</code> 声明位于包声明与导入语句之后，并严格置于 <code>fn</code>、<code>struct</code>、<code>enum</code>、<code>interface</code>、<code>impl</code> 与文件级 <code>let</code> 声明之前（PR #319）。</li>
+  <li><strong>诊断与工具链联动</strong>：同步提供清晰解析期报错、更新版 <code>xu-lsp</code> 支持与 <code>scripts/check_const_placement.py</code> 门禁检查，并完成自举编译器、标准库及配套仓库（<code>xulang-org/packages</code>）的迁移对齐。</li>
+</ul>
+
+<h2>2. 编译器、MIR 与运行时优化（批次 Q–T）</h2>
+<ul>
+  <li><strong>无锁并发与模块化 M:N 调度器</strong>：落地无锁 MPMC 通道环形队列、配备无锁 <code>runq</code>/<code>gfree</code> 与持久化网络轮询器的模块化独立 M:N 调度器、第三阶段 M:N I/O 与唤醒/窃取调优（PR #313）、多线程定时器驻留、POSIX <code>kqueue</code>/<code>signalfd</code> 信号支持及 Windows 1 MiB 护栏栈缓存上限。</li>
+  <li><strong>向量化、BCE 与寄存器分配</strong>：合入 ARM64 30 个浮点寄存器分配与 FP 溢出支持、扇出评分循环提升、SLP 多路 DAG 向量化与前向链爬升、后测循环 BCE 与参数切片作用域 LICM/BCE、冷路径 push 循环辅助内联、加固的 <code>opt_ptr_sr</code> 别名检查（PR #315）、BCE GVN、<code>xuobj</code> 重定位（PR #314）、FFI GOT 偏移扩容（<code>2048 -&gt; 2560</code>）、Loong64/RV64A 原子指令与随机化种子哈希映射。</li>
+</ul>
+
+<h2>3. 硬件 SIMD、零拷贝 Span、媒体管线与动态 FFI</h2>
+<ul>
+  <li><strong>向量与零拷贝视图</strong>：新增基于 NEON/SSE2 的 <a href="/api/simd"><code>#simd</code></a> 原语、零拷贝 <a href="/api/bytes/span"><code>#bytes/span</code></a> 与对齐字节工具 <a href="/api/bytes/aligned"><code>#bytes/aligned</code></a>、页映射接口 <a href="/api/os/mmap"><code>#os/mmap</code></a> 与动态链接加载 <a href="/api/ffi/dl"><code>#ffi/dl</code></a>。</li>
+  <li><strong>媒体与无头 GPU 计算</strong>：新增 <a href="/api/gpu/video"><code>#gpu/video</code></a> 媒体管线能力及无头 GPU 计算通道支持（PR #309）。</li>
+</ul>
+
+<h2>4. 嵌入式 ESP32 / ESP32-C3 (RV32) 与裸机 <code>#core</code></h2>
+<ul>
+  <li><strong>ESP32 与 ESP32-C3 (RV32)</strong>：新增 ELF32 <code>ET_REL</code> <code>--emit-obj</code> 输出、<code>c_call6</code>、<code>rom_callback</code> 与裸堆计数器；在 <code>examples/esp32/idf_cyd</code> 中新增 ESP32-C3 目标、Kconfig 面板接线、窄屏 UI 与 NFC NDEF 工具（PR #317），并新增 <code>examples/esp32/xu_flipper</code> ESP32-C3 项目（PR #318）。</li>
+  <li><strong>内核驱动与跨架构陷阱</strong>：新增 x86-64 裸机基线、ARM64/RV64 SMP 与 EL0/U-mode 陷阱跳板、RV64 嵌套陷阱、ARM64/RV64 浮点陷阱寄存器保存、<code>--no-fp</code> 向量门控、<a href="/api/core/nvme"><code>#core/nvme</code></a>、<a href="/api/core/ahci"><code>#core/ahci</code></a>、<a href="/api/core/rtc"><code>#core/rtc</code></a>、<a href="/api/core/xhci"><code>#core/xhci</code></a>、VirtIO-GPU 2D、<code>VirtioPciRng</code>、ECAM MSI-X、FAT32/ext2（含双重间接块）/USTAR tar 及 TCP 服务端/RST/重传/DNS 支持。</li>
+</ul>
+
+<h2>5. 标准库安全加固与 <code>#flag</code> 扩展</h2>
+<ul>
+  <li><strong>安全边界与热路径优化</strong>：全面加固并优化 <code>#crypto</code>（TLS/X.509/GMTLS/JWT/RSA/Ed25519/SM9/SHA3/Poly1305/GCM/PBKDF2）、<code>#net</code>/<code>#net/http</code>/<code>#database/sql</code>、<code>#encoding</code>/<code>#compress</code>/<code>#image</code>/<code>#regexp</code>（解压炸弹与 ReDoS 防护、快速浮点/JSON/PNG/JPEG/CRC）、<code>#ui</code>/<code>#gpu</code>（WebView XSS 校验、字体排版、<code>ByteBuilder</code> 预留）与 XACP XUN v0.2.0-dev 冒烟校验（PR #310、PR #316）。</li>
+  <li><strong>命令行标志解析增强</strong>：<a href="/api/flag"><code>#flag</code></a> 新增 <code>allow_unknown</code>、冒号回退、可重复字符串列表、有序事件与 <code>parse_from</code>（PR #312），并在仓库多语种 README 中补充学术文献致谢。</li>
+</ul>
+
+<h2>6. 跨语言基准横测状态</h2>
+<p><a href="https://github.com/xulang-org/xu/releases/tag/v0.16.0">Xu v0.16.0</a> 已通过全部六大原生平台的自举不动点构建与 SDK 打包验收。<a href="/benchmarks">全量多架构横测看板</a>当前展示经审计确认的 <code>Xu v0.15.0</code> 六平台 121 项工作负载（<code>726/726</code> 零失败）实测数据；针对 <code>v0.16.0</code> 正式版的六平台全量横测已在 <a href="https://github.com/xulang-org/bench/actions/runs/46208668702">xulang-org/bench Actions Run #46208668702</a> 启动运行，待六平台实测完成并校验后将同步更新至看板。</p>
+
+<h2>7. 升级与下载</h2>
+<p>请从<a href="/download">官网下载中心</a>或 <a href="https://github.com/xulang-org/xu/releases/tag/v0.16.0">GitHub Releases v0.16.0</a> 统一更新编译器、标准库与 SDK 工具链，并校验 <a href="https://github.com/xulang-org/xu/releases/download/v0.16.0/SHA256SUMS">SHA256SUMS</a>。若现有模块中存在写在 <code>fn</code>/<code>struct</code>/<code>enum</code>/<code>let</code> 之后的顶层 <code>const</code>，请统一移至文件顶部导入区之后。</p>
