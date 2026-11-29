@@ -35,7 +35,7 @@ fn demo() int {
     dialog.set_focus_order(&[2,3]) >>>
     bounds := dialog.bounds()
     $cancel := widgets.button(&identity,2,&box(bounds.x+bounds.width-264.0,bounds.y+bounds.height-56.0,120.0,40.0)) >>>
-    $apply := widgets.button(&identity,3,&box(bounds.x+bounds.width-136.0,bounds.y+bounds.height-56.0,96.0,40.0)) >>>
+    $apply := widgets.button(&identity,3,&box(bounds.x+bounds.width-136.0,bounds.y+bounds.height-56.0,120.0,40.0)) >>>
     $cancel_label := widgets.styled_label(&context,&"Cancel 取消")
     $apply_label := widgets.styled_label(&context,&"Apply 应用")
     $focus := widgets.focus_group(&identity,[1]) >>>
@@ -87,7 +87,7 @@ fn demo() int {
         frame.cursor_rect(48.0,114.0,200.0,42.0,"pointer") >>>
     } else {
         frame.cursor_rect(bounds.x+bounds.width-264.0,bounds.y+bounds.height-56.0,120.0,40.0,"pointer") >>>
-        frame.cursor_rect(bounds.x+bounds.width-136.0,bounds.y+bounds.height-56.0,96.0,40.0,"pointer") >>>
+        frame.cursor_rect(bounds.x+bounds.width-136.0,bounds.y+bounds.height-56.0,120.0,40.0,"pointer") >>>
     }
     frame.fill_rect(viewport.x,viewport.y,viewport.width,viewport.height,styles.input.palette.normal) >>>
     frame.stroke_rect(viewport.x,viewport.y,viewport.width,viewport.height,styles.button.palette.border,1.0) >>>

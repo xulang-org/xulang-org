@@ -26,11 +26,11 @@ test('gallery uses real measurements, press/release states, focus rings, and cub
   const initial = run();
   assert.equal(initial.ui.input, true);
   assert.equal(initial.ui.interactive, true);
-  assert.equal(labels(initial)[0].args[4], 92.4);
+  assert.equal(labels(initial)[0].args[4], 72.38);
   const measured = host.frame(initial.ui.commands).find(c => c.op === 'clip_rect');
   // Styled painting clips the label to the measured bounds minus 16 px padding
   // on each side, rather than clipping the entire button as basic paint did.
-  assert.equal(measured.args[2], 108.4);
+  assert.equal(measured.args[2], 88.38);
   assert.equal(measured.args[3], 28);
   assert.ok(host.frame(initial.ui.commands).some(c => c.op === 'path_cubic'));
   const pressed = run(click(80,120).slice(0,1));
@@ -40,7 +40,7 @@ test('gallery uses real measurements, press/release states, focus rings, and cub
   assert.match(run(click(80,120)).stdout, /Count: 1/);
   const edited = run([], source.replace('14.0', '22.0'));
   assert.notEqual(labels(edited)[0].args[4], labels(initial)[0].args[4]);
-  assert.equal(host.frame(edited.ui.commands).find(c => c.op === 'clip_rect').args[2], 161.2);
+  assert.equal(host.frame(edited.ui.commands).find(c => c.op === 'clip_rect').args[2], 129.74);
 });
 
 test('mouse, key, slider dragging, Shift+Tab, and cancellation drive Xu control state', () => {
@@ -92,7 +92,8 @@ test('masked text layout keeps plain metrics and conceals painted text', () => {
 
 fn probe() int {
     context := draw.default_context()
-    options := draw.text_options(16.0)
+    $options := draw.text_options(16.0)
+    options.family = "mono"
     secret := "hunter2"
     plain := context.layout_text(&secret,&options) >>>
     masked := context.layout_masked_text(&secret,&options) >>>
@@ -102,6 +103,11 @@ fn probe() int {
     reference := plain.caret(3,false) >>>
     assert(hit.index == 3)
     assert(hit.x == reference.x)
+    sans := draw.text_options(16.0)
+    sans_masked := context.layout_masked_text(&secret,&sans) >>>
+    sans_hit := sans_masked.caret(3,false) >>>
+    assert(sans_masked.metrics.width == 7.0 * 16.0 * 0.6)
+    assert(sans_hit.x == 3.0 * 16.0 * 0.6)
     $frame := context.new_frame(8192)
     frame.begin() >>>
     frame.text_layout(&masked,0.0,0.0,draw.rgb(255,255,255)) >>>

@@ -184,6 +184,9 @@
     // Initialize hero install tab switcher
     initHeroInstallTabs();
 
+    // Initialize homepage capability atlas domain filters
+    initCapabilityAtlas();
+
     // Initialize FAQ search and category filters
     initFaq();
 
@@ -247,9 +250,42 @@
     var resultId = 0;
     var editorId = 0;
 
+    var WASM_SUBSET_IMPORTS = {
+      playground: true,
+      'ui/webgl': true,
+      errors: true,
+      'math/bits': true,
+      ui: true,
+      'ui/draw': true,
+      'ui/widgets': true,
+      'ui/layout': true,
+      'ui/internal/codec': true,
+      math: true,
+      time: true,
+      'unicode/utf8': true,
+      unicode: true,
+      strings: true,
+      strconv: true
+    };
+
+    function stripCommentsAndStrings(value) {
+      return value.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`[^`]*`/g, ' ');
+    }
+
+    function usesLocalOnlyFeatures(value) {
+      var source = stripCommentsAndStrings(value);
+      if (/\bunsafe\s*\{|\*raw\b/.test(source)) return true;
+      var importRe = /(?:^|\n)\s*#([A-Za-z0-9_./-]+)(?:\s+as\s+[A-Za-z0-9_]+)?(?=[ \t]*(?:\n|$))/g;
+      var match;
+      while ((match = importRe.exec(source)) !== null) {
+        if (!WASM_SUBSET_IMPORTS[match[1]]) return true;
+      }
+      return false;
+    }
+
     function isCompleteProgram(value) {
       // Ignore comments and literals: mentioning an entry point is not defining it.
-      var source = value.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`[^`]*`/g, ' ');
+      var source = stripCommentsAndStrings(value);
       var entry = /(?:^|\n)\s*(?:pub\s+)?fn\s+main\s*\(\s*\)\s*(?:int\s*)?\{/.exec(source);
       if (!entry) return false;
       var mainBrace = entry.index + entry[0].length - 1;
@@ -380,7 +416,7 @@
       function currentCode() { return editor ? editor.value : rawCode; }
 
       var kind = detectBlockKind(pre, rawCode);
-      var isLocalOnly = kind === 'xu' && !!pre.closest('.xu-local-only');
+      var isLocalOnly = kind === 'xu' && (!!pre.closest('.xu-local-only') || usesLocalOnlyFeatures(rawCode));
       // Project previews need every file; their explicit catalog link opens the
       // complete workspace. Running just the entry file would lose its helpers.
       var isProjectPreview = !!pre.closest('.xu-project-example');
@@ -630,6 +666,46 @@
       if (isWin) {
         switchTab('win');
       }
+    });
+  }
+
+  function initCapabilityAtlas() {
+    if (typeof document.querySelectorAll !== 'function') return;
+    var atlases = document.querySelectorAll('.capability-atlas');
+    if (!atlases || !atlases.length) return;
+    atlases.forEach(function (atlas) {
+      if (!atlas || typeof atlas.querySelectorAll !== 'function') return;
+      var filters = atlas.querySelectorAll('.atlas-filter');
+      var grid = atlas.querySelector ? atlas.querySelector('.atlas-grid') : null;
+      var groups = atlas.querySelectorAll('.atlas-group');
+      if (!filters || !filters.length || !groups || !groups.length) return;
+      function applyFilter(domain) {
+        var isFiltered = domain && domain !== 'all';
+        if (grid && grid.classList && typeof grid.classList.toggle === 'function') {
+          grid.classList.toggle('is-filtered', Boolean(isFiltered));
+        }
+        filters.forEach(function (btn) {
+          var active = btn.getAttribute('data-filter') === domain;
+          if (btn.classList && typeof btn.classList.toggle === 'function') {
+            btn.classList.toggle('is-active', active);
+          }
+          if (typeof btn.setAttribute === 'function') {
+            btn.setAttribute('aria-pressed', String(active));
+          }
+        });
+        groups.forEach(function (group) {
+          var match = !isFiltered || group.getAttribute('data-domain') === domain;
+          group.hidden = !match;
+        });
+      }
+      filters.forEach(function (btn) {
+        if (typeof btn.addEventListener === 'function') {
+          btn.addEventListener('click', function () {
+            var domain = btn.getAttribute('data-filter') || 'all';
+            applyFilter(domain);
+          });
+        }
+      });
     });
   }
 

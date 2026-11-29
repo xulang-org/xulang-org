@@ -796,8 +796,24 @@ fn (s $&Machine) step(program &Program, events &string, batch_start int, checkpo
         } else if target == CALL_SCALAR && count == 2 {
             s.string_result(s.call_args[0], canvas_scalar(s.call_args[1]), base_pages)
         } else if target == CALL_RETAIN && count == 1 {
-            s.labels.push(s.load(s.call_args[0], 8, base_pages))
-            s.labels.push(s.load(s.call_args[0] + 8, 8, base_pages))
+            src_ptr := s.load(s.call_args[0], 8, base_pages)
+            length := s.load(s.call_args[0] + 8, 8, base_pages)
+            if length < 0 || length > MAX_OUTPUT {
+                s.fail("invalid playground string length")
+                <<
+            }
+            if length > 0 && (src_ptr < 8 || src_ptr > s.used - length) {
+                s.fail("invalid playground string read")
+                <<
+            }
+            copy_ptr := s.alloc(length + 1)
+            if s.failed { << }
+            for i in 0:length {
+                s.store(copy_ptr + i, 1, s.load(src_ptr + i, 1, base_pages), base_pages)
+            }
+            s.store(copy_ptr + length, 1, 0, base_pages)
+            s.labels.push(copy_ptr)
+            s.labels.push(length)
             s.set_temp(frame, ins.a, s.labels.len / 2, base_pages)
         } else if target == CALL_LOOKUP && count == 2 {
             id := s.call_args[1]

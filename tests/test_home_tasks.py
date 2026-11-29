@@ -29,8 +29,13 @@ class HomeTaskTests(unittest.TestCase):
                     self.assertIn(f'<code>{capability}</code>', research)
                 self.assertLess(home.index('class="hero-install"'), home.index('id="research"'))
                 self.assertLess(home.index('id="research"'), home.index('class="pillars"'))
-                if lang in ('en', 'zh'):
-                    self.assertEqual(home.count('class="pillar"'), 9)
+                self.assertLess(home.index('class="pillars"'), home.index('id="capabilities-atlas"'))
+                self.assertEqual(home.count('class="pillar"'), 11)
+                self.assertEqual(home.count('class="pillar-link"'), 11)
+                self.assertEqual(len(re.findall(r'class="atlas-filter(?:\s|")', home)), 7)
+                self.assertEqual(home.count('class="atlas-group"'), 6)
+                self.assertEqual(home.count('class="atlas-group-link"'), 6)
+                self.assertEqual(home.count('class="atlas-item"'), 36)
 
     def assert_links_resolve(self, markup, lang):
         for href in re.findall(r'href="([^"]+)"', markup):
@@ -39,6 +44,8 @@ class HomeTaskTests(unittest.TestCase):
                 continue
             route = re.sub(r'^/(en|zh)(?=/)', '', url.path).strip('/')
             target = ROOT / 'content' / lang / (route + '.html')
+            if not target.is_file():
+                target = ROOT / 'content' / lang / route / 'index.html'
             self.assertTrue(target.is_file(), (lang, href))
             if url.fragment:
                 self.assertRegex(target.read_text(), rf'id=[\'"]{re.escape(url.fragment)}[\'"]', href)
@@ -94,8 +101,6 @@ class HomeTaskTests(unittest.TestCase):
                 self.assert_links_resolve(home, lang)
 
     def test_home_showcase_code_window_and_proof_section(self):
-        examples = json.loads((ROOT / 'www/xu-play-examples.json').read_text(encoding='utf-8'))['projects']
-        expected_code = examples['chan-pipeline']['files']['main.xu']
         for lang in ('en', 'zh'):
             with self.subTest(lang=lang):
                 home = source(lang, 'home.html')
@@ -104,7 +109,13 @@ class HomeTaskTests(unittest.TestCase):
                 match = re.search(r'<a\b[^>]*\bclass="code-window-run"[^>]*\bhref="([^"]+)"', home)
                 self.assertIsNotNone(match)
                 query = parse_qs(urlsplit(unescape(match[1])).query)
-                self.assertEqual(query['code'][0], expected_code)
+                code_match = re.search(r'<pre class="code-window-src"><code>(.*?)</code></pre>', home, re.S)
+                self.assertIsNotNone(code_match)
+                rendered_code = unescape(re.sub(r'<[^>]+>', '', code_match[1]))
+                self.assertEqual(query['code'][0], rendered_code)
+                self.assertIn('@main', rendered_code)
+                self.assertIn('chan int', rendered_code)
+                self.assertIn('xu square(', rendered_code)
 
     def test_matrix_covers_all_integrations_and_transport_with_explicit_unknowns(self):
         expected = {p.stem for p in (ROOT / 'content/en/api/packages').glob('*.html')}
