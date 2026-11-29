@@ -1,10 +1,10 @@
 <!--title: #net/http2-->
 <p class="crumb">API</p>
 <h1><code>#net/http2</code></h1>
-<!--xu-api-version: 0.15.0-->
+<!--xu-api-version: 0.16.0-->
 <p class="banner">Xu {{xu_version}} API</p>
 <p class="meta">import: <code>#net/http2</code></p>
-<p class="meta">counts: 7 functions, 5 methods, 5 types, 1 constants, 0 method sets</p>
+<p class="meta">counts: 10 functions, 9 methods, 7 types, 1 constants, 0 method sets</p>
 <p class="lead">Minimal HTTP/2 client (RFC 9113 / HPACK RFC 7541 subset). v1 * frame codec (encode_frame / decode_frame) * GET headers HPACK (static table + raw and Huffman literals) * h2c TcpClient (prior knowledge) * TlsClient via dial_tls (ClientHello ALPN offers h2 + http/1.1) TCP and TLS share completion and field-block validation. Responses are limited to 4096 received frames, 64 KiB field blocks and 16 MiB bodies the advertised incoming frame limit remains 16 KiB. Limit exhaustion and transport/protocol failure close the connection and return ok=false. Still excluded: HPACK dynamic indexes, flow control, GOAWAY retry and server push. TLS POST supports one DATA frame of at most 16 KiB. Default timeout in nanoseconds for an HTTP/2 TLS connection.</p>
 <article class="api-item" id="const-PREFACE">
 <h2><code>const PREFACE</code></h2>
@@ -44,11 +44,26 @@
 <dt><code>need</code> <span class="type">int</span></dt><dd>field (int)</dd>
 </dl>
 </article>
+<article class="api-item" id="struct-Header">
+<h2><code>struct Header</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Header {
+    <span class="syn-kw">pub</span> name <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> value <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Http2 Metadata header descriptor structure.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>name</code> <span class="type">string</span></dt><dd>name</dd>
+<dt><code>value</code> <span class="type">string</span></dt><dd>field (string)</dd>
+</dl>
+</article>
 <article class="api-item" id="struct-Response">
 <h2><code>struct Response</code></h2>
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Response {
     <span class="syn-kw">pub</span> status <span class="syn-type">int</span>
     <span class="syn-kw">pub</span> body <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> headers []Header
     <span class="syn-kw">pub</span> ok <span class="syn-type">bool</span>
     <span class="syn-kw">pub</span> err <span class="syn-type">string</span>
 }</code></pre></div>
@@ -58,9 +73,23 @@
 <dl class="api-params">
 <dt><code>status</code> <span class="type">int</span></dt><dd>field (int)</dd>
 <dt><code>body</code> <span class="type">string</span></dt><dd>body</dd>
+<dt><code>headers</code> <span class="type">[]Header</span></dt><dd>field ([]Header)</dd>
 <dt><code>ok</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
 <dt><code>err</code> <span class="type">string</span></dt><dd>error</dd>
 </dl>
+</article>
+<article class="api-item" id="Response-header">
+<h2><code>(Response) header</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r Response) header(name <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>header</code> on <code>Response</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">Response</span></dt><dd>The <code>Response</code> instance used by this call (value receiver).</dd>
+<dt><code>name</code> <span class="type">string</span></dt><dd>name (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
 </article>
 <article class="api-item" id="encode_frame">
 <h2><code>encode_frame</code></h2>
@@ -93,7 +122,7 @@
 <h2><code>encode_get_headers</code></h2>
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> encode_get_headers(authority <span class="syn-type">string</span>, path <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
 <h3>Purpose</h3>
-<p>encode_get_headers builds a HEADERS payload for GET.</p>
+<p>encode_get_headers builds a HEADERS payload for GET (:scheme https). Throws on failure; handle the error or propagate it to the caller.</p>
 <h3>Parameters</h3>
 <dl class="api-params">
 <dt><code>authority</code> <span class="type">string</span></dt><dd>authority (string)</dd>
@@ -106,7 +135,7 @@
 <h2><code>encode_post_headers</code></h2>
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> encode_post_headers(authority <span class="syn-type">string</span>, path <span class="syn-type">string</span>, content_type <span class="syn-type">string</span>, authorization <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
 <h3>Purpose</h3>
-<p>encode_post_headers builds HEADERS for POST with content-type + optional bearer.</p>
+<p>encode_post_headers builds HEADERS for POST with content-type + optional bearer. Throws on failure; handle the error or propagate it to the caller.</p>
 <h3>Parameters</h3>
 <dl class="api-params">
 <dt><code>authority</code> <span class="type">string</span></dt><dd>authority (string)</dd>
@@ -129,25 +158,92 @@
 <h3>Returns</h3>
 <p>int — a value of this type</p>
 </article>
+<article class="api-item" id="struct-ClientConfig">
+<h2><code>struct ClientConfig</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> ClientConfig {
+    <span class="syn-kw">pub</span> dial_timeout_ns <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> io_timeout_ns <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Http2 Configuration parameters and options set.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>dial_timeout_ns</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>io_timeout_ns</code> <span class="type">int</span></dt><dd>field (int)</dd>
+</dl>
+</article>
+<article class="api-item" id="default_client_config">
+<h2><code>default_client_config</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> default_client_config() ClientConfig</code></pre></div>
+<h3>Purpose</h3>
+<p>Default client config.</p>
+<h3>Parameters</h3>
+<p class="api-none">No arguments are required.</p>
+<h3>Returns</h3>
+<p>ClientConfig — a value of this type</p>
+</article>
 <article class="api-item" id="struct-TcpClient">
 <h2><code>struct TcpClient</code></h2>
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> TcpClient {
-
+    <span class="syn-kw">pub</span> timeout_ns <span class="syn-type">int</span>
 }</code></pre></div>
 <h3>Purpose</h3>
 <p>Http2 Client session maintaining connection and operations.</p>
 <h3>Public fields</h3>
-<p class="api-none">This type has no public fields.</p>
+<dl class="api-params">
+<dt><code>timeout_ns</code> <span class="type">int</span></dt><dd>timeout in nanoseconds</dd>
+</dl>
 </article>
 <article class="api-item" id="struct-TlsClient">
 <h2><code>struct TlsClient</code></h2>
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> TlsClient {
-
+    <span class="syn-kw">pub</span> timeout_ns <span class="syn-type">int</span>
 }</code></pre></div>
 <h3>Purpose</h3>
 <p>Http2 Client session maintaining connection and operations.</p>
 <h3>Public fields</h3>
-<p class="api-none">This type has no public fields.</p>
+<dl class="api-params">
+<dt><code>timeout_ns</code> <span class="type">int</span></dt><dd>timeout in nanoseconds</dd>
+</dl>
+</article>
+<article class="api-item" id="--TcpClient-set_timeout">
+<h2><code>($&amp;TcpClient) set_timeout</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (t <span class="syn-borrow">$&amp;</span>TcpClient) set_timeout(ns <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;TcpClient</code>: set timeout.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>t</code> <span class="type">$&amp;TcpClient</span></dt><dd>The <code>TcpClient</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>ns</code> <span class="type">int</span></dt><dd>ns (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--TlsClient-set_timeout">
+<h2><code>($&amp;TlsClient) set_timeout</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (t <span class="syn-borrow">$&amp;</span>TlsClient) set_timeout(ns <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;TlsClient</code>: set timeout.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>t</code> <span class="type">$&amp;TlsClient</span></dt><dd>The <code>TlsClient</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>ns</code> <span class="type">int</span></dt><dd>ns (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="dial_tcp_config">
+<h2><code>dial_tcp_config</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> dial_tcp_config(addr <span class="syn-type">string</span>, cfg ClientConfig) TcpClient</code></pre></div>
+<h3>Purpose</h3>
+<p>dial_tcp_config speaks prior-knowledge h2c with explicit timeout config. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>addr</code> <span class="type">string</span></dt><dd>address (string)</dd>
+<dt><code>cfg</code> <span class="type">ClientConfig</span></dt><dd>cfg (ClientConfig)</dd>
+</dl>
+<h3>Returns</h3>
+<p>TcpClient — a value of this type</p>
 </article>
 <article class="api-item" id="dial_tcp">
 <h2><code>dial_tcp</code></h2>
@@ -160,6 +256,20 @@
 </dl>
 <h3>Returns</h3>
 <p>TcpClient — a value of this type</p>
+</article>
+<article class="api-item" id="dial_tls_config">
+<h2><code>dial_tls_config</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> dial_tls_config(addr <span class="syn-type">string</span>, server_name <span class="syn-type">string</span>, cfg ClientConfig) TlsClient</code></pre></div>
+<h3>Purpose</h3>
+<p>dial_tls_config verifies the peer, requires h2 ALPN, and completes the HTTP/2 preface. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>addr</code> <span class="type">string</span></dt><dd>address (string)</dd>
+<dt><code>server_name</code> <span class="type">string</span></dt><dd>server_name (string)</dd>
+<dt><code>cfg</code> <span class="type">ClientConfig</span></dt><dd>cfg (ClientConfig)</dd>
+</dl>
+<h3>Returns</h3>
+<p>TlsClient — a value of this type</p>
 </article>
 <article class="api-item" id="dial_tls">
 <h2><code>dial_tls</code></h2>
@@ -214,6 +324,25 @@
 <dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
 <dt><code>content_type</code> <span class="type">string</span></dt><dd>content_type (string)</dd>
 <dt><code>authorization</code> <span class="type">string</span></dt><dd>authorization (string)</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>body (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Response — a value of this type</p>
+</article>
+<article class="api-item" id="--TlsClient-post_with_headers">
+<h2><code>($&amp;TlsClient) post_with_headers</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (t <span class="syn-borrow">$&amp;</span>TlsClient) post_with_headers(authority <span class="syn-type">string</span>, path <span class="syn-type">string</span>, content_type <span class="syn-type">string</span>, authorization <span class="syn-type">string</span>, extra_names []<span class="syn-type">string</span>, extra_vals []<span class="syn-type">string</span>, body <span class="syn-type">string</span>) Response</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;TlsClient</code>: post with headers.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>t</code> <span class="type">$&amp;TlsClient</span></dt><dd>The <code>TlsClient</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>authority</code> <span class="type">string</span></dt><dd>authority (string)</dd>
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+<dt><code>content_type</code> <span class="type">string</span></dt><dd>content_type (string)</dd>
+<dt><code>authorization</code> <span class="type">string</span></dt><dd>authorization (string)</dd>
+<dt><code>extra_names</code> <span class="type">[]string</span></dt><dd>extra_names ([]string)</dd>
+<dt><code>extra_vals</code> <span class="type">[]string</span></dt><dd>extra_vals ([]string)</dd>
 <dt><code>body</code> <span class="type">string</span></dt><dd>body (string)</dd>
 </dl>
 <h3>Returns</h3>

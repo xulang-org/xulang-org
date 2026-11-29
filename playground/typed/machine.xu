@@ -23,6 +23,10 @@ const CALL_SCALAR = -8
 const CALL_RETAIN = -9
 const CALL_LOOKUP = -10
 const CALL_NOOP = -11
+const CALL_ATOMIC_LOAD = -12
+const CALL_ATOMIC_STORE = -13
+const CALL_ATOMIC_ADD = -14
+const CALL_ATOMIC_CAS = -15
 
 struct FunctionPlan {
     local_offsets []int
@@ -41,6 +45,10 @@ fn call_target(functions &ds.StrMap, label &string) int {
     if *label == "_xu_ui_draw_retain" { << CALL_RETAIN }
     if *label == "_xu_ui_draw_lookup" { << CALL_LOOKUP }
     if *label == "_runtime_core_missing_host_xu_mark" || *label == "_xu_runtime_core_host_xu_mark" { << CALL_NOOP }
+    if *label == "__xu_atomic_load_i64" { << CALL_ATOMIC_LOAD }
+    if *label == "__xu_atomic_store_i64" { << CALL_ATOMIC_STORE }
+    if *label == "__xu_atomic_add_i64" { << CALL_ATOMIC_ADD }
+    if *label == "__xu_atomic_cas_i64" { << CALL_ATOMIC_CAS }
     << functions.lookup(label)
 }
 
@@ -412,7 +420,7 @@ fn (s $&Machine) switch_task(program &Program, frame int, from int, to int, base
     if s.failed { << }
     count := m.fns[fn_addr].nparams
     args_addr := s.load(to + 200, 8, base)
-    if args_addr == 0 {
+    if args_addr == 0 && block != to + 304 {
         if count == 1 {
             s.set_arg(0, block)
         }
@@ -539,6 +547,7 @@ fn (s $&Machine) syscall(program &Program, frame int, count int, base &[]Page, b
     }
     if nr == -2 { << s.frames[frame].base }
     if nr == -3 { << s.frames[frame].base }
+    if nr == -15 { << 0 }
     if nr == -4 || nr == -5 {
         $count := c
         if nr == -5 { count = b }
@@ -798,6 +807,23 @@ fn (s $&Machine) step(program &Program, events &string, batch_start int, checkpo
             } else { s.string_result(s.call_args[0], "", base_pages) }
         } else if target == CALL_NOOP && count == 0 {
             s.set_temp(frame, ins.a, 0, base_pages)
+        } else if target == CALL_ATOMIC_LOAD && count == 1 {
+            s.set_temp(frame, ins.a, s.load(s.call_args[0], 8, base_pages), base_pages)
+        } else if target == CALL_ATOMIC_STORE && count == 2 {
+            s.store(s.call_args[0], 8, s.call_args[1], base_pages)
+            s.set_temp(frame, ins.a, 0, base_pages)
+        } else if target == CALL_ATOMIC_ADD && count == 2 {
+            old := s.load(s.call_args[0], 8, base_pages)
+            s.store(s.call_args[0], 8, old + s.call_args[1], base_pages)
+            s.set_temp(frame, ins.a, old, base_pages)
+        } else if target == CALL_ATOMIC_CAS && count == 3 {
+            cur := s.load(s.call_args[0], 8, base_pages)
+            if cur == s.call_args[1] {
+                s.store(s.call_args[0], 8, s.call_args[2], base_pages)
+                s.set_temp(frame, ins.a, 1, base_pages)
+            } else {
+                s.set_temp(frame, ins.a, 0, base_pages)
+            }
         } else {
             if target < 0 {
                 s.fail("unsupported playground function: " + ins.sval)
@@ -806,6 +832,7 @@ fn (s $&Machine) step(program &Program, events &string, batch_start int, checkpo
             if m.fns[target].label == "_xu_runtime_core_task_spawn" ||
                 m.fns[target].label == "_xu_runtime_core_task_spawn_tiny" ||
                 m.fns[target].label == "_xu_runtime_core_task_spawn_word" ||
+                m.fns[target].label == "_xu_runtime_core_task_spawn_inline" ||
                 m.fns[target].label == "_xu_runtime_core_chan_new" { s.concurrent = true }
             s.current = s.enter(program, target, frame, ins.a, count, base_pages)
         }

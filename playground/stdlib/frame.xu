@@ -6,8 +6,19 @@
 #math
 
 // Browser host adapter only. Widget geometry, state, and paint calls live in
+
+// Browser text host: deterministic single-line metrics with East Asian Wide
+// handling (2 cells) and opt-in monospace runs via TextOptions.family == "mono".
+// VM resources use scalar handles, matching native TextLayout value semantics.
+const LAYOUT_MONO_BIT = 1073741824
+
+// Paths carry only validated geometric commands; Canvas never sees executable
+// code or widget identities. Desktop rounded_path builds these same cubics.
+pub const FILL_NONZERO = 0
+
 // desktop_widgets.xu, copied verbatim from the desktop library.
 fn scalar(value f64) string { <<< 1 }
+
 fn color_text(color Color) string {
     digits := "0123456789abcdef"
     $out := make_string(9)
@@ -16,50 +27,61 @@ fn color_text(color Color) string {
     for i in 0:8 { out[i + 1] = digits[(packed >> ((7 - i) * 4)) & 15] }
     << out
 }
+
 pub struct Context { canvas_id int
     generation int }
+
 pub fn default_context() Context { << Context{canvas_id: 1,generation: 1} }
+
 pub struct Frame { active bool }
+
 pub fn (context &Context) new_frame(capacity int) Frame { << Frame{active: false} }
+
 pub fn (frame $&Frame) begin() int { frame.active = true
     << begin() }
+
 pub fn (frame $&Frame) present() int { frame.active = false
     << present() }
+
 pub fn (frame $&Frame) cancel() { frame.active = false
     cancel() }
+
 fn (frame &Frame) writable() int {
     if !frame.active { >> errors.new("draw: frame is not writable") }
     << 0
 }
+
 pub fn (frame $&Frame) clear(color Color) int { frame.writable() >>>
     << set_bg(color_text(color)) }
+
 pub fn (frame $&Frame) push() int { frame.writable() >>>
     << push() }
+
 pub fn (frame $&Frame) pop() int { frame.writable() >>>
     << pop() }
+
 pub fn (frame $&Frame) clip_rect(x f64,y f64,w f64,h f64) int {
     frame.writable() >>>
     << cmd("clip_rect\t" + scalar(x) + "\t" + scalar(y) + "\t" + scalar(w) + "\t" + scalar(h))
 }
+
 pub fn (frame $&Frame) fill_rect(x f64,y f64,w f64,h f64,color Color) int {
     frame.writable() >>>
     << cmd("fill_rect\t" + scalar(x) + "\t" + scalar(y) + "\t" + scalar(w) + "\t" + scalar(h) + "\t" + color_text(color))
 }
+
 pub fn (frame $&Frame) stroke_rect(x f64,y f64,w f64,h f64,color Color,width f64) int {
     frame.writable() >>>
     << cmd("stroke_rect\t" + scalar(x) + "\t" + scalar(y) + "\t" + scalar(w) + "\t" + scalar(h) + "\t" + color_text(color) + "\t" + scalar(width))
 }
+
 pub fn (frame $&Frame) line(x1 f64,y1 f64,x2 f64,y2 f64,color Color,width f64) int {
     frame.writable() >>>
     << cmd("line\t" + scalar(x1) + "\t" + scalar(y1) + "\t" + scalar(x2) + "\t" + scalar(y2) + "\t" + color_text(color) + "\t" + scalar(width))
 }
 
-// Browser text host: deterministic single-line metrics with East Asian Wide
-// handling (2 cells) and opt-in monospace runs via TextOptions.family == "mono".
-// VM resources use scalar handles, matching native TextLayout value semantics.
-const LAYOUT_MONO_BIT = 1073741824
-
 fn retain(value &string) int { <<< 1 }
+
 fn lookup(id int) string { <<< 1 }
 
 fn codepoint_cells(cp int) int {
@@ -112,9 +134,11 @@ fn escape_cmd_text(value &string) string {
 pub fn (context &Context) layout_text(value &string,options &TextOptions) TextLayout {
     << context.layout_text_mode(value,options,false) >>>
 }
+
 pub fn (context &Context) layout_masked_text(value &string,options &TextOptions) TextLayout {
     << context.layout_text_mode(value,options,true) >>>
 }
+
 fn (context &Context) layout_text_mode(value &string,options &TextOptions,masked bool) TextLayout {
     if options.size < 1.0 || options.size > 256.0 || math.is_nan(options.size) { >> errors.new("draw: invalid browser text size") }
     cells := measure_cells_until(value,value.len,masked) >>>
@@ -128,18 +152,22 @@ fn (context &Context) layout_text_mode(value &string,options &TextOptions,masked
     if masked { id = 0 - id }
     << TextLayout{metrics: metrics,id: id,canvas_id: context.canvas_id,generation: context.generation}
 }
+
 fn layout_raw_id(layout &TextLayout) int {
     $id := layout.id
     if id < 0 { id = 0 - id }
     << id
 }
+
 fn layout_is_mono(layout &TextLayout) bool {
     << (layout_raw_id(layout) & LAYOUT_MONO_BIT) != 0
 }
+
 fn layout_source(layout &TextLayout) string {
     raw := layout_raw_id(layout) & (LAYOUT_MONO_BIT - 1)
     << lookup(raw)
 }
+
 fn layout_display(layout &TextLayout) string {
     value := layout_source(layout)
     if layout.id >= 0 { << value }
@@ -150,7 +178,9 @@ fn layout_display(layout &TextLayout) string {
     }
     << masked
 }
+
 pub fn (layout $&TextLayout) dispose() int { << 0 }
+
 pub fn (frame $&Frame) text_layout(label &TextLayout,x f64,y f64,color Color) int {
     frame.writable() >>>
     line := "layout_text\t" + scalar(x) + "\t" + scalar(y) + "\t" + scalar(label.metrics.baseline) + "\t" + color_text(color) + "\t" + scalar(label.metrics.width) + "\t" + clean(layout_display(label))
@@ -174,30 +204,33 @@ pub fn (frame $&Frame) copy_text(seq int,value &string) int {
     << cmd("clipboard\t" + str(seq) + "\t" + escape_cmd_text(value))
 }
 
-// Paths carry only validated geometric commands; Canvas never sees executable
-// code or widget identities. Desktop rounded_path builds these same cubics.
-pub const FILL_NONZERO = 0
 pub struct Path { commands string }
+
 pub fn new_path(capacity int) Path { << Path{commands: ""} }
+
 pub fn (path $&Path) move_to(x f64,y f64) int {
     commands := $&path.commands
     commands.push_str("path_move\t" + scalar(x) + "\t" + scalar(y) + "\n")
     << 0
 }
+
 pub fn (path $&Path) line_to(x f64,y f64) int {
     commands := $&path.commands
     commands.push_str("path_line\t" + scalar(x) + "\t" + scalar(y) + "\n")
     << 0
 }
+
 pub fn (path $&Path) cubic_to(x1 f64,y1 f64,x2 f64,y2 f64,x f64,y f64) int {
     commands := $&path.commands
     commands.push_str("path_cubic\t" + scalar(x1) + "\t" + scalar(y1) + "\t" + scalar(x2) + "\t" + scalar(y2) + "\t" + scalar(x) + "\t" + scalar(y) + "\n")
     << 0
 }
+
 pub fn (path $&Path) close() int {
     commands := $&path.commands
     commands.push_str("path_close\n")
     << 0 }
+
 pub fn (frame $&Frame) fill_path(path &Path,color Color,rule int) int {
     frame.writable() >>>
     cmd("path_begin")
@@ -220,33 +253,41 @@ pub fn (frame $&Frame) stroke_path(path &Path,color Color,options &StrokeOptions
     << cmd(stroke)
 }
 
-
 pub fn (context &Context) clone() Context { << Context{canvas_id: context.canvas_id,generation: context.generation} }
+
 pub fn (frame $&Frame) translate(x f64,y f64) int {
     frame.writable() >>>
     << cmd("translate\t" + scalar(x) + "\t" + scalar(y))
 }
+
 pub fn (frame $&Frame) scale(x f64,y f64) int { frame.writable() >>>
     << cmd("scale\t" + scalar(x * 100.0) + "\t" + scalar(y * 100.0)) }
+
 pub fn (frame $&Frame) rotate(degrees f64) int { frame.writable() >>>
     << cmd("rotate\t" + scalar(degrees)) }
+
 pub fn (frame $&Frame) set_fill(color Color) int { frame.writable() >>>
     << cmd("fill\t" + color_text(color)) }
+
 pub fn (frame $&Frame) set_stroke(color Color,width f64) int { frame.writable() >>>
     cmd("stroke\t" + color_text(color))
     << cmd("width\t" + scalar(width)) }
+
 pub fn (frame $&Frame) circle(x f64,y f64,radius f64) int { frame.writable() >>>
     << cmd("circle\t" + scalar(x) + "\t" + scalar(y) + "\t" + scalar(radius)) }
 
 pub fn (context &Context) matches_canvas(identity &ui.CanvasEvent) bool {
     << identity.window_id == 1 && identity.canvas_id == context.canvas_id && identity.generation == context.generation
 }
+
 pub fn (context &Context) start_text_input(options &ui.TextInputOptions) ui.TextInput {
     >> errors.new("browser: native text input unavailable; use read-only Editor")
 }
+
 pub fn (layout &TextLayout) bind_input_transform(input &ui.TextInput,revision int,transform &ui.TextInputTransform,upstream bool) int {
     >> errors.new("browser: native text input geometry unavailable")
 }
+
 // Single-line code-point grid, with UTF-8 byte indices matching desktop APIs.
 // This supports display-only Editor.paint(), not grapheme or bidi shaping.
 pub fn (layout &TextLayout) caret(index int,trailing bool) TextHit {
@@ -276,6 +317,7 @@ pub fn (layout &TextLayout) caret(index int,trailing bool) TextHit {
     }
     << TextHit{index: index,length: length,trailing: trailing,inside: true,x: f64(cells) * layout.metrics.baseline * 0.6,y: 0.0,height: layout.metrics.height}
 }
+
 pub fn (layout &TextLayout) selection_rects(start int,end int) []TextSelectionRect {
     if end < start { >> errors.new("draw: invalid browser selection") }
     left := layout.caret(start,false) >>>

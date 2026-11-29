@@ -1,0 +1,45 @@
+<!--title: Xu 0.16.0 Released: Top-of-File const Rule, Batches Q–T, SIMD/Span/Media, ESP32-C3 & Kernel Primitives-->
+<!--summary: Xu 0.16.0 enforces top-of-file module const placement, lands compiler/MIR/runtime optimization Batches Q–T (lock-free MPMC channels, ARM64 30-FP allocation, modular M:N scheduler, SLP multi-use DAG vectorization, bottom-tested BCE), adds #simd, #bytes/span, #gpu/video, #ffi/dl, #os/mmap, ESP32-C3 ELF32 --emit-obj, and #core/{nvme,ahci,rtc,xhci}, and hardens core standard library packages.-->
+<p class="crumb"><a href="/blog">Blog</a></p>
+<h1>Xu 0.16.0 Released: Top-of-File <code>const</code> Rule, Batches Q–T, SIMD/Span/Media, ESP32-C3 &amp; Kernel Primitives</h1>
+<p class="meta"><time datetime="2026-11-28">2026-11-28</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.16.0">Xu v0.16.0</a></p>
+
+<p>Xu 0.16.0 is officially released! This release enforces a clean top-of-file placement rule for module-level <code>const</code> declarations, lands compiler, MIR, and runtime optimization Batches Q–T across ARM64, x86-64, LoongArch64, and RISC-V, introduces <a href="/api/simd"><code>#simd</code></a>, zero-copy <a href="/api/bytes/span"><code>#bytes/span</code></a>, <a href="/api/bytes/aligned"><code>#bytes/aligned</code></a>, <a href="/api/gpu/video"><code>#gpu/video</code></a>, <a href="/api/ffi/dl"><code>#ffi/dl</code></a>, and <a href="/api/os/mmap"><code>#os/mmap</code></a>, expands ESP32 &amp; ESP32-C3 (RV32) ELF32 object emission, and deepens freestanding <code>#core</code> drivers and kernel traps.</p>
+
+<p>See the <a href="/blog/xu-0-15-0">Xu 0.15.0 release notes</a> for the preceding legacy <code>or</code> removal and Batches A–P milestone, and inspect the updated <a href="/docs/lang/structure">program structure guide</a>, <a href="/docs/os">OS development guide</a>, and <a href="/api">API reference</a>.</p>
+
+<h2>1. Breaking Language Change: Top-of-File <code>const</code> Placement</h2>
+<ul>
+  <li><strong>Unified Module Header Ordering</strong>: The parser now enforces that module-level <code>const</code> declarations appear after package tags and imports, and strictly above <code>fn</code>, <code>struct</code>, <code>enum</code>, <code>interface</code>, <code>impl</code>, and module-level <code>let</code> declarations (PR #319).</li>
+  <li><strong>Diagnostics &amp; Tooling</strong>: Clear parser diagnostics, updated <code>xu-lsp</code> support, and <code>scripts/check_const_placement.py</code> enforcement keep compiler sources, standard library, and companion packages (<code>xulang-org/packages</code>) consistent.</li>
+</ul>
+
+<h2>2. Compiler, MIR &amp; Runtime Performance (Batches Q–T)</h2>
+<ul>
+  <li><strong>Lock-Free Concurrency &amp; Modular M:N Scheduler</strong>: Added lock-free MPMC channel rings, a modular standalone M:N scheduler with lock-free <code>runq</code>/<code>gfree</code> and persistent netpoller, Stage-3 M:N I/O and wake/steal tuning (PR #313), MT timer parking, POSIX <code>kqueue</code>/<code>signalfd</code> signal handling, and Windows 1 MiB guarded stack cache capping.</li>
+  <li><strong>Vectorization, BCE &amp; Register Allocation</strong>: Landed ARM64 30-FP register allocation and FP spill support, fanout-scored loop promotion, SLP multi-use DAG vectorization with forward chain climbing, bottom-tested loop BCE, parameter-slice scope LICM/BCE, cold-push loop helper inlining, hardened <code>opt_ptr_sr</code> alias checks (PR #315), BCE GVN, <code>xuobj</code> relocations (PR #314), FFI GOT offset expansion (<code>2048 -&gt; 2560</code>), Loong64/RV64A atomics, and seeded map hashing.</li>
+</ul>
+
+<h2>3. SIMD, Zero-Copy Span, Media &amp; Dynamic FFI</h2>
+<ul>
+  <li><strong>Hardware Vectors &amp; Spans</strong>: Added NEON/SSE2 primitives in <a href="/api/simd"><code>#simd</code></a>, zero-copy views in <a href="/api/bytes/span"><code>#bytes/span</code></a> and <a href="/api/bytes/aligned"><code>#bytes/aligned</code></a>, memory mapping in <a href="/api/os/mmap"><code>#os/mmap</code></a>, and dynamic loading primitives in <a href="/api/ffi/dl"><code>#ffi/dl</code></a>.</li>
+  <li><strong>Media &amp; Headless GPU Compute</strong>: Added <a href="/api/gpu/video"><code>#gpu/video</code></a> pipeline utilities and headless GPU compute support (PR #309).</li>
+</ul>
+
+<h2>4. Embedded ESP32 / ESP32-C3 (RV32) &amp; Freestanding <code>#core</code></h2>
+<ul>
+  <li><strong>ESP32 &amp; ESP32-C3 (RV32)</strong>: Added ELF32 <code>ET_REL</code> <code>--emit-obj</code> emission, <code>c_call6</code>, <code>rom_callback</code>, and bare-heap counters; expanded <code>examples/esp32/idf_cyd</code> with an ESP32-C3 target, Kconfig panel wiring, narrow UI layout, and NFC NDEF tools (PR #317), and added <code>examples/esp32/xu_flipper</code> (PR #318).</li>
+  <li><strong>Kernel &amp; Storage Drivers</strong>: Added x86-64 bare-metal baseline, ARM64/RV64 SMP and EL0/U-mode trap trampolines, RV64 nested traps, ARM64/RV64 FP trap register save, <code>--no-fp</code> vector gating, <a href="/api/core/nvme"><code>#core/nvme</code></a>, <a href="/api/core/ahci"><code>#core/ahci</code></a>, <a href="/api/core/rtc"><code>#core/rtc</code></a>, <a href="/api/core/xhci"><code>#core/xhci</code></a>, VirtIO-GPU 2D, <code>VirtioPciRng</code>, ECAM MSI-X, FAT32/ext2 (including double-indirect)/USTAR tar, and TCP server/RST/retransmit/DNS support.</li>
+</ul>
+
+<h2>5. Standard Library Hardening &amp; <code>#flag</code> Extensions</h2>
+<ul>
+  <li><strong>Security &amp; Hot-Path Fixes</strong>: Hardened and optimized <code>#crypto</code> (TLS/X.509/GMTLS/JWT/RSA/Ed25519/SM9/SHA3/Poly1305/GCM/PBKDF2), <code>#net</code>/<code>#net/http</code>/<code>#database/sql</code>, <code>#encoding</code>/<code>#compress</code>/<code>#image</code>/<code>#regexp</code> (decompression-bomb &amp; ReDoS guards, fast float/JSON/PNG/JPEG/CRC), <code>#ui</code>/<code>#gpu</code> (WebView XSS checks, font layout, <code>ByteBuilder</code> capacity reservation), and XACP XUN v0.2.0-dev smoke coverage (PR #310, PR #316).</li>
+  <li><strong>Extended CLI Flags</strong>: Added <code>allow_unknown</code>, colon fallback, repeatable string lists, ordered events, and <code>parse_from</code> to <a href="/api/flag"><code>#flag</code></a> (PR #312), alongside academic citations and acknowledgments in the project READMEs.</li>
+</ul>
+
+<h2>6. Benchmarks Status</h2>
+<p>All six native platforms passed self-hosted fixed-point builds and SDK packaging in <a href="https://github.com/xulang-org/xu/releases/tag/v0.16.0">Xu v0.16.0</a>. The <a href="/benchmarks">Benchmarks dashboard</a> currently displays the verified six-platform, 121-workload (<code>726/726</code>, 0 failures) <code>Xu v0.15.0</code> dataset while the full six-platform <code>v0.16.0</code> benchmark sweep is running in <a href="https://github.com/xulang-org/bench/actions/runs/46208668702">xulang-org/bench Actions Run #46208668702</a>. Once that run completes, the <code>v0.16.0</code> measurements will be imported and published to the dashboard.</p>
+
+<h2>7. Upgrade &amp; Downloads</h2>
+<p>Upgrade compiler, standard library, and SDK tools together from the <a href="/download">Download center</a> or <a href="https://github.com/xulang-org/xu/releases/tag/v0.16.0">GitHub Releases v0.16.0</a>, and verify <a href="https://github.com/xulang-org/xu/releases/download/v0.16.0/SHA256SUMS">SHA256SUMS</a>. If your modules declare top-level <code>const</code> items below <code>fn</code>/<code>struct</code>/<code>enum</code>/<code>let</code> declarations, move those <code>const</code> declarations to the top of each file after imports.</p>

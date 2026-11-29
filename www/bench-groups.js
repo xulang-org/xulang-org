@@ -96,6 +96,11 @@ function applyBenchFilters() {
   if (emptyEl) {
     emptyEl.hidden = visibleCount > 0 || allBlocks.length === 0;
   }
+
+  const dirEl = document.getElementById('bench-domain-directory');
+  if (dirEl) {
+    dirEl.hidden = cat !== 'all' || !!q;
+  }
 }
 
 function toggleBenchMatrixView(btn) {
@@ -114,6 +119,10 @@ function toggleBenchMatrixView(btn) {
         ? (btn.dataset.labelCards || 'Card Charts')
         : (btn.dataset.labelMatrix || 'Dense Matrix');
     }
+  }
+  if (showMatrix) {
+    const top = matrix.getBoundingClientRect().top + window.pageYOffset - benchStickyOffset();
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   }
 }
 
