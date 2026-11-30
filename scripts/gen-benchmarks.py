@@ -621,7 +621,7 @@ def render_workload_metric_table(b_name: str, platforms: dict, m_cfg: dict, en: 
             is_med_best = (covered == total and best_med is not None and abs(m_val - best_med) < 1e-4)
             best_pill = f' <span class="bench-best-badge">{"Best" if en else "最优"}</span>' if is_med_best else ""
             m_text = format_metric_val(m_val)
-            sub_cov = f' <small title="{"Average across " + str(covered) + " passed platforms" if en else "已通过 " + str(covered) + " 个平台中位数"}" style="opacity:0.75; font-size:11px;">({covered}/{total})</small>' if covered < total else ''
+            sub_cov = f' <small title="{"Average across " + str(covered) + " passed platforms" if en else "已通过 " + str(covered) + " 个平台中位数"}" style="opacity:0.78; font-size:12px;">({covered}/{total})</small>' if covered < total else ''
             if is_med_best:
                 cells.append(
                     f'<td class="num bench-cell-median bench-cell-best">'
@@ -1794,6 +1794,34 @@ def render_page(data: dict, lang: str) -> str:
     banner_text += (' Related workloads share a display group. Each algorithm, input size, source and result remains separate; variants are never pooled.'
                     if en else ' 同类负载合并展示；不同算法、输入规模、源码和测量结果分别保留，不合并计算。')
 
+    bench_commit_raw = str(meta.get("bench_commit", "")).strip()
+    bench_commit_ok = bool(re.fullmatch(r"[0-9a-f]{7,40}", bench_commit_raw))
+    bench_commit_esc = html.escape(bench_commit_raw, quote=True)
+    bench_commit_short = html.escape(bench_commit_raw[:10]) if bench_commit_ok else ""
+    bench_commit_pill = (
+        f'<a class="bench-repo-pill" href="https://github.com/xulang-org/bench/tree/{bench_commit_esc}" target="_blank" rel="noopener noreferrer">'
+        f'<i class="xi xi-code"></i> <span>{"Suite Commit" if en else "评测套件提交"} <code>{bench_commit_short}</code></span>'
+        f'</a>'
+        if bench_commit_ok else ""
+    )
+    hero_repo_bar_html = f"""    <div class="bench-repo-bar">
+      <div class="bench-repo-links">
+        <a class="bench-repo-cta" href="https://github.com/xulang-org/bench" target="_blank" rel="noopener noreferrer">
+          <i class="xi xi-github"></i>
+          <span>{'Benchmark Suite Repository:' if en else '横测开源仓库：'} <strong>github.com/xulang-org/bench</strong></span>
+          <i class="xi xi-external-link"></i>
+        </a>
+        {bench_commit_pill}
+        <a class="bench-repo-pill" href="{run_url}" target="_blank" rel="noopener noreferrer">
+          <i class="xi xi-server"></i> <span>{'Source CI Run' if en else '来源 CI 运行'}</span>
+        </a>
+        <a class="bench-repo-pill" href="/benchmarks.json">
+          <i class="xi xi-database"></i> <span>{'Raw Dataset: benchmarks.json' if en else '原始数据集: benchmarks.json'}</span>
+        </a>
+      </div>
+      <p class="bench-provenance-note">{banner_text}</p>
+    </div>"""
+
     # 1. 功能大类平铺区块列表 & 领域筛选条
     category_sections = []
     populated_cats = []
@@ -1858,8 +1886,8 @@ def render_page(data: dict, lang: str) -> str:
   <div class="bench-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="bench-modal-title">
     <div class="bench-modal-header">
       <div class="bench-modal-title-group">
-        <i class="xi xi-code xi-brand" style="font-size: 15px;"></i>
-        <code id="bench-modal-wname" class="bench-workload-code" style="font-size: 13px;">startup</code>
+        <i class="xi xi-code xi-brand" style="font-size: 16px;"></i>
+        <code id="bench-modal-wname" class="bench-workload-code" style="font-size: 14px;">startup</code>
         <span id="bench-modal-title" class="bench-modal-title">{modal_title}</span>
       </div>
       <div class="bench-modal-actions">
@@ -1895,11 +1923,11 @@ def render_page(data: dict, lang: str) -> str:
 window.BENCH_SOURCES = __SOURCES_JSON__;
 
 var BENCH_MODAL_LANGS = [
-  { key: 'xu', name: 'Xu' },
-  { key: 'c', name: 'C (-O3)' },
-  { key: 'rust', name: 'Rust (-O3)' },
-  { key: 'swift', name: 'Swift (-O)' },
-  { key: 'go', name: 'Go' }
+  { key: 'xu', name: 'Xu', pathTpl: 'tests/bench/{w}.xu' },
+  { key: 'c', name: 'C (-O3)', pathTpl: 'tests/bench/cross/{w}.c' },
+  { key: 'rust', name: 'Rust (-O3)', pathTpl: 'tests/bench/cross/{w}.rs' },
+  { key: 'swift', name: 'Swift (-O)', pathTpl: 'tests/bench/cross/{w}.swift' },
+  { key: 'go', name: 'Go', pathTpl: 'tests/bench/cross/{w}.go' }
 ];
 
 var currentBenchWorkload = '';
@@ -1941,11 +1969,6 @@ function openBenchCodeModal(wname, desc) {
 
   updateBenchModalCodeDisplay();
 
-  var ghLink = document.getElementById('bench-modal-github-link');
-  if (ghLink) {
-    ghLink.href = 'https://github.com/xulang-org/bench/tree/main/tests/bench/' + wname;
-  }
-
   var modal = document.getElementById('bench-src-modal');
   if (modal) {
     modal.style.display = 'flex';
@@ -1965,12 +1988,33 @@ function switchBenchModalLang(langKey) {
   updateBenchModalCodeDisplay();
 }
 
+function updateBenchModalRepoLink() {
+  var ghLink = document.getElementById('bench-modal-github-link');
+  if (!ghLink) return;
+  if (!currentBenchWorkload) {
+    ghLink.href = 'https://github.com/xulang-org/bench';
+    return;
+  }
+  var matched = null;
+  for (var i = 0; i < BENCH_MODAL_LANGS.length; i++) {
+    if (BENCH_MODAL_LANGS[i].key === currentBenchLang) {
+      matched = BENCH_MODAL_LANGS[i];
+      break;
+    }
+  }
+  var relPath = matched
+    ? matched.pathTpl.replace('{w}', currentBenchWorkload)
+    : ('tests/bench/' + currentBenchWorkload + '.xu');
+  ghLink.href = 'https://github.com/xulang-org/bench/blob/main/' + relPath;
+}
+
 function updateBenchModalCodeDisplay() {
   var codeEl = document.getElementById('bench-modal-code');
   if (!codeEl) return;
   var sources = (window.BENCH_SOURCES && window.BENCH_SOURCES[currentBenchWorkload]) || {};
   var code = sources[currentBenchLang] || '// No implementation available for this language.';
   codeEl.textContent = code;
+  updateBenchModalRepoLink();
 }
 
 function closeBenchCodeModal() {
@@ -2133,6 +2177,7 @@ function jumpToBenchSection(secKey) {
       <div class="bench-hero-kpi"><strong>6</strong><span>{'OS × Arch Targets' if en else '原生双架构平台'}</span></div>
       <div class="bench-hero-kpi bench-kpi-pass"><strong>0</strong><span>{'Xu Failures' if en else 'Xu 失败用例'}</span></div>
     </div>
+{hero_repo_bar_html}
     {render_outcome_summary(platforms, en)}
     {render_peer_failures(platforms, en)}
   </div>
@@ -2145,9 +2190,14 @@ function jumpToBenchSection(secKey) {
     <h2 class="bench-dock-heading">{'Benchmark Explorer' if en else '性能评测浏览器'}</h2>
     <span class="meta bench-dock-stats">{f'{len(populated_cats)} Domains · {group_count} Groups · {workload_count} Workloads' if en else f'{len(populated_cats)} 个领域 · {group_count} 组 · {workload_count} 项'}</span>
   </div>
+  <div class="bench-explorer-actions">
+    <a class="bench-repo-inline-link" href="https://github.com/xulang-org/bench" target="_blank" rel="noopener noreferrer">
+      <i class="xi xi-github"></i> <span>github.com/xulang-org/bench</span> <i class="xi xi-external-link"></i>
+    </a>
   <button type="button" class="bench-jump-link" onclick="jumpToBenchSection('radar')">
     {SVG_RADAR} <span>{'Coverage & Footprint' if en else '覆盖与内存'}</span>
   </button>
+  </div>
 </div>
 
 <div class="bench-tabs-wrapper">
