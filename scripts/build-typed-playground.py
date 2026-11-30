@@ -63,6 +63,7 @@ fn host_win() bool { << false }
 fn netpoll_blocking_wid(s int) int { << -1 }
 fn netpoll_fd_close(fd int) {}
 fn netpoll_has_io_waiters(s int) bool { << false }
+fn netpoll_has_mt_sources(s int) bool { << false }
 fn netpoll_has_waiters(s int) bool { << false }
 fn netpoll_is_polling(s int, mt int) bool { << false }
 fn netpoll_park_waiter_mt(s int, mt int, wid int, t int) {}
