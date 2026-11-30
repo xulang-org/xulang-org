@@ -8,7 +8,7 @@
 <p class="lead"><code>#xacp</code> 是随 Xu {{xu_version}} SDK 发布的、与传输无关的安全核心：帧上限、XUN 校验、权限和会话生命周期。导入它不会打开控制通道。stdio 与本机回环 TCP 是运行时钩子，只有 <code>xu build --xacp</code> 或 <code>--xacp-port</code> 才会插入。</p>
 <p><a href="/docs/cli#xacp">命令行：<code>xu xacp</code></a> · <a href="/docs/faq">常见问题</a> · <a href="https://github.com/xulang-org/xu/tree/v{{xu_version}}/src/xacp">对应发布源码</a> · <a href="https://github.com/xulang-org/xu/blob/dev/examples/xacp/PROTOCOL.md">开发分支协议</a></p>
 
-<p class="note">API 声明已对照选定发布源码审阅。下文 <code>ui.record</code> 有界采样契约依据开发分支协议 §7。原生 stdio/TCP 会话、UI 附着、截图和各平台验收仍为<strong>待验</strong>。</p>
+<p class="note">API 声明已对照选定发布源码审阅。POSIX（macOS/Linux）原生 stdio/TCP 会话、<code>proc.output</code>、<code>Screen</code> 附着、RGBA8 PNG 截图与 XAR1 <code>ui.record</code> 已通过原生冒烟验证；Windows 不支持启动器 <code>record</code> 模式，且 Windows 限时 stdio 读取尚待实机验证。</p>
 
 <h2>会话</h2>
 <p><code>open_session()</code> 返回 <code>STATE_NEW</code>（<code>0</code>）会话，权限为 <code>PERM_NONE</code>，代数为 <code>1</code>，下一个请求 id 为 <code>1</code>。<code>close_session</code> 将其改为 <code>STATE_CLOSED</code>（<code>2</code>），增加代数，清掉活动请求并收回权限。<code>STATE_OPEN</code> 为 <code>1</code>。</p>
@@ -89,7 +89,7 @@ data:
 <tr><td><code>ui.record</code></td><td><code>PERM_UI_READ</code></td><td>同上。schema 模式为 <code>events</code> 与 <code>frames</code>。这不是启动器的 stdout <code>record</code> 模式。</td></tr>
 </tbody></table></div>
 <p>在启动通道上，<code>not_implemented</code> 发生在 <code>begin_request</code> 之后，因此该 id 已被消耗，下一帧必须使用随后的 id。<code>permission_denied</code> 在 id 前进之前返回。</p>
-<p>UI 控制需要显式的 <code>attach_stdio</code> 或 <code>attach_tcp</code> 句柄、通过 <code>register_screen</code> 注册的真实 <code>ui/widgets.Screen</code>，以及 Screen 所属协程在 UI 事件迭代之间调用 <code>poll</code>。这条路径中业务 main 继续运行，退出轮询循环前应注销 Screen。带类型的辅助函数（<code>ui_tree</code>、<code>ui_screenshot</code>、<code>ui_input</code>、<code>ui_act</code> 和录制辅助函数）仍要求相应权限，检查窗口/节点 id、缩放（<code>0.1</code> 至 <code>4.0</code>）、文本以及行数/事件预算。截图返回拥有所有权的 <code>draw.Surface</code>，调用方负责 dispose。启动期 <code>--xacp-stdio</code> 与 <code>--xacp-tcp</code> 不会注册 Screen。端到端 UI 行为仍为<strong>待验</strong>。</p>
+<p>UI 控制需要显式的 <code>attach_stdio</code> 或 <code>attach_tcp</code> 句柄、通过 <code>register_screen</code> 注册的真实 <code>ui/widgets.Screen</code>，以及 Screen 所属协程在 UI 事件迭代之间调用 <code>poll</code>。这条路径中业务 main 继续运行，退出轮询循环前应注销 Screen。带类型的辅助函数（<code>ui_tree</code>、<code>ui_screenshot</code>、<code>ui_input</code>、<code>ui_act</code> 和录制辅助函数）仍要求相应权限，检查窗口/节点 id、缩放（<code>0.1</code> 至 <code>4.0</code>）、文本以及行数/事件预算。截图返回拥有所有权的 <code>draw.Surface</code>，调用方负责 dispose。启动期 <code>--xacp-stdio</code> 与 <code>--xacp-tcp</code> 不会注册 Screen。POSIX 原生 <code>Screen</code> 附着、脱敏截图与 XAR1 <code>ui.record</code> 已通过冒烟验证。</p>
 
 <h2 id="ui-record">有界 UI 录制</h2>
 <p>注册了匹配的 <code>Screen</code> 时，<code>ui.record</code> 在单次请求内进行有界、拉取式 XAR1 采样。它要求 <code>PERM_UI_READ</code>、正整数 <code>win: !i</code> 及 <code>mode: events|frames</code>。Screen 所属协程启动内存中的有界 <code>StreamWriter</code>，同步采样，并在响应前结束录制器。可选参数如下：</p>

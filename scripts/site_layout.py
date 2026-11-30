@@ -931,9 +931,9 @@ def get_seo_meta(route: str, title: str, en: bool | str, xu_version: str, body: 
                 if lang != 'zh' else f'Xu 开发预览 API：{title}。尚未发布，请使用页面标明的 SDK 版本与源码摘要。')
     elif bare_path == 'api/xacp':
         if lang == 'en':
-            desc = f"Xu v{xu_version} SDK #xacp safety core: sessions, permissions, XUN checks, and frame limits. Native transport and UI integration remain unverified."
+            desc = f"Xu v{xu_version} SDK #xacp control core: POSIX native stdio/TCP, proc.output, Screen attach, PNG screenshots, and XAR1 ui.record pass smoke checks; Windows timed stdio unverified."
         elif lang in ('zh', 'zh-tw'):
-            desc = f"Xu v{xu_version} SDK 的 #xacp 安全核心：会话、权限、XUN 校验与帧上限。原生传输与 UI 集成仍待验。"
+            desc = f"Xu v{xu_version} SDK #xacp 控制协议：POSIX 原生 stdio/TCP、proc.output、Screen 附着、PNG 截图与 XAR1 采样已过冒烟；Windows 限时 stdio 仍待验。"
         else:
             desc = f"Xu v{xu_version} SDK #xacp safety core: sessions, permissions, XUN checks, and frame limits."
     elif bare_path.startswith('api'):
