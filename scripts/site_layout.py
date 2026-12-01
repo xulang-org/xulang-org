@@ -26,11 +26,10 @@ RESEARCH_LABELS = {
 }
 
 DOC_GROUPS = [
-    ('xi-bookmark', '起步', 'Start', [
-        ('start', '起步', 'Get started'), ('install', '安装', 'Install'),
+    ('xi-bolt', '起步', 'Start', [
+        ('start', '快速起步', 'Get started'),
+        ('install', '安装', 'Install'),
         ('faq', '常见问题', 'FAQ'),
-        ('modules', '模块与依赖', 'Modules and dependencies'), ('packages', '扩展包', 'External packages'),
-        ('native', '原生模块与 .xulib', 'Native modules & .xulib'),
     ]),
     ('xi-code', '教程', 'Tutorial', [
         (f'tutorial/{i:02}', f'{i:02} {label}', f'{i:02} {label}')
@@ -44,29 +43,39 @@ DOC_GROUPS = [
         ('lang/ebnf', 'EBNF', 'EBNF'), ('lang/stdlib', '标准库边界', 'Stdlib boundary'),
         ('lang/toolchain', '工具链', 'Toolchain'), ('lang/status', '规范快照', 'Spec snapshot'),
     ]),
-    ('xi-terminal', '工具', 'Tools', [
-        ('cli', '命令行', 'CLI'), ('ui', 'UI / WebView', 'UI / WebView'),
+    ('xi-layers', '指南', 'Guides', [
+        ('os', '操作系统研发', 'Operating systems'),
+        ('ai', 'AI 研发', 'AI development'),
+        ('ui', 'UI / WebView', 'UI / WebView'),
         ('phone', '移动应用', 'Mobile apps'),
-        ('vscode', 'VS Code', 'VS Code'), ('status', '限制与现状', 'Limitations'),
+        ('modules', '模块与依赖', 'Modules & deps'),
+        ('packages', '扩展包', 'External packages'),
+        ('native', '原生模块与 .xulib', 'Native modules & .xulib'),
+    ]),
+    ('xi-terminal', '工具', 'Tools', [
+        ('cli', '命令行', 'CLI'),
+        ('vscode', 'VS Code', 'VS Code'),
+        ('status', '限制与现状', 'Limitations'),
     ]),
 ]
 
 DOC_GROUPS_LANGS = {
-    'zh': {'起步': '起步', '教程': '教程', '语言': '语言', '工具': '工具'},
-    'en': {'起步': 'Start', '教程': 'Tutorial', '语言': 'Language', '工具': 'Tools'},
-    'zh-tw': {'起步': '起步', '教程': '教程', '语言': '語言', '工具': '工具'},
-    'ja': {'起步': 'スタート', '教程': 'チュートリアル', '语言': '言語仕様', '工具': 'ツール'},
-    'ko': {'起步': '시작하기', '教程': '튜토리얼', '语言': '언어 사양', '工具': '도구'},
-    'es': {'起步': 'Inicio', '教程': 'Tutorial', '语言': 'Lenguaje', '工具': 'Herramientas'},
-    'fr': {'起步': 'Débuter', '教程': 'Tutoriel', '语言': 'Langage', '工具': 'Outils'},
-    'de': {'起步': 'Start', '教程': 'Tutorial', '语言': 'Sprache', '工具': 'Werkzeuge'},
-    'ru': {'起步': 'Начало работы', '教程': 'Учебник', '语言': 'Язык', '工具': 'Инструменты'},
-    'pt-br': {'起步': 'Início', '教程': 'Tutorial', '语言': 'Linguagem', '工具': 'Ferramentas'},
+    'zh': {'起步': '起步', '教程': '教程', '语言': '语言', '指南': '指南', '工具': '工具'},
+    'en': {'起步': 'Start', '教程': 'Tutorial', '语言': 'Language', '指南': 'Guides', '工具': 'Tools'},
+    'zh-tw': {'起步': '起步', '教程': '教程', '语言': '語言', '指南': '研發指南', '工具': '工具'},
+    'ja': {'起步': 'スタート', '教程': 'チュートリアル', '语言': '言語仕様', '指南': 'ガイド', '工具': 'ツール'},
+    'ko': {'起步': '시작하기', '教程': '튜토리얼', '语言': '언어 사양', '指南': '가이드', '工具': '도구'},
+    'es': {'起步': 'Inicio', '教程': 'Tutorial', '语言': 'Lenguaje', '指南': 'Guías', '工具': 'Herramientas'},
+    'fr': {'起步': 'Débuter', '教程': 'Tutoriel', '语言': 'Langage', '指南': 'Guides', '工具': 'Outils'},
+    'de': {'起步': 'Start', '教程': 'Tutorial', '语言': 'Sprache', '指南': 'Leitfäden', '工具': 'Werkzeuge'},
+    'ru': {'起步': 'Начало работы', '教程': 'Учебник', '语言': 'Язык', '指南': 'Руководства', '工具': 'Инструменты'},
+    'pt-br': {'起步': 'Início', '教程': 'Tutorial', '语言': 'Linguagem', '指南': 'Guias', '工具': 'Ferramentas'},
 }
 
 DOC_LABELS_LANGS = {
     'zh-tw': {
         'start': '快速起步', 'install': '編譯器安裝', 'faq': '常見問題 (FAQ)',
+        'os': '作業系統研發', 'ai': 'AI 研發',
         'modules': '模組與依賴', 'packages': '擴充套件生態', 'native': '原生模組與 .xulib',
         'lang/goals': '設計目標', 'lang/syntax': '語法定稿', 'lang/lexical': '詞法結構',
         'lang/structure': '程式結構', 'lang/types': '型別系統', 'lang/functions': '函式與運算式',
@@ -77,6 +86,7 @@ DOC_LABELS_LANGS = {
     },
     'ja': {
         'start': 'クイックスタート', 'install': 'インストール', 'faq': 'よくある質問 (FAQ)',
+        'os': 'OS 開発', 'ai': 'AI 開発',
         'modules': 'モジュールと依存関係', 'packages': '外部パッケージ', 'native': 'ネイティブモジュールと .xulib',
         'lang/goals': '設計目標', 'lang/syntax': '構文仕様確定', 'lang/lexical': '字句構造',
         'lang/structure': 'プログラム構造', 'lang/types': '型システム', 'lang/functions': '関数と式',
@@ -87,6 +97,7 @@ DOC_LABELS_LANGS = {
     },
     'ko': {
         'start': '시작하기', 'install': '설치', 'faq': '자주 묻는 질문 (FAQ)',
+        'os': '운영체제 개발', 'ai': 'AI 개발',
         'modules': '모듈 및 종속성', 'packages': '외부 패키지', 'native': '네이티브 모듈 및 .xulib',
         'lang/goals': '설계 목표', 'lang/syntax': '구문 사양 확정', 'lang/lexical': '어휘 구조',
         'lang/structure': '프로그램 구조', 'lang/types': '타입 시스템', 'lang/functions': '함수 및 표현식',
@@ -97,6 +108,7 @@ DOC_LABELS_LANGS = {
     },
     'es': {
         'start': 'Primeros pasos', 'install': 'Instalación', 'faq': 'Preguntas frecuentes (FAQ)',
+        'os': 'Sistemas operativos', 'ai': 'Desarrollo de IA',
         'modules': 'Módulos y dependencias', 'packages': 'Paquetes externos', 'native': 'Módulos nativos y .xulib',
         'lang/goals': 'Objetivos de diseño', 'lang/syntax': 'Sintaxis', 'lang/lexical': 'Estructura léxica',
         'lang/structure': 'Estructura del programa', 'lang/types': 'Tipos', 'lang/functions': 'Funciones y expresiones',
@@ -107,6 +119,7 @@ DOC_LABELS_LANGS = {
     },
     'fr': {
         'start': 'Premiers pas', 'install': 'Installation', 'faq': 'Foire aux questions (FAQ)',
+        'os': 'Systèmes d’exploitation', 'ai': 'Développement IA',
         'modules': 'Modules et dépendances', 'packages': 'Paquets externes', 'native': 'Modules natifs et .xulib',
         'lang/goals': 'Objectifs de conception', 'lang/syntax': 'Syntaxe', 'lang/lexical': 'Structure lexicale',
         'lang/structure': 'Structure du programme', 'lang/types': 'Types', 'lang/functions': 'Fonctions et expressions',
@@ -117,6 +130,7 @@ DOC_LABELS_LANGS = {
     },
     'de': {
         'start': 'Erste Schritte', 'install': 'Installation', 'faq': 'Häufig gestellte Fragen (FAQ)',
+        'os': 'Betriebssysteme', 'ai': 'KI-Entwicklung',
         'modules': 'Module & Abhängigkeiten', 'packages': 'Externe Pakete', 'native': 'Native Module & .xulib',
         'lang/goals': 'Entwurfsziele', 'lang/syntax': 'Syntax', 'lang/lexical': 'Lexikalische Struktur',
         'lang/structure': 'Programmstruktur', 'lang/types': 'Typen', 'lang/functions': 'Funktionen & Ausdrücke',
@@ -127,6 +141,7 @@ DOC_LABELS_LANGS = {
     },
     'ru': {
         'start': 'Начало работы', 'install': 'Установка', 'faq': 'Часто задаваемые вопросы (FAQ)',
+        'os': 'Разработка ОС', 'ai': 'Разработка ИИ',
         'modules': 'Модули и зависимости', 'packages': 'Внешние пакеты', 'native': 'Нативные модули и .xulib',
         'lang/goals': 'Цели проектирования', 'lang/syntax': 'Синтаксис', 'lang/lexical': 'Лексическая структура',
         'lang/structure': 'Структура программы', 'lang/types': 'Система типов', 'lang/functions': 'Функции и выражения',
@@ -137,6 +152,7 @@ DOC_LABELS_LANGS = {
     },
     'pt-br': {
         'start': 'Primeiros passos', 'install': 'Instalação', 'faq': 'Perguntas frequentes (FAQ)',
+        'os': 'Sistemas operacionais', 'ai': 'Desenvolvimento de IA',
         'modules': 'Módulos e dependências', 'packages': 'Pacotes externos', 'native': 'Módulos nativos e .xulib',
         'lang/goals': 'Objetivos de design', 'lang/syntax': 'Sintaxe', 'lang/lexical': 'Estrutura léxica',
         'lang/structure': 'Estrutura do programa', 'lang/types': 'Tipos', 'lang/functions': 'Funções e expressões',
@@ -147,21 +163,59 @@ DOC_LABELS_LANGS = {
     },
 }
 
+_BILINGUAL_ONLY_DOCS = frozenset({'os', 'ai'})
+
+
+def _doc_href(href: str, lang: str) -> str:
+    if href in _BILINGUAL_ONLY_DOCS:
+        base = '/zh' if lang in ('zh', 'zh-tw') else ''
+        return base + '/docs/' + href
+    prefix = f'/{lang}' if lang != 'en' else ''
+    return prefix + '/docs/' + href
+
 _CURATED_API_GROUPS = [
     ('xi-api', 'API', 'API', ['']),
-    ('xi-cpu', '核心', 'Core', 'errors fmt flag cmp context ffi/dl simd sync sync/pool time runtime maps slices sort testing testing/fstest xacp'.split()),
+    ('xi-cpu', '核心', 'Core', 'errors fmt flag cmp runtime runtime/core time timer id testing testing/fstest testing/iotest'.split()),
+    ('xi-channel', '并发与集合', 'Concurrency & Data', 'context sync sync/pool sync/errgroup sync/semaphore sync/singleflight rate maps slices sort container/heap container/list container/ring'.split()),
+    ('xi-file', '文本与模板', 'Text & Templates', 'strings bytes bytes/aligned bytes/span strconv unicode unicode/utf8 unicode/utf16 unicode/norm regexp html html/query html/template text/scanner text/tabwriter text/template mime mime/multipart mime/quotedprintable'.split()),
+    ('xi-terminal', 'IO 与系统', 'IO & OS', 'io io/fs bufio bufio/file os os/exec os/mmap os/signal os/user path path/filepath log log/slog ffi ffi/dl xacp'.split()),
+    ('xi-globe', '网络', 'Net', 'net net/http net/http2 net/http/cookiejar net/http/httptest net/http/httputil net/websocket net/netip net/url net/poller net/pool net/stream net/mail net/smtp net/textproto net/apns'.split()),
+    ('xi-binary', '编码', 'Encoding', 'encoding/json encoding/hex encoding/base64 encoding/xun encoding/toml encoding/xml encoding/csv encoding/binary encoding/base32 encoding/ascii85 encoding/asn1 encoding/pem'.split()),
+    ('xi-file-archive', '压缩', 'Compression', 'compress/gzip compress/zlib compress/zstd compress/flate compress/bzip2 compress/lz4 compress/lzw'.split()),
+    ('xi-calculator', '数学与张量', 'Math & Tensor', 'math math/big math/bits math/cmplx math/rand simd tensor tile'.split()),
+    ('xi-image', '图像', 'Image', 'image image/color image/draw image/codec image/png image/jpeg image/gif image/bmp image/webp'.split()),
+    ('xi-gpu', '图形与窗口', 'Graphics & Window', 'gpu gpu/layout gpu/video window window/events app'.split()),
+    ('xi-database', '数据库', 'Database', 'database/sql database/sql/driver database/sqlite'.split()),
+    ('xi-fingerprint', '哈希校验', 'Hash', 'hash hash/adler32 hash/crc32 hash/crc64 hash/fnv hash/maphash hash/xxhash'.split()),
+    ('xi-shield-check', '密码与国密', 'Crypto', 'crypto crypto/tls crypto/gmtls crypto/x509 crypto/x509/pkix crypto/jwt crypto/aes crypto/cipher crypto/chacha20poly1305 crypto/des crypto/rc4 crypto/rsa crypto/rsa/oaep crypto/ecdsa crypto/ed25519 crypto/ecdh crypto/secp256k1 crypto/ristretto255 crypto/kem crypto/mlkem crypto/sha256 crypto/sha512 crypto/sha3 crypto/sha1 crypto/md5 crypto/blake2b crypto/blake3 crypto/hmac crypto/poly1305 crypto/hkdf crypto/pbkdf2 crypto/scrypt crypto/argon2 crypto/password crypto/rand crypto/subtle crypto/ring crypto/sm2 crypto/sm3 crypto/sm4 crypto/sm9 crypto/zuc'.split()),
     ('xi-chip', '裸机与内核', 'Bare-metal & OS', 'core/acpi core/addr core/ahci core/alloc core/arch core/backtrace core/crc core/disk core/ds core/elf core/fdt core/fmt core/mem core/mmio core/mmu core/net core/nvme core/pci core/rtc core/sync core/task core/uart core/uefi core/virtio core/xhci'.split()),
-    ('xi-file', '文本', 'Text', 'strings bytes bytes/aligned bytes/span strconv unicode regexp html'.split()),
-    ('xi-terminal', 'IO / OS', 'IO / OS', 'io io/fs os os/exec os/mmap os/signal os/user bufio path log'.split()),
-    ('xi-globe', '网络', 'Net', 'net net/http net/http/cookiejar net/http/httptest net/netip net/url'.split()),
-    ('xi-binary', '编码', 'Encoding', 'encoding/json encoding/hex encoding/base64'.split()),
-    ('xi-shield-check', '密码与国密', 'Crypto', 'crypto/aes crypto/cipher crypto/sm2 crypto/sm3 crypto/sm4 crypto/sm9 crypto/zuc crypto/gmtls crypto/tls crypto/rand crypto/rsa crypto/sha256 crypto/sha512 crypto/sha1 crypto/sha3 crypto/md5 crypto/hmac crypto/x509 crypto/x509/pkix crypto/ecdsa crypto/ed25519 crypto/des crypto/rc4 crypto/subtle crypto/password crypto/jwt'.split()),
-    ('xi-package', '压缩 / 图像 / 数学 / 张量', 'Compress / image / math / tensor', 'compress/gzip image math tensor'.split()),
-    ('xi-database', '数据库', 'Database', 'database/sql database/sql/driver'.split()),
-    ('xi-package', '图形与窗口', 'Graphics & Window', 'gpu gpu/layout gpu/video window window/events'.split()),
+    ('xi-motherboard', '嵌入式与无线', 'Embedded & MCU', 'embedded/chips/esp32 embedded/chips/esp32/flash embedded/chips/esp32/wifi_radio embedded/chips/esp32/wifi_raw_ccmp embedded/chips/esp32/wifi_rx_layout embedded/wifi embedded/wifi/ccmp embedded/wifi/ipv4 embedded/wifi/key_data embedded/wifi/session embedded/wifi/tcp embedded/bluetooth embedded/bluetooth/control embedded/display embedded/display/geometry embedded/display/memory embedded/mqtt'.split()),
     ('xi-package', '扩展包', 'Extensions', ['packages/' + name for name in
-        'a2a agent anthropic cassandra chroma clickhouse cohere consul cuda_native dns elasticsearch etcd eval gateway gemini gpu grpc guardrails influxdb kafka llm_metal mcp meilisearch memcached metal metal_native milvus mongodb mqtt mysql nacos nats neo4j openai postgres prometheus prompt qdrant rabbitmq rag redis s3 smtp sqlite sqlite_native synth transport vulkan_native websocket zookeeper'.split()]),
-    ('xi-xuui', 'UI', 'UI', 'ui ui/draw ui/layout ui/chart ui/phone ui/widgets ui/webview'.split()),
+        'agent a2a mcp openai anthropic gemini cohere gateway prompt rag guardrails eval synth gpu llm_metal metal metal_native cuda_native vulkan_native mysql postgres sqlite sqlite_native mongodb clickhouse cassandra influxdb neo4j qdrant milvus chroma elasticsearch meilisearch redis memcached kafka rabbitmq nats mqtt s3 grpc websocket dns smtp consul etcd nacos zookeeper prometheus transport'.split()]),
+    ('xi-xuui', 'UI', 'UI', 'ui ui/draw ui/layout ui/chart ui/phone ui/widgets ui/webview ui/font'.split()),
+]
+
+_EXTENSION_TOPIC_GROUPS = [
+    ('xi-sparkles', 'AI 与智能体', 'AI & Agents', [
+        'packages/' + name for name in
+        'agent a2a mcp openai anthropic gemini cohere gateway prompt rag guardrails eval synth'.split()
+    ]),
+    ('xi-gpu', '多后端 GPU', 'GPU Compute', [
+        'packages/' + name for name in
+        'gpu llm_metal metal metal_native cuda_native vulkan_native'.split()
+    ]),
+    ('xi-database', '数据库与向量', 'Databases & Vectors', [
+        'packages/' + name for name in
+        'mysql postgres sqlite sqlite_native mongodb clickhouse cassandra influxdb neo4j qdrant milvus chroma elasticsearch meilisearch'.split()
+    ]),
+    ('xi-bolt', '缓存与消息', 'Cache & Messaging', [
+        'packages/' + name for name in
+        'redis memcached kafka rabbitmq nats mqtt'.split()
+    ]),
+    ('xi-cloud', '云与基础设施', 'Cloud & Infra', [
+        'packages/' + name for name in
+        's3 grpc websocket dns smtp consul etcd nacos zookeeper prometheus transport'.split()
+    ]),
 ]
 
 
@@ -224,7 +278,15 @@ def api_sections(packages: Iterable[str], root: Path | None = None) -> list[tupl
             if widgets:
                 ui.append(('xi-package', '其他控件', 'Other widgets', sorted(widgets)))
         elif en == 'Extensions':
-            extensions.append((icon, '集成', 'Integrations', members))
+            remaining = list(members)
+            for ext_icon, ext_zh, ext_en, ext_pkgs in _EXTENSION_TOPIC_GROUPS:
+                matched = [p for p in ext_pkgs if p in remaining]
+                if matched:
+                    extensions.append((ext_icon, ext_zh, ext_en, matched))
+                    matched_set = set(matched)
+                    remaining = [p for p in remaining if p not in matched_set]
+            if remaining:
+                extensions.append((icon, '其他集成', 'Other integrations', remaining))
         else:
             standard.append((icon, zh, en, members))
     return [
@@ -328,9 +390,10 @@ def social_links(en: bool | str, compact: bool = False, profiles: list[tuple] | 
     return ''.join(links)
 
 
-def side_link(href: str, label: str, route: str) -> str:
+def side_link(href: str, label: str, route: str, tooltip: bool = False) -> str:
     active = ' class="on" aria-current="page"' if route == href else ''
-    return f'<li><a{active} href="{href}">{escape(label)}</a></li>'
+    title_attr = f' title="{escape(label)}"' if tooltip else ''
+    return f'<li><a{active}{title_attr} href="{href}">{escape(label)}</a></li>'
 
 
 def api_sidebar_sections(route: str, en: bool, tree: list[tuple], root: Path | None = None) -> list[str]:
@@ -338,24 +401,49 @@ def api_sidebar_sections(route: str, en: bool, tree: list[tuple], root: Path | N
     index = prefix + '/api'
     widget_names = {'ui/widgets/' + c['slug']: c['name']
                     for c in widget_catalog(root).get('components', [])}
-    sections = ['<ul class="side-api-index">' + side_link(index, 'API index' if en else 'API 索引', route) + '</ul>']
+    index_active = ' class="on" aria-current="page"' if route == index else ''
+    index_label = 'API index' if en else 'API 索引'
+    sections = [
+        f'<ul class="side-api-index"><li><a{index_active} href="{index}">'
+        f'<i class="xi xi-grid" aria-hidden="true"></i> <span>{escape(index_label)}</span></a></li></ul>'
+    ]
     for key, icon, zh, english, topics in tree:
         paths = [p for _icon, _zh, _en, members in topics for p in members]
         is_open = route in [index + '/' + p for p in paths] or (route == index and key == 'standard-library')
         opened = ' open' if is_open else ''
-        sections.append(f'<details class="side-api-bucket" data-api-section="{key}"{opened}>'
-                        f'<summary><i class="xi {icon}" aria-hidden="true"></i> '
-                        f'<span>{escape(english if en else zh)}</span><span class="side-badge">{len(paths)}</span></summary>')
+        widget_pages = sum(1 for p in paths if p.startswith('ui/widgets/'))
+        if key == 'ui' and widget_pages:
+            pkg_count = len(paths) - widget_pages
+            badge_text = f'{pkg_count}+{widget_pages}'
+            badge_title = (
+                f'{pkg_count} UI packages + {widget_pages} widget pages'
+                if en else f'{pkg_count} 个 UI 包 + {widget_pages} 个组件详情页'
+            )
+            bucket_badge = f'<span class="side-badge" title="{escape(badge_title, quote=True)}">{badge_text}</span>'
+        else:
+            bucket_badge = f'<span class="side-badge">{len(paths)}</span>'
+        sections.append(
+            f'<details class="side-api-bucket" data-api-section="{key}"{opened}>'
+            f'<summary>'
+            f'<span class="side-h-title"><i class="xi {icon}" aria-hidden="true"></i> <span>{escape(english if en else zh)}</span></span>'
+            f'<span class="side-h-meta">{bucket_badge}<i class="xi xi-chevron-down side-chevron" aria-hidden="true"></i></span>'
+            f'</summary>'
+        )
         for _icon, topic_zh, topic_en, members in topics:
             opened = ' open' if any(route == index + '/' + p for p in members) else ''
-            sections.append(f'<details class="side-api-topic"{opened}><summary>'
-                            f'<span>{escape(topic_en if en else topic_zh)}</span> <span class="side-badge">{len(members)}</span></summary>'
-                            '<ul class="side-api-links">')
+            sections.append(
+                f'<details class="side-api-topic"{opened}>'
+                f'<summary>'
+                f'<span class="side-api-topic-name"><span>{escape(topic_en if en else topic_zh)}</span></span>'
+                f'<span class="side-h-meta"><span class="side-badge">{len(members)}</span><i class="xi xi-chevron-down side-chevron" aria-hidden="true"></i></span>'
+                f'</summary>'
+                f'<ul class="side-api-links">'
+            )
             for package in members:
                 label = '#' + package.removeprefix('packages/')
                 if package.startswith('ui/widgets/'):
                     label = widget_names.get(package, package.rsplit('/', 1)[1])
-                sections.append(side_link(index + '/' + package, label, route))
+                sections.append(side_link(index + '/' + package, label, route, tooltip=True))
             sections.append('</ul></details>')
         sections.append('</details>')
     return sections
@@ -385,12 +473,6 @@ def sidebar(route: str, en: bool | str | None = None, xu_version: str = '', root
     has_docs_hub = (resolved_root / f'content/{lang}/docs/index.html').is_file()
 
     if rest == '/docs' or rest.startswith('/docs/'):
-        research_label, os_label, ai_label = RESEARCH_LABELS[lang]
-        research_prefix = '/zh' if lang in ('zh', 'zh-tw') else ''
-        groups.append(('xi-flask', research_label, [
-            (research_prefix + '/docs/os', os_label),
-            (research_prefix + '/docs/ai', ai_label),
-        ]))
         for icon, zh, english, links in DOC_GROUPS:
             group_title = group_labels.get(zh, english if lang == 'en' else zh)
             group_links = []
@@ -405,7 +487,7 @@ def sidebar(route: str, en: bool | str | None = None, xu_version: str = '', root
                 else:
                     fallback = english_label
                 link_title = doc_labels.get(href, fallback)
-                group_links.append((prefix + '/docs/' + href, link_title))
+                group_links.append((_doc_href(href, lang), link_title))
             groups.append((icon, group_title, group_links))
     elif rest == '/api/preview' or rest.startswith('/api/preview/'):
         preview_title = 'Development preview' if lang == 'en' else ('开发预览' if lang == 'zh' else 'Preview API')
@@ -460,8 +542,8 @@ def sidebar(route: str, en: bool | str | None = None, xu_version: str = '', root
         sections.append(
             f'<div class="side-group{open_cls}" data-group-index="{idx}">'
             f'  <button type="button" class="side-h" aria-expanded="{expanded_attr}" onclick="toggleSideGroup(this)">'
-            f'    <div class="side-h-title"><i class="xi {icon}"></i> <span>{escape(label)}</span></div>'
-            f'    <div class="side-h-meta">{count_tag}<i class="xi xi-chevron-down side-chevron"></i></div>'
+            f'    <span class="side-h-title"><i class="xi {icon}" aria-hidden="true"></i> <span>{escape(label)}</span></span>'
+            f'    <span class="side-h-meta">{count_tag}<i class="xi xi-chevron-down side-chevron" aria-hidden="true"></i></span>'
             f'  </button>'
             f'  <ul class="side-list">'
             f'    {links_html}'
@@ -488,36 +570,67 @@ def sidebar(route: str, en: bool | str | None = None, xu_version: str = '', root
         'ru': 'Разделы', 'pt-br': 'Seções'
     }.get(lang, 'Sections')
 
+    is_api_side = api_tree is not None
+    filter_placeholder = (
+        ('筛选包名，如 http、gpu…' if lang == 'zh' else ('篩選套件名…' if lang == 'zh-tw' else 'Filter packages…'))
+        if is_api_side else
+        {
+            'en': 'Filter navigation…', 'zh': '筛选文档目录…', 'zh-tw': '篩選文件目錄…',
+            'ja': '目次を絞り込み…', 'ko': '목차 필터…', 'es': 'Filtrar navegación…',
+            'fr': 'Filtrer le menu…', 'de': 'Navigation filtern…',
+            'ru': 'Фильтр разделов…', 'pt-br': 'Filtrar menu…',
+        }.get(lang, 'Filter navigation…')
+    )
+    filter_clear_label = '清空筛选' if lang in ('zh', 'zh-tw') else 'Clear filter'
+    filter_empty_text = '无匹配目录项' if lang == 'zh' else ('無相符項目' if lang == 'zh-tw' else 'No matching items')
+
     side_header = (
         f'<div class="side-header">'
         f'  <span class="side-header-title">{sections_header}</span>'
         f'  <button type="button" class="side-toggle-all-btn" onclick="toggleAllSideGroups(this)" title="{toggle_all_title}" aria-label="{toggle_all_title}">'
-        f'    <i class="xi xi-sliders"></i>'
+        f'    <i class="xi xi-sliders" aria-hidden="true"></i>'
         f'  </button>'
+        f'</div>'
+        f'<div class="side-filter" data-side-filter hidden>'
+        f'  <i class="xi xi-search side-filter-icon" aria-hidden="true"></i>'
+        f'  <input type="search" class="side-filter-input" autocomplete="off" spellcheck="false" placeholder="{escape(filter_placeholder, quote=True)}" aria-label="{escape(filter_placeholder, quote=True)}">'
+        f'  <button type="button" class="side-filter-clear" hidden aria-label="{escape(filter_clear_label, quote=True)}" title="{escape(filter_clear_label, quote=True)}"><i class="xi xi-close" aria-hidden="true"></i></button>'
         f'</div>'
     )
 
     ver_display = f'v{escape(xu_version)}' if xu_version else 'SDK'
     side_footer = (
         f'<div class="side-footer">'
-        f'  <div class="side-footer-meta"><i class="xi xi-tag xi-brand"></i> <span>XU {ver_display}</span></div>'
+        f'  <div class="side-footer-meta"><i class="xi xi-git-tag xi-brand" aria-hidden="true"></i> <span>XU {ver_display}</span></div>'
         f'  <div class="side-footer-actions">'
         f'    <button type="button" class="side-footer-btn" onclick="scrollSideToTop(this)" title="{scroll_top_title}" aria-label="{scroll_top_title}">'
-        f'      <i class="xi xi-arrow-up"></i>'
-        f'    </button>'
-        f'    <button type="button" class="side-footer-btn" onclick="toggleAllSideGroups(this)" title="{toggle_all_title}" aria-label="{toggle_all_title}">'
-        f'      <i class="xi xi-sliders"></i>'
+        f'      <i class="xi xi-arrow-up" aria-hidden="true"></i>'
         f'    </button>'
         f'  </div>'
         f'</div>'
     )
 
-    contents = side_header + f'<div class="side-content">{"".join(sections)}</div>' + side_footer
+    contents = side_header + f'<div class="side-content">{"".join(sections)}<p class="side-filter-empty" hidden>{escape(filter_empty_text)}</p></div>' + side_footer
     if rest == '/api' or rest.startswith('/api/'):
         browse_label = 'Browse API directory' if lang == 'en' else ('浏览 API 目录' if lang == 'zh' else 'Browse API')
         contents = ('<details class="api-directory" id="api-directory" open>'
                     f'<summary>{browse_label}<i class="xi xi-chevron-down" aria-hidden="true"></i></summary>'
                     '<div class="api-directory-body">' + contents + '</div></details>')
+    else:
+        is_blog = rest == '/blog' or rest.startswith('/blog/')
+        browse_label = (
+            ('浏览博客目录' if lang == 'zh' else ('瀏覽部落格目錄' if lang == 'zh-tw' else 'Browse blog'))
+            if is_blog else
+            {
+                'en': 'Browse documentation', 'zh': '浏览文档目录', 'zh-tw': '瀏覽文件目錄',
+                'ja': 'ドキュメント目次', 'ko': '문서 목차', 'es': 'Explorar documentación',
+                'fr': 'Parcourir la documentation', 'de': 'Dokumentation durchsuchen',
+                'ru': 'Оглавление документации', 'pt-br': 'Navegar na documentação',
+            }.get(lang, 'Browse documentation')
+        )
+        contents = ('<details class="side-directory" id="side-directory" open>'
+                    f'<summary>{escape(browse_label)}<i class="xi xi-chevron-down" aria-hidden="true"></i></summary>'
+                    '<div class="side-directory-body">' + contents + '</div></details>')
     return '<aside class="side">' + contents + '</aside>'
 
 
@@ -549,22 +662,34 @@ def api_index_presentation(body: str, en: bool) -> str:
     if 'class="api-section-nav"' not in body:
         return body
     descriptions = {
-        '核心': ('错误处理、集合、时间与多核并发', 'Errors, collections, time and multi-core concurrency'),
-        '裸机与内核': ('裸机硬件接口、UEFI、ACPI、PCI、ELF 与自旋锁', 'Bare-metal hardware, UEFI, ACPI, PCI, ELF and spinlocks'),
-        '文本': ('查找、拆分、转换与匹配文本', 'Find, split, convert and match text'),
-        'IO / OS': ('读写文件、路径与系统进程', 'Files, paths and system processes'),
-        '网络': ('HTTP 服务、连接与网络协议', 'HTTP services, connections and protocols'),
-        '编码': ('JSON、二进制与数据格式转换', 'JSON, binary and data formats'),
-        '密码与国密': ('加密、签名、摘要与安全连接', 'Encryption, signatures, hashes and TLS'),
-        '压缩 / 图像 / 数学 / 张量': ('压缩数据、处理图像、数值与张量计算', 'Compression, images, math and tensor primitives'),
-        '数据库': ('数据库连接、查询与驱动接口', 'Database connections, queries and drivers'),
-        '图形与窗口': ('GPU 渲染、窗口与输入事件', 'GPU rendering, windows and input events'),
-        '其他': ('容器、嵌入式与更多工具', 'Containers, embedded systems and more'),
-        '包': ('构建界面、布局、图表与 WebView', 'Interfaces, layouts, charts and WebView'),
+        '核心': ('错误处理、格式化、运行时、时间与测试基座', 'Errors, formatting, runtime, time and testing'),
+        '并发与集合': ('上下文取消、多核同步、限流、映射切片与容器', 'Context, multi-core sync, rate limiting and collections'),
+        '文本与模板': ('字符串、零拷贝字节视图、正则、HTML/文本模板与 MIME', 'Strings, zero-copy byte spans, regex, templates and MIME'),
+        'IO 与系统': ('文件流、进程、mmap 内存映射、日志、动态 FFI 与 XACP', 'Files, processes, mmap, logging, dynamic FFI and XACP'),
+        '网络': ('HTTP/1.1 & HTTP/2、WebSocket、事件轮询与传输协议', 'HTTP/1.1 & HTTP/2, WebSocket, netpoller and protocols'),
+        '编码': ('JSON、Span Arena XUN、TOML、XML、CSV、ASN.1 与二进制', 'JSON, XUN, TOML, XML, CSV, ASN.1 and binary codecs'),
+        '压缩': ('zstd、gzip、zlib、flate、lz4 与 bzip2 数据压缩', 'zstd, gzip, zlib, flate, lz4 and bzip2 compression'),
+        '数学与张量': ('数值数学、大整数、NEON/SSE2 #simd、#tensor 与矩阵分块', 'Math, big ints, NEON/SSE2 #simd, #tensor and GEMM tiling'),
+        '图像': ('PNG、JPEG、GIF、BMP、WebP 编解码与像素缓冲', 'PNG, JPEG, GIF, BMP, WebP codecs and pixel buffers'),
+        '图形与窗口': ('无头 #gpu 计算、视频表面、窗口与原生应用宿主', 'Headless #gpu compute, video surfaces, windows and app host'),
+        '数据库': ('通用 SQL 连接池、驱动接口与内置 SQLite 支撑', 'SQL connection pools, driver interfaces and SQLite support'),
+        '哈希校验': ('CRC32/64、xxHash、FNV、Adler32 与 MapHash 校验', 'CRC32/64, xxHash, FNV, Adler32 and MapHash digests'),
+        '密码与国密': ('纯 Xu TLS 1.3、AEAD、签名、KDF 与 SM2/3/4/9/ZUC 国密', 'Pure-Xu TLS 1.3, AEAD, signatures, KDFs and SM2/3/4/9/ZUC'),
+        '裸机与内核': ('裸机硬件接口、MMU、UEFI、ACPI、PCI、NVMe 与 VirtIO', 'Bare-metal hardware, MMU, UEFI, ACPI, PCI, NVMe and VirtIO'),
+        '嵌入式与无线': ('ESP32/ESP32-C3、Wi-Fi、蓝牙、显示屏与嵌入式 MQTT', 'ESP32/ESP32-C3, Wi-Fi, Bluetooth, displays and embedded MQTT'),
+        '其他': ('归档格式、后缀数组索引与扩展实用工具', 'Archive formats, suffix-array index and utilities'),
+        '包': ('构建窗口、绘图、保留布局、图表、控件与 WebView', 'Windows, drawing, layout, charts, widgets and WebView'),
+        'AI 与智能体': ('主流大模型客户端、网关、MCP/A2A、Agent 编排、RAG 与评测', 'LLM clients, gateway, MCP/A2A, Agent orchestration, RAG and eval'),
+        '多后端 GPU': ('统一 GPU 调度、Apple Metal/LLM、CUDA 与 Vulkan 计算后端', 'Unified GPU dispatch, Metal/LLM, CUDA and Vulkan backends'),
+        '数据库与向量': ('关系型、时序、图、文档、全文检索与向量数据库客户端', 'SQL, time-series, graph, search and vector database drivers'),
+        '缓存与消息': ('Redis、Memcached 与 Kafka/RabbitMQ/NATS/MQTT 消息队列', 'Redis, Memcached and Kafka/RabbitMQ/NATS/MQTT brokers'),
+        '云与基础设施': ('对象存储 S3、gRPC、WebSocket、服务发现、监控与传输层', 'S3 storage, gRPC, WebSocket, service discovery and telemetry'),
+        '其他集成': ('更多官方扩展包与服务集成', 'Additional official extension packages and integrations'),
         '集成': ('连接数据库、消息队列与外部服务', 'Connect databases, messaging and services'),
     }
     english = {zh: english for _icon, zh, english, _members in _CURATED_API_GROUPS}
-    english.update({'其他': 'Other', '包': 'Packages', '集成': 'Integrations'})
+    english.update({zh: en_label for _icon, zh, en_label, _members in _EXTENSION_TOPIC_GROUPS})
+    english.update({'其他': 'Other', '包': 'Packages', '集成': 'Integrations', '其他集成': 'Other integrations'})
     topic_descriptions = {english.get(key, key) if en else key: values[en] for key, values in descriptions.items()}
 
     def topic(match):
@@ -1293,7 +1418,7 @@ def doc_pagination(route: str, en: bool | str | None = None) -> str:
                     p_href, p_zh, p_en = prev_link
                     p_label = doc_labels.get(p_href, p_en if lang == 'en' else p_zh)
                     prev_html = (
-                        f'<a class="doc-pagination-link prev" href="{prefix}/docs/{escape(p_href)}/">'
+                        f'<a class="doc-pagination-link prev" href="{escape(_doc_href(p_href, lang))}/">'
                         f'<span class="doc-pagination-sub">{prev_word}</span>'
                         f'<span class="doc-pagination-title">{escape(p_label)}</span>'
                         f'</a>'
@@ -1303,7 +1428,7 @@ def doc_pagination(route: str, en: bool | str | None = None) -> str:
                     n_href, n_zh, n_en = next_link
                     n_label = doc_labels.get(n_href, n_en if lang == 'en' else n_zh)
                     next_html = (
-                        f'<a class="doc-pagination-link next" href="{prefix}/docs/{escape(n_href)}/">'
+                        f'<a class="doc-pagination-link next" href="{escape(_doc_href(n_href, lang))}/">'
                         f'<span class="doc-pagination-sub">{next_word}</span>'
                         f'<span class="doc-pagination-title">{escape(n_label)}</span>'
                         f'</a>'

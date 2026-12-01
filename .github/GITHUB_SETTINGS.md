@@ -23,8 +23,8 @@
 - [ ] 默认分支保持 `main`，README 与贡献指南引导日常开发到 `dev`。
 - [ ] 启用 Squash merge 和 Merge commit；任务 PR 使用 Squash，长期分支间同步使用 Merge commit。Rebase merge 非必要时关闭。
 - [ ] 启用自动删除已合并任务分支前，先保护 `main`、`dev` 和维护分支，防止它们成为被删除的 PR 来源分支。
-- [ ] 启用 Issues；确认贡献指南、Issue 表单和 PR 模板可见，问题能提交到正确仓库。
-- [ ] Actions 默认令牌权限保持只读；发布或部署 job 单独声明所需写权限。
+- [ ] 启用 Issues 与 Pull Requests；确认仓库允许 Fork、PR 创建策略保持对所有用户开放（`pull_request_creation_policy: "all"`）、未开启阻断外部提交的交互限制，且贡献指南、Issue 表单和 PR 模板可见。
+- [ ] Actions 默认令牌权限保持只读；发布或部署 job 单独声明所需写权限；Fork PR 工作流审批策略按协作需要设为 `first_time_contributors_new_to_github`（或更严格级别以防滥用）。
 - [ ] 启用仓库支持的依赖与安全提醒。只有配置好实际可用的私密渠道后，才在公开说明中宣称支持私密漏洞报告。
 
 ### 贡献者署名核对

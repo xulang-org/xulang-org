@@ -14,7 +14,7 @@ import re
 import shutil
 from urllib.parse import unquote, urlsplit
 
-from site_layout import render, shared_content
+from site_layout import DOC_GROUPS, api_pages, api_sections, render, shared_content, widget_catalog
 from gen_llms import render_corpora
 from sync_all_benches import validate_dataset
 from benchmark_groups import platform_groups
@@ -527,9 +527,91 @@ def build(root: Path, output: Path, base: str = '', require_playground: bool = F
     parser.feed(render(root, '404 · Xu', '/404', body, xu_version))
     (output / '404.html').write_text(''.join(parser.parts), encoding='utf-8')
     generate_sitemap(output, pages, base)
+    generate_search_indexes(root, output)
     (output / '.nojekyll').touch()
     check_links(output, base)
     return len(pages)
+
+
+def generate_search_indexes(root: Path, output: Path) -> None:
+    """Emit compact EN/ZH search indexes covering all docs, API packages, widgets and tools."""
+    tree = api_sections(api_pages(root), root)
+    widgets = {
+        'ui/widgets/' + c['slug']: c['name']
+        for c in widget_catalog(root).get('components', [])
+    }
+    tools_by_lang = {
+        'en': [
+            ('Playground', 'In-browser WebAssembly compiler sandbox', '/playground/'),
+            ('Benchmarks', 'Six-platform cross-language verified benchmarks', '/benchmarks/'),
+            ('Download SDK', 'Official toolchain archives and install commands', '/download/'),
+            ('API Catalog', 'Standard library, UI and extension packages directory', '/api/'),
+            ('Blog', 'Release notes and engineering deep dives', '/blog/'),
+        ],
+        'zh': [
+            ('在线演练场', '纯浏览器 WebAssembly 客户端沙盒，免安装即时运行代码', '/zh/playground/'),
+            ('性能实测横测', '六大操作系统与架构跨语言实测性能对比图表', '/zh/benchmarks/'),
+            ('下载编译器 SDK', '官方 Xu 编译器 SDK 与跨平台二进制压缩包', '/zh/download/'),
+            ('API 索引总览', '标准库、UI 与扩展包完整目录与主题索引', '/zh/api/'),
+            ('技术博客与发布动态', '版本发布说明与核心架构演进技术文章', '/zh/blog/'),
+        ],
+    }
+    for lang in ('en', 'zh'):
+        is_en = lang == 'en'
+        prefix = '' if is_en else '/zh'
+        entries: list[dict[str, str]] = [{
+            'title': 'Documentation Overview' if is_en else '文档总览',
+            'category': 'doc',
+            'desc': 'Start · /docs' if is_en else '起步 · /docs',
+            'href': f'{prefix}/docs/',
+        }]
+        seen: set[str] = {f'{prefix}/docs/'}
+        for _icon, group_zh, group_en, items in DOC_GROUPS:
+            group_title = group_en if is_en else group_zh
+            for slug, label_zh, label_en in items:
+                href = f'{prefix}/docs/{slug}/'
+                if href in seen:
+                    continue
+                seen.add(href)
+                cat = 'tutorial' if slug.startswith('tutorial/') else 'doc'
+                title = label_en if is_en else label_zh
+                entries.append({
+                    'title': title,
+                    'category': cat,
+                    'desc': f'{group_title} · /docs/{slug}',
+                    'href': href,
+                })
+        for _key, _icon, bucket_zh, bucket_en, topics in tree:
+            bucket_label = bucket_en if is_en else bucket_zh
+            for _ticon, topic_zh, topic_en, members in topics:
+                topic_label = topic_en if is_en else topic_zh
+                for pkg in members:
+                    href = f'{prefix}/api/{pkg}/'
+                    if href in seen:
+                        continue
+                    seen.add(href)
+                    if pkg.startswith('ui/widgets/'):
+                        title = widgets.get(pkg, pkg.rsplit('/', 1)[1])
+                        desc = f'{bucket_label} · {topic_label} · #{pkg}'
+                    else:
+                        title = '#' + pkg.removeprefix('packages/')
+                        desc = f'{bucket_label} · {topic_label}'
+                        if pkg.startswith('packages/'):
+                            desc += f' · {pkg}'
+                    entries.append({
+                        'title': title,
+                        'category': 'pkg',
+                        'desc': desc,
+                        'href': href,
+                    })
+        for title, desc, href in tools_by_lang[lang]:
+            if href not in seen:
+                seen.add(href)
+                entries.append({'title': title, 'category': 'tool', 'desc': desc, 'href': href})
+        (output / f'search-index-{lang}.json').write_text(
+            json.dumps(entries, ensure_ascii=False, separators=(',', ':')),
+            encoding='utf-8',
+        )
 
 
 def generate_sitemap(output: Path, pages: dict[str, Path], base: str = '') -> None:

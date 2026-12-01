@@ -118,6 +118,7 @@ xu build --xacp-port 4321 examples/xacp/main.xu -o app
 <tr><td><code>xu xacp control &lt;program&gt;</code></td><td>以 <code>&lt;program&gt; --xacp-stdio</code> 启动，并继承调用方的 stdin 与 stdout。不接受业务参数。业务 main 不运行。Hello 在请求 finish 之前协商 INFO 或宿主令牌权限。</td></tr>
 <tr><td><code>xu xacp attach &lt;program&gt; -- args...</code></td><td>运行业务 main；应用必须调用 <code>attach_stdio</code>、注册 Screen，并在所属协程中轮询。协议独占 stdin/stdout；日志写入 stderr。POSIX 原生 <code>Screen</code> 附着与 <code>ui.record</code> / 截图已通过冒烟验证。</td></tr>
 <tr><td><code>xu xacp connect PORT</code></td><td>把带帧的 stdin/stdout 中继到 <code>127.0.0.1:PORT</code>。一次请求，再等一次响应。目标必须已经用 <code>--xacp-tcp</code> 在监听。<code>PORT</code> 为 1..65535。输入帧使用 <code>XACP/1\n&lt;N&gt;\n</code>，后接恰好 N 字节正文。帧边界上的 EOF 会断开连接。</td></tr>
+<tr><td><code>xu xacp call [OPTS] PORT OP [ARGS]</code></td><td>单次 TCP 调用助手：自动完成 <code>xacp.hello</code> 握手（支持 <code>XU_XACP_TOKEN</code> / <code>--token TOK</code> 与 <code>--raw</code>）、保留多行嵌套 XUN <code>ARGS</code> 缩进、执行有界超时（<code>XU_XACP_CALL_TIMEOUT_MS</code> / <code>--timeout MS</code>），输出严格 XUN v0.2.0-dev 响应，并支持 <code>--save-png FILE</code> 直接导出 <code>inline_b64</code> 截图。</td></tr>
 </tbody></table></div>
 <p><code>run</code>、<code>debug</code>、<code>record</code>、<code>attach</code> 的参数必须写在工具自己的 <code>--</code> 之后。<code>inspect</code> 与 <code>control</code> 拒绝额外参数。子进程失败时，工具能读到退出状态就会原样返回。</p>
 
@@ -137,7 +138,7 @@ xu build --xacp-port 4321 main.xu -o app
 xu xacp connect 4321 &lt; control.xacp</code></pre>
 <p>两种传输均使用 <code>XACP/1\n&lt;N&gt;\n</code> 加恰好 <code>N</code> 字节纯 XUN 正文。按 UTF-8 字节计数，包含正文换行，不含前缀；没有结束分隔符或额外分隔字节。传输解码后，<code>parse_frame</code> 只接收正文。<a href="/api/xacp">API 指南</a>给出 69 字节 hello 和 109 字节响应。<code>--</code> 之前首个 <code>--xacp-stdio</code> 或 <code>--xacp-tcp</code> 生效；普通启动不监听，也不读取控制 stdin。</p>
 <p>TCP 只监听 <code>127.0.0.1</code>。没有 TLS，也不能绑定其他地址。每个连接是独立会话。连接按顺序处理。失败的对端只结束自己的会话，监听继续接受。stdio 会话结束时进程退出。EOF 时的半帧返回 <code>truncated_frame</code>。超过 1 MiB 的帧返回 <code>frame_too_large</code> 并关闭该会话。帧错误的 id 为 <code>0</code>；schema 错误尽量使用有效的 id 提示，否则使用 <code>0</code>。</p>
-<p>Hello 必须提供 <code>ver: !ver 1.0.0</code> 和非空 nonce。宿主未设置 <code>XU_XACP_TOKEN</code> 时权限至多为 INFO；设置后，客户端令牌缺失或不匹配会以 <code>auth_failed</code> 关闭会话，匹配后允许请求 <code>PERM_ALL</code>（<code>15</code>）的子集。INFO 下 <code>proc.status</code> 返回 pid。输出/UI 操作需要相应权限位，没有适配器时返回 <code>not_implemented</code>。启动控制没有注册 Screen；UI 附着需要注册和轮询，默认请求期限为 5000 ms，可用 <code>XU_XACP_REQUEST_TIMEOUT_MS</code>（<code>1..600000</code>）配置。目标挂起时，调用方仍需进程/I/O 超时。</p>
+<p>Hello 必须提供 <code>ver: !ver 1.0.0</code> 和非空 nonce。宿主未设置 <code>XU_XACP_TOKEN</code> 时权限至多为 INFO；设置后，客户端令牌缺失或不匹配会以 <code>auth_failed</code> 关闭会话，匹配后默认允许请求 <code>15</code> 的子集，仅在宿主同时设置 <code>XU_XACP_ALLOW_RAW=1</code> 时允许 <code>PERM_ALL</code>（<code>31</code>，含 <code>PERM_UI_RAW=16</code>）。INFO 下 <code>proc.status</code> 返回 pid。输出/UI 操作需要相应权限位，没有适配器时返回 <code>not_implemented</code>。启动控制没有注册 Screen；UI 附着需要注册和轮询，默认请求期限为 5000 ms，可用 <code>XU_XACP_REQUEST_TIMEOUT_MS</code>（<code>1..600000</code>）配置。目标挂起时，调用方仍需进程/I/O 超时。</p>
 
 <h2>2. 自动化测试 (test)</h2>
 <p>向 <code>xu test</code> 传入一个或多个 Xu 源文件。0.12.2 构建的临时程序会执行所提供的 <code>main</code> 函数，请在该入口调用测试。将示例保存为 <code>test.example.xu</code>。</p>

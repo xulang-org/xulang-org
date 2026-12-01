@@ -42,11 +42,16 @@
     if (/^(?:struct@?|enum)\s/.test(title)) return 'type';
     return /^\(/.test(title) ? 'method' : 'function';
   }
+  function rawHeadingTitle(heading) {
+    if (!heading) return '';
+    var code = typeof heading.querySelector === 'function' && heading.querySelector('code');
+    return (code ? code.textContent : heading.textContent || '').trim();
+  }
   function initialCatalogQuery(searchString) {
     if (!searchString) return '';
     return (new URLSearchParams(searchString).get('q') || '').trim();
   }
-  if (typeof module === 'object' && module.exports) module.exports = {normalize: normalize, prepare: prepare, search: search, isSearchKey: isSearchKey, isCloseKey: isCloseKey, declarationKind: declarationKind, initialCatalogQuery: initialCatalogQuery};
+  if (typeof module === 'object' && module.exports) module.exports = {normalize: normalize, prepare: prepare, search: search, isSearchKey: isSearchKey, isCloseKey: isCloseKey, declarationKind: declarationKind, rawHeadingTitle: rawHeadingTitle, initialCatalogQuery: initialCatalogQuery};
   if (typeof document === 'undefined') return;
 
   var opener = document.querySelector('[data-api-search]');
@@ -69,7 +74,7 @@
 
   var packages = prepare(Array.from(document.querySelectorAll('.side-api-links a, .side-list a')).map(function (link) {
     var topic = link.closest('.side-api-topic, .side-group');
-    var summary = topic && topic.querySelector('summary, .side-h-title');
+    var summary = topic && topic.querySelector('.side-api-topic-name, .side-h-title > span, .side-h-title, summary');
     return {title: link.textContent.trim(), detail: summary ? summary.textContent.trim() : (en ? 'API directory' : 'API 目录'),
       namespace: new URL(link.href, window.location.href).pathname, href: link.href};
   }));
@@ -81,9 +86,10 @@
     if (symbols) return symbols;
     symbols = prepare(articles.map(function (article) {
       var heading = article.querySelector('h2');
+      var title = (article.dataset && article.dataset.rawTitle) || rawHeadingTitle(heading);
       var signature = article.querySelector('pre code');
       var purpose = article.querySelector('h3 + p');
-      return {title: heading.textContent.trim(), kind: declarationKind(heading.textContent.trim()), detail: signature ? signature.textContent.trim().split('\n')[0] : '',
+      return {title: title, kind: declarationKind(title), detail: signature ? signature.textContent.trim().split('\n')[0] : '',
         namespace: packageName, context: purpose ? purpose.textContent : '', href: '#' + encodeURIComponent(article.id), target: article};
     }));
     return symbols;
@@ -92,7 +98,8 @@
   // Heading links are native bookmarks; no declaration ID or source text changes.
   articles.forEach(function (article) {
     var heading = article.querySelector('h2');
-    var rawText = heading.textContent.trim();
+    var rawText = rawHeadingTitle(heading);
+    if (article.dataset) article.dataset.rawTitle = rawText;
     var kind = declarationKind(rawText);
     var badge = document.createElement('span');
     badge.className = 'api-kind-badge badge-' + kind;
@@ -231,7 +238,11 @@
       guide.textContent = en ? 'Usage examples →' : '用法示例 →';
     } else guide.remove();
     var meta = main.querySelectorAll(':scope > .meta');
-    (meta.length ? meta[meta.length - 1] : main.querySelector('h1')).after(overview);
+    var overviewAnchor = meta.length ? meta[meta.length - 1] : main.querySelector('h1');
+    while (overviewAnchor && overviewAnchor.nextElementSibling && overviewAnchor.nextElementSibling.matches('p.lead, p.note')) {
+      overviewAnchor = overviewAnchor.nextElementSibling;
+    }
+    if (overviewAnchor) overviewAnchor.after(overview);
     var symbolQuery = overview.querySelector('input');
     var symbolClear = overview.querySelector('[data-symbol-clear]');
     var symbolList = overview.querySelector('ul');
@@ -355,7 +366,7 @@
   }
   function openSearch(event) {
     if (typeof window !== 'undefined' && typeof window.openGlobalSearch === 'function') {
-      window.openGlobalSearch();
+      window.openGlobalSearch({ scope: articles.length ? 'sym' : 'pkg' });
       return;
     }
     if (dialog.open) { input.focus(); return; }

@@ -204,7 +204,191 @@
 
     // Initialize document TOC scroll-spy
     initDocTocSpy();
+
+    // Initialize sidebar quick filter & active-link scroll
+    initSidebarNavigation();
   });
+
+  function initSidebarNavigation() {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+    var side = document.querySelector('aside.side');
+    if (!side) return;
+    var sideDir = document.getElementById('side-directory');
+    if (sideDir && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      var sideMedia = window.matchMedia('(max-width: 860px)');
+      function syncSideDirectory() {
+        sideDir.open = !sideMedia.matches;
+      }
+      syncSideDirectory();
+      if (typeof sideMedia.addEventListener === 'function') {
+        sideMedia.addEventListener('change', syncSideDirectory);
+      }
+    }
+    var content = side.querySelector('.side-content');
+
+    // Keep the active link visible inside the sidebar rail on deep pages
+    if (content) {
+      var activeLink = content.querySelector('a.on[aria-current="page"]');
+      if (activeLink && typeof activeLink.getBoundingClientRect === 'function') {
+        var cRect = content.getBoundingClientRect();
+        var aRect = activeLink.getBoundingClientRect();
+        if (aRect.top < cRect.top + 12 || aRect.bottom > cRect.bottom - 12) {
+          content.scrollTop += (aRect.top - cRect.top) - Math.max(40, (cRect.height - aRect.height) / 3);
+        }
+      }
+    }
+
+    var filterBox = side.querySelector('[data-side-filter]');
+    if (!filterBox) return;
+    filterBox.hidden = false;
+    var input = filterBox.querySelector('.side-filter-input');
+    var clearBtn = filterBox.querySelector('.side-filter-clear');
+    var emptyHint = side.querySelector('.side-filter-empty');
+    if (!input) return;
+
+    var filtering = false;
+
+    function snapshotState() {
+      side.querySelectorAll('.side-group').forEach(function (g) {
+        g.setAttribute('data-pre-open', g.classList.contains('is-open') ? '1' : '0');
+        var badge = g.querySelector(':scope > button.side-h .side-badge');
+        if (badge && !badge.hasAttribute('data-full-count')) {
+          badge.setAttribute('data-full-count', badge.textContent);
+        }
+      });
+      side.querySelectorAll('.side-api-bucket, .side-api-topic').forEach(function (d) {
+        d.setAttribute('data-pre-open', d.open ? '1' : '0');
+        var badge = d.querySelector(':scope > summary .side-badge');
+        if (badge && !badge.hasAttribute('data-full-count')) {
+          badge.setAttribute('data-full-count', badge.textContent);
+        }
+      });
+    }
+
+    function restoreState() {
+      side.querySelectorAll('.side-group').forEach(function (g) {
+        var wasOpen = g.getAttribute('data-pre-open') === '1';
+        g.hidden = false;
+        g.classList.toggle('is-open', wasOpen);
+        var btn = g.querySelector('button.side-h');
+        if (btn) btn.setAttribute('aria-expanded', String(wasOpen));
+        var badge = g.querySelector(':scope > button.side-h .side-badge');
+        if (badge && badge.hasAttribute('data-full-count')) {
+          badge.textContent = badge.getAttribute('data-full-count');
+        }
+        g.querySelectorAll('.side-list li').forEach(function (li) { li.hidden = false; });
+      });
+      side.querySelectorAll('.side-api-bucket, .side-api-topic').forEach(function (d) {
+        d.hidden = false;
+        d.open = d.getAttribute('data-pre-open') === '1';
+        var badge = d.querySelector(':scope > summary .side-badge');
+        if (badge && badge.hasAttribute('data-full-count')) {
+          badge.textContent = badge.getAttribute('data-full-count');
+        }
+      });
+      side.querySelectorAll('.side-api-links li, .side-api-index li').forEach(function (li) {
+        li.hidden = false;
+      });
+      if (emptyHint) emptyHint.hidden = true;
+    }
+
+    function applyFilter() {
+      var raw = input.value.trim();
+      if (clearBtn) clearBtn.hidden = !raw;
+      if (!raw) {
+        if (filtering) {
+          restoreState();
+          filtering = false;
+        }
+        return;
+      }
+      if (!filtering) {
+        snapshotState();
+        filtering = true;
+      }
+      var terms = raw.toLowerCase().replace(/^#+/, '').split(/\s+/).filter(Boolean);
+      var totalMatches = 0;
+
+      function matches(text, href) {
+        var hay = (text + ' ' + href).toLowerCase();
+        return terms.every(function (t) { return hay.indexOf(t) !== -1; });
+      }
+
+      side.querySelectorAll('.side-group').forEach(function (g) {
+        var groupTitle = (g.querySelector('.side-h-title') || {}).textContent || '';
+        var groupHits = 0;
+        g.querySelectorAll('.side-list li').forEach(function (li) {
+          var a = li.querySelector('a');
+          var ok = a && matches(a.textContent + ' ' + groupTitle, a.getAttribute('href') || '');
+          li.hidden = !ok;
+          if (ok) groupHits++;
+        });
+        g.hidden = groupHits === 0;
+        if (groupHits > 0) {
+          g.classList.add('is-open');
+          var btn = g.querySelector('button.side-h');
+          if (btn) btn.setAttribute('aria-expanded', 'true');
+          var badge = g.querySelector(':scope > button.side-h .side-badge');
+          if (badge) badge.textContent = String(groupHits);
+        }
+        totalMatches += groupHits;
+      });
+
+      side.querySelectorAll('.side-api-index li').forEach(function (li) {
+        var a = li.querySelector('a');
+        var ok = a && matches(a.textContent, a.getAttribute('href') || '');
+        li.hidden = !ok;
+        if (ok) totalMatches++;
+      });
+
+      side.querySelectorAll('.side-api-bucket').forEach(function (bucket) {
+        var bucketTitle = (bucket.querySelector(':scope > summary') || {}).textContent || '';
+        var bucketHits = 0;
+        bucket.querySelectorAll('.side-api-topic').forEach(function (topic) {
+          var topicTitle = (topic.querySelector(':scope > summary') || {}).textContent || '';
+          var topicHits = 0;
+          topic.querySelectorAll('.side-api-links li').forEach(function (li) {
+            var a = li.querySelector('a');
+            var ok = a && matches(a.textContent + ' ' + topicTitle + ' ' + bucketTitle, a.getAttribute('href') || '');
+            li.hidden = !ok;
+            if (ok) topicHits++;
+          });
+          topic.hidden = topicHits === 0;
+          if (topicHits > 0) {
+            topic.open = true;
+            var tBadge = topic.querySelector(':scope > summary .side-badge');
+            if (tBadge) tBadge.textContent = String(topicHits);
+          }
+          bucketHits += topicHits;
+        });
+        bucket.hidden = bucketHits === 0;
+        if (bucketHits > 0) {
+          bucket.open = true;
+          var bBadge = bucket.querySelector(':scope > summary .side-badge');
+          if (bBadge) bBadge.textContent = String(bucketHits);
+        }
+        totalMatches += bucketHits;
+      });
+
+      if (emptyHint) emptyHint.hidden = totalMatches > 0;
+    }
+
+    input.addEventListener('input', applyFilter);
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && input.value) {
+        e.preventDefault();
+        input.value = '';
+        applyFilter();
+      }
+    });
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        input.value = '';
+        applyFilter();
+        input.focus();
+      });
+    }
+  }
 
   // 侧边栏菜单分组折叠/收起与滚动控制
   window.toggleSideGroup = function (btn) {
@@ -979,77 +1163,112 @@
 
   function initGlobalSearch() {
     if (typeof document === 'undefined' || typeof document.createElement !== 'function' || !document.body) return;
-    var isEn = document.documentElement.lang === 'en';
-    var prefix = isEn ? '' : '/zh';
+    var rawLang = String((document.documentElement && document.documentElement.lang) || 'en').toLowerCase();
+    var siteLang = 'en';
+    if (rawLang === 'zh-tw' || rawLang === 'zh-hant') siteLang = 'zh-tw';
+    else if (rawLang === 'zh' || rawLang.indexOf('zh-') === 0) siteLang = 'zh';
+    else if (rawLang === 'pt-br' || rawLang.indexOf('pt-') === 0) siteLang = 'pt-br';
+    else if (/^(ja|ko|es|fr|de|ru)(?:-|$)/.test(rawLang)) siteLang = rawLang.split('-')[0];
 
-    var staticEntries = [
-      { title: isEn ? 'Get Started' : '起步指南', category: 'doc', desc: isEn ? 'Introduction, install, and first program' : '从零开始安装 Xu、编写首个程序与核心概念概览', href: prefix + '/docs/start/' },
-      { title: isEn ? 'Installation' : '安装与工具链', category: 'doc', desc: isEn ? 'Automated scripts and binary downloads' : 'macOS, Linux, Windows 自动化安装脚本与二进制发行包', href: prefix + '/docs/install/' },
-      { title: isEn ? 'FAQ' : '常见问题解答', category: 'doc', desc: isEn ? 'Memory safety, zero-GC, concurrency and FFI' : '所有权与借用检查、并发模型、零GC、原生安全边界等高频疑问', href: prefix + '/docs/faq/' },
-      { title: isEn ? 'CLI Reference' : '命令行工具集', category: 'doc', desc: isEn ? 'xu build, run, check, test, fmt, lsp, native' : 'xu build, run, check, test, fmt, lsp 及 native 模块命令参数详解', href: prefix + '/docs/cli/' },
-      { title: isEn ? 'Modules & Dependencies' : '模块与依赖管理', category: 'doc', desc: isEn ? 'xu.xun manifest, xu.lock, vendor and xu install' : 'xu.xun 清单配置、SemVer 版本管理、xu install 与 xu get', href: prefix + '/docs/modules/' },
-      { title: isEn ? 'External Packages' : '官方扩展包生态', category: 'doc', desc: isEn ? 'Redis, MySQL, SQLite, Postgres, Kafka, Mongo' : 'Redis, MySQL, SQLite, Postgres, Kafka, MongoDB 等扩展库', href: prefix + '/docs/packages/' },
-      { title: isEn ? 'Native Modules & C FFI' : '原生模块与 C 互操作', category: 'doc', desc: isEn ? '.xulib packaging, C FFI boundaries, linking' : '.xulib 打包规范、C FFI 边界、跨架构切片构建', href: prefix + '/docs/native/' },
-      { title: isEn ? 'Desktop UI & WebView' : '原生桌面 UI 与 WebView', category: 'doc', desc: isEn ? 'Retained-mode layout, GPU canvas, components' : '自研保留模式组件架构、GPU 加速画布、WebView 嵌入式集成', href: prefix + '/docs/ui/' },
-      { title: isEn ? 'Mobile Apps' : '移动端应用开发', category: 'doc', desc: isEn ? 'iOS & Android targets, touch interactions' : 'iOS 与 Android 跨平台编译、触控事件与移动端界面开发', href: prefix + '/docs/phone/' },
-      { title: isEn ? 'VS Code & Cursor' : 'IDE 插件支持', category: 'doc', desc: isEn ? 'Official extension, LSP server, syntax highlighting' : '官方 IDE 插件、LSP 语言服务、语法高亮与 LLDB 调试', href: prefix + '/docs/vscode/' },
+    var isZhUi = siteLang === 'zh' || siteLang === 'zh-tw';
+    var isEn = !isZhUi;
+    var apiLang = isZhUi ? 'zh' : 'en';
+    var docsPrefix = siteLang === 'en' ? '' : '/' + siteLang;
+    var apiPrefix = isZhUi ? '/zh' : '';
+    var basePath = '';
+    if (typeof document.querySelector === 'function') {
+      var cssLink = document.querySelector('link[rel="stylesheet"][href*="site.css"]');
+      if (cssLink) {
+        var cssHref = cssLink.getAttribute('href') || '';
+        var m = cssHref.match(/^(.*?)\/site\.css(?:\?|$)/);
+        if (m && m[1] && m[1].indexOf('://') === -1) basePath = m[1].replace(/\/+$/, '');
+      }
+    }
 
-      { title: isEn ? '01 Program Skeleton' : '01 程序骨架', category: 'tutorial', desc: isEn ? 'hello world, @main entry, println and << return' : 'hello world, @main 入口, println 与 << 返回语句', href: prefix + '/docs/tutorial/01/' },
-      { title: isEn ? '02 Bindings & Constants' : '02 绑定与常量', category: 'tutorial', desc: isEn ? 'name := val binding, $name := reassignment' : 'name := value 声明, $name := value 重新赋值, const 规则', href: prefix + '/docs/tutorial/02/' },
-      { title: isEn ? '03 Control Flow' : '03 控制流', category: 'tutorial', desc: isEn ? 'if/else, for loops, <- break, -> continue' : 'if/else, for 循环, <- break, -> continue', href: prefix + '/docs/tutorial/03/' },
-      { title: isEn ? '04 Functions & Errors' : '04 函数与错误', category: 'tutorial', desc: isEn ? 'Parameter types, << return, >> throw, >>> (err)' : '函数参数 name Type, 返回值, >> 抛出与 >>> (err) 错误捕获', href: prefix + '/docs/tutorial/04/' },
-      { title: isEn ? '05 Error Handling' : '05 错误处理模式', category: 'tutorial', desc: isEn ? 'Typed errors, err.msg(), error propagation' : '带负载错误, err.msg(), 错误链与确定性传播', href: prefix + '/docs/tutorial/05/' },
-      { title: isEn ? '06 Ownership & Borrowing' : '06 所有权与借用', category: 'tutorial', desc: isEn ? '&T shared borrow, $&T exclusive borrow, RAII' : '只读借用 &T, 独占借用 $&T, RAII 确定性资源释放, 零GC', href: prefix + '/docs/tutorial/06/' },
-      { title: isEn ? '07 Arrays & Slices' : '07 数组与切片', category: 'tutorial', desc: isEn ? 'Fixed-size arrays, dynamic slices, slicing' : '固定长度数组, 动态切片, 切片操作与遍历', href: prefix + '/docs/tutorial/07/' },
-      { title: isEn ? '08 Enum & Matching' : '08 枚举与匹配', category: 'tutorial', desc: isEn ? 'enum declarations, match pattern matching' : 'enum 声明, match 分支模式匹配', href: prefix + '/docs/tutorial/08/' },
-      { title: isEn ? '09 Generics' : '09 泛型编程', category: 'tutorial', desc: isEn ? 'Generic functions and parameterized structs' : '泛型函数与泛型结构体, 类型参数化设计', href: prefix + '/docs/tutorial/09/' },
-      { title: isEn ? '10 Concurrency Basics' : '10 并发基础', category: 'tutorial', desc: isEn ? 'xu coroutines, chan channel send and receive' : 'xu 协程启动, chan 通道创建与发送接收', href: prefix + '/docs/tutorial/10/' },
-      { title: isEn ? '11 HTTP Server' : '11 HTTP 服务', category: 'tutorial', desc: isEn ? 'High-concurrency HTTP routing and handlers' : 'net/http 搭建高性能 HTTP 路由与请求处理', href: prefix + '/docs/tutorial/11/' },
-      { title: isEn ? '12 File Server' : '12 静态文件服务', category: 'tutorial', desc: isEn ? 'Serving static files and MIME types' : '静态资源文件目录托管与 MIME 类型识别', href: prefix + '/docs/tutorial/12/' },
-      { title: isEn ? '13 Context & Cancellation' : '13 上下文控制', category: 'tutorial', desc: isEn ? 'Timeouts, cascades, and coroutine cancellation' : 'context 超时控制、级联取消与跨协程传递', href: prefix + '/docs/tutorial/13/' },
-      { title: isEn ? '14 TCP Echo' : '14 TCP 网络服务', category: 'tutorial', desc: isEn ? 'net.listen_on, ln.accept, concurrent TCP socket' : 'net.listen_on, ln.accept, 高并发 TCP 套接字', href: prefix + '/docs/tutorial/14/' },
-      { title: isEn ? '15 UDP Echo' : '15 UDP 数据报', category: 'tutorial', desc: isEn ? 'net.listen_packet, read_from, write_to UDP' : 'net.listen_packet, read_from, write_to 无连接数据报', href: prefix + '/docs/tutorial/15/' },
-      { title: isEn ? '16 Desktop UI' : '16 原生桌面 UI', category: 'tutorial', desc: isEn ? 'Windows, buttons, input fields, state updates' : '创建窗口, 绘制按钮与文本输入框, 状态更新', href: prefix + '/docs/tutorial/16/' },
+    function localizeIndexHref(href) {
+      if (!href || href.charAt(0) !== '/') return href;
+      var bare = href.replace(/^\/zh(?=\/|$)/, '') || '/';
+      if (bare.indexOf('/api/') === 0 || bare === '/api') {
+        return basePath + apiPrefix + bare;
+      }
+      if (bare === '/docs/os/' || bare === '/docs/ai/') {
+        return basePath + (isZhUi ? '/zh' : '') + bare;
+      }
+      return basePath + docsPrefix + bare;
+    }
 
-      { title: isEn ? 'Syntax Freeze Spec' : '语法定稿规范', category: 'doc', desc: isEn ? 'Lexical rules, operators, expressions, grammar' : '词法、操作符、语句结构与语法定义', href: prefix + '/docs/lang/syntax/' },
-      { title: isEn ? 'Memory Model' : '内存模型规范', category: 'doc', desc: isEn ? 'Deterministic cleanup, no GC, borrow check' : '确定性释放、无垃圾回收、借用检查与逃逸规则', href: prefix + '/docs/lang/memory/' },
-      { title: isEn ? 'Concurrency Model' : '并发架构规范', category: 'doc', desc: isEn ? 'Coroutines, event multiplexing, channel buffers' : '轻量级协程、信道通信与事件多路复用', href: prefix + '/docs/lang/concurrency/' },
-      { title: isEn ? 'Type System' : '类型系统规范', category: 'doc', desc: isEn ? 'Primitive types, structs, interfaces, aliases' : '基本类型、结构体、接口与类型转换', href: prefix + '/docs/lang/types/' },
-      { title: isEn ? 'EBNF Grammar' : 'EBNF 形式文法', category: 'doc', desc: isEn ? 'Formal Backus-Naur form grammar for Xu' : 'Xu 官方巴科斯范式文法描述', href: prefix + '/docs/lang/ebnf/' },
-
-      { title: '#fmt', category: 'pkg', desc: isEn ? 'Formatted I/O and string interpolation' : '格式化输入输出与字符串拼接', href: prefix + '/api/fmt/' },
-      { title: '#strings', category: 'pkg', desc: isEn ? 'UTF-8 string manipulation, splitting, search' : '高性能字符串处理、拆分、查找与修剪', href: prefix + '/api/strings/' },
-      { title: '#bytes', category: 'pkg', desc: isEn ? 'Byte slice buffer operations and transforms' : '字节切片与动态字节流缓冲区', href: prefix + '/api/bytes/' },
-      { title: '#strconv', category: 'pkg', desc: isEn ? 'Conversions between text and primitive types' : '基础类型与字符串互相转换', href: prefix + '/api/strconv/' },
-      { title: '#net', category: 'pkg', desc: isEn ? 'TCP, UDP, and raw IP socket networking' : 'TCP、UDP 及原始 IP 套接字网络通信', href: prefix + '/api/net/' },
-      { title: '#net/http', category: 'pkg', desc: isEn ? 'High-concurrency HTTP/1.1 & HTTP/2 server' : '高性能高并发 HTTP 服务端与客户端', href: prefix + '/api/net/http/' },
-      { title: '#io', category: 'pkg', desc: isEn ? 'I/O primitives and streaming abstractions' : '基础 I/O 流与读写器接口', href: prefix + '/api/io/' },
-      { title: '#os', category: 'pkg', desc: isEn ? 'Process control, env vars, signals and files' : '系统进程控制、环境变量、信号处理与文件操作', href: prefix + '/api/os/' },
-      { title: '#sync', category: 'pkg', desc: isEn ? 'Mutex, WaitGroup, Once, and atomics' : '互斥锁、并发等待组与原子操作', href: prefix + '/api/sync/' },
-      { title: '#time', category: 'pkg', desc: isEn ? 'Clocks, durations, timers, and sleep' : '高精度时钟、时间段、定时器与休眠', href: prefix + '/api/time/' },
-      { title: '#runtime', category: 'pkg', desc: isEn ? 'Runtime core, memory statistics, scheduler' : '语言运行时核心、内存统计与协程调度', href: prefix + '/api/runtime/' },
-      { title: '#database/sql', category: 'pkg', desc: isEn ? 'SQL database connection pool and driver API' : 'SQL 数据库通用驱动接口与连接池', href: prefix + '/api/database/sql/' },
-      { title: '#encoding/json', category: 'pkg', desc: isEn ? 'Fast JSON serialization and parsing' : '高性能 JSON 序列化与反序列化', href: prefix + '/api/encoding/json/' },
-      { title: '#crypto/aes', category: 'pkg', desc: isEn ? 'AES block cipher and GCM/CBC modes' : 'AES 对称分组加密算法', href: prefix + '/api/crypto/aes/' },
-      { title: '#crypto/sm4', category: 'pkg', desc: isEn ? 'ShangMi SM4 national standard block cipher' : '国密 SM4 128位分组密码算法', href: prefix + '/api/crypto/sm4/' },
-      { title: '#crypto/sm2', category: 'pkg', desc: isEn ? 'ShangMi SM2 elliptic curve public key' : '国密 SM2 椭圆曲线公钥密码算法', href: prefix + '/api/crypto/sm2/' },
-      { title: '#crypto/sm3', category: 'pkg', desc: isEn ? 'ShangMi SM3 cryptographic hash function' : '国密 SM3 密码杂凑算法', href: prefix + '/api/crypto/sm3/' },
-      { title: '#crypto/tls', category: 'pkg', desc: isEn ? 'TLS 1.2 / 1.3 secure network connections' : 'TLS 安全传输层协议与证书校验', href: prefix + '/api/crypto/tls/' },
-      { title: '#ui', category: 'pkg', desc: isEn ? 'Desktop UI window, layout, and renderer' : '原生桌面 UI 窗口、布局与渲染系统', href: prefix + '/api/ui/' },
-      { title: '#ui/widgets', category: 'pkg', desc: isEn ? 'Cross-platform native widget components' : '丰富跨平台组件库（按钮、输入框、表格等）', href: prefix + '/api/ui/widgets/' },
-
-      { title: '#redis', category: 'pkg', desc: isEn ? 'Redis key-value client' : 'Redis 高性能键值缓存客户端', href: prefix + '/api/packages/redis/' },
-      { title: '#mysql', category: 'pkg', desc: isEn ? 'MySQL database driver' : 'MySQL 原生连接驱动', href: prefix + '/api/packages/mysql/' },
-      { title: '#sqlite', category: 'pkg', desc: isEn ? 'SQLite embedded database' : 'SQLite 嵌入式数据库驱动', href: prefix + '/api/packages/sqlite/' },
-      { title: '#postgres', category: 'pkg', desc: isEn ? 'PostgreSQL database driver' : 'PostgreSQL 高性能数据库连接驱动', href: prefix + '/api/packages/postgres/' },
-      { title: '#kafka', category: 'pkg', desc: isEn ? 'Apache Kafka distributed streaming' : 'Kafka 分布式消息流队列客户端', href: prefix + '/api/packages/kafka/' },
-
-      { title: isEn ? 'Playground' : '在线演练场', category: 'tool', desc: isEn ? 'In-browser WebAssembly compiler sandbox' : '纯浏览器 WebAssembly 客户端沙盒，免安装即时运行代码', href: prefix + '/playground/' },
-      { title: isEn ? 'Benchmarks' : '性能实测横测', category: 'tool', desc: isEn ? 'Six-platform cross-language verified benchmarks' : '六大操作系统与架构跨语言实测性能对比图表', href: prefix + '/benchmarks/' },
-      { title: isEn ? 'Download SDK' : '下载编译器 SDK', category: 'tool', desc: isEn ? 'Official toolchain archives and install commands' : '官方 Xu 编译器 SDK 与跨平台二进制压缩包', href: prefix + '/download/' },
-      { title: isEn ? 'API Catalog' : 'API 索引总览', category: 'tool', desc: isEn ? 'Standard library and package directory' : '标准库与扩展包完整目录与主题索引', href: prefix + '/api/' },
-      { title: isEn ? 'Blog' : '技术博客与发布动态', category: 'tool', desc: isEn ? 'Release notes and technical deep dives' : '版本发布说明与核心架构演进技术文章', href: prefix + '/blog/' }
+    var fallbackEntries = [
+      { title: isEn ? 'Get Started' : '起步指南', category: 'doc', desc: isEn ? 'Introduction, install, and first program' : '从零开始安装 Xu、编写首个程序与核心概念概览', href: localizeIndexHref('/docs/start/') },
+      { title: isEn ? 'Installation' : '安装与工具链', category: 'doc', desc: isEn ? 'Automated scripts and binary downloads' : 'macOS, Linux, Windows 自动化安装脚本与二进制发行包', href: localizeIndexHref('/docs/install/') },
+      { title: isEn ? 'OS Development' : '操作系统研发', category: 'doc', desc: isEn ? 'Freestanding kernels, UEFI, ACPI/PCI, #core' : '裸机内核、UEFI、中断处理、内联汇编与 #core', href: localizeIndexHref('/docs/os/') },
+      { title: isEn ? 'AI Development' : 'AI 研发指南', category: 'doc', desc: isEn ? 'CPU/GPU inference, multi-backend GPU, agents & MCP' : 'CPU/GPU 推理、多后端加速、智能体与 MCP', href: localizeIndexHref('/docs/ai/') },
+      { title: isEn ? 'FAQ' : '常见问题解答', category: 'doc', desc: isEn ? 'Memory safety, zero-GC, concurrency and FFI' : '所有权与借用检查、并发模型、零GC、原生安全边界等高频疑问', href: localizeIndexHref('/docs/faq/') },
+      { title: isEn ? 'CLI Reference' : '命令行工具集', category: 'doc', desc: isEn ? 'xu build, run, check, test, fmt, lsp, native' : 'xu build, run, check, test, fmt, lsp 及 native 模块命令参数详解', href: localizeIndexHref('/docs/cli/') },
+      { title: isEn ? 'Modules & Dependencies' : '模块与依赖管理', category: 'doc', desc: isEn ? 'xu.xun manifest, xu.lock, vendor and xu install' : 'xu.xun 清单配置、SemVer 版本管理、xu install 与 xu get', href: localizeIndexHref('/docs/modules/') },
+      { title: isEn ? 'External Packages' : '官方扩展包生态', category: 'doc', desc: isEn ? 'AI, GPU, databases, messaging and cloud packages' : 'AI、多后端 GPU、数据库、消息队列与云基础设施扩展库', href: localizeIndexHref('/docs/packages/') },
+      { title: isEn ? 'Native Modules & C FFI' : '原生模块与 C 互操作', category: 'doc', desc: isEn ? '.xulib packaging, C FFI boundaries, linking' : '.xulib 打包规范、C FFI 边界、跨架构切片构建', href: localizeIndexHref('/docs/native/') },
+      { title: isEn ? 'Desktop UI & WebView' : '原生桌面 UI 与 WebView', category: 'doc', desc: isEn ? 'Retained-mode layout, GPU canvas, components' : '自研保留模式组件架构、GPU 加速画布、WebView 嵌入式集成', href: localizeIndexHref('/docs/ui/') },
+      { title: isEn ? 'Mobile Apps' : '移动端应用开发', category: 'doc', desc: isEn ? 'iOS & Android targets, touch interactions' : 'iOS 与 Android 跨平台编译、触控事件与移动端界面开发', href: localizeIndexHref('/docs/phone/') },
+      { title: isEn ? 'VS Code & Cursor' : 'IDE 插件支持', category: 'doc', desc: isEn ? 'Official extension, LSP server, syntax highlighting' : '官方 IDE 插件、LSP 语言服务、语法高亮与 LLDB 调试', href: localizeIndexHref('/docs/vscode/') },
+      { title: isEn ? 'Limits & Status' : '限制与现状', category: 'doc', desc: isEn ? 'Platform support matrix and known boundaries' : '平台支持范围与已知实现边界', href: localizeIndexHref('/docs/status/') },
+      { title: isEn ? 'Playground' : '在线演练场', category: 'tool', desc: isEn ? 'In-browser WebAssembly compiler sandbox' : '纯浏览器 WebAssembly 客户端沙盒，免安装即时运行代码', href: localizeIndexHref('/playground/') },
+      { title: isEn ? 'Benchmarks' : '性能实测横测', category: 'tool', desc: isEn ? 'Six-platform cross-language verified benchmarks' : '六大操作系统与架构跨语言实测性能对比图表', href: localizeIndexHref('/benchmarks/') },
+      { title: isEn ? 'Download SDK' : '下载编译器 SDK', category: 'tool', desc: isEn ? 'Official toolchain archives and install commands' : '官方 Xu 编译器 SDK 与跨平台二进制压缩包', href: localizeIndexHref('/download/') },
+      { title: isEn ? 'API Catalog' : 'API 索引总览', category: 'tool', desc: isEn ? 'Standard library and package directory' : '标准库与扩展包完整目录与主题索引', href: localizeIndexHref('/api/') },
+      { title: isEn ? 'Blog' : '技术博客与发布动态', category: 'tool', desc: isEn ? 'Release notes and technical deep dives' : '版本发布说明与核心架构演进技术文章', href: localizeIndexHref('/blog/') }
     ];
+
+    // Collect any sidebar items already in DOM for instant offline/zero-latency coverage
+    var domEntries = [];
+    if (typeof document.querySelectorAll === 'function') {
+      document.querySelectorAll('.side-api-links a').forEach(function (link) {
+        var topic = link.closest('.side-api-topic');
+        var topicName = topic && topic.querySelector('.side-api-topic-name');
+        var bucket = link.closest('.side-api-bucket');
+        var bucketName = bucket && bucket.querySelector('.side-h-title > span');
+        var parts = [];
+        if (bucketName) parts.push(bucketName.textContent.trim());
+        if (topicName) parts.push(topicName.textContent.trim());
+        domEntries.push({
+          title: link.textContent.trim(),
+          category: 'pkg',
+          desc: parts.join(' · ') || (isEn ? 'API reference' : 'API 参考'),
+          href: link.getAttribute('href') || ''
+        });
+      });
+      document.querySelectorAll('.side-group .side-list a').forEach(function (link) {
+        var grp = link.closest('.side-group');
+        var grpName = grp && grp.querySelector('.side-h-title > span');
+        var href = link.getAttribute('href') || '';
+        domEntries.push({
+          title: link.textContent.trim(),
+          category: href.indexOf('/tutorial/') !== -1 ? 'tutorial' : 'doc',
+          desc: grpName ? grpName.textContent.trim() : (isEn ? 'Documentation' : '文档'),
+          href: href
+        });
+      });
+    }
+
+    // Add local page symbols if on an API page (read raw title from <code> so badge text never pollutes it)
+    var localSymbols = [];
+    var articles = typeof document.querySelectorAll === 'function' ? document.querySelectorAll('.api-item[id]') : [];
+    if (articles && articles.length) {
+      var pkgHeading = document.querySelector('main.api-page h1');
+      var pkgName = pkgHeading ? pkgHeading.textContent.trim() : '';
+      articles.forEach(function (art) {
+        var h2 = art.querySelector('h2');
+        var h2Code = h2 && h2.querySelector('code');
+        var code = art.querySelector('pre code');
+        var descP = art.querySelector('h3 + p');
+        var title = (art.dataset && art.dataset.rawTitle) || (h2Code ? h2Code.textContent.trim() : (h2 ? h2.textContent.trim() : art.id));
+        localSymbols.push({
+          title: (pkgName ? pkgName + '.' : '') + title,
+          category: 'sym',
+          desc: descP ? descP.textContent.trim() : (code ? code.textContent.split('\n')[0] : ''),
+          href: '#' + encodeURIComponent(art.id)
+        });
+      });
+    }
 
     function normalizeText(str) {
       return String(str || '').toLowerCase().replace(/[#$&/.():]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -1061,19 +1280,20 @@
     dialog.setAttribute('aria-labelledby', 'global-search-dialog-title');
     dialog.innerHTML = '<div class="global-search-heading">' +
       '<div><h2 id="global-search-dialog-title">' + (isEn ? 'Quick Search' : '全站快捷搜索') + '</h2>' +
-      '<p>' + (isEn ? 'Search documentation, tutorials, API packages, specs, and tools' : '输入关键词快速检索文档、教程、API包、核心规范或工具') + '</p></div>' +
+      '<p>' + (isEn ? 'Search documentation, tutorials, all API packages, specs, and tools' : '输入关键词快速检索文档、教程、全部 API 包、核心规范或工具') + '</p></div>' +
       '<button type="button" class="global-search-close" data-search-close title="' + (isEn ? 'Close' : '关闭') + '">×</button>' +
       '</div>' +
       '<div class="global-search-input-box">' +
       '<i class="xi xi-search" aria-hidden="true"></i>' +
-      '<input type="search" id="global-search-input" placeholder="' + (isEn ? 'Search docs, packages, e.g. strings, http, ownership, cli...' : '输入关键词，例如 strings、http、所有权、并发、cli...') + '" autocomplete="off" spellcheck="false">' +
+      '<input type="search" id="global-search-input" placeholder="' + (isEn ? 'Search docs, packages, e.g. agent, gpu, http, ownership, cli...' : '输入关键词，例如 agent、gpu、http、所有权、并发、cli...') + '" autocomplete="off" spellcheck="false">' +
       '<kbd class="nav-search-kbd">Esc</kbd>' +
       '</div>' +
       '<div class="global-search-filters" role="group" aria-label="' + (isEn ? 'Filter scope' : '筛选范围') + '">' +
       '<button type="button" class="is-active" data-scope="all">' + (isEn ? 'All' : '全部') + '</button>' +
+      (localSymbols.length ? '<button type="button" data-scope="sym">' + (isEn ? 'This page' : '本页声明') + ' (' + localSymbols.length + ')</button>' : '') +
       '<button type="button" data-scope="doc">' + (isEn ? 'Docs' : '文档') + '</button>' +
       '<button type="button" data-scope="tutorial">' + (isEn ? 'Tutorials' : '教程') + '</button>' +
-      '<button type="button" data-scope="pkg">' + (isEn ? 'Packages' : 'API 包') + '</button>' +
+      '<button type="button" data-scope="pkg">' + (isEn ? 'API Packages' : 'API 包') + '</button>' +
       '<button type="button" data-scope="tool">' + (isEn ? 'Tools' : '工具') + '</button>' +
       '</div>' +
       '<p class="global-search-count" role="status" aria-live="polite"></p>' +
@@ -1092,40 +1312,61 @@
     var activeScope = 'all';
     var selectedIndex = -1;
 
-    // Add local page symbols if on an API page
-    var localSymbols = [];
-    var articles = document.querySelectorAll('.api-item[id]');
-    if (articles && articles.length) {
-      var pkgHeading = document.querySelector('main.api-page h1');
-      var pkgName = pkgHeading ? pkgHeading.textContent.trim() : '';
-      articles.forEach(function (art) {
-        var h2 = art.querySelector('h2');
-        var code = art.querySelector('pre code');
-        var descP = art.querySelector('h3 + p');
-        var title = h2 ? h2.textContent.trim() : art.id;
-        localSymbols.push({
-          title: (pkgName ? pkgName + '.' : '') + title,
-          category: 'sym',
-          desc: descP ? descP.textContent.trim() : (code ? code.textContent.split('\n')[0] : ''),
-          href: '#' + encodeURIComponent(art.id)
+    function mergeEntries(lists) {
+      var seen = Object.create(null);
+      var out = [];
+      lists.forEach(function (list) {
+        (list || []).forEach(function (entry) {
+          if (!entry || !entry.href) return;
+          var key = entry.category + '|' + entry.href.replace(/\/+$/, '');
+          if (seen[key]) return;
+          seen[key] = true;
+          out.push(entry);
         });
       });
+      return out;
     }
 
-    var allEntries = localSymbols.concat(staticEntries);
+    var allEntries = mergeEntries([localSymbols, domEntries, fallbackEntries]);
+    var remoteLoaded = false;
+    var remoteLoading = false;
+
+    function loadRemoteIndex() {
+      if (remoteLoaded || remoteLoading || typeof window === 'undefined' || typeof window.fetch !== 'function') return;
+      remoteLoading = true;
+      window.fetch(basePath + '/search-index-' + apiLang + '.json')
+        .then(function (resp) { return resp && resp.ok ? resp.json() : null; })
+        .then(function (rows) {
+          if (!Array.isArray(rows)) return;
+          var localized = rows.map(function (row) {
+            return {
+              title: row.title,
+              category: row.category,
+              desc: row.desc,
+              href: localizeIndexHref(row.href)
+            };
+          });
+          allEntries = mergeEntries([localSymbols, localized, domEntries, fallbackEntries]);
+          remoteLoaded = true;
+          if (dialog.open) doSearch(input.value);
+        })
+        .catch(function () { /* keep DOM + fallback index */ })
+        .finally(function () { remoteLoading = false; });
+    }
 
     function doSearch(query) {
       var norm = normalizeText(query);
       var terms = norm.split(' ').filter(Boolean);
       var filtered = allEntries.filter(function (entry) {
         if (activeScope !== 'all') {
+          if (activeScope === 'sym' && entry.category !== 'sym') return false;
           if (activeScope === 'doc' && entry.category !== 'doc') return false;
           if (activeScope === 'tutorial' && entry.category !== 'tutorial') return false;
           if (activeScope === 'pkg' && entry.category !== 'pkg' && entry.category !== 'sym') return false;
           if (activeScope === 'tool' && entry.category !== 'tool') return false;
         }
         if (!terms.length) return true;
-        var searchable = normalizeText(entry.title + ' ' + entry.desc + ' ' + entry.category);
+        var searchable = normalizeText(entry.title + ' ' + entry.desc + ' ' + entry.href + ' ' + entry.category);
         return terms.every(function (t) { return searchable.indexOf(t) !== -1; });
       });
 
@@ -1141,7 +1382,7 @@
       }
 
       var items = filtered.slice(0, 30);
-      resultsList.innerHTML = '';
+      resultsList.replaceChildren();
       selectedIndex = items.length > 0 ? 0 : -1;
 
       items.forEach(function (entry, idx) {
@@ -1160,8 +1401,14 @@
 
         var top = document.createElement('div');
         top.className = 'global-search-res-top';
-        top.innerHTML = '<span class="global-search-badge ' + badgeClass + '">' + badgeText + '</span>' +
-          '<span class="global-search-title">' + entry.title + '</span>';
+        var badgeEl = document.createElement('span');
+        badgeEl.className = 'global-search-badge ' + badgeClass;
+        badgeEl.textContent = badgeText;
+        var titleEl = document.createElement('span');
+        titleEl.className = 'global-search-title';
+        titleEl.textContent = entry.title;
+        top.appendChild(badgeEl);
+        top.appendChild(titleEl);
 
         var desc = document.createElement('div');
         desc.className = 'global-search-desc';
@@ -1179,11 +1426,14 @@
         : (isEn ? 'No results found. Try another keyword.' : '未找到匹配结果，请尝试其他关键词。');
     }
 
-    function openDialog() {
+    function openDialog(opts) {
+      var initialScope = (opts && typeof opts === 'object' && typeof opts.scope === 'string') ? opts.scope : 'all';
+      if (initialScope === 'sym' && !localSymbols.length) initialScope = 'pkg';
       if (dialog.open) { input.focus(); return; }
-      activeScope = 'all';
-      filterBtns.forEach(function (b) { b.classList.toggle('is-active', b.dataset.scope === 'all'); });
+      activeScope = initialScope;
+      filterBtns.forEach(function (b) { b.classList.toggle('is-active', b.dataset.scope === activeScope); });
       input.value = '';
+      loadRemoteIndex();
       doSearch('');
       dialog.showModal();
       input.focus();
@@ -1193,7 +1443,7 @@
 
     var openBtn = document.getElementById('global-search-btn');
     if (openBtn) {
-      openBtn.addEventListener('click', openDialog);
+      openBtn.addEventListener('click', function () { openDialog(); });
     }
 
     closeBtn.addEventListener('click', function () { dialog.close(); });
@@ -1249,6 +1499,7 @@
 
     // Global keyboard shortcut: Ctrl/Cmd + K or slash
     document.addEventListener('keydown', function (e) {
+      if (e.isComposing || e.keyCode === 229) return;
       var tag = (e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '');
       var isEditing = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
       var isCmdK = (e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey);
@@ -1256,7 +1507,7 @@
 
       if ((isCmdK || isSlash) && !dialog.open) {
         e.preventDefault();
-        openDialog();
+        openDialog(isSlash && localSymbols.length ? { scope: 'sym' } : undefined);
       }
     });
   }

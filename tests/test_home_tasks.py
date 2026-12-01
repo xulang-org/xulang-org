@@ -37,6 +37,18 @@ class HomeTaskTests(unittest.TestCase):
                 self.assertEqual(home.count('class="atlas-group-link"'), 6)
                 self.assertEqual(home.count('class="atlas-item"'), 36)
 
+    def test_ecosystem_cards_include_xum_across_all_locales(self):
+        for page in sorted((ROOT / 'content').glob('*/home.html')):
+            lang = page.parent.name
+            with self.subTest(lang=lang):
+                home = page.read_text()
+                ecosystem = home.split('id="ecosystem"', 1)[1].split('</section>', 1)[0]
+                for card in ('ecosystem-card-nexus', 'ecosystem-card-xum', 'ecosystem-card-fatext', 'ecosystem-card-packages'):
+                    self.assertIn(card, ecosystem)
+                expected_xum_href = 'https://github.com/xulang-org/xum'
+                self.assertIn(f'href="{expected_xum_href}"', ecosystem)
+                self.assertIn('2.87', ecosystem)
+
     def assert_links_resolve(self, markup, lang):
         for href in re.findall(r'href="([^"]+)"', markup):
             url = urlsplit(unescape(href))
