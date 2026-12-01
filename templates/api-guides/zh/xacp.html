@@ -1,25 +1,27 @@
-<p class="lead"><code>#xacp</code> 是随 Xu {{xu_version}} SDK 发布的、与传输无关的安全核心：帧上限、XUN 校验、权限和会话生命周期。导入它不会打开控制通道。stdio 与本机回环 TCP 是运行时钩子，只有 <code>xu build --xacp</code> 或 <code>--xacp-port</code> 才会插入。</p>
-<p><a href="/docs/cli#xacp">命令行：<code>xu xacp</code></a> · <a href="/docs/faq">常见问题</a> · <a href="https://github.com/xulang-org/xu/tree/v{{xu_version}}/src/xacp">对应发布源码</a> · <a href="https://github.com/xulang-org/xu/blob/dev/examples/xacp/PROTOCOL.md">开发分支协议</a></p>
+<p class="lead"><code>#xacp</code> 是随 Xu {{xu_version}} SDK 发布的、与传输无关的安全核心：帧上限、严格 XUN v0.2.0-dev 校验、权限、SHA-256 防重放与会话生命周期。导入它不会打开控制通道。stdio 与本机回环 TCP 是运行时钩子，只有 <code>xu build --xacp</code> 或 <code>--xacp-port</code> 才会插入。</p>
+<p><a href="/docs/cli#xacp">命令行：<code>xu xacp</code></a> · <a href="/docs/faq">常见问题</a> · <a href="https://github.com/xulang-org/xu/tree/v{{xu_version}}/src/xacp">对应发布源码</a> · <a href="https://github.com/xulang-org/examples/blob/dev/xacp/PROTOCOL.md">权威协议规格</a></p>
 
-<p class="note">API 声明已对照选定发布源码审阅。POSIX（macOS/Linux）原生 stdio/TCP 会话、<code>proc.output</code>、<code>Screen</code> 附着、RGBA8 PNG 截图与 XAR1 <code>ui.record</code> 已通过原生冒烟验证；Windows 不支持启动器 <code>record</code> 模式，且 Windows 限时 stdio 读取尚待实机验证。</p>
+<p class="note">API 声明已对照选定发布源码审阅。POSIX（macOS/Linux）原生 stdio/TCP 会话、<code>proc.output</code>、<code>Screen</code> 附着、RGBA8 PNG 截图、XAR1 <code>ui.record</code> 与 <code>xu xacp call</code> 已通过原生冒烟验证；Windows 不支持启动器 <code>record</code> 模式，且 Windows 限时 stdio 读取尚待实机验证。</p>
 
 <h2>会话</h2>
-<p><code>open_session()</code> 返回 <code>STATE_NEW</code>（<code>0</code>）会话，权限为 <code>PERM_NONE</code>，代数为 <code>1</code>，下一个请求 id 为 <code>1</code>。<code>close_session</code> 将其改为 <code>STATE_CLOSED</code>（<code>2</code>），增加代数，清掉活动请求并收回权限。<code>STATE_OPEN</code> 为 <code>1</code>。</p>
-<p>同一时刻只能有一个活动请求。<code>begin_request</code> 检查授权，只接受正数且等于 <code>next_id</code> 的 id，预约后推进下一个 id。非法 id 返回 <code>invalid_request_id</code>；第二个活动请求返回 <code>request_in_flight</code>。首个请求不是 hello 时，以 <code>hello_required</code> 关闭会话。<code>finish_request</code> 检查活动 id 和代数（不匹配返回 <code>stale_request</code>）。成功协商的 hello 打开会话；未经协商的 hello 不能打开会话。已关闭会话返回 <code>session_closed</code>。</p>
+<p><code>open_session()</code> 返回 <code>STATE_NEW</code>（<code>0</code>）会话，权限为 <code>PERM_NONE</code>，代数为 <code>1</code>，下一个请求 id 为 <code>1</code>。<code>close_session</code> 将其改为 <code>STATE_CLOSED</code>（<code>2</code>），增加代数，清理会话临时截图文件，清掉活动请求并收回权限。<code>STATE_OPEN</code> 为 <code>1</code>。</p>
+<p>同一时刻只能有一个活动请求。<code>begin_request</code> 检查授权，只接受正数且等于 <code>next_id</code> 的 id，预约后推进下一个 id。非法 id 返回 <code>invalid_request_id</code>（不断连、不消耗 id）；第二个活动请求返回 <code>request_in_flight</code>。首个请求不是 hello 时，以 <code>hello_required</code> 关闭会话。<code>finish_request</code> 检查活动 id 和代数（不匹配返回 <code>stale_request</code>）。成功协商的 hello 打开会话；未经协商的 hello 不能打开会话。已关闭会话返回 <code>session_closed</code>。</p>
 <div class="doc-table-wrap"><table>
 <thead><tr><th>函数</th><th>作用</th></tr></thead>
 <tbody>
 <tr><td><code>open_session() Session</code></td><td>新建无权限会话。</td></tr>
-<tr><td><code>close_session(s $&amp;Session)</code></td><td>关闭并清空权限。</td></tr>
+<tr><td><code>close_session(s $&amp;Session)</code></td><td>关闭、清理会话截图文件并清空权限。</td></tr>
 <tr><td><code>cancel_request(s $&amp;Session)</code></td><td>丢弃活动请求，不把会话打开。</td></tr>
 <tr><td><code>begin_request(s $&amp;Session, r &amp;Request) Outcome</code></td><td>在 <code>authorized</code> 允许时预约下一个单调 id。</td></tr>
-<tr><td><code>finish_request(s $&amp;Session, id int) Outcome</code></td><td>释放活动 id。id <code>1</code> 会打开会话。</td></tr>
+<tr><td><code>finish_request(s $&amp;Session, id int) Outcome</code></td><td>释放活动 id。成功协商的 hello 会打开会话。</td></tr>
 <tr><td><code>authorized(s $&amp;Session, r &amp;Request) bool</code></td><td><code>xacp.hello</code> 仅在 <code>STATE_NEW</code>。其后的操作需要对应权限位。</td></tr>
-<tr><td><code>dispatch(s $&amp;Session, d &amp;xun.Doc, l &amp;Limits) Outcome</code></td><td>只做核心生命周期。完成 <code>xacp.hello</code>，不授予 development 权限。其他已知操作在 begin 成功后返回 <code>not_implemented</code>；未授权时返回 <code>permission_denied</code>。</td></tr>
+<tr><td><code>new_nonce_registry(capacity int, enabled bool) NonceRegistry</code></td><td>创建有界 FIFO SHA-256 防重放缓存（默认 1024，范围 <code>1..65536</code>）。</td></tr>
+<tr><td><code>dispatch(s $&amp;Session, d &amp;xun.Doc, l &amp;Limits, nonces $&amp;NonceRegistry) Outcome</code></td><td>执行核心生命周期（默认仅 INFO 策略）；其他已知操作在 begin 成功后返回 <code>not_implemented</code>，未授权返回 <code>permission_denied</code>。</td></tr>
+<tr><td><code>decode_scalar(d &amp;xun.Doc, node int) string</code></td><td>解码响应标量：自动解码 <code>!b64</code> 字节或返回普通/引号字符串原文。</td></tr>
 </tbody></table></div>
 
-<h2>Hello 与权限</h2>
-<p>权限变更是宿主策略。<code>set_permissions</code> 只在会话仍为 <code>STATE_NEW</code> 时成功，并且只接受 <code>0..15</code> 内的位。未知位会被拒绝。请求一旦 finish，权限不再改变。</p>
+<h2>Hello、权限与防重放</h2>
+<p>权限变更是宿主策略。<code>set_permissions</code> 只在会话仍为 <code>STATE_NEW</code> 时成功，并且只接受 <code>0..31</code> 内的位。未知位会被拒绝。请求一旦 finish，权限不再改变。</p>
 <div class="doc-table-wrap"><table>
 <thead><tr><th>常量</th><th>值</th><th>操作</th></tr></thead>
 <tbody>
@@ -28,13 +30,14 @@
 <tr><td><code>PERM_PROCESS</code></td><td><code>2</code></td><td><code>proc.output</code></td></tr>
 <tr><td><code>PERM_UI_READ</code></td><td><code>4</code></td><td><code>ui.tree</code>、<code>ui.screenshot</code>、<code>ui.record</code></td></tr>
 <tr><td><code>PERM_UI_MUTATE</code></td><td><code>8</code></td><td><code>ui.input</code>、<code>ui.act</code></td></tr>
-<tr><td><code>PERM_ALL</code></td><td><code>15</code></td><td><code>development_permissions()</code> 与 <code>enable_development()</code></td></tr>
+<tr><td><code>PERM_UI_RAW</code></td><td><code>16</code></td><td><code>ui.tree</code> 与 <code>ui.screenshot</code> 的 <code>raw: !b true</code> 附加权限</td></tr>
+<tr><td><code>PERM_ALL</code></td><td><code>31</code></td><td><code>development_permissions()</code> 与 <code>enable_development()</code></td></tr>
 </tbody></table></div>
 <p><code>enable_development(s)</code> 是等同于 <code>set_permissions(s, PERM_ALL)</code> 的显式宿主辅助函数，不绕过 schema 校验、会话生命周期、原生资源释放或上限。hello 完成后调用它返回 false。启动与附着服务改为读取 <code>XU_XACP_TOKEN</code>，在合法 hello 已 begin、尚未 <code>finish_request</code> 时调用 <code>negotiate_hello</code>。</p>
-<p>Hello 必须提供 <code>ver: !ver 1.0.0</code> 和非空字符串 <code>nonce</code>，响应会回显 nonce。宿主未设置令牌时，即使客户端发送令牌，权限仍至多为 <code>PERM_INFO</code>。宿主设置令牌时，客户端 <code>args.token</code> 缺失或不匹配会返回 <code>auth_failed</code> 并关闭会话；匹配后至多允许 <code>PERM_ALL</code>（本 SDK 为 <code>15</code>）。可选的 <code>args.permissions</code> 是只包含已知位的 <code>!i</code> 掩码：实际授权为请求值与宿主允许值的交集；省略则请求宿主的全部允许值。响应包含数值 <code>permissions</code> 与 <code>permission_label</code>（<code>none</code>、<code>info</code>、<code>development</code> 或 <code>custom</code>）。</p>
+<p>Hello 必须提供 <code>ver: !ver 1.0.0</code> 和非空字符串 <code>nonce</code>（最多 65536 字节），响应会回显经路径过滤的 nonce。宿主未设置 <code>XU_XACP_TOKEN</code> 时，即使客户端发送令牌或设置 <code>XU_XACP_ALLOW_RAW=1</code>，权限仍至多为 <code>PERM_INFO</code>（<code>1</code>）。宿主设置令牌时，客户端 <code>args.token</code> 缺失或不匹配（常量时间比对）会返回 <code>auth_failed</code> 并关闭会话；匹配后默认至多允许 <code>15</code>（不含 RAW），仅宿主显式设置 <code>XU_XACP_ALLOW_RAW=1</code> 时允许 <code>PERM_ALL</code>（<code>31</code>）。可选的 <code>args.permissions</code> 是 <code>0..31</code> 内的 <code>!i</code> 掩码，实际授权为请求值与宿主允许值的交集。成功 hello 的 nonce 经 SHA-256 哈希存入跨连接共享的 FIFO <code>NonceRegistry</code>（<code>XU_XACP_NONCE_CACHE</code> 默认 <code>1024</code>，<code>XU_XACP_NONCE_REPLAY=0</code> 可关闭），重放返回 <code>nonce_replay</code> 并断连。</p>
 
-<h2>帧与上限</h2>
-<p>两种传输均使用 <code>XACP/1\n&lt;N&gt;\n</code>，紧接恰好 <code>N</code> 字节的纯 XUN 正文。帧头行以 LF（<code>0x0A</code>）结束；<code>N</code> 是不含帧头的正 ASCII 十进制字节数。按 UTF-8 字节计数，正文换行也计入。没有结束分隔符，帧间不添加额外分隔字节。传输层去掉前缀并读取恰好 <code>N</code> 字节，再调用 <code>parse_frame(body)</code>。该函数只接收 XUN 正文，拒绝空正文、非法 XUN 和超过 <code>MAX_FRAME_BYTES</code> 的正文。<code>validate_request</code> 要求根字典恰好包含 <code>id</code>、<code>op</code>、<code>args</code>；<code>id</code> 是正数 <code>!i</code>。</p>
+<h2>帧、严格 XUN v0.2.0-dev 编码与上限</h2>
+<p>两种传输均使用 <code>XACP/1\n&lt;N&gt;\n</code>，紧接恰好 <code>N</code> 字节的纯 XUN 正文。帧头行以 LF（<code>0x0A</code>）结束且不超过 16 字节；<code>N</code> 是不含帧头的 1..8 位正 ASCII 十进制字节数。没有结束分隔符，帧间不添加额外分隔字节。所有响应体均严格符合 <strong>XUN v0.2.0-dev</strong> 规范并可直接经 <code>#encoding/xun</code> 无损往返解析：<code>!f</code> 浮点始终带小数点或指数（如 <code>0.0</code>、<code>12.0</code>）；单行可打印 UTF-8 字符串采用仅转义 <code>\"</code> 与 <code>\\</code> 的双引号；含换行、制表符、控制字节或非法 UTF-8 的标量采用内置 <code>!b64 &lt;base64&gt;</code> 标签（可用 <code>xacp.decode_scalar</code> 统一解码）。</p>
 <p><code>default_limits()</code> 使用下列硬上限。自定义 <code>Limits</code> 只能更小。</p>
 <div class="doc-table-wrap"><table>
 <thead><tr><th>常量</th><th>值</th></tr></thead>
@@ -45,7 +48,7 @@
 <tr><td><code>MAX_TABLE_ROWS</code></td><td><code>10000</code></td></tr>
 <tr><td><code>MAX_NODE_ID</code></td><td><code>16777215</code></td></tr>
 </tbody></table></div>
-<p><code>consume_input</code> 与 <code>consume_output</code> 拒绝负数、单次超过帧上限或累计超过会话字节预算的计数。启动期读取器对超限正文返回 <code>frame_too_large</code>，对帧头或正文内部的 EOF 返回 <code>truncated_frame</code>。帧边界上的完整 EOF 关闭会话。帧错误使用 id <code>0</code>；schema 错误尽量使用有效的 id 提示，否则使用 <code>0</code>。帧、schema 和认证错误会关闭会话。</p>
+<p>读取器对超限正文返回 <code>frame_too_large</code>，对帧头或正文内部的 EOF 返回 <code>truncated_frame</code>，对超时返回 <code>hello_timeout</code> / <code>session_idle</code>。帧边界上的完整 EOF 关闭会话。帧错误使用 id <code>0</code>；schema 错误尽量使用有效的 id 提示，否则使用 <code>0</code>。帧、schema（OPEN 下 <code>proc.output</code> 参数错误除外）和认证错误会关闭会话。</p>
 <p>以下 hello 的<strong>正文为 69 字节</strong>，帧头为 10 字节（共 79 字节）。每一行都以 LF 结束，包括 <code>nonce</code> 行：</p>
 <pre><code>XACP/1
 69
@@ -55,7 +58,7 @@ args:
   ver: !ver 1.0.0
   nonce: docs-client
 </code></pre>
-<p>宿主未配置令牌时，对应响应的<strong>正文为 109 字节</strong>（含帧头共 120 字节）。最后一行同样以 LF 结束。响应使用相同的长度前缀，包含 <code>id</code>、<code>ok</code>，以及 <code>data</code> 或 <code>error.code</code>（还可带 <code>error.msg</code>）。下一帧紧接正文开始：</p>
+<p>宿主未配置令牌时，对应响应的<strong>正文为 109 字节</strong>（含帧头共 120 字节）。最后一行同样以 LF 结束：</p>
 <pre><code>XACP/1
 109
 id: !i 1
@@ -70,22 +73,22 @@ data:
 <h2>已知操作</h2>
 <p>schema 只允许下列操作。其余都是未知操作。</p>
 <div class="doc-table-wrap"><table>
-<thead><tr><th>操作</th><th>权限</th><th>启动期控制通道</th></tr></thead>
+<thead><tr><th>操作</th><th>权限</th><th>行为说明</th></tr></thead>
 <tbody>
-<tr><td><code>xacp.hello</code></td><td><code>PERM_NONE</code>，且仅 <code>STATE_NEW</code></td><td>在 finish 之前协商令牌与权限，返回 <code>state: OPEN</code>、回显 nonce、数值权限和权限标签。</td></tr>
+<tr><td><code>xacp.hello</code></td><td><code>PERM_NONE</code>，且仅 <code>STATE_NEW</code></td><td>协商令牌、权限位掩码与防重放，返回 <code>state: OPEN</code>、回显 nonce、数值权限和权限标签。</td></tr>
 <tr><td><code>proc.status</code></td><td><code>PERM_INFO</code></td><td><code>args</code> 必须为空。返回真实的 <code>os.getpid()</code> 与 <code>state: OPEN</code>。</td></tr>
-<tr><td><code>proc.output</code></td><td><code>PERM_PROCESS</code></td><td>做 schema 校验（<code>stream</code> 为 <code>stdout</code> 或 <code>stderr</code>）。没有输出适配器时返回 <code>not_implemented</code>。</td></tr>
-<tr><td><code>ui.tree</code></td><td><code>PERM_UI_READ</code></td><td>做 schema 校验。没有 <code>Screen</code> 适配器时返回 <code>not_implemented</code>。</td></tr>
-<tr><td><code>ui.screenshot</code></td><td><code>PERM_UI_READ</code></td><td>同上。这条通道不返回真实像素。</td></tr>
-<tr><td><code>ui.input</code></td><td><code>PERM_UI_MUTATE</code></td><td>同上，包括步进校验之后。</td></tr>
-<tr><td><code>ui.act</code></td><td><code>PERM_UI_MUTATE</code></td><td>同上。schema 允许的动作名是 <code>focus</code>、<code>click</code>、<code>set_text</code>、<code>set_checked</code>。</td></tr>
-<tr><td><code>ui.record</code></td><td><code>PERM_UI_READ</code></td><td>同上。schema 模式为 <code>events</code> 与 <code>frames</code>。这不是启动器的 stdout <code>record</code> 模式。</td></tr>
+<tr><td><code>proc.output</code></td><td><code>PERM_PROCESS</code></td><td>在 64 位 POSIX <code>--xacp</code> 宿主上分页快照捕获的 <code>stdout</code>/<code>stderr</code> 环形缓冲（<code>XU_XACP_OUTPUT_BUFFER</code>），支持编码膨胀自动缩页；无捕获宿主返回 <code>not_implemented</code>。</td></tr>
+<tr><td><code>ui.tree</code></td><td><code>PERM_UI_READ</code>（<code>raw</code> 另需 <code>PERM_UI_RAW</code>）</td><td>支持 <code>include_hidden</code>、<code>node</code> 子树过滤、<code>focused_only</code>、分页与单调 <code>revision</code>；默认脱敏密码/敏感输入框与宿主路径。</td></tr>
+<tr><td><code>ui.screenshot</code></td><td><code>PERM_UI_READ</code>（<code>raw</code> 另需 <code>PERM_UI_RAW</code>）</td><td>导出 RGBA8 PNG（<code>inline_b64</code> 或 POSIX 私有 0700/0600 <code>file</code> 模式），默认用 <code>#808080</code> 遮盖敏感控件矩形。</td></tr>
+<tr><td><code>ui.input</code></td><td><code>PERM_UI_MUTATE</code></td><td>注入指针、滚轮与键盘步进并返回触发的 <code>actions</code>。</td></tr>
+<tr><td><code>ui.act</code></td><td><code>PERM_UI_MUTATE</code></td><td>支持 <code>focus</code>、<code>click</code>、<code>set_text</code>（允许空串 <code>""</code> 清空文本）与 <code>set_checked</code>。</td></tr>
+<tr><td><code>ui.record</code></td><td><code>PERM_UI_READ</code></td><td>有界拉取式 XAR1 采样（<code>events</code> 与 <code>frames</code>）。与启动器 <code>xu xacp record</code>（stdout 录制）不同。</td></tr>
 </tbody></table></div>
-<p>在启动通道上，<code>not_implemented</code> 发生在 <code>begin_request</code> 之后，因此该 id 已被消耗，下一帧必须使用随后的 id。<code>permission_denied</code> 在 id 前进之前返回。</p>
-<p>UI 控制需要显式的 <code>attach_stdio</code> 或 <code>attach_tcp</code> 句柄、通过 <code>register_screen</code> 注册的真实 <code>ui/widgets.Screen</code>，以及 Screen 所属协程在 UI 事件迭代之间调用 <code>poll</code>。这条路径中业务 main 继续运行，退出轮询循环前应注销 Screen。带类型的辅助函数（<code>ui_tree</code>、<code>ui_screenshot</code>、<code>ui_input</code>、<code>ui_act</code> 和录制辅助函数）仍要求相应权限，检查窗口/节点 id、缩放（<code>0.1</code> 至 <code>4.0</code>）、文本以及行数/事件预算。截图返回拥有所有权的 <code>draw.Surface</code>，调用方负责 dispose。启动期 <code>--xacp-stdio</code> 与 <code>--xacp-tcp</code> 不会注册 Screen。POSIX 原生 <code>Screen</code> 附着、脱敏截图与 XAR1 <code>ui.record</code> 已通过冒烟验证。</p>
+<p>在启动通道上，未注册 Screen 的 UI 操作在 <code>begin_request</code> 后返回 <code>not_implemented</code>（消耗 id）；<code>permission_denied</code> 与 <code>invalid_request_id</code> 均不断连且不消耗 id。</p>
+<p>UI 控制需要显式的 <code>attach_stdio</code> 或 <code>attach_tcp</code> 句柄、通过 <code>register_screen</code> 注册的真实 <code>ui/widgets.Screen</code>，以及 Screen 所属协程在非阻塞 UI 事件循环中调用 <code>poll</code>。退出轮询循环前应调用 <code>unregister_screen</code> 或释放 Screen。POSIX（Linux Cairo/Pango 与 macOS CoreGraphics）原生 <code>Screen</code> 附着、脱敏截图与 XAR1 <code>ui.record</code> 均已通过原生冒烟验证。</p>
 
 <h2 id="ui-record">有界 UI 录制</h2>
-<p>注册了匹配的 <code>Screen</code> 时，<code>ui.record</code> 在单次请求内进行有界、拉取式 XAR1 采样。它要求 <code>PERM_UI_READ</code>、正整数 <code>win: !i</code> 及 <code>mode: events|frames</code>。Screen 所属协程启动内存中的有界 <code>StreamWriter</code>，同步采样，并在响应前结束录制器。可选参数如下：</p>
+<p>注册了匹配的 <code>Screen</code> 时，<code>ui.record</code> 进行有界、拉取式 XAR1 采样。它要求 <code>PERM_UI_READ</code>、正整数 <code>win: !i</code> 及 <code>mode: events|frames</code>。附着 <code>poll()</code> 路径通过非阻塞 <code>ActiveRecord</code> 跨轮询推进采样而不阻塞 UI 事件循环；库函数 <code>dispatch_screen</code> 则同步完成采样。可选参数如下：</p>
 <div class="doc-table-wrap"><table>
 <thead><tr><th>参数</th><th>默认值</th><th>范围与含义</th></tr></thead>
 <tbody>
@@ -93,28 +96,23 @@ data:
 <tr><td><code>max_records: !i</code></td><td><code>64</code></td><td>至少为 <code>1</code>；本段最多返回的完整记录数。</td></tr>
 <tr><td><code>duration_ms: !i</code></td><td><code>0</code></td><td><code>0..limits.request_timeout_ms - 1</code>；<code>0</code> 立即采样一次，正值限定采样窗口。</td></tr>
 </tbody></table></div>
-<p>未知字段、类型错误或越界值返回 <code>schema_error</code>。采样之间最多休眠 10 ms，到达时长或记录数/字节预算即停止；请求排队时间会缩短可用窗口。每次成功响应包含 <code>mode</code>、<code>records: !i</code>、<code>bytes: !i</code>、<code>truncated: !b</code> 和 <code>payload</code>，后者为只含完整记录的带引号 XAR1 字符串。<code>truncated=true</code> 表示字节或记录数预算耗尽；仅到达请求的采样时长属于正常完成。为预留响应封装与字符串转义空间，有效字节预算最多为 <code>(limits.max_frame_bytes - 256) / 2</code>，序列化后的响应还会再次检查帧大小上限。</p>
-<p>首条记录放不下，或接收器/快照失败时，中止录制器并返回 <code>adapter_error</code>。后续记录放不下则返回已经完成的记录前缀，并设置 <code>truncated=true</code>。响应沿用普通的 <code>XU_XACP_WRITE_TIMEOUT_MS</code> 帧写入期限。</p>
-<p><code>events</code> 输出标记为 <code>state=true</code> 的当前状态观测，包含 <code>window</code>、<code>canvas</code>、<code>generation</code> 与 <code>open</code>。Screen 没有公开的输入事件历史或订阅接口，因此这些记录不是真实输入事件日志。<code>frames</code> 依次调用 <code>screen_screenshot</code> 与 <code>surface_record</code>，仅导出尺寸并标记 <code>redacted=true</code>，不含像素；每个原生 Surface 都在继续采样前 dispose。采样不注入输入，也不要求 <code>PERM_UI_MUTATE</code>，不会驱动应用的 UI 事件循环或重建请求之间的事件。</p>
-<p>客户端通过重复请求 <code>ui.record</code> 拉取后续片段。每段序号都从 <code>1</code> 开始，没有持久录制器或续传游标，每个请求仍只有一个 XACP/1 响应。没有 Screen 时返回 <code>not_implemented</code>；不属于该 Screen 或已关闭的窗口返回 <code>stale_window</code>。<code>stream_required</code> 仅保留给没有接收器/采样能力的适配器，内置 Screen 采样路径不会返回它。平台支持取决于已注册的 Screen 及其快照后端，包括 Windows。</p>
-<p>库函数 <code>start_recorder</code> / <code>write_record</code> / <code>finish_recorder</code> 也接受其他 <code>StreamWriter</code> 接收器；失败时调用方必须调用 <code>abort_recorder</code>。具有输入源的库调用方可以写入 <code>input_record</code> 载荷。XAR1 片段与捕获 stdout 的 CLI <code>xu xacp record</code> 不同。完整录制契约见 <a href="https://github.com/xulang-org/xu/blob/dev/examples/xacp/PROTOCOL.md">dev 分支的 PROTOCOL.md §7</a>。</p>
+<p>未知字段、类型错误或越界值返回 <code>schema_error</code>。采样之间最多间隔 10 ms，到达时长或记录数/字节预算即停止；请求排队时间计入请求超时。每次成功响应包含 <code>mode</code>、<code>records: !i</code>、<code>bytes: !i</code>、<code>truncated: !b</code> 和 <code>payload</code>（以严格 XUN <code>!b64</code> 编码完整 XAR1 字节，可用 <code>xacp.decode_scalar</code> 解码）。<code>truncated=true</code> 表示字节或记录数预算耗尽；仅到达请求的采样时长属于正常完成。</p>
+<p><code>events</code> 优先排出 <code>Screen</code> 内置 128 条有界脱敏事件环中的真实输入与 <code>ui.act</code> 动作记录（安全/密码输入聚焦时自动清零 <code>key</code> 且不记录 <code>set_text</code> 原文）；事件环为空时回退输出标记为 <code>state=true</code> 的当前 <code>window/canvas/generation/open</code> 状态观测。<code>frames</code> 依次调用 <code>screen_screenshot</code> 与 <code>surface_record</code>，仅导出尺寸并标记 <code>redacted=true</code>，不含像素；每个原生 Surface 都在继续采样前 dispose。完整录制契约见 <a href="https://github.com/xulang-org/examples/blob/dev/xacp/PROTOCOL.md#7-screenshots-mutations-and-recording">PROTOCOL.md §7</a>。</p>
 
-<h2>传输钩子</h2>
-<p><code>src/xacp/stdio.xu</code> 位于同一个包。<code>--xacp</code> 构建会在 <code>main</code> 开头插入 <code>stdio_preflight(port)</code>。那才是控制入口。普通 <code>#xacp</code> 导入不会发出这段启动代码。</p>
+<h2>传输钩子与 CLI</h2>
+<p><code>src/xacp/startup.xu</code> 与 <code>src/xacp/stdio.xu</code> 位于同一个包。<code>--xacp</code> 构建会在 <code>main</code> 开头插入 <code>program_preflight(port)</code>。普通 <code>#xacp</code> 导入不会发出这段启动代码。</p>
 <ul>
-  <li><code>stdio_preflight(port)</code> 扫描参数直到 <code>--</code>。先遇到的 <code>--xacp-tcp</code> 或 <code>--xacp-stdio</code> 生效，并在不运行 <code>main</code> 其余部分的情况下退出。其他启动方式直接返回，业务 <code>main</code> 照常运行。它们不监听，也不读取控制 stdin。</li>
-  <li><code>serve_stdio()</code> 读写进程的标准流。请求与响应使用同样的 <code>XACP/1</code> 长度前缀。会话独占标准流。EOF 结束进程。</li>
-  <li><code>serve_tcp(port)</code> 只在 <code>127.0.0.1:port</code> 监听。构建端口必须是 <code>1..65535</code>；端口 <code>0</code> 关闭 TCP，此时该函数失败。每个已接受的连接有自己的会话。连接按顺序处理。失败的对端只结束自己的会话，监听继续接受后续连接。没有 TLS，也不能绑定其他地址。</li>
+  <li><code>program_preflight(port)</code> 先检查 <code>--</code> 前的 <code>--xacp-help</code>，随后激活 POSIX 输出捕获并调用 <code>stdio_preflight(port)</code>。先遇到的 <code>--xacp-tcp</code> 或 <code>--xacp-stdio</code> 生效，在不运行业务 <code>main</code> 的情况下服务控制会话并退出。</li>
+  <li><code>serve_stdio()</code> 读写进程标准流，协议帧经复制的专用 stdout fd 写出（不进入 <code>proc.output</code> 缓冲），按 512 字节分片（符合 <code>PIPE_BUF</code>）并受 <code>XU_XACP_WRITE_TIMEOUT_MS</code> 约束。</li>
+  <li><code>serve_tcp(port)</code> 只在 <code>127.0.0.1:port</code> 监听（顺序处理对端，16384 字节写分片）。配合 <code>xu xacp call [--token TOK] [--raw] [--timeout MS] [--save-png FILE] PORT OP [ARGS]</code> 可一键完成握手、发送嵌套多行 XUN 参数并可选将截图直接保存为 PNG。</li>
 </ul>
-<p><code>--xacp-help</code> 是单独的启动期打印，不是控制会话。它的 <code>capabilities</code> 行是 <code>stdio</code>。构建端口为 <code>0</code> 时还会打印 <code>tcp: disabled (port 0)</code>。正端口会打印 <code>tcp: enabled</code> 和 <code>bind: 127.0.0.1:PORT</code>。启动器模式见<a href="/docs/cli#xacp">命令行参考</a>。</p>
 
 <h2>尚未覆盖</h2>
 <ul>
-  <li>没有 TLS。</li>
-  <li>不能绑定 <code>127.0.0.1</code> 以外的地址。</li>
-  <li>启动通道上还没有真实的 UI <code>Screen</code> 适配器。<code>proc.output</code> 与各项 UI 操作会先校验，再返回 <code>not_implemented</code>。</li>
-  <li>UI 附着请求默认期限为 5000 ms。<code>XU_XACP_REQUEST_TIMEOUT_MS</code> 接受十进制 <code>1..600000</code>，非法值保留默认值。已经执行的工作不会被中断。目标挂起时，调用方仍需进程/I/O 超时。</li>
-  <li>生成器只接受 hosted native 可执行程序。库、共享对象、测试脚手架、嵌入式目标以及 <code>--desktop</code> 都会被拒绝。</li>
-  <li>启动器的 <code>record</code> 在 Windows 上仍不可用。该模式录制的是 stdout，不是 <code>ui.record</code>。</li>
+  <li>没有 TLS，也不能绑定 <code>127.0.0.1</code> 以外的地址。</li>
+  <li>独占启动通道（<code>--xacp-stdio</code> / <code>--xacp-tcp</code>）不运行业务 <code>main</code>，没有注册 Screen；UI 控制需使用 <code>attach_stdio</code> / <code>attach_tcp</code>。</li>
+  <li>UI 附着请求默认期限为 5000 ms（<code>XU_XACP_REQUEST_TIMEOUT_MS</code>，范围 <code>1..600000</code>），正在执行的 UI 操作不会被抢占中断。</li>
+  <li>生成器只接受 hosted native 可执行程序，拒绝库、共享对象、测试脚手架、嵌入式目标以及 <code>--desktop</code>。</li>
+  <li>Windows 不支持启动器 <code>record</code> 模式、输出捕获钩子与 POSIX 私有文件截图，且 Windows 限时 stdio 读取尚待实机验证。</li>
 </ul>
-<p class="note">正式 API 以<a href="https://github.com/xulang-org/xu/tree/v{{xu_version}}/src/xacp">对应发布源码</a>和冒烟脚本为准，有界 UI 采样以<a href="https://github.com/xulang-org/xu/blob/dev/examples/xacp/PROTOCOL.md">开发分支协议 §7</a>为准。较早的样例 README/设计说明可能记载过时的分帧、权限或超时行为。</p>
+<p class="note">正式 API 以<a href="https://github.com/xulang-org/xu/tree/v{{xu_version}}/src/xacp">对应发布源码</a>和冒烟脚本为准，完整协议与契约以<a href="https://github.com/xulang-org/examples/blob/dev/xacp/PROTOCOL.md">权威 PROTOCOL.md</a>为准。</p>
