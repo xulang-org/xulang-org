@@ -1,10 +1,10 @@
 <!--title: #tile-->
 <p class="crumb">API</p>
 <h1><code>#tile</code></h1>
-<!--xu-api-version: 0.16.2-->
+<!--xu-api-version: 0.16.3-->
 <p class="banner">Xu {{xu_version}} API</p>
 <p class="meta">import: <code>#tile</code></p>
-<p class="meta">counts: 33 functions, 0 methods, 5 types, 16 constants, 0 method sets</p>
+<p class="meta">counts: 37 functions, 0 methods, 8 types, 16 constants, 0 method sets</p>
 <p class="lead">Explicit 1D/2D tile movement, reduction, and matrix multiplication primitives. On hosted arm64 and x64 targets at -O1+, `gemm_i64` and canonical 1D loops are automatically lowered by `MirTilePlan` (`tile_gemm`) and the whole-loop SIMD matchers into L1-blocked 2D register-tile and vector micro-kernels; all other targets and -O0 execute the portable reference loops below with identical bounds and wrapping semantics. Submodules dlpack.xu: DLPack v0.8+ C-ABI compliant tensor descriptor and zero-copy view (TVM-FFI). profile.xu: Microarchitecture cache-hierarchy tuning profiles and dynamic tile bounds (TransTuning / MetaSchedule). lut.xu: Table Lookup GEMM (LUT-GEMM) for low-bit u4/s4/u2 weights (T-MAC). pipe.xu: Pipelined operator fusion and online algebraic softmax reduction (Neptune).</p>
 <article class="api-item" id="gemm_i64">
 <h2><code>gemm_i64</code></h2>
@@ -27,7 +27,7 @@
 <h2><code>gemm_f64</code></h2>
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> gemm_f64(c <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">f64</span>, a &amp;[]<span class="syn-type">f64</span>, b &amp;[]<span class="syn-type">f64</span>, m <span class="syn-type">int</span>, n <span class="syn-type">int</span>, k <span class="syn-type">int</span>)</code></pre></div>
 <h3>Purpose</h3>
-<p>2D double-precision matrix multiply-accumulate C[m x n] += A[m x k] * B[k x n]</p>
+<p>2D double-precision matrix multiply-accumulate C[m x n] += A[m x k] * B[k x n] Cache-blocked with 2x4 register accumulators preserving exact p = 0..k-1 summation order.</p>
 <h3>Parameters</h3>
 <dl class="api-params">
 <dt><code>c</code> <span class="type">$&amp;[]f64</span></dt><dd>byte or character code (exclusive borrow; may modify the original; type $&amp;[]f64)</dd>
@@ -194,6 +194,105 @@
 <h3>Purpose</h3>
 <p>Constant <code>DL_DTYPE_BOOL</code>, defining protocol or algorithm parameters.</p>
 </article>
+<article class="api-item" id="struct-CDLDevice">
+<h2><code>struct CDLDevice</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> CDLDevice {
+    <span class="syn-kw">pub</span> device_type <span class="syn-type">i32</span>
+    <span class="syn-kw">pub</span> device_id <span class="syn-type">i32</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating device_type, device_id.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>device_type</code> <span class="type">i32</span></dt><dd>field (i32)</dd>
+<dt><code>device_id</code> <span class="type">i32</span></dt><dd>field (i32)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-CDLDataType">
+<h2><code>struct CDLDataType</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> CDLDataType {
+    <span class="syn-kw">pub</span> code <span class="syn-type">u8</span>
+    <span class="syn-kw">pub</span> bits <span class="syn-type">u8</span>
+    <span class="syn-kw">pub</span> lanes <span class="syn-type">u16</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating code, bits, lanes.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>code</code> <span class="type">u8</span></dt><dd>code</dd>
+<dt><code>bits</code> <span class="type">u8</span></dt><dd>bit count</dd>
+<dt><code>lanes</code> <span class="type">u16</span></dt><dd>field (u16)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-CDLTensor">
+<h2><code>struct CDLTensor</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> CDLTensor {
+    <span class="syn-kw">pub</span> data *raw <span class="syn-type">u8</span>
+    <span class="syn-kw">pub</span> device CDLDevice
+    <span class="syn-kw">pub</span> ndim <span class="syn-type">i32</span>
+    <span class="syn-kw">pub</span> dtype CDLDataType
+    <span class="syn-kw">pub</span> shape *raw <span class="syn-type">i64</span>
+    <span class="syn-kw">pub</span> strides *raw <span class="syn-type">i64</span>
+    <span class="syn-kw">pub</span> byte_offset <span class="syn-type">u64</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating data, device, ndim, dtype, shape.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>data</code> <span class="type">*raw u8</span></dt><dd>data</dd>
+<dt><code>device</code> <span class="type">CDLDevice</span></dt><dd>field (CDLDevice)</dd>
+<dt><code>ndim</code> <span class="type">i32</span></dt><dd>field (i32)</dd>
+<dt><code>dtype</code> <span class="type">CDLDataType</span></dt><dd>field (CDLDataType)</dd>
+<dt><code>shape</code> <span class="type">*raw i64</span></dt><dd>field (*raw i64)</dd>
+<dt><code>strides</code> <span class="type">*raw i64</span></dt><dd>field (*raw i64)</dd>
+<dt><code>byte_offset</code> <span class="type">u64</span></dt><dd>field (u64)</dd>
+</dl>
+</article>
+<article class="api-item" id="cdl_device">
+<h2><code>cdl_device</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cdl_device(device_type <span class="syn-type">i32</span>, device_id <span class="syn-type">i32</span>) CDLDevice</code></pre></div>
+<h3>Purpose</h3>
+<p>Cdl device.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>device_type</code> <span class="type">i32</span></dt><dd>device_type (i32)</dd>
+<dt><code>device_id</code> <span class="type">i32</span></dt><dd>device_id (i32)</dd>
+</dl>
+<h3>Returns</h3>
+<p>CDLDevice — a value of this type</p>
+</article>
+<article class="api-item" id="cdl_dtype">
+<h2><code>cdl_dtype</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cdl_dtype(code <span class="syn-type">u8</span>, bits <span class="syn-type">u8</span>, lanes <span class="syn-type">u16</span>) CDLDataType</code></pre></div>
+<h3>Purpose</h3>
+<p>Cdl dtype.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>code</code> <span class="type">u8</span></dt><dd>code (u8)</dd>
+<dt><code>bits</code> <span class="type">u8</span></dt><dd>bit count (u8)</dd>
+<dt><code>lanes</code> <span class="type">u16</span></dt><dd>lanes (u16)</dd>
+</dl>
+<h3>Returns</h3>
+<p>CDLDataType — a value of this type</p>
+</article>
+<article class="api-item" id="cdl_tensor_new">
+<h2><code>cdl_tensor_new</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cdl_tensor_new( data *raw <span class="syn-type">u8</span>, device CDLDevice, ndim <span class="syn-type">i32</span>, dtype CDLDataType, shape *raw <span class="syn-type">i64</span>, strides *raw <span class="syn-type">i64</span>, byte_offset <span class="syn-type">u64</span> ) CDLTensor</code></pre></div>
+<h3>Purpose</h3>
+<p>Cdl tensor new.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>data</code> <span class="type">*raw u8</span></dt><dd>data (*raw u8)</dd>
+<dt><code>device</code> <span class="type">CDLDevice</span></dt><dd>device (CDLDevice)</dd>
+<dt><code>ndim</code> <span class="type">i32</span></dt><dd>ndim (i32)</dd>
+<dt><code>dtype</code> <span class="type">CDLDataType</span></dt><dd>dtype (CDLDataType)</dd>
+<dt><code>shape</code> <span class="type">*raw i64</span></dt><dd>shape (*raw i64)</dd>
+<dt><code>strides</code> <span class="type">*raw i64</span></dt><dd>strides (*raw i64)</dd>
+<dt><code>byte_offset</code> <span class="type">u64</span></dt><dd>byte_offset (u64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>CDLTensor — a value of this type</p>
+</article>
 <article class="api-item" id="struct-DLDevice">
 <h2><code>struct DLDevice</code></h2>
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> DLDevice {
@@ -288,6 +387,19 @@
 <h3>Returns</h3>
 <p>DLDataType — a value of this type</p>
 </article>
+<article class="api-item" id="dlpack_tensor_0d">
+<h2><code>dlpack_tensor_0d</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> dlpack_tensor_0d(data_ptr <span class="syn-type">int</span>, dtype DLDataType) DLTensor</code></pre></div>
+<h3>Purpose</h3>
+<p>Dlpack tensor 0d.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>data_ptr</code> <span class="type">int</span></dt><dd>data_ptr (int)</dd>
+<dt><code>dtype</code> <span class="type">DLDataType</span></dt><dd>dtype (DLDataType)</dd>
+</dl>
+<h3>Returns</h3>
+<p>DLTensor — a value of this type</p>
+</article>
 <article class="api-item" id="dlpack_tensor_1d">
 <h2><code>dlpack_tensor_1d</code></h2>
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> dlpack_tensor_1d(data_ptr <span class="syn-type">int</span>, length <span class="syn-type">int</span>, dtype DLDataType) DLTensor</code></pre></div>
@@ -374,7 +486,7 @@
 <h2><code>lut_gemm_u4</code></h2>
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> lut_gemm_u4(c <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, a &amp;[]<span class="syn-type">int</span>, w_packed &amp;[]<span class="syn-type">int</span>, m <span class="syn-type">int</span>, n <span class="syn-type">int</span>, k_pairs <span class="syn-type">int</span>)</code></pre></div>
 <h3>Purpose</h3>
-<p>Table Lookup GEMM (LUT-GEMM) Precomputes a 16-entry LUT for a0 and a1, eliminating all multiplications across the inner column accumulation loop.</p>
+<p>Table Lookup GEMM (LUT-GEMM) Precomputes a combined 256-entry stack LUT for packed nibble pairs (w0, w1), eliminating multiplications and heap allocations across the inner column loop.</p>
 <h3>Parameters</h3>
 <dl class="api-params">
 <dt><code>c</code> <span class="type">$&amp;[]int</span></dt><dd>byte or character code (exclusive borrow; may modify the original; type $&amp;[]int)</dd>

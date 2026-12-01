@@ -1,11 +1,11 @@
 <!--title: #net/http2-->
 <p class="crumb">API</p>
 <h1><code>#net/http2</code></h1>
-<!--xu-api-version: 0.16.2-->
+<!--xu-api-version: 0.16.3-->
 <p class="banner">Xu {{xu_version}} API</p>
 <p class="meta">import: <code>#net/http2</code></p>
-<p class="meta">counts: 10 functions, 9 methods, 7 types, 1 constants, 0 method sets</p>
-<p class="lead">Minimal HTTP/2 client (RFC 9113 / HPACK RFC 7541 subset). v1 * frame codec (encode_frame / decode_frame) * GET headers HPACK (static table + raw and Huffman literals) * h2c TcpClient (prior knowledge) * TlsClient via dial_tls (ClientHello ALPN offers h2 + http/1.1) TCP and TLS share completion and field-block validation. Responses are limited to 4096 received frames, 64 KiB field blocks and 16 MiB bodies the advertised incoming frame limit remains 16 KiB. Limit exhaustion and transport/protocol failure close the connection and return ok=false. Still excluded: HPACK dynamic indexes, flow control, GOAWAY retry and server push. TLS POST supports one DATA frame of at most 16 KiB. Default timeout in nanoseconds for an HTTP/2 TLS connection.</p>
+<p class="meta">counts: 19 functions, 22 methods, 9 types, 1 constants, 0 method sets</p>
+<p class="lead">HTTP/2 client and server implementation (RFC 9113 / HPACK RFC 7541). Supports * frame codec (encode_frame / decode_frame) * full HPACK dynamic table + static table + Huffman decoding * multi-frame HEADERS + CONTINUATION and multi-frame DATA * connection &amp; per-stream flow control (WINDOW_UPDATE, INITIAL_WINDOW_SIZE) * multiplexed streams (start_request / wait_stream / wait_all / request) * trailers on responses and server responses * h2c TcpClient, ALPN h2 TlsClient, and HTTP/2 server (serve_tcp_conn / serve_tls_conn)</p>
 <article class="api-item" id="const-PREFACE">
 <h2><code>const PREFACE</code></h2>
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PREFACE = <span class="syn-str">"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"</span></code></pre></div>
@@ -91,6 +91,31 @@
 <h3>Returns</h3>
 <p>string — result string</p>
 </article>
+<article class="api-item" id="Response-trailers">
+<h2><code>(Response) trailers</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r Response) trailers() []Header</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>trailers</code> on <code>Response</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">Response</span></dt><dd>The <code>Response</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]Header — slice result</p>
+</article>
+<article class="api-item" id="Response-trailer">
+<h2><code>(Response) trailer</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r Response) trailer(name <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>trailer</code> on <code>Response</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">Response</span></dt><dd>The <code>Response</code> instance used by this call (value receiver).</dd>
+<dt><code>name</code> <span class="type">string</span></dt><dd>name (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
 <article class="api-item" id="encode_frame">
 <h2><code>encode_frame</code></h2>
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> encode_frame(typ <span class="syn-type">int</span>, flags <span class="syn-type">int</span>, sid <span class="syn-type">int</span>, payload <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
@@ -154,6 +179,145 @@
 <h3>Parameters</h3>
 <dl class="api-params">
 <dt><code>blk</code> <span class="type">string</span></dt><dd>blk (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="encode_request_headers">
+<h2><code>encode_request_headers</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> encode_request_headers(method <span class="syn-type">string</span>, scheme <span class="syn-type">string</span>, authority <span class="syn-type">string</span>, path <span class="syn-type">string</span>, extra_names []<span class="syn-type">string</span>, extra_vals []<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Encode request headers data. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>method</code> <span class="type">string</span></dt><dd>method (string)</dd>
+<dt><code>scheme</code> <span class="type">string</span></dt><dd>scheme (string)</dd>
+<dt><code>authority</code> <span class="type">string</span></dt><dd>authority (string)</dd>
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+<dt><code>extra_names</code> <span class="type">[]string</span></dt><dd>extra_names ([]string)</dd>
+<dt><code>extra_vals</code> <span class="type">[]string</span></dt><dd>extra_vals ([]string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="encode_response_headers">
+<h2><code>encode_response_headers</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> encode_response_headers(status <span class="syn-type">int</span>, headers []Header) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Encode response headers data. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>status</code> <span class="type">int</span></dt><dd>status (int)</dd>
+<dt><code>headers</code> <span class="type">[]Header</span></dt><dd>headers ([]Header)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="struct-ServerRequest">
+<h2><code>struct ServerRequest</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> ServerRequest {
+    <span class="syn-kw">pub</span> stream_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> method <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> scheme <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> authority <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> path <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> headers []Header
+    <span class="syn-kw">pub</span> body <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating stream_id, method, scheme, authority, path.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>stream_id</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>method</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>scheme</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>authority</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path</dd>
+<dt><code>headers</code> <span class="type">[]Header</span></dt><dd>field ([]Header)</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>body</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-ServerResponse">
+<h2><code>struct ServerResponse</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> ServerResponse {
+    <span class="syn-kw">pub</span> status <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> headers []Header
+    <span class="syn-kw">pub</span> body <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> trailers []Header
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Http2 Server response payload containing status, headers, and body.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>status</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>headers</code> <span class="type">[]Header</span></dt><dd>field ([]Header)</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>body</dd>
+<dt><code>trailers</code> <span class="type">[]Header</span></dt><dd>field ([]Header)</dd>
+</dl>
+</article>
+<article class="api-item" id="ServerRequest-header">
+<h2><code>(ServerRequest) header</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r ServerRequest) header(name <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>header</code> on <code>ServerRequest</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">ServerRequest</span></dt><dd>The <code>ServerRequest</code> instance used by this call (value receiver).</dd>
+<dt><code>name</code> <span class="type">string</span></dt><dd>name (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="serve_tcp_conn_with_state">
+<h2><code>serve_tcp_conn_with_state</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> serve_tcp_conn_with_state<span class="syn-import"><span class="hash">#</span>S</span>(nc net.Conn, state &amp;S, handle <span class="syn-kw">fn</span>(ServerRequest, &amp;S) ServerResponse) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Serve TCP connection with state.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>nc</code> <span class="type">net.Conn</span></dt><dd>nc (net.Conn)</dd>
+<dt><code>state</code> <span class="type">&amp;S</span></dt><dd>state (read-only borrow; caller keeps the original; type &amp;S)</dd>
+<dt><code>handle</code> <span class="type">fn(ServerRequest, &amp;S) ServerResponse</span></dt><dd>handle (function value; type fn(ServerRequest, &amp;S) ServerResponse)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="serve_tls_conn_with_state">
+<h2><code>serve_tls_conn_with_state</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> serve_tls_conn_with_state<span class="syn-import"><span class="hash">#</span>S</span>(tc tls.Conn, state &amp;S, handle <span class="syn-kw">fn</span>(ServerRequest, &amp;S) ServerResponse) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Serve tls connection with state.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>tc</code> <span class="type">tls.Conn</span></dt><dd>tc (tls.Conn)</dd>
+<dt><code>state</code> <span class="type">&amp;S</span></dt><dd>state (read-only borrow; caller keeps the original; type &amp;S)</dd>
+<dt><code>handle</code> <span class="type">fn(ServerRequest, &amp;S) ServerResponse</span></dt><dd>handle (function value; type fn(ServerRequest, &amp;S) ServerResponse)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="serve_tcp_conn">
+<h2><code>serve_tcp_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> serve_tcp_conn(nc net.Conn, handle <span class="syn-kw">fn</span>(ServerRequest) ServerResponse) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Serve TCP connection. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>nc</code> <span class="type">net.Conn</span></dt><dd>nc (net.Conn)</dd>
+<dt><code>handle</code> <span class="type">fn(ServerRequest) ServerResponse</span></dt><dd>handle (function value; type fn(ServerRequest) ServerResponse)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="serve_tls_conn">
+<h2><code>serve_tls_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> serve_tls_conn(tc tls.Conn, handle <span class="syn-kw">fn</span>(ServerRequest) ServerResponse) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Serve tls connection. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>tc</code> <span class="type">tls.Conn</span></dt><dd>tc (tls.Conn)</dd>
+<dt><code>handle</code> <span class="type">fn(ServerRequest) ServerResponse</span></dt><dd>handle (function value; type fn(ServerRequest) ServerResponse)</dd>
 </dl>
 <h3>Returns</h3>
 <p>int — a value of this type</p>
@@ -257,6 +421,33 @@
 <h3>Returns</h3>
 <p>TcpClient — a value of this type</p>
 </article>
+<article class="api-item" id="from_tls_conn">
+<h2><code>from_tls_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> from_tls_conn(tc tls.Conn, cfg ClientConfig) TlsClient</code></pre></div>
+<h3>Purpose</h3>
+<p>from_tls_conn completes the HTTP/2 client preface over an already-handshaked TLS connection. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>tc</code> <span class="type">tls.Conn</span></dt><dd>tc (tls.Conn)</dd>
+<dt><code>cfg</code> <span class="type">ClientConfig</span></dt><dd>cfg (ClientConfig)</dd>
+</dl>
+<h3>Returns</h3>
+<p>TlsClient — a value of this type</p>
+</article>
+<article class="api-item" id="dial_tls_with_config">
+<h2><code>dial_tls_with_config</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> dial_tls_with_config(addr <span class="syn-type">string</span>, tls_cfg &amp;tls.Config, cfg ClientConfig) TlsClient</code></pre></div>
+<h3>Purpose</h3>
+<p>dial_tls_with_config dials TLS with an explicit tls.Config, verifies h2 ALPN, and completes the HTTP/2 preface. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>addr</code> <span class="type">string</span></dt><dd>address (string)</dd>
+<dt><code>tls_cfg</code> <span class="type">&amp;tls.Config</span></dt><dd>tls_cfg (read-only borrow; caller keeps the original; type &amp;tls.Config)</dd>
+<dt><code>cfg</code> <span class="type">ClientConfig</span></dt><dd>cfg (ClientConfig)</dd>
+</dl>
+<h3>Returns</h3>
+<p>TlsClient — a value of this type</p>
+</article>
 <article class="api-item" id="dial_tls_config">
 <h2><code>dial_tls_config</code></h2>
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> dial_tls_config(addr <span class="syn-type">string</span>, server_name <span class="syn-type">string</span>, cfg ClientConfig) TlsClient</code></pre></div>
@@ -284,11 +475,135 @@
 <h3>Returns</h3>
 <p>TlsClient — a value of this type</p>
 </article>
+<article class="api-item" id="--TcpClient-start_request">
+<h2><code>($&amp;TcpClient) start_request</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (t <span class="syn-borrow">$&amp;</span>TcpClient) start_request(method <span class="syn-type">string</span>, authority <span class="syn-type">string</span>, path <span class="syn-type">string</span>, extra_names []<span class="syn-type">string</span>, extra_vals []<span class="syn-type">string</span>, body <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;TcpClient</code>: start request. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>t</code> <span class="type">$&amp;TcpClient</span></dt><dd>The <code>TcpClient</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>method</code> <span class="type">string</span></dt><dd>method (string)</dd>
+<dt><code>authority</code> <span class="type">string</span></dt><dd>authority (string)</dd>
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+<dt><code>extra_names</code> <span class="type">[]string</span></dt><dd>extra_names ([]string)</dd>
+<dt><code>extra_vals</code> <span class="type">[]string</span></dt><dd>extra_vals ([]string)</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>body (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--TlsClient-start_request">
+<h2><code>($&amp;TlsClient) start_request</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (t <span class="syn-borrow">$&amp;</span>TlsClient) start_request(method <span class="syn-type">string</span>, authority <span class="syn-type">string</span>, path <span class="syn-type">string</span>, extra_names []<span class="syn-type">string</span>, extra_vals []<span class="syn-type">string</span>, body <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;TlsClient</code>: start request. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>t</code> <span class="type">$&amp;TlsClient</span></dt><dd>The <code>TlsClient</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>method</code> <span class="type">string</span></dt><dd>method (string)</dd>
+<dt><code>authority</code> <span class="type">string</span></dt><dd>authority (string)</dd>
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+<dt><code>extra_names</code> <span class="type">[]string</span></dt><dd>extra_names ([]string)</dd>
+<dt><code>extra_vals</code> <span class="type">[]string</span></dt><dd>extra_vals ([]string)</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>body (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--TcpClient-wait_stream">
+<h2><code>($&amp;TcpClient) wait_stream</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (t <span class="syn-borrow">$&amp;</span>TcpClient) wait_stream(sid <span class="syn-type">int</span>) Response</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;TcpClient</code>: wait stream.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>t</code> <span class="type">$&amp;TcpClient</span></dt><dd>The <code>TcpClient</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>sid</code> <span class="type">int</span></dt><dd>sid (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Response — a value of this type</p>
+</article>
+<article class="api-item" id="--TlsClient-wait_stream">
+<h2><code>($&amp;TlsClient) wait_stream</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (t <span class="syn-borrow">$&amp;</span>TlsClient) wait_stream(sid <span class="syn-type">int</span>) Response</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;TlsClient</code>: wait stream.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>t</code> <span class="type">$&amp;TlsClient</span></dt><dd>The <code>TlsClient</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>sid</code> <span class="type">int</span></dt><dd>sid (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Response — a value of this type</p>
+</article>
+<article class="api-item" id="--TcpClient-wait_all">
+<h2><code>($&amp;TcpClient) wait_all</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (t <span class="syn-borrow">$&amp;</span>TcpClient) wait_all(sids []<span class="syn-type">int</span>) []Response</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;TcpClient</code>: wait all.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>t</code> <span class="type">$&amp;TcpClient</span></dt><dd>The <code>TcpClient</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>sids</code> <span class="type">[]int</span></dt><dd>sids ([]int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]Response — slice result</p>
+</article>
+<article class="api-item" id="--TlsClient-wait_all">
+<h2><code>($&amp;TlsClient) wait_all</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (t <span class="syn-borrow">$&amp;</span>TlsClient) wait_all(sids []<span class="syn-type">int</span>) []Response</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;TlsClient</code>: wait all.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>t</code> <span class="type">$&amp;TlsClient</span></dt><dd>The <code>TlsClient</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>sids</code> <span class="type">[]int</span></dt><dd>sids ([]int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]Response — slice result</p>
+</article>
+<article class="api-item" id="--TcpClient-request">
+<h2><code>($&amp;TcpClient) request</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (t <span class="syn-borrow">$&amp;</span>TcpClient) request(method <span class="syn-type">string</span>, authority <span class="syn-type">string</span>, path <span class="syn-type">string</span>, extra_names []<span class="syn-type">string</span>, extra_vals []<span class="syn-type">string</span>, body <span class="syn-type">string</span>) Response</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>request</code> on <code>$&amp;TcpClient</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>t</code> <span class="type">$&amp;TcpClient</span></dt><dd>The <code>TcpClient</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>method</code> <span class="type">string</span></dt><dd>method (string)</dd>
+<dt><code>authority</code> <span class="type">string</span></dt><dd>authority (string)</dd>
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+<dt><code>extra_names</code> <span class="type">[]string</span></dt><dd>extra_names ([]string)</dd>
+<dt><code>extra_vals</code> <span class="type">[]string</span></dt><dd>extra_vals ([]string)</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>body (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Response — a value of this type</p>
+</article>
+<article class="api-item" id="--TlsClient-request">
+<h2><code>($&amp;TlsClient) request</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (t <span class="syn-borrow">$&amp;</span>TlsClient) request(method <span class="syn-type">string</span>, authority <span class="syn-type">string</span>, path <span class="syn-type">string</span>, extra_names []<span class="syn-type">string</span>, extra_vals []<span class="syn-type">string</span>, body <span class="syn-type">string</span>) Response</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>request</code> on <code>$&amp;TlsClient</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>t</code> <span class="type">$&amp;TlsClient</span></dt><dd>The <code>TlsClient</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>method</code> <span class="type">string</span></dt><dd>method (string)</dd>
+<dt><code>authority</code> <span class="type">string</span></dt><dd>authority (string)</dd>
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+<dt><code>extra_names</code> <span class="type">[]string</span></dt><dd>extra_names ([]string)</dd>
+<dt><code>extra_vals</code> <span class="type">[]string</span></dt><dd>extra_vals ([]string)</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>body (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Response — a value of this type</p>
+</article>
 <article class="api-item" id="--TcpClient-get">
 <h2><code>($&amp;TcpClient) get</code></h2>
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (t <span class="syn-borrow">$&amp;</span>TcpClient) get(authority <span class="syn-type">string</span>, path <span class="syn-type">string</span>) Response</code></pre></div>
 <h3>Purpose</h3>
-<p>Success requires a complete current stream. Failures preserve received data for diagnostics and retire the connection; partial responses are never reused.</p>
+<p>Execute <code>get</code> on <code>$&amp;TcpClient</code>.</p>
 <h3>Parameters</h3>
 <dl class="api-params">
 <dt><code>t</code> <span class="type">$&amp;TcpClient</span></dt><dd>The <code>TcpClient</code> instance used by this call (exclusive borrow).</dd>
@@ -312,11 +627,47 @@
 <h3>Returns</h3>
 <p>Response — a value of this type</p>
 </article>
+<article class="api-item" id="--TcpClient-post">
+<h2><code>($&amp;TcpClient) post</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (t <span class="syn-borrow">$&amp;</span>TcpClient) post(authority <span class="syn-type">string</span>, path <span class="syn-type">string</span>, content_type <span class="syn-type">string</span>, authorization <span class="syn-type">string</span>, body <span class="syn-type">string</span>) Response</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>post</code> on <code>$&amp;TcpClient</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>t</code> <span class="type">$&amp;TcpClient</span></dt><dd>The <code>TcpClient</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>authority</code> <span class="type">string</span></dt><dd>authority (string)</dd>
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+<dt><code>content_type</code> <span class="type">string</span></dt><dd>content_type (string)</dd>
+<dt><code>authorization</code> <span class="type">string</span></dt><dd>authorization (string)</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>body (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Response — a value of this type</p>
+</article>
+<article class="api-item" id="--TcpClient-post_with_headers">
+<h2><code>($&amp;TcpClient) post_with_headers</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (t <span class="syn-borrow">$&amp;</span>TcpClient) post_with_headers(authority <span class="syn-type">string</span>, path <span class="syn-type">string</span>, content_type <span class="syn-type">string</span>, authorization <span class="syn-type">string</span>, extra_names []<span class="syn-type">string</span>, extra_vals []<span class="syn-type">string</span>, body <span class="syn-type">string</span>) Response</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;TcpClient</code>: post with headers.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>t</code> <span class="type">$&amp;TcpClient</span></dt><dd>The <code>TcpClient</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>authority</code> <span class="type">string</span></dt><dd>authority (string)</dd>
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+<dt><code>content_type</code> <span class="type">string</span></dt><dd>content_type (string)</dd>
+<dt><code>authorization</code> <span class="type">string</span></dt><dd>authorization (string)</dd>
+<dt><code>extra_names</code> <span class="type">[]string</span></dt><dd>extra_names ([]string)</dd>
+<dt><code>extra_vals</code> <span class="type">[]string</span></dt><dd>extra_vals ([]string)</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>body (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Response — a value of this type</p>
+</article>
 <article class="api-item" id="--TlsClient-post">
 <h2><code>($&amp;TlsClient) post</code></h2>
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (t <span class="syn-borrow">$&amp;</span>TlsClient) post(authority <span class="syn-type">string</span>, path <span class="syn-type">string</span>, content_type <span class="syn-type">string</span>, authorization <span class="syn-type">string</span>, body <span class="syn-type">string</span>) Response</code></pre></div>
 <h3>Purpose</h3>
-<p>POST remains the single-DATA-frame subset; oversized requests fail explicitly.</p>
+<p>Execute <code>post</code> on <code>$&amp;TlsClient</code>.</p>
 <h3>Parameters</h3>
 <dl class="api-params">
 <dt><code>t</code> <span class="type">$&amp;TlsClient</span></dt><dd>The <code>TlsClient</code> instance used by this call (exclusive borrow).</dd>
@@ -371,4 +722,14 @@
 </dl>
 <h3>Returns</h3>
 <p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="from_closed_placeholder">
+<h2><code>from_closed_placeholder</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> from_closed_placeholder() TlsClient</code></pre></div>
+<h3>Purpose</h3>
+<p>Build from closed placeholder.</p>
+<h3>Parameters</h3>
+<p class="api-none">No arguments are required.</p>
+<h3>Returns</h3>
+<p>TlsClient — a value of this type</p>
 </article>

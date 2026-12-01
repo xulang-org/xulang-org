@@ -2489,8 +2489,11 @@ def example_uses(source: str) -> dict[str, set[str]]:
 
 
 def example_path(value: str) -> Path:
+    # The companion repository was flattened, so a curated path is now
+    # "<project>/<file>.xu". The legacy "examples/<project>/<file>.xu" form is
+    # still accepted so an older snapshot keeps resolving.
     path = Path(value)
-    if path.is_absolute() or '..' in path.parts or path.suffix != '.xu' or not path.parts or path.parts[0] != 'examples':
+    if path.is_absolute() or '..' in path.parts or path.suffix != '.xu' or len(path.parts) < 2:
         raise ValueError(f'invalid example source path: {value}')
     return path
 

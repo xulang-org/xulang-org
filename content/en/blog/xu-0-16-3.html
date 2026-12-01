@@ -1,0 +1,105 @@
+<!--title: Xu 0.16.3 Released: OS Substrate Phases 0–3, Standard Library Phase 5, Post-Quantum Crypto and MIR Optimization Waves 2–3-->
+<!--summary: Xu 0.16.3 turns Xu into a kernel-development language with the OS substrate (OS attributes, custom sections, interrupt handlers, cfg tags and inline assembly), completes the standard library Phase 5 batch (RFC 8878 zstd, native bzip2, multi-hash PBKDF2, the RFC 4514/5280 pkix codec, Unicode regexp classes and a zero-cycle image codec dispatcher), adds ristretto255, ring signatures and ML-KEM, and lands the MIR and codegen optimization waves 2–3.-->
+<p class="crumb"><a href="/blog">Blog</a></p>
+<h1>Xu 0.16.3 Released: OS Substrate Phases 0–3, Standard Library Phase 5, Post-Quantum Crypto and MIR Optimization Waves 2–3</h1>
+<p class="meta"><time datetime="2026-12-01">2026-12-01</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.16.3">Xu v0.16.3</a></p>
+
+<p>Xu 0.16.3 is officially released! This release completes the OS substrate work — Xu is now a language you can write bare-metal kernels in — finishes the standard library Phase 5 batch, adds the first post-quantum and privacy-friendly cryptography primitives, and lands the MIR and codegen optimization waves 2–3 on top of the 0.16.2 foundation.</p>
+
+<p>See the <a href="/blog/xu-0-16-2">Xu 0.16.2 release notes</a> for the Phase 1–6 optimization batch, the <code>x86-64-v3</code> code generator and the GVN escape-analysis fix, and inspect the updated <a href="/docs/os">OS development guide</a>, <a href="/docs/lang/structure">program structure guide</a>, and <a href="/api">API reference</a>.</p>
+
+<h2>1. OS Substrate: Writing Freestanding Kernels in Xu</h2>
+<p>The OS substrate arrives in phases. Phase 0 hardened the substrate itself, and phases 1–3 added the language surface, the kernel library and the soundness fixes the optimizer needs in order to keep its guarantees on kernel code paths.</p>
+<ul>
+  <li><strong>Language Surface</strong>: OS attributes, <code>@section</code> custom sections, <code>@interrupt("machine" | "supervisor")</code> interrupt handlers that return to the requested privilege level, <code>cfg</code> tags, and inline <code>asm!</code> / <code>asm</code> blocks with explicit operands (<code>src/xu/parser/ffi.xu</code>, <code>src/xu/parser/expressions.xu</code>, <code>src/xu/checker/expr.xu</code>, <code>src/xu/types/schema.xu</code>). Raw pointer indexing and arithmetic plus freestanding runtime hooks cover the bare-metal targets (<code>src/xu/checker/stmt.xu</code>, <code>src/xu/mir/lower.xu</code>).</li>
+  <li><strong>Kernel Library</strong>: C-ABI fieldless enums, ARM64 GICv3 SGI and distributor access, RISC-V and generic cache-barrier (<code>cbo</code>) stubs (<code>src/core/arch/gicv3_arm64.xu</code>, <code>src/core/arch/cbo_rv64.xu</code>), ACPI SRAT and DMAR table discovery, and PCI MSI-X and BAR64 decoding (<code>src/core/acpi/mod.xu</code>, <code>src/core/pci/mod.xu</code>).</li>
+  <li><strong>Soundness</strong>: alignment and GVN barrier soundness fixes so kernel code keeps the guarantees the optimizer relies on (<code>src/xu/mir/opt_gvn.xu</code>, <code>src/xu/mir/opt_local.xu</code>).</li>
+</ul>
+
+<h2>2. Standard Library Phase 5</h2>
+<p>Phase 5 closes out the remaining P0/P1 standard library capabilities, converging the cross-module contracts and clearing every static division-by-zero warning in the tree.</p>
+<ul>
+  <li><strong><code>compress/zstd</code></strong>: the RFC 8878 compressed-block codec — 1-Stream and 4-Stream Huffman literal coding, FSE state tables (Predefined, RLE, FSE_Compressed and Repeat_Mode), the <code>rep[0..2]</code> repeated-offset state machine and the <code>RingWindow</code> sliding window across blocks. Compression levels <code>0</code>, <code>1</code>, <code>3</code> and <code>9</code> are supported with streaming <code>StreamEncoder#W</code> and <code>StreamDecoder#R</code>, verified byte-for-byte against the system <code>zstd</code> CLI.</li>
+  <li><strong><code>compress/bzip2</code></strong>: a native Burrows–Wheeler transform built on a 16-bit radix counting sort with cyclic-doubling suffix ordering (worst case <code>O(N log N)</code>), followed by RLE1, MTF, the bijective <code>RUNA</code>/<code>RUNB</code> zero-run coding and 17-bit length-limited 2–6 table iterative Canonical Huffman coding with a stream-level rolling CRC-32. The streaming API is verified byte-for-byte against <code>/usr/bin/bzip2</code>.</li>
+  <li><strong><code>crypto/pbkdf2</code> and <code>crypto/password</code></strong>: multi-hash midstate fast paths for SHA-1, SHA-256, SHA-384, SHA-512, SHA3-256 and SM3 behind a generic <code>key_with_digests#H:Hash</code>, plus <code>$pbkdf2-sha384$</code> and <code>$pbkdf2-sha512$</code> password hashing with constant-time verification.</li>
+  <li><strong><code>crypto/x509/pkix</code></strong>: the RFC 4514 and RFC 5280 codec — <code>RDNSequence</code>, <code>AttributeTypeAndValue</code>, <code>AlgorithmIdentifier</code>, <code>Extension</code>, RFC 4514 string escaping and parsing, and bidirectional DER coding for UTF8String, PrintableString, IA5String, TeletexString and BMPString. <code>crypto/x509</code> now converges its DN coding and extension wrapping onto <code>pkix</code>, with <code>subject_rdns</code>, <code>issuer_rdns</code> and <code>extensions</code> accessors and custom <code>[]pkix.Extension</code> issuance.</li>
+  <li><strong><code>regexp</code> and <code>image</code></strong>: Unicode property classes are wired into the PikeVM engine (<code>\p{...}</code> and <code>\P{...}</code>, POSIX character classes, inline and scoped <code>(?ims:...)</code> flags, non-capturing and named groups, word boundaries and <code>{m,n}</code> quantifiers), and a zero-cycle <code>image/codec</code> dispatcher covers PNG, JPEG, GIF, BMP and WebP <code>decode</code>, <code>decode_config</code> and <code>encode</code> on top of <code>image.detect_format</code>.</li>
+</ul>
+
+<h2>3. Post-Quantum and Privacy-Friendly Cryptography</h2>
+<ul>
+  <li><strong><code>crypto/ristretto255</code></strong>: the RFC 9496 prime-order group over 10-limb GF(2<sup>255</sup>-19) with zero <code>math/big</code> allocations, canonical encoding and decoding, the Elligator 2 double-map from <code>uniform_bytes</code>, <code>hash_to_element</code>, constant-shape scalar multiplication and 4-bit windowed verification.</li>
+  <li><strong><code>crypto/ring</code></strong>: compact unlinkable SAG and domain-separated Scoped bLSAG over ristretto255, with constant-time signer-index lookup, oblivious ring traversal and duplicate or identity member rejection.</li>
+  <li><strong><code>crypto/mlkem</code> and <code>crypto/kem</code></strong>: NIST FIPS 203 ML-KEM-768 and ML-KEM-1024 with implicit rejection, and an X25519 plus ML-KEM-768 hybrid post-quantum KEM.</li>
+</ul>
+
+<h2>4. MIR and Codegen Optimization (Waves 2–3)</h2>
+<ul>
+  <li><strong>Bounds and GVN</strong>: <code>opt_gvn</code> propagates local and arithmetic constant intervals together with slice element bounds, and <code>opt_divc</code> propagates non-negativity across non-escaping int slices and byte loads. Loop length guards are tightened under shifted primary checks, and multi-slice push reserve and fill is generalized to struct-field slices.</li>
+  <li><strong>Loop and inlining</strong>: single-callsite loop inlining, counted slice length and element bounds, and byte-slice narrowing.</li>
+  <li><strong>Codegen</strong>: direct-register unsigned <code>div</code> and <code>mod</code> with redundant local stack traffic elided, SIB FP loads folded into FMA, and spilled temporaries compared in memory.</li>
+  <li><strong>Runtime</strong>: small channel rings are inlined with a per-M channel freelist, Windows uses a non-blocking <code>connect</code> together with the netpoller and <code>select</code>, and <code>compress/lzw</code> gains a compact small-input LSB-8 fast path.</li>
+</ul>
+
+<h2>5. Correctness and Self-Hosting</h2>
+<ul>
+  <li>The counted push length DP is relaxed to a fixed point across inner loop back-edges, fixing the Wave 3 regression (<code>src/xu/mir/lower.xu</code>).</li>
+  <li>Aliased module and receiver calls are disambiguated in cycle analysis, removing false positives from the checker and the risk analyzer (<code>src/xu/checker/checker.xu</code>, <code>src/xu/risks/risks.xu</code>).</li>
+  <li>A duplicate <code>string_reserve</code> definition that broke the self-host chain is dropped (<code>src/runtime/core/core.xu</code>).</li>
+  <li>The public API surface grows purely additively: no documented public API is removed, and the standard library gains the codecs, key-derivation and certificate primitives listed above.</li>
+</ul>
+
+<h2>6. Benchmarks (Verified 6-Platform <code>v0.16.3</code> Run)</h2>
+<p>Measured across all 121 canonical workloads on six platforms in <a href="https://github.com/xulang-org/bench/actions/runs/46572490732">xulang-org/bench Actions Run #46572490732</a> (Xu commit <code>17b00304</code>, 2026-12-01), with <strong>0 Xu failures and 0 peer failures across <code>121 × 6 = 726</code> runs</strong> (<code>xu_failed_cases = 0</code>). Ratios represent <code>Xu / best peer median</code> (minimum across <code>O1</code>/<code>O2</code>/<code>O3</code> for Clang and <code>rustc</code>); lower is faster:</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Platform</th>
+      <th>Coverage</th>
+      <th>vs Clang Geomean / Median (Wins)</th>
+      <th>vs rustc Geomean / Median (Wins)</th>
+      <th>vs Go Geomean / Median (Wins)</th>
+      <th>vs Swift Geomean / Median (Wins)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>121 / 121</td><td>0.971× / 1.100× (34/116)</td><td>0.861× / 1.013× (52/120)</td><td>0.574× / 0.751× (104/121)</td><td>0.440× / 0.617× (111/116)</td></tr>
+    <tr><td>Linux ARM64</td><td>121 / 121</td><td>0.817× / 1.002× (57/116)</td><td>0.736× / 0.983× (68/120)</td><td>0.512× / 0.712× (108/121)</td><td>0.350× / 0.528× (111/114)</td></tr>
+    <tr><td>Windows ARM64</td><td>121 / 121</td><td>0.911× / 0.984× (69/116)</td><td>0.836× / 0.946× (87/120)</td><td>0.677× / 0.776× (115/121)</td><td>—</td></tr>
+    <tr><td>macOS x86_64</td><td>121 / 121</td><td>0.930× / 1.033× (50/116)</td><td>0.816× / 1.009× (57/120)</td><td>0.637× / 0.793× (92/121)</td><td>0.379× / 0.538× (104/116)</td></tr>
+    <tr><td>Linux x86_64</td><td>121 / 121</td><td>0.818× / 0.992× (61/116)</td><td>0.762× / 0.986× (64/120)</td><td>0.511× / 0.708× (102/121)</td><td>0.332× / 0.540× (103/114)</td></tr>
+    <tr><td>Windows x86_64</td><td>121 / 121</td><td>0.914× / 1.022× (50/116)</td><td>0.841× / 0.985× (67/120)</td><td>0.624× / 0.751× (109/121)</td><td>—</td></tr>
+  </tbody>
+</table></div>
+
+<p>Representative cross-domain workload medians (the parenthesis is the ratio against the best Clang <code>O1</code>/<code>O2</code>/<code>O3</code> on the same platform; the full matrix is on the <a href="/benchmarks">multi-architecture benchmark dashboard</a>):</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Workload</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>4.02 ms (1.29×)</td><td>0.34 ms (0.59×)</td><td>13.81 ms (0.96×)</td><td>5.46 ms (0.71×)</td><td>0.33 ms (0.45×)</td><td>6.97 ms (0.87×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>4.29 ms (0.40×)</td><td>0.42 ms (0.03×)</td><td>14.64 ms (0.55×)</td><td>8.26 ms (0.52×)</td><td>0.26 ms (0.02×)</td><td>7.31 ms (0.47×)</td></tr>
+    <tr><td><code>fib</code></td><td>27.34 ms (1.30×)</td><td>11.07 ms (0.88×)</td><td>25.94 ms (0.94×)</td><td>30.84 ms (0.86×)</td><td>12.61 ms (1.13×)</td><td>25.36 ms (1.01×)</td></tr>
+    <tr><td><code>matmul</code></td><td>20.08 ms (1.58×)</td><td>13.65 ms (1.54×)</td><td>27.08 ms (1.37×)</td><td>34.82 ms (1.48×)</td><td>17.13 ms (2.25×)</td><td>25.93 ms (1.79×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>14.31 ms (1.00×)</td><td>13.70 ms (0.97×)</td><td>24.86 ms (1.01×)</td><td>54.12 ms (1.01×)</td><td>11.61 ms (1.05×)</td><td>17.05 ms (1.02×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>4.97 ms (0.70×)</td><td>0.63 ms (0.37×)</td><td>16.13 ms (0.90×)</td><td>15.72 ms (1.39×)</td><td>0.49 ms (0.35×)</td><td>7.80 ms (0.79×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>5.33 ms (0.21×)</td><td>1.84 ms (0.07×)</td><td>15.47 ms (0.33×)</td><td>10.55 ms (0.13×)</td><td>2.18 ms (0.09×)</td><td>9.73 ms (0.21×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>9.52 ms (1.39×)</td><td>5.84 ms (1.21×)</td><td>21.44 ms (1.02×)</td><td>12.28 ms (1.23×)</td><td>3.82 ms (1.27×)</td><td>14.59 ms (1.14×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>23.43 ms (1.04×)</td><td>22.03 ms (1.15×)</td><td>37.45 ms (1.03×)</td><td>32.26 ms (0.94×)</td><td>17.69 ms (0.79×)</td><td>33.40 ms (0.92×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>45.74 ms (1.15×)</td><td>31.93 ms (1.19×)</td><td>46.42 ms (1.14×)</td><td>51.54 ms (1.05×)</td><td>38.57 ms (1.14×)</td><td>55.27 ms (1.26×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>21.44 ms (1.36×)</td><td>11.02 ms (1.13×)</td><td>25.06 ms (1.01×)</td><td>26.02 ms (0.54×)</td><td>15.10 ms (1.24×)</td><td>25.18 ms (1.20×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>24.48 ms</td><td>23.90 ms</td><td>57.36 ms</td><td>29.31 ms</td><td>17.19 ms</td><td>39.88 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>7. Upgrade &amp; Downloads</h2>
+<p>Upgrade compiler, standard library, and SDK tools together from the <a href="/download">Download center</a> or <a href="https://github.com/xulang-org/xu/releases/tag/v0.16.3">GitHub Releases v0.16.3</a>, and verify <a href="https://github.com/xulang-org/xu/releases/download/v0.16.3/SHA256SUMS">SHA256SUMS</a>. This release changes no language syntax and removes no documented public API, so existing programs continue to compile unchanged; rebuild the toolchain as a whole so the compiler, standard library and SDK tools stay in sync.</p>

@@ -26,7 +26,7 @@ def render_corpora(root: Path, xu_version: str) -> dict[str, str]:
     metadata = benchmark['metadata']
     playground = json.loads((root / 'www/xu-play-examples.json').read_text(encoding='utf-8'))
     examples = {name: project_source(item) for name, item in playground['projects'].items()}
-    examples['errors'] = (root / 'www/api-examples/sources/examples/05_errors/main.xu').read_text(encoding='utf-8')
+    examples['errors'] = (root / 'www/api-examples/sources/05_errors/main.xu').read_text(encoding='utf-8')
     tutorial = (root / 'content/en/docs/tutorial/06.html').read_text(encoding='utf-8')
     examples['ownership'] = unescape(re.search(r'<pre><code>(.*?)</code></pre>', tutorial, re.S)[1])
     values = {
