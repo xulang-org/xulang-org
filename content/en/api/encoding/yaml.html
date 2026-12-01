@@ -1,0 +1,525 @@
+<!--title: #encoding/yaml-->
+<p class="crumb">API</p>
+<h1><code>#encoding/yaml</code></h1>
+<!--xu-api-version: 0.16.3-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">import: <code>#encoding/yaml</code></p>
+<p class="meta">counts: 6 functions, 26 methods, 1 types, 7 constants, 0 method sets</p>
+<p class="lead">Arena-indexed YAML 1.2 Core Schema parser and emitter supporting block and flow collections, compact sequence maps, multiline literal/folded scalars, and JSON conversion.</p>
+
+<h2>Overview</h2>
+<ul>
+    <li><strong>Block &amp; Flow Grammar</strong>: Parses indented mappings and sequences (including compact <code>- key: val</code> map-in-sequence items and indentless sequences), inline flow collections (<code>{k: v}</code> and <code>[a, b]</code>), single- and double-quoted escapes, and literal/folded block scalars (<code>|</code>, <code>&gt;</code> with <code>-</code> / <code>+</code> chomping indicators).</li>
+    <li><strong>Core Schema Scalars &amp; Directives</strong>: Resolves <code>null</code> / <code>~</code>, booleans, decimal/<code>0x</code>/<code>0o</code> integers, and IEEE floats (<code>.inf</code>, <code>-.inf</code>, <code>.nan</code>), while handling <code>#</code> comments and <code>---</code> / <code>...</code> document markers.</li>
+    <li><strong>Clean Emission &amp; JSON Bridging</strong>: <code>encode</code> formats documents into canonical indented YAML, while <code>to_json</code> and <code>from_json</code> interoperate losslessly with <a href="/api/encoding/json"><code>#encoding/json</code></a>.</li>
+</ul>
+
+<h2>Examples</h2>
+
+<h3>Parsing YAML Service Configuration with Block Scalars and Flow Sequences</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>Example</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>encoding/yaml</span>
+
+<span class="syn-kw">fn</span> main() {
+    src <span class="syn-flow">:=</span> <span class="syn-str">"service:\n  name: gateway\n  retries: 0x03\n  ports: [8080, 8443]\n  banner: |-\n    edge-ready\n"</span>
+    doc <span class="syn-flow">:=</span> yaml.parse(&amp;src) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    svc <span class="syn-flow">:=</span> doc.get(doc.root(), <span class="syn-str">"service"</span>)
+    name <span class="syn-flow">:=</span> doc.as_string(doc.get(svc, <span class="syn-str">"name"</span>)) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    retries <span class="syn-flow">:=</span> doc.as_int(doc.get(svc, <span class="syn-str">"retries"</span>)) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    p0_node <span class="syn-flow">:=</span> doc.at(doc.get(svc, <span class="syn-str">"ports"</span>), 0) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    port0 <span class="syn-flow">:=</span> doc.as_int(p0_node) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    banner <span class="syn-flow">:=</span> doc.as_string(doc.get(svc, <span class="syn-str">"banner"</span>)) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    println(<span class="syn-str">"name="</span> + name + <span class="syn-str">" retries="</span> + str(retries) + <span class="syn-str">" port0="</span> + str(port0) + <span class="syn-str">" banner="</span> + banner)
+}</code></pre></div>
+
+<h2>Declarations</h2>
+<article class="api-item" id="const-KIND_NULL">
+<h2><code>const KIND_NULL</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> KIND_NULL = 0</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>KIND_NULL</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-KIND_BOOL">
+<h2><code>const KIND_BOOL</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> KIND_BOOL = 1</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>KIND_BOOL</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-KIND_INT">
+<h2><code>const KIND_INT</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> KIND_INT = 2</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>KIND_INT</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-KIND_FLOAT">
+<h2><code>const KIND_FLOAT</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> KIND_FLOAT = 3</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>KIND_FLOAT</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-KIND_STRING">
+<h2><code>const KIND_STRING</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> KIND_STRING = 4</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>KIND_STRING</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-KIND_SEQ">
+<h2><code>const KIND_SEQ</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> KIND_SEQ = 5</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>KIND_SEQ</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-KIND_MAP">
+<h2><code>const KIND_MAP</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> KIND_MAP = 6</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>KIND_MAP</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="struct-Doc">
+<h2><code>struct Doc</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Doc {
+
+}</code></pre></div>
+<h3>Purpose</h3>
+<p><code>Doc</code> context or state structure.</p>
+<h3>Public fields</h3>
+<p class="api-none">This type has no public fields.</p>
+</article>
+<article class="api-item" id="new_doc">
+<h2><code>new_doc</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_doc() Doc</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct doc.</p>
+<h3>Parameters</h3>
+<p class="api-none">No arguments are required.</p>
+<h3>Returns</h3>
+<p>Doc — a value of this type</p>
+</article>
+<article class="api-item" id="--Doc-use_root">
+<h2><code>($&amp;Doc) use_root</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d <span class="syn-borrow">$&amp;</span>Doc) use_root(id <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Doc</code>: use root.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">$&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>id</code> <span class="type">int</span></dt><dd>id (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Doc-root">
+<h2><code>(&amp;Doc) root</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Doc) root() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>root</code> on <code>&amp;Doc</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Doc-kind">
+<h2><code>(&amp;Doc) kind</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Doc) kind(n <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>kind</code> on <code>&amp;Doc</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Doc-is_null">
+<h2><code>(&amp;Doc) is_null</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Doc) is_null(n <span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Doc</code>: whether it is null.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Doc-is_bool">
+<h2><code>(&amp;Doc) is_bool</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Doc) is_bool(n <span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Doc</code>: whether it is bool.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Doc-is_int">
+<h2><code>(&amp;Doc) is_int</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Doc) is_int(n <span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Doc</code>: whether it is int.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Doc-is_float">
+<h2><code>(&amp;Doc) is_float</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Doc) is_float(n <span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Doc</code>: whether it is float.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Doc-is_string">
+<h2><code>(&amp;Doc) is_string</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Doc) is_string(n <span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Doc</code>: whether it is string.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Doc-is_seq">
+<h2><code>(&amp;Doc) is_seq</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Doc) is_seq(n <span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Doc</code>: whether it is seq.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Doc-is_map">
+<h2><code>(&amp;Doc) is_map</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Doc) is_map(n <span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Doc</code>: whether it is map.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Doc-as_bool">
+<h2><code>(&amp;Doc) as_bool</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Doc) as_bool(n <span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Doc</code>: as bool. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Doc-as_int">
+<h2><code>(&amp;Doc) as_int</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Doc) as_int(n <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Doc</code>: as int. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Doc-as_f64">
+<h2><code>(&amp;Doc) as_f64</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Doc) as_f64(n <span class="syn-type">int</span>) <span class="syn-type">f64</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Doc</code>: as f64. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>f64 — a value of this type</p>
+</article>
+<article class="api-item" id="-Doc-as_string">
+<h2><code>(&amp;Doc) as_string</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Doc) as_string(n <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Doc</code>: as string. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="-Doc-len">
+<h2><code>(&amp;Doc) len</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Doc) len(n <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Doc</code>: return the length.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Doc-at">
+<h2><code>(&amp;Doc) at</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Doc) at(n <span class="syn-type">int</span>, i <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>at</code> on <code>&amp;Doc</code>. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+<dt><code>i</code> <span class="type">int</span></dt><dd>index or integer (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Doc-get">
+<h2><code>(&amp;Doc) get</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Doc) get(n <span class="syn-type">int</span>, key <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>get</code> on <code>&amp;Doc</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+<dt><code>key</code> <span class="type">string</span></dt><dd>key (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Doc-map_key_at">
+<h2><code>(&amp;Doc) map_key_at</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Doc) map_key_at(n <span class="syn-type">int</span>, pair_idx <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Doc</code>: map key at. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+<dt><code>pair_idx</code> <span class="type">int</span></dt><dd>pair_idx (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Doc-map_val_at">
+<h2><code>(&amp;Doc) map_val_at</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Doc) map_val_at(n <span class="syn-type">int</span>, pair_idx <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Doc</code>: map val at. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+<dt><code>pair_idx</code> <span class="type">int</span></dt><dd>pair_idx (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Doc-add_null">
+<h2><code>($&amp;Doc) add_null</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d <span class="syn-borrow">$&amp;</span>Doc) add_null() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Doc</code>: add null.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">$&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Doc-add_bool">
+<h2><code>($&amp;Doc) add_bool</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d <span class="syn-borrow">$&amp;</span>Doc) add_bool(b <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Doc</code>: add bool.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">$&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>b</code> <span class="type">bool</span></dt><dd>b (bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Doc-add_int">
+<h2><code>($&amp;Doc) add_int</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d <span class="syn-borrow">$&amp;</span>Doc) add_int(v <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Doc</code>: add int.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">$&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>v</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Doc-add_f64">
+<h2><code>($&amp;Doc) add_f64</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d <span class="syn-borrow">$&amp;</span>Doc) add_f64(v <span class="syn-type">f64</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Doc</code>: add f64.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">$&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>v</code> <span class="type">f64</span></dt><dd>value (f64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Doc-add_string">
+<h2><code>($&amp;Doc) add_string</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d <span class="syn-borrow">$&amp;</span>Doc) add_string(s <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Doc</code>: add string.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">$&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>s</code> <span class="type">string</span></dt><dd>source string (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Doc-add_seq">
+<h2><code>($&amp;Doc) add_seq</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d <span class="syn-borrow">$&amp;</span>Doc) add_seq(items &amp;[]<span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Doc</code>: add seq.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">$&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>items</code> <span class="type">&amp;[]int</span></dt><dd>items (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Doc-add_map">
+<h2><code>($&amp;Doc) add_map</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d <span class="syn-borrow">$&amp;</span>Doc) add_map(keys &amp;[]<span class="syn-type">int</span>, vals &amp;[]<span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Doc</code>: add map. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">$&amp;Doc</span></dt><dd>The <code>Doc</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>keys</code> <span class="type">&amp;[]int</span></dt><dd>keys (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>vals</code> <span class="type">&amp;[]int</span></dt><dd>vals (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="parse">
+<h2><code>parse</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> parse(src &amp;<span class="syn-type">string</span>) Doc</code></pre></div>
+<h3>Purpose</h3>
+<p>Parse UTF-8 YAML 1.2 Core Schema text into an arena-indexed <code>Doc</code> document tree.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>src</code> <span class="type">&amp;string</span></dt><dd>Read-only borrow of the YAML source text.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Parsed <code>Doc</code> whose nodes can be queried via <code>d.root()</code>, <code>d.get(n, key)</code>, and <code>d.at(n, idx)</code>.</p>
+<h3>Error handling</h3><ul>
+<li>Throws a line-numbered parse error on invalid indentation, unterminated quotes, mismatched flow brackets, or excessive nesting depth.</li>
+</ul>
+<h3>Call example</h3><p>Parse YAML configuration with block scalars and flow sequences</p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre><code class="language-xu">@main
+<span class="syn-import"><span class="hash">#</span>encoding/yaml</span>
+
+<span class="syn-kw">fn</span> main() {
+    src <span class="syn-flow">:=</span> <span class="syn-str">"service:\n  name: gateway\n  retries: 0x03\n  ports: [8080, 8443]\n  banner: |-\n    edge-ready\n"</span>
+    doc <span class="syn-flow">:=</span> yaml.parse(&amp;src) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    svc <span class="syn-flow">:=</span> doc.get(doc.root(), <span class="syn-str">"service"</span>)
+    name <span class="syn-flow">:=</span> doc.as_string(doc.get(svc, <span class="syn-str">"name"</span>)) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    retries <span class="syn-flow">:=</span> doc.as_int(doc.get(svc, <span class="syn-str">"retries"</span>)) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    p0_node <span class="syn-flow">:=</span> doc.at(doc.get(svc, <span class="syn-str">"ports"</span>), 0) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    port0 <span class="syn-flow">:=</span> doc.as_int(p0_node) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    banner <span class="syn-flow">:=</span> doc.as_string(doc.get(svc, <span class="syn-str">"banner"</span>)) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    println(<span class="syn-str">"name="</span> + name + <span class="syn-str">" retries="</span> + str(retries) + <span class="syn-str">" port0="</span> + str(port0) + <span class="syn-str">" banner="</span> + banner)
+}
+</code></pre></div>
+<p>Expected output:</p><pre><samp>name=gateway retries=3 port0=8080 banner=edge-ready
+</samp></pre>
+</article>
+<article class="api-item" id="valid">
+<h2><code>valid</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> valid(src &amp;<span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Whether the value is valid.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>src</code> <span class="type">&amp;string</span></dt><dd>source (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="encode">
+<h2><code>encode</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> encode(d &amp;Doc) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Encode data into output format. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Doc</span></dt><dd>d (read-only borrow; caller keeps the original; type &amp;Doc)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="to_json">
+<h2><code>to_json</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> to_json(d &amp;Doc) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Convert to json.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Doc</span></dt><dd>d (read-only borrow; caller keeps the original; type &amp;Doc)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="from_json">
+<h2><code>from_json</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> from_json(json_src &amp;<span class="syn-type">string</span>) Doc</code></pre></div>
+<h3>Purpose</h3>
+<p>Build from json. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>json_src</code> <span class="type">&amp;string</span></dt><dd>json_src (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Doc — a value of this type</p>
+</article>

@@ -1,0 +1,316 @@
+<!--title: #crypto/mldsa-->
+<p class="crumb">API</p>
+<h1><code>#crypto/mldsa</code></h1>
+<!--xu-api-version: 0.16.3-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">导入方式: <code>#crypto/mldsa</code></p>
+<p class="meta">公开 API: 8 函数, 7 方法, 2 类型, 6 常量, 0 方法集</p>
+<p class="lead">NIST FIPS 204 模块格抗量子数字签名标准（ML-DSA-65，安全等级 Category 3）纯 Xu 实现。密钥封装配套标准见 <a href="/zh/api/crypto/mlkem"><code>#crypto/mlkem</code></a>。</p>
+
+<h2>模块概述</h2>
+<ul>
+    <li><strong>标准参数规格（ML-DSA-65）</strong>：模数 <code>q = 8380417</code>，维度 <code>(k, l) = (6, 5)</code>；种子 <code>SEED_SIZE = 32</code> 字节，公钥 <code>PUBLIC_KEY_SIZE = 1952</code> 字节，私钥 <code>PRIVATE_KEY_SIZE = 4032</code> 字节，签名 <code>SIGNATURE_SIZE = 3309</code> 字节。</li>
+    <li><strong>确定性与对冲随机签名</strong>：支持通过 <code>sign_deterministic</code> 生成可复现的确定性签名，或通过 <code>sign</code> / <code>sign_with_context</code> 注入密码学随机熵实现抗故障攻击对冲签名。</li>
+    <li><strong>域分离上下文绑定</strong>：遵循 FIPS 204 外部接口规范，支持最长 255 字节的显式上下文字符串（<code>MAX_CONTEXT_SIZE = 255</code>），防止跨协议签名重放，并严格拒绝超范数响应向量 <code>z</code> 与非规范提示位编码。</li>
+</ul>
+
+<h2>代码示例</h2>
+
+<h3>ML-DSA-65 种子派生密钥、带上下文确定性签名与验签</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>示例</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>crypto/mldsa</span>
+
+<span class="syn-kw">fn</span> main() {
+    seed <span class="syn-flow">:=</span> <span class="syn-str">"0123456789abcdef0123456789abcdef"</span>
+    sk <span class="syn-flow">:=</span> mldsa.new_private_key_from_seed(&amp;seed) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    pk <span class="syn-flow">:=</span> sk.public_key()
+    msg <span class="syn-flow">:=</span> <span class="syn-str">"firmware-manifest-v1"</span>
+    ctx <span class="syn-flow">:=</span> <span class="syn-str">"xulang-ota"</span>
+    sig <span class="syn-flow">:=</span> sk.sign_deterministic(&amp;msg, &amp;ctx) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    ok <span class="syn-flow">:=</span> mldsa.verify_with_context(&amp;pk, &amp;msg, &amp;ctx, &amp;sig)
+    wrong <span class="syn-flow">:=</span> <span class="syn-str">"xulang-other"</span>
+    bad <span class="syn-flow">:=</span> mldsa.verify_with_context(&amp;pk, &amp;msg, &amp;wrong, &amp;sig)
+    println(<span class="syn-str">"sig_bytes="</span> + str(sig.len) + <span class="syn-str">" valid="</span> + str(ok) + <span class="syn-str">" wrong_ctx="</span> + str(bad))
+}</code></pre></div>
+
+<h2>API 详细声明</h2>
+<article class="api-item" id="const-SEED_SIZE">
+<h2><code>const SEED_SIZE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> SEED_SIZE = 32</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>SEED_SIZE</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-RND_SIZE">
+<h2><code>const RND_SIZE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> RND_SIZE = 32</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>RND_SIZE</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-PUBLIC_KEY_SIZE">
+<h2><code>const PUBLIC_KEY_SIZE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PUBLIC_KEY_SIZE = 1952</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PUBLIC_KEY_SIZE</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-PRIVATE_KEY_SIZE">
+<h2><code>const PRIVATE_KEY_SIZE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PRIVATE_KEY_SIZE = 4032</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PRIVATE_KEY_SIZE</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-SIGNATURE_SIZE">
+<h2><code>const SIGNATURE_SIZE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> SIGNATURE_SIZE = 3309</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>SIGNATURE_SIZE</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_CONTEXT_SIZE">
+<h2><code>const MAX_CONTEXT_SIZE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_CONTEXT_SIZE = 255</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_CONTEXT_SIZE</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="struct-PublicKey65">
+<h2><code>struct PublicKey65</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> PublicKey65 {
+
+}</code></pre></div>
+<h3>用途</h3>
+<p><code>PublicKey65</code> 上下文或状态结构体。</p>
+<h3>公开字段</h3>
+<p class="api-none">此类型没有公开字段。</p>
+</article>
+<article class="api-item" id="struct-PrivateKey65">
+<h2><code>struct PrivateKey65</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> PrivateKey65 {
+
+}</code></pre></div>
+<h3>用途</h3>
+<p><code>PrivateKey65</code> 上下文或状态结构体。</p>
+<h3>公开字段</h3>
+<p class="api-none">此类型没有公开字段。</p>
+</article>
+<article class="api-item" id="sign_internal">
+<h2><code>sign_internal</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> sign_internal(sk_bytes &amp;<span class="syn-type">string</span>, m_prime &amp;<span class="syn-type">string</span>, rnd &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 sign internal 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>sk_bytes</code> <span class="type">&amp;string</span></dt><dd>sk_bytes（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+<dt><code>m_prime</code> <span class="type">&amp;string</span></dt><dd>m_prime（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+<dt><code>rnd</code> <span class="type">&amp;string</span></dt><dd>rnd（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="verify_internal">
+<h2><code>verify_internal</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> verify_internal(pk_bytes &amp;<span class="syn-type">string</span>, m_prime &amp;<span class="syn-type">string</span>, sig_bytes &amp;<span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 verify internal 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>pk_bytes</code> <span class="type">&amp;string</span></dt><dd>pk_bytes（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+<dt><code>m_prime</code> <span class="type">&amp;string</span></dt><dd>m_prime（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+<dt><code>sig_bytes</code> <span class="type">&amp;string</span></dt><dd>sig_bytes（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="new_private_key_from_seed">
+<h2><code>new_private_key_from_seed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_private_key_from_seed(seed &amp;<span class="syn-type">string</span>) PrivateKey65</code></pre></div>
+<h3>用途</h3>
+<p>构造 private key from seed。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>seed</code> <span class="type">&amp;string</span></dt><dd>随机种子（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>PrivateKey65 — 该类型的值</p>
+</article>
+<article class="api-item" id="new_private_key">
+<h2><code>new_private_key</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_private_key(sk &amp;<span class="syn-type">string</span>, pk &amp;<span class="syn-type">string</span>) PrivateKey65</code></pre></div>
+<h3>用途</h3>
+<p>构造 private key。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>sk</code> <span class="type">&amp;string</span></dt><dd>sk（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+<dt><code>pk</code> <span class="type">&amp;string</span></dt><dd>pk（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>PrivateKey65 — 该类型的值</p>
+</article>
+<article class="api-item" id="generate_key">
+<h2><code>generate_key</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> generate_key() PrivateKey65</code></pre></div>
+<h3>用途</h3>
+<p>生成键。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>PrivateKey65 — 该类型的值</p>
+</article>
+<article class="api-item" id="new_public_key">
+<h2><code>new_public_key</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_public_key(b &amp;<span class="syn-type">string</span>) PublicKey65</code></pre></div>
+<h3>用途</h3>
+<p>构造 public key。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">&amp;string</span></dt><dd>b（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>PublicKey65 — 该类型的值</p>
+</article>
+<article class="api-item" id="-PublicKey65-bytes">
+<h2><code>(&amp;PublicKey65) bytes</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (pk &amp;PublicKey65) bytes() <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;PublicKey65</code> 上的操作：返回已缓冲的字节串。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>pk</code> <span class="type">&amp;PublicKey65</span></dt><dd>本次调用使用的 <code>PublicKey65</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="-PrivateKey65-seed_bytes">
+<h2><code>(&amp;PrivateKey65) seed_bytes</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (sk &amp;PrivateKey65) seed_bytes() <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;PrivateKey65</code> 上的操作：种子字节。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>sk</code> <span class="type">&amp;PrivateKey65</span></dt><dd>本次调用使用的 <code>PrivateKey65</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="-PrivateKey65-bytes">
+<h2><code>(&amp;PrivateKey65) bytes</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (sk &amp;PrivateKey65) bytes() <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;PrivateKey65</code> 上的操作：返回已缓冲的字节串。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>sk</code> <span class="type">&amp;PrivateKey65</span></dt><dd>本次调用使用的 <code>PrivateKey65</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="-PrivateKey65-public_key">
+<h2><code>(&amp;PrivateKey65) public_key</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (sk &amp;PrivateKey65) public_key() PublicKey65</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;PrivateKey65</code> 上的操作：公钥键。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>sk</code> <span class="type">&amp;PrivateKey65</span></dt><dd>本次调用使用的 <code>PrivateKey65</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>PublicKey65 — 该类型的值</p>
+</article>
+<article class="api-item" id="-PrivateKey65-sign_deterministic">
+<h2><code>(&amp;PrivateKey65) sign_deterministic</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (sk &amp;PrivateKey65) sign_deterministic(msg &amp;<span class="syn-type">string</span>, ctx &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;PrivateKey65</code> 上的操作：执行 sign deterministic 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>sk</code> <span class="type">&amp;PrivateKey65</span></dt><dd>本次调用使用的 <code>PrivateKey65</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>msg</code> <span class="type">&amp;string</span></dt><dd>消息（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+<dt><code>ctx</code> <span class="type">&amp;string</span></dt><dd>ctx（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="-PrivateKey65-sign_with_context">
+<h2><code>(&amp;PrivateKey65) sign_with_context</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (sk &amp;PrivateKey65) sign_with_context(msg &amp;<span class="syn-type">string</span>, ctx &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;PrivateKey65</code> 上的操作：执行 sign with context 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>sk</code> <span class="type">&amp;PrivateKey65</span></dt><dd>本次调用使用的 <code>PrivateKey65</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>msg</code> <span class="type">&amp;string</span></dt><dd>消息（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+<dt><code>ctx</code> <span class="type">&amp;string</span></dt><dd>ctx（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="-PrivateKey65-sign">
+<h2><code>(&amp;PrivateKey65) sign</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (sk &amp;PrivateKey65) sign(msg &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;PrivateKey65</code> 上的操作：使用私钥计算数字签名。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>sk</code> <span class="type">&amp;PrivateKey65</span></dt><dd>本次调用使用的 <code>PrivateKey65</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>msg</code> <span class="type">&amp;string</span></dt><dd>消息（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="verify_with_context">
+<h2><code>verify_with_context</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> verify_with_context(pk &amp;PublicKey65, msg &amp;<span class="syn-type">string</span>, ctx &amp;<span class="syn-type">string</span>, sig &amp;<span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>使用 ML-DSA-65 公钥与域分离上下文校验消息的数字签名是否有效（FIPS 204 外部接口）。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>pk</code> <span class="type">&amp;PublicKey65</span></dt><dd>1952 字节 ML-DSA-65 公钥实例的只读借用。</dd>
+<dt><code>msg</code> <span class="type">&amp;string</span></dt><dd>待校验的原始消息字节串。</dd>
+<dt><code>ctx</code> <span class="type">&amp;string</span></dt><dd>域分离上下文字符串（最长 255 字节，须与签名时传入的上下文一致）。</dd>
+<dt><code>sig</code> <span class="type">&amp;string</span></dt><dd>3309 字节 ML-DSA-65 签名字节串。</dd>
+</dl>
+<h3>返回值</h3>
+<p>签名合法且上下文匹配时返回 <code>true</code>；签名长度不符、上下文超长、提示位编码非法或验签不通过时返回 <code>false</code>。</p>
+<h3>调用示例</h3><p>ML-DSA-65 种子派生密钥、上下文绑定签名与验签</p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>本机 SDK 示例</span></div><pre><code class="language-xu">@main
+<span class="syn-import"><span class="hash">#</span>crypto/mldsa</span>
+
+<span class="syn-kw">fn</span> main() {
+    seed <span class="syn-flow">:=</span> <span class="syn-str">"0123456789abcdef0123456789abcdef"</span>
+    sk <span class="syn-flow">:=</span> mldsa.new_private_key_from_seed(&amp;seed) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    pk <span class="syn-flow">:=</span> sk.public_key()
+    msg <span class="syn-flow">:=</span> <span class="syn-str">"firmware-manifest-v1"</span>
+    ctx <span class="syn-flow">:=</span> <span class="syn-str">"xulang-ota"</span>
+    sig <span class="syn-flow">:=</span> sk.sign_deterministic(&amp;msg, &amp;ctx) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    ok <span class="syn-flow">:=</span> mldsa.verify_with_context(&amp;pk, &amp;msg, &amp;ctx, &amp;sig)
+    wrong <span class="syn-flow">:=</span> <span class="syn-str">"xulang-other"</span>
+    bad <span class="syn-flow">:=</span> mldsa.verify_with_context(&amp;pk, &amp;msg, &amp;wrong, &amp;sig)
+    println(<span class="syn-str">"sig_bytes="</span> + str(sig.len) + <span class="syn-str">" valid="</span> + str(ok) + <span class="syn-str">" wrong_ctx="</span> + str(bad))
+}
+</code></pre></div>
+<p>预期输出：</p><pre><samp>sig_bytes=3309 valid=true wrong_ctx=false
+</samp></pre>
+</article>
+<article class="api-item" id="verify">
+<h2><code>verify</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> verify(pk &amp;PublicKey65, msg &amp;<span class="syn-type">string</span>, sig &amp;<span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>校验数字签名是否有效。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>pk</code> <span class="type">&amp;PublicKey65</span></dt><dd>pk（只读借用，调用方仍持有原值；类型 &amp;PublicKey65）</dd>
+<dt><code>msg</code> <span class="type">&amp;string</span></dt><dd>消息（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+<dt><code>sig</code> <span class="type">&amp;string</span></dt><dd>sig（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>

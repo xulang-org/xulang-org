@@ -1,0 +1,35 @@
+<p class="lead">Pure-Xu implementation of NIST FIPS 204 Module-Lattice-Based Digital Signature Standard (ML-DSA-65, Security Category 3). Pair with <a href="/api/crypto/mlkem"><code>#crypto/mlkem</code></a> for post-quantum key encapsulation.</p>
+
+<h2>Overview</h2>
+<ul>
+    <li><strong>FIPS 204 ML-DSA-65 Parameters</strong>: Modulus <code>q = 8380417</code>, matrix dimensions <code>(k, l) = (6, 5)</code>, <code>SEED_SIZE = 32</code> bytes, <code>PUBLIC_KEY_SIZE = 1952</code> bytes, <code>PRIVATE_KEY_SIZE = 4032</code> bytes, and <code>SIGNATURE_SIZE = 3309</code> bytes.</li>
+    <li><strong>Deterministic &amp; Hedged Signing</strong>: Provides <code>sign_deterministic</code> for reproducible test vectors and audit logs, alongside randomized hedged signing via <code>sign</code> and <code>sign_with_context</code>.</li>
+    <li><strong>Domain-Separation Contexts &amp; Strict Decoding</strong>: Supports up to 255-byte context strings (<code>MAX_CONTEXT_SIZE = 255</code>) per FIPS 204 external ML-DSA and strictly rejects non-canonical hint encodings or out-of-bounds <code>z</code> norm vectors.</li>
+</ul>
+
+<h2>Examples</h2>
+
+<h3>ML-DSA-65 Seed Keygen, Context-Bound Signing, and Verification</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>Example</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>crypto/mldsa</span>
+
+<span class="syn-kw">fn</span> main() {
+    seed <span class="syn-flow">:=</span> <span class="syn-str">"0123456789abcdef0123456789abcdef"</span>
+    sk <span class="syn-flow">:=</span> mldsa.new_private_key_from_seed(&amp;seed) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    pk <span class="syn-flow">:=</span> sk.public_key()
+    msg <span class="syn-flow">:=</span> <span class="syn-str">"firmware-manifest-v1"</span>
+    ctx <span class="syn-flow">:=</span> <span class="syn-str">"xulang-ota"</span>
+    sig <span class="syn-flow">:=</span> sk.sign_deterministic(&amp;msg, &amp;ctx) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    ok <span class="syn-flow">:=</span> mldsa.verify_with_context(&amp;pk, &amp;msg, &amp;ctx, &amp;sig)
+    wrong <span class="syn-flow">:=</span> <span class="syn-str">"xulang-other"</span>
+    bad <span class="syn-flow">:=</span> mldsa.verify_with_context(&amp;pk, &amp;msg, &amp;wrong, &amp;sig)
+    println(<span class="syn-str">"sig_bytes="</span> + str(sig.len) + <span class="syn-str">" valid="</span> + str(ok) + <span class="syn-str">" wrong_ctx="</span> + str(bad))
+}</code></pre></div>
+
+<h2>Declarations</h2>

@@ -1,0 +1,460 @@
+<!--title: #crypto/hpke-->
+<p class="crumb">API</p>
+<h1><code>#crypto/hpke</code></h1>
+<!--xu-api-version: 0.16.3-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">import: <code>#crypto/hpke</code></p>
+<p class="meta">counts: 13 functions, 4 methods, 5 types, 12 constants, 0 method sets</p>
+<p class="lead">RFC 9180 Hybrid Public Key Encryption (HPKE) combining <code>DHKEM(X25519, HKDF-SHA256)</code> key encapsulation, <code>HKDF-SHA256</code> key schedule, and standard AEAD ciphers.</p>
+
+<h2>Overview</h2>
+<ul>
+    <li><strong>Cipher Suite Identifiers</strong>: Supports <code>KEM_X25519_HKDF_SHA256</code> (<code>0x0020</code>) and <code>KDF_HKDF_SHA256</code> (<code>0x0001</code>) paired with <code>AEAD_AES_128_GCM</code>, <code>AEAD_AES_256_GCM</code>, <code>AEAD_CHACHA20_POLY1305</code>, or <code>AEAD_EXPORT_ONLY</code>.</li>
+    <li><strong>All Four RFC 9180 Modes</strong>: Covers unauthenticated <code>MODE_BASE</code>, pre-shared key <code>MODE_PSK</code>, sender-authenticated <code>MODE_AUTH</code>, and combined <code>MODE_AUTH_PSK</code>.</li>
+    <li><strong>Single-Shot &amp; Multi-Message Contexts</strong>: Use <code>seal_base</code> / <code>open_base</code> for single-message encryption, or retain <code>SenderContext</code> / <code>ReceiverContext</code> for sequence-numbered multi-message AEAD streams and <code>export_secret</code> key derivation.</li>
+</ul>
+
+<h2>Examples</h2>
+
+<h3>Single-Shot HPKE Base Encryption with X25519 and ChaCha20-Poly1305</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>Example</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>crypto/hpke</span>
+
+<span class="syn-kw">fn</span> main() {
+    suite <span class="syn-flow">:=</span> hpke.new_suite(
+        hpke.KEM_X25519_HKDF_SHA256,
+        hpke.KDF_HKDF_SHA256,
+        hpke.AEAD_CHACHA20_POLY1305
+    ) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    ikm <span class="syn-flow">:=</span> <span class="syn-str">"0123456789abcdef0123456789abcdef"</span>
+    sk_r <span class="syn-flow">:=</span> hpke.derive_key_pair(&amp;ikm) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    pk_r <span class="syn-flow">:=</span> sk_r.public_key()
+
+    info <span class="syn-flow">:=</span> <span class="syn-str">"xulang-rpc-v1"</span>
+    aad <span class="syn-flow">:=</span> <span class="syn-str">"seq=1"</span>
+    plain <span class="syn-flow">:=</span> <span class="syn-str">"confidential payload"</span>
+    boxed <span class="syn-flow">:=</span> hpke.seal_base(suite, &amp;pk_r, &amp;info, &amp;aad, &amp;plain) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    opened <span class="syn-flow">:=</span> hpke.open_base(suite, &amp;boxed.enc, &amp;sk_r, &amp;info, &amp;aad, &amp;boxed.ciphertext) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    println(<span class="syn-str">"enc_len="</span> + str(boxed.enc.len) + <span class="syn-str">" match="</span> + str(opened == plain))
+}</code></pre></div>
+
+<h2>Declarations</h2>
+<article class="api-item" id="const-KEM_X25519_HKDF_SHA256">
+<h2><code>const KEM_X25519_HKDF_SHA256</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> KEM_X25519_HKDF_SHA256 = 32</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>KEM_X25519_HKDF_SHA256</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-KDF_HKDF_SHA256">
+<h2><code>const KDF_HKDF_SHA256</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> KDF_HKDF_SHA256 = 1</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>KDF_HKDF_SHA256</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-AEAD_AES_128_GCM">
+<h2><code>const AEAD_AES_128_GCM</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> AEAD_AES_128_GCM = 1</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>AEAD_AES_128_GCM</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-AEAD_AES_256_GCM">
+<h2><code>const AEAD_AES_256_GCM</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> AEAD_AES_256_GCM = 2</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>AEAD_AES_256_GCM</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-AEAD_CHACHA20_POLY1305">
+<h2><code>const AEAD_CHACHA20_POLY1305</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> AEAD_CHACHA20_POLY1305 = 3</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>AEAD_CHACHA20_POLY1305</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-AEAD_EXPORT_ONLY">
+<h2><code>const AEAD_EXPORT_ONLY</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> AEAD_EXPORT_ONLY = 65535</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>AEAD_EXPORT_ONLY</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MODE_BASE">
+<h2><code>const MODE_BASE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MODE_BASE = 0</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MODE_BASE</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MODE_PSK">
+<h2><code>const MODE_PSK</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MODE_PSK = 1</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MODE_PSK</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MODE_AUTH">
+<h2><code>const MODE_AUTH</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MODE_AUTH = 2</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MODE_AUTH</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MODE_AUTH_PSK">
+<h2><code>const MODE_AUTH_PSK</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MODE_AUTH_PSK = 3</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MODE_AUTH_PSK</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-ENC_SIZE_X25519">
+<h2><code>const ENC_SIZE_X25519</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> ENC_SIZE_X25519 = 32</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>ENC_SIZE_X25519</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-NONCE_SIZE">
+<h2><code>const NONCE_SIZE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> NONCE_SIZE = 12</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>NONCE_SIZE</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="struct-Suite">
+<h2><code>struct Suite</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Suite {
+    <span class="syn-kw">pub</span> kem_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> kdf_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> aead_id <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating kem_id, kdf_id, aead_id.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>kem_id</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>kdf_id</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>aead_id</code> <span class="type">int</span></dt><dd>field (int)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-SenderInit">
+<h2><code>struct SenderInit</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> SenderInit {
+    <span class="syn-kw">pub</span> enc <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> ctx SenderContext
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating enc, ctx.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>enc</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>ctx</code> <span class="type">SenderContext</span></dt><dd>field (SenderContext)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-SenderContext">
+<h2><code>struct SenderContext</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> SenderContext {
+
+}</code></pre></div>
+<h3>Purpose</h3>
+<p><code>SenderContext</code> context or state structure.</p>
+<h3>Public fields</h3>
+<p class="api-none">This type has no public fields.</p>
+</article>
+<article class="api-item" id="struct-ReceiverContext">
+<h2><code>struct ReceiverContext</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> ReceiverContext {
+
+}</code></pre></div>
+<h3>Purpose</h3>
+<p><code>ReceiverContext</code> context or state structure.</p>
+<h3>Public fields</h3>
+<p class="api-none">This type has no public fields.</p>
+</article>
+<article class="api-item" id="struct-SealedBox">
+<h2><code>struct SealedBox</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> SealedBox {
+    <span class="syn-kw">pub</span> enc <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> ciphertext <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating enc, ciphertext.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>enc</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>ciphertext</code> <span class="type">string</span></dt><dd>field (string)</dd>
+</dl>
+</article>
+<article class="api-item" id="new_suite">
+<h2><code>new_suite</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_suite(kem_id <span class="syn-type">int</span>, kdf_id <span class="syn-type">int</span>, aead_id <span class="syn-type">int</span>) Suite</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct suite. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>kem_id</code> <span class="type">int</span></dt><dd>kem_id (int)</dd>
+<dt><code>kdf_id</code> <span class="type">int</span></dt><dd>kdf_id (int)</dd>
+<dt><code>aead_id</code> <span class="type">int</span></dt><dd>aead_id (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Suite — a value of this type</p>
+</article>
+<article class="api-item" id="derive_key_pair">
+<h2><code>derive_key_pair</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> derive_key_pair(ikm &amp;<span class="syn-type">string</span>) ecdh.PrivateKey</code></pre></div>
+<h3>Purpose</h3>
+<p>Deterministic DeriveKeyPair per RFC 9180 Section 7.1.3 for X25519. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>ikm</code> <span class="type">&amp;string</span></dt><dd>ikm (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>ecdh.PrivateKey — a value of this type</p>
+</article>
+<article class="api-item" id="setup_base_s_deterministic">
+<h2><code>setup_base_s_deterministic</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> setup_base_s_deterministic(s Suite, pk_r &amp;ecdh.PublicKey, sk_e &amp;ecdh.PrivateKey, info &amp;<span class="syn-type">string</span>) SenderInit</code></pre></div>
+<h3>Purpose</h3>
+<p>Setup base name s deterministic. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">Suite</span></dt><dd>s (Suite)</dd>
+<dt><code>pk_r</code> <span class="type">&amp;ecdh.PublicKey</span></dt><dd>pk_r (read-only borrow; caller keeps the original; type &amp;ecdh.PublicKey)</dd>
+<dt><code>sk_e</code> <span class="type">&amp;ecdh.PrivateKey</span></dt><dd>sk_e (read-only borrow; caller keeps the original; type &amp;ecdh.PrivateKey)</dd>
+<dt><code>info</code> <span class="type">&amp;string</span></dt><dd>info (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>SenderInit — a value of this type</p>
+</article>
+<article class="api-item" id="setup_base_s">
+<h2><code>setup_base_s</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> setup_base_s(s Suite, pk_r &amp;ecdh.PublicKey, info &amp;<span class="syn-type">string</span>) SenderInit</code></pre></div>
+<h3>Purpose</h3>
+<p>Setup base name s. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">Suite</span></dt><dd>s (Suite)</dd>
+<dt><code>pk_r</code> <span class="type">&amp;ecdh.PublicKey</span></dt><dd>pk_r (read-only borrow; caller keeps the original; type &amp;ecdh.PublicKey)</dd>
+<dt><code>info</code> <span class="type">&amp;string</span></dt><dd>info (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>SenderInit — a value of this type</p>
+</article>
+<article class="api-item" id="setup_base_r">
+<h2><code>setup_base_r</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> setup_base_r(s Suite, enc &amp;<span class="syn-type">string</span>, sk_r &amp;ecdh.PrivateKey, info &amp;<span class="syn-type">string</span>) ReceiverContext</code></pre></div>
+<h3>Purpose</h3>
+<p>Setup base name r. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">Suite</span></dt><dd>s (Suite)</dd>
+<dt><code>enc</code> <span class="type">&amp;string</span></dt><dd>enc (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>sk_r</code> <span class="type">&amp;ecdh.PrivateKey</span></dt><dd>sk_r (read-only borrow; caller keeps the original; type &amp;ecdh.PrivateKey)</dd>
+<dt><code>info</code> <span class="type">&amp;string</span></dt><dd>info (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>ReceiverContext — a value of this type</p>
+</article>
+<article class="api-item" id="setup_psk_s_deterministic">
+<h2><code>setup_psk_s_deterministic</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> setup_psk_s_deterministic(s Suite, pk_r &amp;ecdh.PublicKey, sk_e &amp;ecdh.PrivateKey, info &amp;<span class="syn-type">string</span>, psk &amp;<span class="syn-type">string</span>, psk_id &amp;<span class="syn-type">string</span>) SenderInit</code></pre></div>
+<h3>Purpose</h3>
+<p>Setup psk s deterministic. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">Suite</span></dt><dd>s (Suite)</dd>
+<dt><code>pk_r</code> <span class="type">&amp;ecdh.PublicKey</span></dt><dd>pk_r (read-only borrow; caller keeps the original; type &amp;ecdh.PublicKey)</dd>
+<dt><code>sk_e</code> <span class="type">&amp;ecdh.PrivateKey</span></dt><dd>sk_e (read-only borrow; caller keeps the original; type &amp;ecdh.PrivateKey)</dd>
+<dt><code>info</code> <span class="type">&amp;string</span></dt><dd>info (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>psk</code> <span class="type">&amp;string</span></dt><dd>psk (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>psk_id</code> <span class="type">&amp;string</span></dt><dd>psk_id (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>SenderInit — a value of this type</p>
+</article>
+<article class="api-item" id="setup_psk_s">
+<h2><code>setup_psk_s</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> setup_psk_s(s Suite, pk_r &amp;ecdh.PublicKey, info &amp;<span class="syn-type">string</span>, psk &amp;<span class="syn-type">string</span>, psk_id &amp;<span class="syn-type">string</span>) SenderInit</code></pre></div>
+<h3>Purpose</h3>
+<p>Setup psk s. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">Suite</span></dt><dd>s (Suite)</dd>
+<dt><code>pk_r</code> <span class="type">&amp;ecdh.PublicKey</span></dt><dd>pk_r (read-only borrow; caller keeps the original; type &amp;ecdh.PublicKey)</dd>
+<dt><code>info</code> <span class="type">&amp;string</span></dt><dd>info (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>psk</code> <span class="type">&amp;string</span></dt><dd>psk (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>psk_id</code> <span class="type">&amp;string</span></dt><dd>psk_id (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>SenderInit — a value of this type</p>
+</article>
+<article class="api-item" id="setup_psk_r">
+<h2><code>setup_psk_r</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> setup_psk_r(s Suite, enc &amp;<span class="syn-type">string</span>, sk_r &amp;ecdh.PrivateKey, info &amp;<span class="syn-type">string</span>, psk &amp;<span class="syn-type">string</span>, psk_id &amp;<span class="syn-type">string</span>) ReceiverContext</code></pre></div>
+<h3>Purpose</h3>
+<p>Setup psk r. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">Suite</span></dt><dd>s (Suite)</dd>
+<dt><code>enc</code> <span class="type">&amp;string</span></dt><dd>enc (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>sk_r</code> <span class="type">&amp;ecdh.PrivateKey</span></dt><dd>sk_r (read-only borrow; caller keeps the original; type &amp;ecdh.PrivateKey)</dd>
+<dt><code>info</code> <span class="type">&amp;string</span></dt><dd>info (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>psk</code> <span class="type">&amp;string</span></dt><dd>psk (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>psk_id</code> <span class="type">&amp;string</span></dt><dd>psk_id (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>ReceiverContext — a value of this type</p>
+</article>
+<article class="api-item" id="setup_auth_s_deterministic">
+<h2><code>setup_auth_s_deterministic</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> setup_auth_s_deterministic(s Suite, pk_r &amp;ecdh.PublicKey, sk_e &amp;ecdh.PrivateKey, sk_s &amp;ecdh.PrivateKey, info &amp;<span class="syn-type">string</span>) SenderInit</code></pre></div>
+<h3>Purpose</h3>
+<p>Setup auth s deterministic. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">Suite</span></dt><dd>s (Suite)</dd>
+<dt><code>pk_r</code> <span class="type">&amp;ecdh.PublicKey</span></dt><dd>pk_r (read-only borrow; caller keeps the original; type &amp;ecdh.PublicKey)</dd>
+<dt><code>sk_e</code> <span class="type">&amp;ecdh.PrivateKey</span></dt><dd>sk_e (read-only borrow; caller keeps the original; type &amp;ecdh.PrivateKey)</dd>
+<dt><code>sk_s</code> <span class="type">&amp;ecdh.PrivateKey</span></dt><dd>sk_s (read-only borrow; caller keeps the original; type &amp;ecdh.PrivateKey)</dd>
+<dt><code>info</code> <span class="type">&amp;string</span></dt><dd>info (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>SenderInit — a value of this type</p>
+</article>
+<article class="api-item" id="setup_auth_s">
+<h2><code>setup_auth_s</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> setup_auth_s(s Suite, pk_r &amp;ecdh.PublicKey, sk_s &amp;ecdh.PrivateKey, info &amp;<span class="syn-type">string</span>) SenderInit</code></pre></div>
+<h3>Purpose</h3>
+<p>Setup auth s. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">Suite</span></dt><dd>s (Suite)</dd>
+<dt><code>pk_r</code> <span class="type">&amp;ecdh.PublicKey</span></dt><dd>pk_r (read-only borrow; caller keeps the original; type &amp;ecdh.PublicKey)</dd>
+<dt><code>sk_s</code> <span class="type">&amp;ecdh.PrivateKey</span></dt><dd>sk_s (read-only borrow; caller keeps the original; type &amp;ecdh.PrivateKey)</dd>
+<dt><code>info</code> <span class="type">&amp;string</span></dt><dd>info (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>SenderInit — a value of this type</p>
+</article>
+<article class="api-item" id="setup_auth_r">
+<h2><code>setup_auth_r</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> setup_auth_r(s Suite, enc &amp;<span class="syn-type">string</span>, sk_r &amp;ecdh.PrivateKey, pk_s &amp;ecdh.PublicKey, info &amp;<span class="syn-type">string</span>) ReceiverContext</code></pre></div>
+<h3>Purpose</h3>
+<p>Setup auth r. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">Suite</span></dt><dd>s (Suite)</dd>
+<dt><code>enc</code> <span class="type">&amp;string</span></dt><dd>enc (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>sk_r</code> <span class="type">&amp;ecdh.PrivateKey</span></dt><dd>sk_r (read-only borrow; caller keeps the original; type &amp;ecdh.PrivateKey)</dd>
+<dt><code>pk_s</code> <span class="type">&amp;ecdh.PublicKey</span></dt><dd>pk_s (read-only borrow; caller keeps the original; type &amp;ecdh.PublicKey)</dd>
+<dt><code>info</code> <span class="type">&amp;string</span></dt><dd>info (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>ReceiverContext — a value of this type</p>
+</article>
+<article class="api-item" id="--SenderContext-seal">
+<h2><code>($&amp;SenderContext) seal</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>SenderContext) seal(aad &amp;<span class="syn-type">string</span>, plaintext &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>seal</code> on <code>$&amp;SenderContext</code>. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;SenderContext</span></dt><dd>The <code>SenderContext</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>aad</code> <span class="type">&amp;string</span></dt><dd>aad (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>plaintext</code> <span class="type">&amp;string</span></dt><dd>plaintext (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="-SenderContext-export_secret">
+<h2><code>(&amp;SenderContext) export_secret</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;SenderContext) export_secret(exporter_context &amp;<span class="syn-type">string</span>, length <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;SenderContext</code>: export secret. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;SenderContext</span></dt><dd>The <code>SenderContext</code> instance used by this call (borrow).</dd>
+<dt><code>exporter_context</code> <span class="type">&amp;string</span></dt><dd>exporter_context (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>length</code> <span class="type">int</span></dt><dd>length (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="--ReceiverContext-open">
+<h2><code>($&amp;ReceiverContext) open</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>ReceiverContext) open(aad &amp;<span class="syn-type">string</span>, ciphertext &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;ReceiverContext</code>: open resource or establish connection. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;ReceiverContext</span></dt><dd>The <code>ReceiverContext</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>aad</code> <span class="type">&amp;string</span></dt><dd>aad (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>ciphertext</code> <span class="type">&amp;string</span></dt><dd>ciphertext (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="-ReceiverContext-export_secret">
+<h2><code>(&amp;ReceiverContext) export_secret</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;ReceiverContext) export_secret(exporter_context &amp;<span class="syn-type">string</span>, length <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;ReceiverContext</code>: export secret. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;ReceiverContext</span></dt><dd>The <code>ReceiverContext</code> instance used by this call (borrow).</dd>
+<dt><code>exporter_context</code> <span class="type">&amp;string</span></dt><dd>exporter_context (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>length</code> <span class="type">int</span></dt><dd>length (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="seal_base">
+<h2><code>seal_base</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> seal_base(s Suite, pk_r &amp;ecdh.PublicKey, info &amp;<span class="syn-type">string</span>, aad &amp;<span class="syn-type">string</span>, plaintext &amp;<span class="syn-type">string</span>) SealedBox</code></pre></div>
+<h3>Purpose</h3>
+<p>Perform single-shot RFC 9180 Base-mode key encapsulation and AEAD encryption toward a recipient public key.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">Suite</span></dt><dd>HPKE cipher suite constructed with <code>new_suite</code>.</dd>
+<dt><code>pk_r</code> <span class="type">&amp;ecdh.PublicKey</span></dt><dd>Recipient X25519 public key (<code>&amp;ecdh.PublicKey</code>).</dd>
+<dt><code>info</code> <span class="type">&amp;string</span></dt><dd>Application-supplied key schedule context string.</dd>
+<dt><code>aad</code> <span class="type">&amp;string</span></dt><dd>Additional authenticated data bound to the ciphertext.</dd>
+<dt><code>plaintext</code> <span class="type">&amp;string</span></dt><dd>Plaintext bytes to encrypt.</dd>
+</dl>
+<h3>Returns</h3>
+<p><code>SealedBox</code> holding the 32-byte encapsulated key <code>enc</code> and AEAD <code>ciphertext</code>.</p>
+<h3>Error handling</h3><ul>
+<li>Throws an error if the suite uses <code>AEAD_EXPORT_ONLY</code>, the recipient key is invalid, or entropy generation fails.</li>
+</ul>
+<h3>Call example</h3><p>Single-shot HPKE Base seal and open round-trip</p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre><code class="language-xu">@main
+<span class="syn-import"><span class="hash">#</span>crypto/hpke</span>
+
+<span class="syn-kw">fn</span> main() {
+    suite <span class="syn-flow">:=</span> hpke.new_suite(
+        hpke.KEM_X25519_HKDF_SHA256,
+        hpke.KDF_HKDF_SHA256,
+        hpke.AEAD_CHACHA20_POLY1305
+    ) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    ikm <span class="syn-flow">:=</span> <span class="syn-str">"0123456789abcdef0123456789abcdef"</span>
+    sk_r <span class="syn-flow">:=</span> hpke.derive_key_pair(&amp;ikm) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    pk_r <span class="syn-flow">:=</span> sk_r.public_key()
+
+    info <span class="syn-flow">:=</span> <span class="syn-str">"xulang-rpc-v1"</span>
+    aad <span class="syn-flow">:=</span> <span class="syn-str">"seq=1"</span>
+    plain <span class="syn-flow">:=</span> <span class="syn-str">"confidential payload"</span>
+    boxed <span class="syn-flow">:=</span> hpke.seal_base(suite, &amp;pk_r, &amp;info, &amp;aad, &amp;plain) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    opened <span class="syn-flow">:=</span> hpke.open_base(suite, &amp;boxed.enc, &amp;sk_r, &amp;info, &amp;aad, &amp;boxed.ciphertext) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    println(<span class="syn-str">"enc_len="</span> + str(boxed.enc.len) + <span class="syn-str">" match="</span> + str(opened == plain))
+}
+</code></pre></div>
+<p>Expected output:</p><pre><samp>enc_len=32 match=true
+</samp></pre>
+</article>
+<article class="api-item" id="open_base">
+<h2><code>open_base</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> open_base(s Suite, enc &amp;<span class="syn-type">string</span>, sk_r &amp;ecdh.PrivateKey, info &amp;<span class="syn-type">string</span>, aad &amp;<span class="syn-type">string</span>, ciphertext &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Open base name. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">Suite</span></dt><dd>s (Suite)</dd>
+<dt><code>enc</code> <span class="type">&amp;string</span></dt><dd>enc (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>sk_r</code> <span class="type">&amp;ecdh.PrivateKey</span></dt><dd>sk_r (read-only borrow; caller keeps the original; type &amp;ecdh.PrivateKey)</dd>
+<dt><code>info</code> <span class="type">&amp;string</span></dt><dd>info (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>aad</code> <span class="type">&amp;string</span></dt><dd>aad (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>ciphertext</code> <span class="type">&amp;string</span></dt><dd>ciphertext (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>

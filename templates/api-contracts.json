@@ -6710,5 +6710,370 @@
         "Keyboard input also requires a content focus target; pointer input must be inside the panel."
       ]
     }
+  },
+  {
+    "package": "embedded/hal",
+    "name": "new_i2c_reg_device",
+    "receiver": "",
+    "source_sha256": "bb820a20bc134c032aafddea4d92f6e4a6a867d489d9b9b6ae1253c722f974ae",
+    "package_sha256": "03f8273e11ccbae349b67a6aeef1c2658871611c167606e03a83e1df18f677c3",
+    "zh": {
+      "purpose": "将实现 `I2cBus` 方法集的总线实例与 7 位从机地址封装为寄存器级外设适配器 `I2cRegDevice`。",
+      "params": {
+        "bus": "底层 I2C 总线实例（满足 `hal.I2cBus` 方法集）。",
+        "addr": "7 位 I2C 从设备地址，有效范围为 `0..127`（`I2C_ADDR_7BIT_MAX`）。"
+      },
+      "returns": "绑定目标从机地址的泛型 `I2cRegDevice#B` 实例。",
+      "errors": [
+        "当 `addr` 超出 `0..127` 的 7 位地址范围时抛出错误。"
+      ],
+      "examples": [
+        {
+          "title": "读写传感器寄存器并执行掩码位更新",
+          "code": "@main\n#embedded/hal\n\nfn main() {\n    $bus := hal.new_mock_i2c_bus()\n    bus.attach_device(72) >>> (err) { << }\n    $sensor := hal.new_i2c_reg_device(bus, 72) >>> (err) {\n        println(err.msg())\n        <<\n    }\n    _ := sensor.write_u8(1, 96) >>> (err) { << }\n    _ := sensor.update_bits_u8(1, 7, 5) >>> (err) { << }\n    cfg := sensor.read_u8(1) >>> (err) { << }\n\n    $adc := hal.new_mock_adc(12, 3300, 2048)\n    mv := hal.adc_read_mv($&adc) >>> (err) { << }\n    println(\"reg=\" + str(cfg) + \" adc_mv=\" + str(mv))\n}\n",
+          "output": "reg=101 adc_mv=1650\n"
+        }
+      ]
+    },
+    "en": {
+      "purpose": "Wrap an `I2cBus` implementation and a 7-bit target address into a register-addressed `I2cRegDevice` adapter.",
+      "params": {
+        "bus": "Underlying I2C bus instance satisfying `hal.I2cBus`.",
+        "addr": "7-bit I2C peripheral address in `0..127` (`I2C_ADDR_7BIT_MAX`)."
+      },
+      "returns": "Generic `I2cRegDevice#B` bound to the peripheral address.",
+      "errors": [
+        "Throws an error when `addr` is outside the 7-bit `0..127` range."
+      ],
+      "examples": [
+        {
+          "title": "Update an I2C register bitfield and read millivolts",
+          "code": "@main\n#embedded/hal\n\nfn main() {\n    $bus := hal.new_mock_i2c_bus()\n    bus.attach_device(72) >>> (err) { << }\n    $sensor := hal.new_i2c_reg_device(bus, 72) >>> (err) {\n        println(err.msg())\n        <<\n    }\n    _ := sensor.write_u8(1, 96) >>> (err) { << }\n    _ := sensor.update_bits_u8(1, 7, 5) >>> (err) { << }\n    cfg := sensor.read_u8(1) >>> (err) { << }\n\n    $adc := hal.new_mock_adc(12, 3300, 2048)\n    mv := hal.adc_read_mv($&adc) >>> (err) { << }\n    println(\"reg=\" + str(cfg) + \" adc_mv=\" + str(mv))\n}\n",
+          "output": "reg=101 adc_mv=1650\n"
+        }
+      ]
+    }
+  },
+  {
+    "package": "embedded/chips/esp32c3",
+    "name": "new_gpio_pin",
+    "receiver": "",
+    "source_sha256": "2b520e40659d9151333c39c0a54370ed06e6eeecdaea70991367b42c12b34340",
+    "package_sha256": "9cc940dd06689313e7f6efb14ed7db9010076fb38a0373e9c0444105b783ec72",
+    "zh": {
+      "purpose": "初始化指定编号的 ESP32-C3 GPIO 引脚并配置输入/输出及上下拉模式，返回满足 `#embedded/hal` 契约的 `GpioPin`。",
+      "params": {
+        "regs": "ESP32-C3 外设寄存器空间句柄（裸机目标直连物理 MMIO，宿主环境使用内存仿真）。",
+        "pin": "GPIO 引脚编号，ESP32-C3 支持 `0..21`（`MAX_GPIO_PIN`）。",
+        "mode": "引脚工作模式：`MODE_INPUT`、`MODE_OUTPUT`、`MODE_INPUT_PULLUP` 或 `MODE_INPUT_PULLDOWN`。"
+      },
+      "returns": "已完成 IO_MUX 与使能位配置的 `GpioPin` 实例。",
+      "errors": [
+        "当 `pin` 不在 `0..21` 范围内时抛出错误。"
+      ],
+      "examples": [
+        {
+          "title": "驱动 ESP32-C3 GPIO 输出翻转与 LEDC PWM",
+          "code": "@main\n#embedded/hal\n#embedded/chips/esp32c3\n\nfn main() {\n    $led := esp32c3.new_gpio_pin(esp32c3.new_reg_space(), 8, esp32c3.MODE_OUTPUT) >>> (err) {\n        println(err.msg())\n        <<\n    }\n    _ := led.set_high() >>> (err) { << }\n    high_ok := led.is_set_high()\n    _ := led.toggle() >>> (err) { << }\n\n    $pwm := esp32c3.new_ledc_channel(esp32c3.new_reg_space(), 0, 10) >>> (err) { << }\n    _ := pwm.enable() >>> (err) { << }\n    _ := hal.set_pwm_percent($&pwm, 50) >>> (err) { << }\n    println(\"high=\" + str(high_ok) + \" low=\" + str(led.is_low()) + \" duty=\" + str(pwm.current_duty()))\n}\n",
+          "output": "high=true low=true duty=511\n"
+        }
+      ]
+    },
+    "en": {
+      "purpose": "Initialize an ESP32-C3 GPIO pin with the requested direction and pull mode, returning an `#embedded/hal`-compatible `GpioPin`.",
+      "params": {
+        "regs": "ESP32-C3 register space handle (direct MMIO on freestanding RV32, simulated memory bank on host).",
+        "pin": "GPIO pin number in `0..21` (`MAX_GPIO_PIN`).",
+        "mode": "Pin mode: `MODE_INPUT`, `MODE_OUTPUT`, `MODE_INPUT_PULLUP`, or `MODE_INPUT_PULLDOWN`."
+      },
+      "returns": "Configured `GpioPin` instance.",
+      "errors": [
+        "Throws an error if `pin` is outside `0..21`."
+      ],
+      "examples": [
+        {
+          "title": "Toggle ESP32-C3 GPIO output and set LEDC PWM duty",
+          "code": "@main\n#embedded/hal\n#embedded/chips/esp32c3\n\nfn main() {\n    $led := esp32c3.new_gpio_pin(esp32c3.new_reg_space(), 8, esp32c3.MODE_OUTPUT) >>> (err) {\n        println(err.msg())\n        <<\n    }\n    _ := led.set_high() >>> (err) { << }\n    high_ok := led.is_set_high()\n    _ := led.toggle() >>> (err) { << }\n\n    $pwm := esp32c3.new_ledc_channel(esp32c3.new_reg_space(), 0, 10) >>> (err) { << }\n    _ := pwm.enable() >>> (err) { << }\n    _ := hal.set_pwm_percent($&pwm, 50) >>> (err) { << }\n    println(\"high=\" + str(high_ok) + \" low=\" + str(led.is_low()) + \" duty=\" + str(pwm.current_duty()))\n}\n",
+          "output": "high=true low=true duty=511\n"
+        }
+      ]
+    }
+  },
+  {
+    "package": "crypto/mldsa",
+    "name": "verify_with_context",
+    "receiver": "",
+    "source_sha256": "351cdff73431e3c9144f7491a0174a6544a4ffa0558d318d2e58deebad4a709f",
+    "package_sha256": "08f5d58a9ff0e31d27083c0618f4824f150877be2d32382a81b3b75761f64f52",
+    "zh": {
+      "purpose": "使用 ML-DSA-65 公钥与域分离上下文校验消息的数字签名是否有效（FIPS 204 外部接口）。",
+      "params": {
+        "pk": "1952 字节 ML-DSA-65 公钥实例的只读借用。",
+        "msg": "待校验的原始消息字节串。",
+        "ctx": "域分离上下文字符串（最长 255 字节，须与签名时传入的上下文一致）。",
+        "sig": "3309 字节 ML-DSA-65 签名字节串。"
+      },
+      "returns": "签名合法且上下文匹配时返回 `true`；签名长度不符、上下文超长、提示位编码非法或验签不通过时返回 `false`。",
+      "examples": [
+        {
+          "title": "ML-DSA-65 种子派生密钥、上下文绑定签名与验签",
+          "code": "@main\n#crypto/mldsa\n\nfn main() {\n    seed := \"0123456789abcdef0123456789abcdef\"\n    sk := mldsa.new_private_key_from_seed(&seed) >>> (err) {\n        println(err.msg())\n        <<\n    }\n    pk := sk.public_key()\n    msg := \"firmware-manifest-v1\"\n    ctx := \"xulang-ota\"\n    sig := sk.sign_deterministic(&msg, &ctx) >>> (err) {\n        println(err.msg())\n        <<\n    }\n    ok := mldsa.verify_with_context(&pk, &msg, &ctx, &sig)\n    wrong := \"xulang-other\"\n    bad := mldsa.verify_with_context(&pk, &msg, &wrong, &sig)\n    println(\"sig_bytes=\" + str(sig.len) + \" valid=\" + str(ok) + \" wrong_ctx=\" + str(bad))\n}\n",
+          "output": "sig_bytes=3309 valid=true wrong_ctx=false\n"
+        }
+      ]
+    },
+    "en": {
+      "purpose": "Verify an ML-DSA-65 signature over a message and domain-separation context using the FIPS 204 external interface.",
+      "params": {
+        "pk": "Read-only borrow of the 1,952-byte ML-DSA-65 `PublicKey65`.",
+        "msg": "Message payload bytes to verify.",
+        "ctx": "Domain-separation context string (0..255 bytes; must match the signing context).",
+        "sig": "3,309-byte ML-DSA-65 signature."
+      },
+      "returns": "`true` if the signature and context are valid; `false` on length mismatch, malformed hint encoding, norm violation, or verification failure.",
+      "examples": [
+        {
+          "title": "Seed-derived ML-DSA-65 signing and context verification",
+          "code": "@main\n#crypto/mldsa\n\nfn main() {\n    seed := \"0123456789abcdef0123456789abcdef\"\n    sk := mldsa.new_private_key_from_seed(&seed) >>> (err) {\n        println(err.msg())\n        <<\n    }\n    pk := sk.public_key()\n    msg := \"firmware-manifest-v1\"\n    ctx := \"xulang-ota\"\n    sig := sk.sign_deterministic(&msg, &ctx) >>> (err) {\n        println(err.msg())\n        <<\n    }\n    ok := mldsa.verify_with_context(&pk, &msg, &ctx, &sig)\n    wrong := \"xulang-other\"\n    bad := mldsa.verify_with_context(&pk, &msg, &wrong, &sig)\n    println(\"sig_bytes=\" + str(sig.len) + \" valid=\" + str(ok) + \" wrong_ctx=\" + str(bad))\n}\n",
+          "output": "sig_bytes=3309 valid=true wrong_ctx=false\n"
+        }
+      ]
+    }
+  },
+  {
+    "package": "crypto/hpke",
+    "name": "seal_base",
+    "receiver": "",
+    "source_sha256": "3d8599cfd8322e156e37c839beca8860ff798e093aee1183f34f7841cb6ea3b7",
+    "package_sha256": "2941ece5f7233dec55d6b4d51371dd461216012c921f655014812ffae9af1e04",
+    "zh": {
+      "purpose": "在 RFC 9180 Base 模式下对接收方公钥执行一步式密钥封装（KEM）与带关联数据认证加密（AEAD）。",
+      "params": {
+        "s": "由 `new_suite` 构造的 HPKE 算法套件（KEM + KDF + AEAD）。",
+        "pk_r": "接收方 X25519 公钥（`&ecdh.PublicKey`）。",
+        "info": "应用层密钥调度上下文信息字节串。",
+        "aad": "需完整性认证但不加密的附加关联数据（AAD）。",
+        "plaintext": "待加密的明文载荷。"
+      },
+      "returns": "包含 32 字节封装共享密钥 `enc` 与 AEAD 密文 `ciphertext` 的 `SealedBox`。",
+      "errors": [
+        "当套件配置为仅导出模式（`AEAD_EXPORT_ONLY`）、公钥非法或随机数生成失败时抛出错误。"
+      ],
+      "examples": [
+        {
+          "title": "单报文 HPKE Base 密封与解封往返",
+          "code": "@main\n#crypto/hpke\n\nfn main() {\n    suite := hpke.new_suite(\n        hpke.KEM_X25519_HKDF_SHA256,\n        hpke.KDF_HKDF_SHA256,\n        hpke.AEAD_CHACHA20_POLY1305\n    ) >>> (err) { << }\n    ikm := \"0123456789abcdef0123456789abcdef\"\n    sk_r := hpke.derive_key_pair(&ikm) >>> (err) { << }\n    pk_r := sk_r.public_key()\n\n    info := \"xulang-rpc-v1\"\n    aad := \"seq=1\"\n    plain := \"confidential payload\"\n    boxed := hpke.seal_base(suite, &pk_r, &info, &aad, &plain) >>> (err) { << }\n    opened := hpke.open_base(suite, &boxed.enc, &sk_r, &info, &aad, &boxed.ciphertext) >>> (err) { << }\n    println(\"enc_len=\" + str(boxed.enc.len) + \" match=\" + str(opened == plain))\n}\n",
+          "output": "enc_len=32 match=true\n"
+        }
+      ]
+    },
+    "en": {
+      "purpose": "Perform single-shot RFC 9180 Base-mode key encapsulation and AEAD encryption toward a recipient public key.",
+      "params": {
+        "s": "HPKE cipher suite constructed with `new_suite`.",
+        "pk_r": "Recipient X25519 public key (`&ecdh.PublicKey`).",
+        "info": "Application-supplied key schedule context string.",
+        "aad": "Additional authenticated data bound to the ciphertext.",
+        "plaintext": "Plaintext bytes to encrypt."
+      },
+      "returns": "`SealedBox` holding the 32-byte encapsulated key `enc` and AEAD `ciphertext`.",
+      "errors": [
+        "Throws an error if the suite uses `AEAD_EXPORT_ONLY`, the recipient key is invalid, or entropy generation fails."
+      ],
+      "examples": [
+        {
+          "title": "Single-shot HPKE Base seal and open round-trip",
+          "code": "@main\n#crypto/hpke\n\nfn main() {\n    suite := hpke.new_suite(\n        hpke.KEM_X25519_HKDF_SHA256,\n        hpke.KDF_HKDF_SHA256,\n        hpke.AEAD_CHACHA20_POLY1305\n    ) >>> (err) { << }\n    ikm := \"0123456789abcdef0123456789abcdef\"\n    sk_r := hpke.derive_key_pair(&ikm) >>> (err) { << }\n    pk_r := sk_r.public_key()\n\n    info := \"xulang-rpc-v1\"\n    aad := \"seq=1\"\n    plain := \"confidential payload\"\n    boxed := hpke.seal_base(suite, &pk_r, &info, &aad, &plain) >>> (err) { << }\n    opened := hpke.open_base(suite, &boxed.enc, &sk_r, &info, &aad, &boxed.ciphertext) >>> (err) { << }\n    println(\"enc_len=\" + str(boxed.enc.len) + \" match=\" + str(opened == plain))\n}\n",
+          "output": "enc_len=32 match=true\n"
+        }
+      ]
+    }
+  },
+  {
+    "package": "encoding/cbor",
+    "name": "encode_deterministic",
+    "receiver": "",
+    "source_sha256": "7e49abfb00c164c3dbfc2f38f96ffac2cf2d428dbb36868c38e1e47f331264f1",
+    "package_sha256": "f7021e16bcc58a7b93314114399bc8366af0041f08a1fec86698e779a2633e4d",
+    "zh": {
+      "purpose": "按 RFC 8949 §4.2 确定性规范编码规则序列化 CBOR 文档树（最短整数头字节 + Map 键按编码后字节序升序排列）。",
+      "params": {
+        "d": "待编码的 CBOR `Doc` 文档只读借用。"
+      },
+      "returns": "确定性规范编码后的二进制 CBOR 字节串。",
+      "errors": [
+        "当文档根节点为空或节点索引越界时抛出错误。"
+      ],
+      "examples": [
+        {
+          "title": "确定性 CBOR 编码与十六进制/JSON 对照",
+          "code": "@main\n#encoding/cbor\n#encoding/hex\n\nfn main() {\n    json_in := \"{\\\"b\\\":2,\\\"a\\\":[true,\\\"xu\\\"]}\"\n    doc := cbor.from_json(&json_in) >>> (err) {\n        println(err.msg())\n        <<\n    }\n    wire := cbor.encode_deterministic(&doc) >>> (err) { << }\n    decoded := cbor.decode(&wire) >>> (err) { << }\n    json_out := cbor.to_json(&decoded) >>> (err) { << }\n    println(\"hex=\" + hex.encode_to_string(wire + \"\"))\n    println(\"json=\" + json_out)\n}\n",
+          "output": "hex=a2616182f5627875616202\njson={\"a\":[true,\"xu\"],\"b\":2}\n"
+        }
+      ]
+    },
+    "en": {
+      "purpose": "Serialize a CBOR `Doc` using RFC 8949 §4.2 deterministic encoding rules (shortest-length headers and bytewise-sorted map keys).",
+      "params": {
+        "d": "Read-only borrow of the CBOR `Doc` to encode."
+      },
+      "returns": "Canonical binary CBOR byte string.",
+      "errors": [
+        "Throws an error if the document has no root node or contains an invalid node handle."
+      ],
+      "examples": [
+        {
+          "title": "Deterministic CBOR encoding and JSON round-trip",
+          "code": "@main\n#encoding/cbor\n#encoding/hex\n\nfn main() {\n    json_in := \"{\\\"b\\\":2,\\\"a\\\":[true,\\\"xu\\\"]}\"\n    doc := cbor.from_json(&json_in) >>> (err) {\n        println(err.msg())\n        <<\n    }\n    wire := cbor.encode_deterministic(&doc) >>> (err) { << }\n    decoded := cbor.decode(&wire) >>> (err) { << }\n    json_out := cbor.to_json(&decoded) >>> (err) { << }\n    println(\"hex=\" + hex.encode_to_string(wire + \"\"))\n    println(\"json=\" + json_out)\n}\n",
+          "output": "hex=a2616182f5627875616202\njson={\"a\":[true,\"xu\"],\"b\":2}\n"
+        }
+      ]
+    }
+  },
+  {
+    "package": "encoding/yaml",
+    "name": "parse",
+    "receiver": "",
+    "source_sha256": "fa55768407f75b2f1f8f6e58212ce110c73f7b2c5c6c46c13ff9d48b5b416f80",
+    "package_sha256": "b70d516f753e9289062d4ea7e431fb9709f306cc313fab52014da273fbdef478",
+    "zh": {
+      "purpose": "按 YAML 1.2 Core Schema 解析 UTF-8 文本，返回池化索引文档树 `Doc`。",
+      "params": {
+        "src": "待解析的 YAML 源文本只读借用。"
+      },
+      "returns": "解析完成的 `Doc` 实例，可通过 `d.root()`、`d.get(n, key)`、`d.at(n, idx)` 访问各节点。",
+      "errors": [
+        "当缩进非法、引号未闭合、流式括号失配或容器嵌套超过深度上限时抛出带行号的语法错误。"
+      ],
+      "examples": [
+        {
+          "title": "解析带块标量、十六进制数与流式数组的 YAML 配置",
+          "code": "@main\n#encoding/yaml\n\nfn main() {\n    src := \"service:\\n  name: gateway\\n  retries: 0x03\\n  ports: [8080, 8443]\\n  banner: |-\\n    edge-ready\\n\"\n    doc := yaml.parse(&src) >>> (err) {\n        println(err.msg())\n        <<\n    }\n    svc := doc.get(doc.root(), \"service\")\n    name := doc.as_string(doc.get(svc, \"name\")) >>> (err) { << }\n    retries := doc.as_int(doc.get(svc, \"retries\")) >>> (err) { << }\n    p0_node := doc.at(doc.get(svc, \"ports\"), 0) >>> (err) { << }\n    port0 := doc.as_int(p0_node) >>> (err) { << }\n    banner := doc.as_string(doc.get(svc, \"banner\")) >>> (err) { << }\n    println(\"name=\" + name + \" retries=\" + str(retries) + \" port0=\" + str(port0) + \" banner=\" + banner)\n}\n",
+          "output": "name=gateway retries=3 port0=8080 banner=edge-ready\n"
+        }
+      ]
+    },
+    "en": {
+      "purpose": "Parse UTF-8 YAML 1.2 Core Schema text into an arena-indexed `Doc` document tree.",
+      "params": {
+        "src": "Read-only borrow of the YAML source text."
+      },
+      "returns": "Parsed `Doc` whose nodes can be queried via `d.root()`, `d.get(n, key)`, and `d.at(n, idx)`.",
+      "errors": [
+        "Throws a line-numbered parse error on invalid indentation, unterminated quotes, mismatched flow brackets, or excessive nesting depth."
+      ],
+      "examples": [
+        {
+          "title": "Parse YAML configuration with block scalars and flow sequences",
+          "code": "@main\n#encoding/yaml\n\nfn main() {\n    src := \"service:\\n  name: gateway\\n  retries: 0x03\\n  ports: [8080, 8443]\\n  banner: |-\\n    edge-ready\\n\"\n    doc := yaml.parse(&src) >>> (err) {\n        println(err.msg())\n        <<\n    }\n    svc := doc.get(doc.root(), \"service\")\n    name := doc.as_string(doc.get(svc, \"name\")) >>> (err) { << }\n    retries := doc.as_int(doc.get(svc, \"retries\")) >>> (err) { << }\n    p0_node := doc.at(doc.get(svc, \"ports\"), 0) >>> (err) { << }\n    port0 := doc.as_int(p0_node) >>> (err) { << }\n    banner := doc.as_string(doc.get(svc, \"banner\")) >>> (err) { << }\n    println(\"name=\" + name + \" retries=\" + str(retries) + \" port0=\" + str(port0) + \" banner=\" + banner)\n}\n",
+          "output": "name=gateway retries=3 port0=8080 banner=edge-ready\n"
+        }
+      ]
+    }
+  },
+  {
+    "package": "os/fsnotify",
+    "name": "new_watcher",
+    "receiver": "",
+    "source_sha256": "ee92e549d9a8c1fed3ed2045346053a6adf8d14d223b792bcbde5921a46bc071",
+    "package_sha256": "ec944edc88ba675952e5b0771f852f57683ae318c4c180f15cf61942ff22b7f8",
+    "zh": {
+      "purpose": "创建跨平台文件系统变更监听器 `Watcher`，用于注册单路径或递归目录监听并轮询事件。",
+      "params": {},
+      "returns": "处于活动状态的空 `Watcher` 实例；使用完毕后调用 `w.close()` 释放监听表。",
+      "examples": [
+        {
+          "title": "递归监听目录并轮询文件创建与删除事件",
+          "code": "@main\n#os\n#os/fsnotify\n\nfn main() {\n    dir := os.mkdir_temp(\"\", \"xu-fsnotify-*\") >>> (err) { << }\n    $w := fsnotify.new_watcher()\n    _ := w.add_recursive(dir + \"\") >>> (err) { << }\n\n    target := dir + \"/config.yaml\"\n    $f := os.create(target + \"\") >>> (err) { << }\n    _ := f.write(\"port: 8080\\n\") >>> (err) { << }\n    f.close() >>> (err) { << }\n    evs1 := w.poll() >>> (err) { << }\n\n    os.remove(target + \"\") >>> (err) { << }\n    evs2 := w.poll() >>> (err) { << }\n\n    _ := w.close()\n    os.remove_all(dir)\n    println(\"created=\" + str(evs1.len == 1 && evs1[0].has(fsnotify.OP_CREATE)) + \" removed=\" + str(evs2.len == 1 && evs2[0].has(fsnotify.OP_REMOVE)))\n}\n",
+          "output": "created=true removed=true\n"
+        }
+      ]
+    },
+    "en": {
+      "purpose": "Create a cross-platform filesystem `Watcher` for single-path or recursive directory change monitoring.",
+      "params": {},
+      "returns": "Active `Watcher` instance; call `w.close()` when finished watching.",
+      "examples": [
+        {
+          "title": "Watch a temporary directory recursively and poll events",
+          "code": "@main\n#os\n#os/fsnotify\n\nfn main() {\n    dir := os.mkdir_temp(\"\", \"xu-fsnotify-*\") >>> (err) { << }\n    $w := fsnotify.new_watcher()\n    _ := w.add_recursive(dir + \"\") >>> (err) { << }\n\n    target := dir + \"/config.yaml\"\n    $f := os.create(target + \"\") >>> (err) { << }\n    _ := f.write(\"port: 8080\\n\") >>> (err) { << }\n    f.close() >>> (err) { << }\n    evs1 := w.poll() >>> (err) { << }\n\n    os.remove(target + \"\") >>> (err) { << }\n    evs2 := w.poll() >>> (err) { << }\n\n    _ := w.close()\n    os.remove_all(dir)\n    println(\"created=\" + str(evs1.len == 1 && evs1[0].has(fsnotify.OP_CREATE)) + \" removed=\" + str(evs2.len == 1 && evs2[0].has(fsnotify.OP_REMOVE)))\n}\n",
+          "output": "created=true removed=true\n"
+        }
+      ]
+    }
+  },
+  {
+    "package": "compress/brotli",
+    "name": "compress_level",
+    "receiver": "",
+    "source_sha256": "25bc876a44723c0dd53ef531adfcf955653c063c84cde1fb6b6639bb58c63101",
+    "package_sha256": "b720cd540dfbedbf9ac0bc620c7e63251f1ce952138d4765f244030c7fdd4f3f",
+    "zh": {
+      "purpose": "按指定质量等级（`0..11`）将输入数据压缩为符合 RFC 7932 标准的 Brotli 字节流。",
+      "params": {
+        "src": "待压缩的原始字节串只读借用。",
+        "level": "压缩等级 `0..11`（`0` 为未压缩存储帧，`1..11` 为自适应搜索深度的 LZ77 + 规范前缀码压缩）。"
+      },
+      "returns": "标准 Brotli 压缩帧字节串，可由 `decompress` 或 `StreamDecoder` 无损还原。",
+      "errors": [
+        "当 `level` 超出 `0..11`（`BEST_SPEED..BEST_COMPRESSION`）范围时抛出错误。"
+      ],
+      "examples": [
+        {
+          "title": "等级压缩解压与流式 Brotli 读写",
+          "code": "@main\n#compress/brotli\n#io\n#strings\n\nfn main() {\n    unit := \"Xu native Brotli RFC 7932 stream codec! \"\n    plain := strings.repeat(&unit, 16)\n    packed := brotli.compress_level(&plain, 6) >>> (err) { << }\n    restored := brotli.decompress(&packed) >>> (err) { << }\n\n    $enc := brotli.new_stream_encoder_level(io.buffer(), 4) >>> (err) { << }\n    _ := enc.write_str(\"stream-\") >>> (err) { << }\n    _ := enc.write_str(\"roundtrip\") >>> (err) { << }\n    _ := enc.close() >>> (err) { << }\n    stream_wire := enc.inner().bytes()\n    $dec := brotli.new_stream_decoder(io.cursor(stream_wire)) >>> (err) { << }\n    out := dec.read_n(64) >>> (err) { << }\n    println(\"match=\" + str(restored == plain) + \" smaller=\" + str(packed.len < plain.len) + \" stream=\" + out)\n}\n",
+          "output": "match=true smaller=true stream=stream-roundtrip\n"
+        }
+      ]
+    },
+    "en": {
+      "purpose": "Compress input bytes into an RFC 7932 Brotli stream at the specified quality level (`0..11`).",
+      "params": {
+        "src": "Read-only borrow of the uncompressed input bytes.",
+        "level": "Compression quality in `0..11` (`0` emits uncompressed meta-blocks; `1..11` scale LZ77 hash-chain search depth)."
+      },
+      "returns": "RFC 7932 Brotli compressed byte string.",
+      "errors": [
+        "Throws an error when `level` is outside `0..11` (`BEST_SPEED..BEST_COMPRESSION`)."
+      ],
+      "examples": [
+        {
+          "title": "Quality-level compression and streaming Brotli round-trip",
+          "code": "@main\n#compress/brotli\n#io\n#strings\n\nfn main() {\n    unit := \"Xu native Brotli RFC 7932 stream codec! \"\n    plain := strings.repeat(&unit, 16)\n    packed := brotli.compress_level(&plain, 6) >>> (err) { << }\n    restored := brotli.decompress(&packed) >>> (err) { << }\n\n    $enc := brotli.new_stream_encoder_level(io.buffer(), 4) >>> (err) { << }\n    _ := enc.write_str(\"stream-\") >>> (err) { << }\n    _ := enc.write_str(\"roundtrip\") >>> (err) { << }\n    _ := enc.close() >>> (err) { << }\n    stream_wire := enc.inner().bytes()\n    $dec := brotli.new_stream_decoder(io.cursor(stream_wire)) >>> (err) { << }\n    out := dec.read_n(64) >>> (err) { << }\n    println(\"match=\" + str(restored == plain) + \" smaller=\" + str(packed.len < plain.len) + \" stream=\" + out)\n}\n",
+          "output": "match=true smaller=true stream=stream-roundtrip\n"
+        }
+      ]
+    }
+  },
+  {
+    "package": "runtime/pprof",
+    "name": "new_profiler",
+    "receiver": "",
+    "source_sha256": "9efd1d8112b8f2d55d0517cb27bb1b776a079063307062dd8e9098189dc52973",
+    "package_sha256": "2e844b738628ccef0b4d7bcc1594a2140e6b9cb43529a3ef38cc6acfcad3ec95",
+    "zh": {
+      "purpose": "创建独立的运行时采样剖析器 `Profiler`，用于收集调用栈耗时样本、热点聚合与导出 SVG 火焰图。",
+      "params": {},
+      "returns": "空的 `Profiler` 实例，无全局隐式状态，支持在同一进程内并行维护多个子系统剖析器。",
+      "examples": [
+        {
+          "title": "记录调用栈权重样本、查询热点并渲染 SVG 火焰图",
+          "code": "@main\n#runtime/pprof\n#strings\n\nfn main() {\n    $prof := pprof.new_profiler()\n    $s1 := []string{}\n    s1.push(\"main\")\n    s1.push(\"compile\")\n    s1.push(\"emit_macho\")\n    $s2 := []string{}\n    s2.push(\"main\")\n    s2.push(\"compile\")\n    s2.push(\"regalloc\")\n    prof.record_sample(&s1, 30)\n    prof.record_sample(&s2, 20)\n    prof.record_bytes(\"emit_macho\", 4096)\n\n    tops := prof.hotspots()\n    svg := prof.to_svg_flamegraph(\"Compiler Profile\")\n    println(\"total=\" + str(prof.total_weight()) + \" top=\" + tops[0].name + \" has_svg=\" + str(strings.contains(&svg, \"<svg\")))\n}\n",
+          "output": "total=50 top=emit_macho has_svg=true\n"
+        }
+      ]
+    },
+    "en": {
+      "purpose": "Create an isolated runtime `Profiler` for collecting call-stack samples, ranking hotspots, and rendering SVG flamegraphs.",
+      "params": {},
+      "returns": "Fresh `Profiler` instance with no global state.",
+      "examples": [
+        {
+          "title": "Record call-stack samples, query hotspots, and render SVG",
+          "code": "@main\n#runtime/pprof\n#strings\n\nfn main() {\n    $prof := pprof.new_profiler()\n    $s1 := []string{}\n    s1.push(\"main\")\n    s1.push(\"compile\")\n    s1.push(\"emit_macho\")\n    $s2 := []string{}\n    s2.push(\"main\")\n    s2.push(\"compile\")\n    s2.push(\"regalloc\")\n    prof.record_sample(&s1, 30)\n    prof.record_sample(&s2, 20)\n    prof.record_bytes(\"emit_macho\", 4096)\n\n    tops := prof.hotspots()\n    svg := prof.to_svg_flamegraph(\"Compiler Profile\")\n    println(\"total=\" + str(prof.total_weight()) + \" top=\" + tops[0].name + \" has_svg=\" + str(strings.contains(&svg, \"<svg\")))\n}\n",
+          "output": "total=50 top=emit_macho has_svg=true\n"
+        }
+      ]
+    }
   }
 ]
