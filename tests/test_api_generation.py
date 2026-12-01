@@ -193,7 +193,7 @@ class APIGenerationTests(unittest.TestCase):
         for name in ('draw_gallery', 'widgets', 'text_input', 'desktop_services', 'multiwindow',
                      'workbench', 'editor_workbench', 'style_gallery', 'webview_requests', 'controls_gallery',
                      'component_workshop', 'component_catalog', 'interaction_gallery', 'webview_component', 'xacp_screen'):
-            self.assertIn(f'examples/16_ui_webview/{name}/main.xu', collected)
+            self.assertIn(f'16_ui_webview/{name}/main.xu', collected)
 
     def test_multifile_examples_show_registration_sources_after_inline_limit(self):
         with tempfile.TemporaryDirectory() as temporary:

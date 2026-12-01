@@ -132,7 +132,7 @@ def generate(root: Path = ROOT, check: bool = False) -> list[Path]:
                         '<h2 id="api">' + ('独立控件对象 API' if zh else 'Standalone control object API') + '</h2>',
                         '<p>' + ('以下类型与方法用于自行管理控件、输入和绘制的进阶用法。接收者是控件对象，不是 Screen 返回的节点 ID；普通 Screen 用法请使用上面的创建接口及 Widgets 模块中的 Screen 方法。' if zh else 'These types and methods support applications that manage control objects, input and painting directly. Their receiver is a control object, not a Screen node ID. For Screen usage, use the constructor above and the Screen methods in the Widgets module.') + '</p>' if c['slug'] != 'toast-host' else '',
                         *[articles[a] for a in related if a != factory],
-                        f'<h2 id="native-example">{"完整原生示例" if zh else "Complete native example"}</h2><p><a href="{base}#example-a2be48ce1c23">Component Workshop</a> · <a href="{base}">{"返回 Widgets 目录" if zh else "Back to Widgets"}</a></p>']
+                        f'<h2 id="native-example">{"完整原生示例" if zh else "Complete native example"}</h2><p><a href="{base}#example-2a7b6d652352">Component Workshop</a> · <a href="{base}">{"返回 Widgets 目录" if zh else "Back to Widgets"}</a></p>']
             # Reused declaration articles may link to module-level anchors.
             page = '\n'.join(sections) + '\n'
             own_ids = set(re.findall(r'\bid="([^"]+)"', page))
