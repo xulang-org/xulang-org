@@ -4,6 +4,7 @@ from __future__ import annotations
 import importlib.util
 from html.parser import HTMLParser
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 import shutil
@@ -199,8 +200,9 @@ class APISidebarTests(unittest.TestCase):
         ja_rendered = site_layout.sidebar('/ja/docs/start', 'ja', '0.16.3')
         self.assertIn('href="/docs/os"', ja_rendered)
         self.assertIn('href="/docs/ai"', ja_rendered)
+        self.assertIn('id="side-directory" open', ja_rendered)
 
-        # API sidebar avoids oversized Other / flat Integrations dumps
+        # API sidebar avoids oversized Other / flat Integrations dumps and clarifies UI package+widget count
         tree = dict((k, topics) for k, _i, _z, _e, topics in site_layout.api_sections(site_layout.api_pages()))
         std_topics = {en: len(m) for _i, _zh, en, m in tree['standard-library']}
         self.assertIn('Embedded & MCU', std_topics)
@@ -210,6 +212,45 @@ class APISidebarTests(unittest.TestCase):
         for domain in ('AI & Agents', 'GPU Compute', 'Databases & Vectors', 'Cache & Messaging', 'Cloud & Infra'):
             self.assertIn(domain, ext_topics)
             self.assertGreater(ext_topics[domain], 0)
+        api_zh = site_layout.sidebar('/zh/api', False, '0.16.3')
+        self.assertIn('>8+46</span>', api_zh)
+
+        # No raw Markdown backticks in API lead paragraphs
+        for lang in ('en', 'zh'):
+            for page in (ROOT / 'content' / lang / 'api').rglob('*.html'):
+                text = page.read_text(encoding='utf-8')
+                start = text.find('<p class="lead">')
+                if start != -1:
+                    end = text.find('</p>', start)
+                    self.assertNotIn('`', text[start:end], f'Raw backtick in lead of {page}')
+
+        # All 10 localized docs hub callouts track current 0.16.3 release notes
+        for docs_hub in sorted((ROOT / 'content').glob('*/docs/index.html')):
+            hub_text = docs_hub.read_text(encoding='utf-8')
+            self.assertIn('xu-0-16-3', hub_text, f'Stale release callout in {docs_hub}')
+            self.assertNotIn('xu-0-15-0', hub_text, f'Stale 0.15.0 link in {docs_hub}')
+
+    def test_generated_search_indexes_cover_all_docs_and_packages(self):
+        import json
+        scripts_dir = str(ROOT / 'scripts')
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        build_spec = importlib.util.spec_from_file_location('build_static', ROOT / 'scripts/build-static.py')
+        build_static = importlib.util.module_from_spec(build_spec)
+        build_spec.loader.exec_module(build_static)
+        with tempfile.TemporaryDirectory() as temporary:
+            out = Path(temporary)
+            build_static.generate_search_indexes(ROOT, out)
+            for lang, prefix in (('en', ''), ('zh', '/zh')):
+                entries = json.loads((out / f'search-index-{lang}.json').read_text(encoding='utf-8'))
+                hrefs = {e['href'] for e in entries}
+                self.assertIn(f'{prefix}/api/packages/agent/', hrefs)
+                self.assertIn(f'{prefix}/api/compress/zstd/', hrefs)
+                self.assertIn(f'{prefix}/api/embedded/chips/esp32/', hrefs)
+                self.assertIn(f'{prefix}/api/ui/widgets/button/', hrefs)
+                self.assertIn(f'{prefix}/docs/os/', hrefs)
+                self.assertIn(f'{prefix}/docs/ai/', hrefs)
+                self.assertGreaterEqual(sum(1 for e in entries if e['category'] == 'pkg'), 310)
 
     @unittest.skipUnless(shutil.which('node'), 'Node is optional for static builds')
     def test_search_matches_packages_receivers_and_localized_descriptions(self):

@@ -2769,7 +2769,7 @@ def render_page(pkg: Package, lang: str, xu_version: str = "", overview: str = "
         f"<h1><code>#{esc(pkg.import_path.split('#', 1)[1])}</code></h1>",
         f'<p class="meta">{L["import"]}: <code>{esc(pkg.import_path)}</code></p>',
         f'<p class="meta">{L["counts"]}: {esc(counts)}</p>',
-        overview.strip() if overview else f'<p class="lead">{esc(blurb)}</p>',
+        overview.strip() if overview else f'<p class="lead">{prose(blurb)}</p>',
     ]
     if xu_version:
         banner = f'Xu {esc(xu_version)} API · ' + ('开发预览，尚未发布' if lang == 'zh' else 'development preview, unreleased') if preview_digest else 'Xu {{xu_version}} API'
@@ -2825,7 +2825,7 @@ def render_index(packages: list[Package], lang: str, xu_version: str, examples: 
     body.append('</nav>')
     descriptions = {
         'standard-library': ('按主题浏览语言随附的包。', 'Browse the packages shipped with the language by topic.'),
-        'ui': ('窗口、绘图、布局、控件与 WebView；控件目录按用途分类。', 'Windows, drawing, layout, widgets and WebView, with a widget catalog organized by use.'),
+        'ui': ('窗口、绘图、布局、控件与 WebView；下方列出核心 UI 包，侧栏并附各组件详情页。', 'Windows, drawing, layout, widgets and WebView — core UI packages below, paired with individual widget pages in the directory.'),
         'extensions': ('packages/*：AI 与智能体、多后端 GPU、数据库与向量、缓存消息及云基础设施扩展包。', 'packages/*: AI & agents, multi-backend GPU, databases & vectors, caching/messaging, and cloud infrastructure.'),
     }
     for key, _icon, zh, en, topics in tree:

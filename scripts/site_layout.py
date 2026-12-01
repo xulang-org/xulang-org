@@ -411,11 +411,22 @@ def api_sidebar_sections(route: str, en: bool, tree: list[tuple], root: Path | N
         paths = [p for _icon, _zh, _en, members in topics for p in members]
         is_open = route in [index + '/' + p for p in paths] or (route == index and key == 'standard-library')
         opened = ' open' if is_open else ''
+        widget_pages = sum(1 for p in paths if p.startswith('ui/widgets/'))
+        if key == 'ui' and widget_pages:
+            pkg_count = len(paths) - widget_pages
+            badge_text = f'{pkg_count}+{widget_pages}'
+            badge_title = (
+                f'{pkg_count} UI packages + {widget_pages} widget pages'
+                if en else f'{pkg_count} 个 UI 包 + {widget_pages} 个组件详情页'
+            )
+            bucket_badge = f'<span class="side-badge" title="{escape(badge_title, quote=True)}">{badge_text}</span>'
+        else:
+            bucket_badge = f'<span class="side-badge">{len(paths)}</span>'
         sections.append(
             f'<details class="side-api-bucket" data-api-section="{key}"{opened}>'
             f'<summary>'
             f'<span class="side-h-title"><i class="xi {icon}" aria-hidden="true"></i> <span>{escape(english if en else zh)}</span></span>'
-            f'<span class="side-h-meta"><span class="side-badge">{len(paths)}</span><i class="xi xi-chevron-down side-chevron" aria-hidden="true"></i></span>'
+            f'<span class="side-h-meta">{bucket_badge}<i class="xi xi-chevron-down side-chevron" aria-hidden="true"></i></span>'
             f'</summary>'
         )
         for _icon, topic_zh, topic_en, members in topics:
@@ -605,6 +616,21 @@ def sidebar(route: str, en: bool | str | None = None, xu_version: str = '', root
         contents = ('<details class="api-directory" id="api-directory" open>'
                     f'<summary>{browse_label}<i class="xi xi-chevron-down" aria-hidden="true"></i></summary>'
                     '<div class="api-directory-body">' + contents + '</div></details>')
+    else:
+        is_blog = rest == '/blog' or rest.startswith('/blog/')
+        browse_label = (
+            ('浏览博客目录' if lang == 'zh' else ('瀏覽部落格目錄' if lang == 'zh-tw' else 'Browse blog'))
+            if is_blog else
+            {
+                'en': 'Browse documentation', 'zh': '浏览文档目录', 'zh-tw': '瀏覽文件目錄',
+                'ja': 'ドキュメント目次', 'ko': '문서 목차', 'es': 'Explorar documentación',
+                'fr': 'Parcourir la documentation', 'de': 'Dokumentation durchsuchen',
+                'ru': 'Оглавление документации', 'pt-br': 'Navegar na documentação',
+            }.get(lang, 'Browse documentation')
+        )
+        contents = ('<details class="side-directory" id="side-directory" open>'
+                    f'<summary>{escape(browse_label)}<i class="xi xi-chevron-down" aria-hidden="true"></i></summary>'
+                    '<div class="side-directory-body">' + contents + '</div></details>')
     return '<aside class="side">' + contents + '</aside>'
 
 

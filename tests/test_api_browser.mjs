@@ -1,7 +1,7 @@
 import {createRequire} from 'node:module';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-const {normalize, prepare, search, isSearchKey, isCloseKey, declarationKind, initialCatalogQuery} = createRequire(import.meta.url)('../www/api-browser.js');
+const {normalize, prepare, search, isSearchKey, isCloseKey, declarationKind, rawHeadingTitle, initialCatalogQuery} = createRequire(import.meta.url)('../www/api-browser.js');
 
 test('initialCatalogQuery extracts and trims URL ?q= parameter for SearchAction', () => {
   assert.equal(initialCatalogQuery('?q=net%2Fhttp'), 'net/http');
@@ -15,6 +15,25 @@ test('declaration filters distinguish functions, receivers, types and constants'
   for (const title of ['($&Button) input', '(Reader) read']) assert.equal(declarationKind(title), 'method');
   for (const title of ['struct Builder', 'struct@ Reader', 'enum Mode']) assert.equal(declarationKind(title), 'type');
   assert.equal(declarationKind('const MAX_SIZE'), 'constant');
+});
+
+test('rawHeadingTitle ignores injected kind badges and preserves declaration classification', () => {
+  const cases = [
+    ['type', 'struct LocalTool', 'type'],
+    ['type', 'struct@ Reader', 'type'],
+    ['method', '($&Agent) run', 'method'],
+    ['const', 'const MAX_TURNS', 'constant'],
+    ['fn', 'new_agent', 'function'],
+  ];
+  for (const [badge, codeText, expectedKind] of cases) {
+    const decoratedHeading = {
+      textContent: badge + codeText,
+      querySelector(sel) { return sel === 'code' ? {textContent: codeText} : null; },
+    };
+    const raw = rawHeadingTitle(decoratedHeading);
+    assert.equal(raw, codeText);
+    assert.equal(declarationKind(raw), expectedKind);
+  }
 });
 
 test('namespace punctuation and Unicode normalize without discarding identifiers', () => {
