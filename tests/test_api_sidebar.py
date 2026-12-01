@@ -179,6 +179,38 @@ class APISidebarTests(unittest.TestCase):
                 if '/api/' in href:
                     self.assertIn('/api/preview/', href)
 
+    def test_structured_docs_and_api_sidebar_organization(self):
+        for lang, prefix, expected_groups in (
+            ('en', '', ['Start', 'Tutorial', 'Language', 'Guides', 'Tools']),
+            ('zh', '/zh', ['起步', '教程', '语言', '指南', '工具']),
+        ):
+            rendered = site_layout.sidebar(prefix + '/docs/start', lang == 'en', '0.16.3')
+            self.assertIn('data-side-filter', rendered)
+            self.assertIn('xi-git-tag', rendered)
+            self.assertNotIn('xi-tag', rendered)
+            for group in expected_groups:
+                self.assertIn(f'<span>{group}</span>', rendered)
+            self.assertLess(rendered.index(f'<span>{expected_groups[0]}</span>'),
+                            rendered.index(f'<span>{expected_groups[3]}</span>'))
+            self.assertIn(f'href="{prefix}/docs/os"', rendered)
+            self.assertIn(f'href="{prefix}/docs/ai"', rendered)
+
+        # Non-ZH/EN locales still point bilingual-only guides to valid routes
+        ja_rendered = site_layout.sidebar('/ja/docs/start', 'ja', '0.16.3')
+        self.assertIn('href="/docs/os"', ja_rendered)
+        self.assertIn('href="/docs/ai"', ja_rendered)
+
+        # API sidebar avoids oversized Other / flat Integrations dumps
+        tree = dict((k, topics) for k, _i, _z, _e, topics in site_layout.api_sections(site_layout.api_pages()))
+        std_topics = {en: len(m) for _i, _zh, en, m in tree['standard-library']}
+        self.assertIn('Embedded & MCU', std_topics)
+        self.assertIn('Hash', std_topics)
+        self.assertLessEqual(std_topics.get('Other', 0), 5)
+        ext_topics = {en: len(m) for _i, _zh, en, m in tree['extensions']}
+        for domain in ('AI & Agents', 'GPU Compute', 'Databases & Vectors', 'Cache & Messaging', 'Cloud & Infra'):
+            self.assertIn(domain, ext_topics)
+            self.assertGreater(ext_topics[domain], 0)
+
     @unittest.skipUnless(shutil.which('node'), 'Node is optional for static builds')
     def test_search_matches_packages_receivers_and_localized_descriptions(self):
         result = subprocess.run(['node', '--test', str(ROOT / 'tests/test_api_browser.mjs')], capture_output=True, text=True)

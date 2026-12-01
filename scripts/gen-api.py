@@ -2826,7 +2826,7 @@ def render_index(packages: list[Package], lang: str, xu_version: str, examples: 
     descriptions = {
         'standard-library': ('按主题浏览语言随附的包。', 'Browse the packages shipped with the language by topic.'),
         'ui': ('窗口、绘图、布局、控件与 WebView；控件目录按用途分类。', 'Windows, drawing, layout, widgets and WebView, with a widget catalog organized by use.'),
-        'extensions': ('packages/*：数据库驱动、消息队列、存储与服务集成。', 'packages/*: database drivers, messaging, storage and service integrations.'),
+        'extensions': ('packages/*：AI 与智能体、多后端 GPU、数据库与向量、缓存消息及云基础设施扩展包。', 'packages/*: AI & agents, multi-backend GPU, databases & vectors, caching/messaging, and cloud infrastructure.'),
     }
     for key, _icon, zh, en, topics in tree:
         heading = zh if lang == 'zh' else en
