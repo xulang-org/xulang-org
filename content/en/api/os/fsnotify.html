@@ -1,0 +1,272 @@
+<!--title: #os/fsnotify-->
+<p class="crumb">API</p>
+<h1><code>#os/fsnotify</code></h1>
+<!--xu-api-version: 0.16.3-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">import: <code>#os/fsnotify</code></p>
+<p class="meta">counts: 1 functions, 11 methods, 2 types, 5 constants, 0 method sets</p>
+<p class="lead">Cross-platform filesystem notification watcher monitoring single paths and recursive directory trees across Linux, macOS, and Windows.</p>
+
+<h2>Overview</h2>
+<ul>
+    <li><strong>Bitmask Operation Events</strong>: Combines <code>OP_CREATE</code> (<code>1</code>), <code>OP_WRITE</code> (<code>2</code>), <code>OP_REMOVE</code> (<code>4</code>), <code>OP_RENAME</code> (<code>8</code>), and <code>OP_CHMOD</code> (<code>16</code>) in <code>Event.op</code>; inspect flags with <code>event.has(mask)</code> or format them with <code>event.op_string()</code>.</li>
+    <li><strong>Single-Directory &amp; Recursive Watches</strong>: Register individual files or shallow directories via <code>w.add(path)</code>, or monitor entire directory hierarchies (including newly created subdirectories) via <code>w.add_recursive(path)</code>.</li>
+    <li><strong>Non-Blocking Poll &amp; Bounded Wait</strong>: Call <code>w.poll()</code> for non-blocking delta snapshots or <code>w.wait(timeout_ms)</code> to block up to a timeout for live-reload daemons and build watchers.</li>
+</ul>
+
+<h2>Examples</h2>
+
+<h3>Watching a Directory Tree for File Creation and Removal</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>Example</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>os</span>
+<span class="syn-import"><span class="hash">#</span>os/fsnotify</span>
+
+<span class="syn-kw">fn</span> main() {
+    dir <span class="syn-flow">:=</span> os.mkdir_temp(<span class="syn-str">""</span>, <span class="syn-str">"xu-fsnotify-*"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    $w <span class="syn-flow">:=</span> fsnotify.new_watcher()
+    _ <span class="syn-flow">:=</span> w.add_recursive(dir + <span class="syn-str">""</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    target <span class="syn-flow">:=</span> dir + <span class="syn-str">"/config.yaml"</span>
+    $f <span class="syn-flow">:=</span> os.create(target + <span class="syn-str">""</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> f.write(<span class="syn-str">"port: 8080\n"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    f.close() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    evs1 <span class="syn-flow">:=</span> w.poll() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    os.remove(target + <span class="syn-str">""</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    evs2 <span class="syn-flow">:=</span> w.poll() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    _ <span class="syn-flow">:=</span> w.close()
+    os.remove_all(dir)
+    println(<span class="syn-str">"created="</span> + str(evs1.len == 1 &amp;&amp; evs1[0].has(fsnotify.OP_CREATE)) + <span class="syn-str">" removed="</span> + str(evs2.len == 1 &amp;&amp; evs2[0].has(fsnotify.OP_REMOVE)))
+}</code></pre></div>
+
+<h2>Declarations</h2>
+<article class="api-item" id="const-OP_CREATE">
+<h2><code>const OP_CREATE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> OP_CREATE = 1</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>OP_CREATE</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-OP_WRITE">
+<h2><code>const OP_WRITE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> OP_WRITE = 2</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>OP_WRITE</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-OP_REMOVE">
+<h2><code>const OP_REMOVE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> OP_REMOVE = 4</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>OP_REMOVE</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-OP_RENAME">
+<h2><code>const OP_RENAME</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> OP_RENAME = 8</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>OP_RENAME</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-OP_CHMOD">
+<h2><code>const OP_CHMOD</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> OP_CHMOD = 16</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>OP_CHMOD</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="struct-Event">
+<h2><code>struct Event</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Event {
+    <span class="syn-kw">pub</span> name <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> op <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating name, op.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>name</code> <span class="type">string</span></dt><dd>name</dd>
+<dt><code>op</code> <span class="type">int</span></dt><dd>field (int)</dd>
+</dl>
+</article>
+<article class="api-item" id="-Event-has">
+<h2><code>(&amp;Event) has</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (e &amp;Event) has(mask <span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>has</code> on <code>&amp;Event</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>e</code> <span class="type">&amp;Event</span></dt><dd>The <code>Event</code> instance used by this call (borrow).</dd>
+<dt><code>mask</code> <span class="type">int</span></dt><dd>mask (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Event-op_string">
+<h2><code>(&amp;Event) op_string</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (e &amp;Event) op_string() <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Event</code>: op string.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>e</code> <span class="type">&amp;Event</span></dt><dd>The <code>Event</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="struct-Watcher">
+<h2><code>struct Watcher</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Watcher {
+
+}</code></pre></div>
+<h3>Purpose</h3>
+<p><code>Watcher</code> context or state structure.</p>
+<h3>Public fields</h3>
+<p class="api-none">This type has no public fields.</p>
+</article>
+<article class="api-item" id="new_watcher">
+<h2><code>new_watcher</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_watcher() Watcher</code></pre></div>
+<h3>Purpose</h3>
+<p>Create a cross-platform filesystem <code>Watcher</code> for single-path or recursive directory change monitoring.</p>
+<h3>Parameters</h3>
+<p class="api-none">No arguments are required.</p>
+<h3>Returns</h3>
+<p>Active <code>Watcher</code> instance; call <code>w.close()</code> when finished watching.</p>
+<h3>Call example</h3><p>Watch a temporary directory recursively and poll events</p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre><code class="language-xu">@main
+<span class="syn-import"><span class="hash">#</span>os</span>
+<span class="syn-import"><span class="hash">#</span>os/fsnotify</span>
+
+<span class="syn-kw">fn</span> main() {
+    dir <span class="syn-flow">:=</span> os.mkdir_temp(<span class="syn-str">""</span>, <span class="syn-str">"xu-fsnotify-*"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    $w <span class="syn-flow">:=</span> fsnotify.new_watcher()
+    _ <span class="syn-flow">:=</span> w.add_recursive(dir + <span class="syn-str">""</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    target <span class="syn-flow">:=</span> dir + <span class="syn-str">"/config.yaml"</span>
+    $f <span class="syn-flow">:=</span> os.create(target + <span class="syn-str">""</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> f.write(<span class="syn-str">"port: 8080\n"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    f.close() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    evs1 <span class="syn-flow">:=</span> w.poll() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    os.remove(target + <span class="syn-str">""</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    evs2 <span class="syn-flow">:=</span> w.poll() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    _ <span class="syn-flow">:=</span> w.close()
+    os.remove_all(dir)
+    println(<span class="syn-str">"created="</span> + str(evs1.len == 1 &amp;&amp; evs1[0].has(fsnotify.OP_CREATE)) + <span class="syn-str">" removed="</span> + str(evs2.len == 1 &amp;&amp; evs2[0].has(fsnotify.OP_REMOVE)))
+}
+</code></pre></div>
+<p>Expected output:</p><pre><samp>created=true removed=true
+</samp></pre>
+</article>
+<article class="api-item" id="-Watcher-is_closed">
+<h2><code>(&amp;Watcher) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (w &amp;Watcher) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Watcher</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>w</code> <span class="type">&amp;Watcher</span></dt><dd>The <code>Watcher</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Watcher-watch_list">
+<h2><code>(&amp;Watcher) watch_list</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (w &amp;Watcher) watch_list() []<span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Watcher</code>: watch list.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>w</code> <span class="type">&amp;Watcher</span></dt><dd>The <code>Watcher</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]string — slice result</p>
+</article>
+<article class="api-item" id="--Watcher-add_with_mode">
+<h2><code>($&amp;Watcher) add_with_mode</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (w <span class="syn-borrow">$&amp;</span>Watcher) add_with_mode(path <span class="syn-type">string</span>, recursive <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Watcher</code>: add with mode. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>w</code> <span class="type">$&amp;Watcher</span></dt><dd>The <code>Watcher</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+<dt><code>recursive</code> <span class="type">bool</span></dt><dd>recursive (bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Watcher-add">
+<h2><code>($&amp;Watcher) add</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (w <span class="syn-borrow">$&amp;</span>Watcher) add(path <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Watcher</code>: add. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>w</code> <span class="type">$&amp;Watcher</span></dt><dd>The <code>Watcher</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Watcher-add_recursive">
+<h2><code>($&amp;Watcher) add_recursive</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (w <span class="syn-borrow">$&amp;</span>Watcher) add_recursive(path <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Watcher</code>: add recursive. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>w</code> <span class="type">$&amp;Watcher</span></dt><dd>The <code>Watcher</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Watcher-remove">
+<h2><code>($&amp;Watcher) remove</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (w <span class="syn-borrow">$&amp;</span>Watcher) remove(path <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Watcher</code>: remove. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>w</code> <span class="type">$&amp;Watcher</span></dt><dd>The <code>Watcher</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Watcher-poll">
+<h2><code>($&amp;Watcher) poll</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (w <span class="syn-borrow">$&amp;</span>Watcher) poll() []Event</code></pre></div>
+<h3>Purpose</h3>
+<p>poll diffs the current filesystem state against the previous snapshot and returns all detected events without blocking. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>w</code> <span class="type">$&amp;Watcher</span></dt><dd>The <code>Watcher</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]Event — slice result</p>
+</article>
+<article class="api-item" id="--Watcher-wait">
+<h2><code>($&amp;Watcher) wait</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (w <span class="syn-borrow">$&amp;</span>Watcher) wait(timeout_ms <span class="syn-type">int</span>) []Event</code></pre></div>
+<h3>Purpose</h3>
+<p>wait polls at short intervals up to <code>timeout_ms</code> milliseconds until at least one filesystem event is observed or the timeout expires. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>w</code> <span class="type">$&amp;Watcher</span></dt><dd>The <code>Watcher</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>timeout_ms</code> <span class="type">int</span></dt><dd>timeout_ms (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]Event — slice result</p>
+</article>
+<article class="api-item" id="--Watcher-close">
+<h2><code>($&amp;Watcher) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (w <span class="syn-borrow">$&amp;</span>Watcher) close() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Watcher</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>w</code> <span class="type">$&amp;Watcher</span></dt><dd>The <code>Watcher</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>

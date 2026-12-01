@@ -1,0 +1,31 @@
+<p class="lead">Arena-indexed YAML 1.2 Core Schema parser and emitter supporting block and flow collections, compact sequence maps, multiline literal/folded scalars, and JSON conversion.</p>
+
+<h2>Overview</h2>
+<ul>
+    <li><strong>Block &amp; Flow Grammar</strong>: Parses indented mappings and sequences (including compact <code>- key: val</code> map-in-sequence items and indentless sequences), inline flow collections (<code>{k: v}</code> and <code>[a, b]</code>), single- and double-quoted escapes, and literal/folded block scalars (<code>|</code>, <code>&gt;</code> with <code>-</code> / <code>+</code> chomping indicators).</li>
+    <li><strong>Core Schema Scalars &amp; Directives</strong>: Resolves <code>null</code> / <code>~</code>, booleans, decimal/<code>0x</code>/<code>0o</code> integers, and IEEE floats (<code>.inf</code>, <code>-.inf</code>, <code>.nan</code>), while handling <code>#</code> comments and <code>---</code> / <code>...</code> document markers.</li>
+    <li><strong>Clean Emission &amp; JSON Bridging</strong>: <code>encode</code> formats documents into canonical indented YAML, while <code>to_json</code> and <code>from_json</code> interoperate losslessly with <a href="/api/encoding/json"><code>#encoding/json</code></a>.</li>
+</ul>
+
+<h2>Examples</h2>
+
+<h3>Parsing YAML Service Configuration with Block Scalars and Flow Sequences</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>Example</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>encoding/yaml</span>
+
+<span class="syn-kw">fn</span> main() {
+    src <span class="syn-flow">:=</span> <span class="syn-str">"service:\n  name: gateway\n  retries: 0x03\n  ports: [8080, 8443]\n  banner: |-\n    edge-ready\n"</span>
+    doc <span class="syn-flow">:=</span> yaml.parse(&amp;src) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    svc <span class="syn-flow">:=</span> doc.get(doc.root(), <span class="syn-str">"service"</span>)
+    name <span class="syn-flow">:=</span> doc.as_string(doc.get(svc, <span class="syn-str">"name"</span>)) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    retries <span class="syn-flow">:=</span> doc.as_int(doc.get(svc, <span class="syn-str">"retries"</span>)) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    p0_node <span class="syn-flow">:=</span> doc.at(doc.get(svc, <span class="syn-str">"ports"</span>), 0) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    port0 <span class="syn-flow">:=</span> doc.as_int(p0_node) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    banner <span class="syn-flow">:=</span> doc.as_string(doc.get(svc, <span class="syn-str">"banner"</span>)) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    println(<span class="syn-str">"name="</span> + name + <span class="syn-str">" retries="</span> + str(retries) + <span class="syn-str">" port0="</span> + str(port0) + <span class="syn-str">" banner="</span> + banner)
+}</code></pre></div>
+
+<h2>Declarations</h2>

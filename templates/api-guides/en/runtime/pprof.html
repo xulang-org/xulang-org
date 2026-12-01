@@ -1,0 +1,36 @@
+<p class="lead">Zero-dependency runtime call-stack profiler and flamegraph generator supporting scoped span timing, external stack sample aggregation, hotspot ranking, and standalone SVG flamegraphs.</p>
+
+<h2>Overview</h2>
+<ul>
+    <li><strong>Scoped Spans &amp; Sample Ingestion</strong>: Measure exact nanosecond spans via <code>enter(name)</code> / <code>leave()</code> (computing both <code>inclusive_ns</code> and <code>self_ns</code> automatically) or ingest sampled call stacks and byte allocations via <code>record_sample(stack, weight)</code> and <code>record_bytes(name, bytes)</code>.</li>
+    <li><strong>Hotspot Ranking &amp; Standard Exports</strong>: <code>hotspots()</code> returns <code>[]FrameStat</code> sorted by descending self weight; <code>to_folded()</code> emits semicolon-delimited folded stacks compatible with FlameGraph and Speedscope, while <code>to_json()</code> exports structured JSON summaries.</li>
+    <li><strong>Standalone SVG Flamegraphs</strong>: <code>to_svg_flamegraph(title)</code> and <code>write_svg(path, title)</code> render self-contained vector SVG flamegraphs with warm heat palettes and hover tooltips ready to open directly in any browser.</li>
+</ul>
+
+<h2>Examples</h2>
+
+<h3>Recording Call-Stack Samples, Inspecting Hotspots, and Rendering SVG</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>Example</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>runtime/pprof</span>
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> main() {
+    $prof <span class="syn-flow">:=</span> pprof.new_profiler()
+    $s1 <span class="syn-flow">:=</span> []<span class="syn-type">string</span>{}
+    s1.push(<span class="syn-str">"main"</span>)
+    s1.push(<span class="syn-str">"compile"</span>)
+    s1.push(<span class="syn-str">"emit_macho"</span>)
+    $s2 <span class="syn-flow">:=</span> []<span class="syn-type">string</span>{}
+    s2.push(<span class="syn-str">"main"</span>)
+    s2.push(<span class="syn-str">"compile"</span>)
+    s2.push(<span class="syn-str">"regalloc"</span>)
+    prof.record_sample(&amp;s1, 30)
+    prof.record_sample(&amp;s2, 20)
+    prof.record_bytes(<span class="syn-str">"emit_macho"</span>, 4096)
+
+    tops <span class="syn-flow">:=</span> prof.hotspots()
+    svg <span class="syn-flow">:=</span> prof.to_svg_flamegraph(<span class="syn-str">"Compiler Profile"</span>)
+    println(<span class="syn-str">"total="</span> + str(prof.total_weight()) + <span class="syn-str">" top="</span> + tops[0].name + <span class="syn-str">" has_svg="</span> + str(strings.contains(&amp;svg, <span class="syn-str">"&lt;svg"</span>)))
+}</code></pre></div>
+
+<h2>Declarations</h2>

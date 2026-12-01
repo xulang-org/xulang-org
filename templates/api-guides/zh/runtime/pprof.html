@@ -1,0 +1,36 @@
+<p class="lead">零外部依赖的运行时性能采样剖析与火焰图生成器：支持作用域计时插桩、外部调用栈样本聚合、热点函数排序以及自包含交互式 SVG 火焰图直出。</p>
+
+<h2>模块概述</h2>
+<ul>
+    <li><strong>双模式采集入口</strong>：既可通过 <code>enter(name)</code> / <code>leave()</code> 精确测量函数或阶段纳秒耗时（自动计算包含耗时 <code>inclusive_ns</code> 与自身耗时 <code>self_ns</code>），也可通过 <code>record_sample(stack, weight)</code> 导入采样器栈帧与分配字节统计（<code>record_bytes</code>）。</li>
+    <li><strong>热点排序与标准格式导出</strong>：<code>hotspots()</code> 按自身权重降序返回 <code>[]FrameStat</code> 热点榜单；<code>to_folded()</code> 导出通用分号分隔折叠栈格式（兼容 FlameGraph / Speedscope 工具链），<code>to_json()</code> 导出结构化 JSON 剖析摘要。</li>
+    <li><strong>零工具链 SVG 火焰图直出</strong>：<code>to_svg_flamegraph(title)</code> 与 <code>write_svg(path, title)</code> 直接生成带暖色系渐变、帧宽度自适应裁剪与悬停占比提示的矢量 SVG 文件，直接在浏览器打开即可分析瓶颈。</li>
+</ul>
+
+<h2>代码示例</h2>
+
+<h3>聚合并发调用栈样本、提取热点函数并生成 SVG 火焰图</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>示例</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>runtime/pprof</span>
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> main() {
+    $prof <span class="syn-flow">:=</span> pprof.new_profiler()
+    $s1 <span class="syn-flow">:=</span> []<span class="syn-type">string</span>{}
+    s1.push(<span class="syn-str">"main"</span>)
+    s1.push(<span class="syn-str">"compile"</span>)
+    s1.push(<span class="syn-str">"emit_macho"</span>)
+    $s2 <span class="syn-flow">:=</span> []<span class="syn-type">string</span>{}
+    s2.push(<span class="syn-str">"main"</span>)
+    s2.push(<span class="syn-str">"compile"</span>)
+    s2.push(<span class="syn-str">"regalloc"</span>)
+    prof.record_sample(&amp;s1, 30)
+    prof.record_sample(&amp;s2, 20)
+    prof.record_bytes(<span class="syn-str">"emit_macho"</span>, 4096)
+
+    tops <span class="syn-flow">:=</span> prof.hotspots()
+    svg <span class="syn-flow">:=</span> prof.to_svg_flamegraph(<span class="syn-str">"Compiler Profile"</span>)
+    println(<span class="syn-str">"total="</span> + str(prof.total_weight()) + <span class="syn-str">" top="</span> + tops[0].name + <span class="syn-str">" has_svg="</span> + str(strings.contains(&amp;svg, <span class="syn-str">"&lt;svg"</span>)))
+}</code></pre></div>
+
+<h2>API 详细声明</h2>

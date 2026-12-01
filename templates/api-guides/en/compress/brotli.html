@@ -1,0 +1,34 @@
+<p class="lead">Pure-Xu RFC 7932 Brotli lossless compression and decompression with canonical prefix codes, context modeling, the full 122,784-byte static dictionary (121 transforms), and generic streaming wrappers.</p>
+
+<h2>Overview</h2>
+<ul>
+    <li><strong>Complete RFC 7932 Decoder</strong>: Decodes uncompressed and compressed meta-blocks, simple and complex canonical Huffman prefix trees, literal context modes (LSB6, MSB6, UTF8, Signed), distance ring buffers, and static dictionary word transforms, with <code>decompress_limit</code> guarding against decompression bombs.</li>
+    <li><strong>Multi-Level LZ77 Compressor</strong>: <code>compress</code> and <code>compress_level(src, level)</code> (levels <code>0..11</code>) select between uncompressed framing and hash-chain LZ77 + canonical prefix coding.</li>
+    <li><strong>Generic Streaming Adapters</strong>: <code>StreamEncoder#W</code> and <code>StreamDecoder#R</code> wrap any <a href="/api/io"><code>#io</code></a> <code>StreamWriter</code> or <code>StreamReader</code> for HTTP <code>Content-Encoding: br</code> pipelines and chunked file archives.</li>
+</ul>
+
+<h2>Examples</h2>
+
+<h3>Block Compression and Streaming Brotli Encode/Decode</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>Example</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>compress/brotli</span>
+<span class="syn-import"><span class="hash">#</span>io</span>
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> main() {
+    unit <span class="syn-flow">:=</span> <span class="syn-str">"Xu native Brotli RFC 7932 stream codec! "</span>
+    plain <span class="syn-flow">:=</span> strings.repeat(&amp;unit, 16)
+    packed <span class="syn-flow">:=</span> brotli.compress_level(&amp;plain, 6) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    restored <span class="syn-flow">:=</span> brotli.decompress(&amp;packed) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    $enc <span class="syn-flow">:=</span> brotli.new_stream_encoder_level(io.buffer(), 4) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> enc.write_str(<span class="syn-str">"stream-"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> enc.write_str(<span class="syn-str">"roundtrip"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> enc.close() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    stream_wire <span class="syn-flow">:=</span> enc.inner().bytes()
+    $dec <span class="syn-flow">:=</span> brotli.new_stream_decoder(io.cursor(stream_wire)) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    out <span class="syn-flow">:=</span> dec.read_n(64) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    println(<span class="syn-str">"match="</span> + str(restored == plain) + <span class="syn-str">" smaller="</span> + str(packed.len &lt; plain.len) + <span class="syn-str">" stream="</span> + out)
+}</code></pre></div>
+
+<h2>Declarations</h2>

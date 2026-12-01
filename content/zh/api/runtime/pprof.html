@@ -1,0 +1,250 @@
+<!--title: #runtime/pprof-->
+<p class="crumb">API</p>
+<h1><code>#runtime/pprof</code></h1>
+<!--xu-api-version: 0.16.3-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">导入方式: <code>#runtime/pprof</code></p>
+<p class="meta">公开 API: 1 函数, 11 方法, 2 类型, 0 常量, 0 方法集</p>
+<p class="lead">零外部依赖的运行时性能采样剖析与火焰图生成器：支持作用域计时插桩、外部调用栈样本聚合、热点函数排序以及自包含交互式 SVG 火焰图直出。</p>
+
+<h2>模块概述</h2>
+<ul>
+    <li><strong>双模式采集入口</strong>：既可通过 <code>enter(name)</code> / <code>leave()</code> 精确测量函数或阶段纳秒耗时（自动计算包含耗时 <code>inclusive_ns</code> 与自身耗时 <code>self_ns</code>），也可通过 <code>record_sample(stack, weight)</code> 导入采样器栈帧与分配字节统计（<code>record_bytes</code>）。</li>
+    <li><strong>热点排序与标准格式导出</strong>：<code>hotspots()</code> 按自身权重降序返回 <code>[]FrameStat</code> 热点榜单；<code>to_folded()</code> 导出通用分号分隔折叠栈格式（兼容 FlameGraph / Speedscope 工具链），<code>to_json()</code> 导出结构化 JSON 剖析摘要。</li>
+    <li><strong>零工具链 SVG 火焰图直出</strong>：<code>to_svg_flamegraph(title)</code> 与 <code>write_svg(path, title)</code> 直接生成带暖色系渐变、帧宽度自适应裁剪与悬停占比提示的矢量 SVG 文件，直接在浏览器打开即可分析瓶颈。</li>
+</ul>
+
+<h2>代码示例</h2>
+
+<h3>聚合并发调用栈样本、提取热点函数并生成 SVG 火焰图</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>示例</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>runtime/pprof</span>
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> main() {
+    $prof <span class="syn-flow">:=</span> pprof.new_profiler()
+    $s1 <span class="syn-flow">:=</span> []<span class="syn-type">string</span>{}
+    s1.push(<span class="syn-str">"main"</span>)
+    s1.push(<span class="syn-str">"compile"</span>)
+    s1.push(<span class="syn-str">"emit_macho"</span>)
+    $s2 <span class="syn-flow">:=</span> []<span class="syn-type">string</span>{}
+    s2.push(<span class="syn-str">"main"</span>)
+    s2.push(<span class="syn-str">"compile"</span>)
+    s2.push(<span class="syn-str">"regalloc"</span>)
+    prof.record_sample(&amp;s1, 30)
+    prof.record_sample(&amp;s2, 20)
+    prof.record_bytes(<span class="syn-str">"emit_macho"</span>, 4096)
+
+    tops <span class="syn-flow">:=</span> prof.hotspots()
+    svg <span class="syn-flow">:=</span> prof.to_svg_flamegraph(<span class="syn-str">"Compiler Profile"</span>)
+    println(<span class="syn-str">"total="</span> + str(prof.total_weight()) + <span class="syn-str">" top="</span> + tops[0].name + <span class="syn-str">" has_svg="</span> + str(strings.contains(&amp;svg, <span class="syn-str">"&lt;svg"</span>)))
+}</code></pre></div>
+
+<h2>API 详细声明</h2>
+<article class="api-item" id="struct-FrameStat">
+<h2><code>struct FrameStat</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> FrameStat {
+    <span class="syn-kw">pub</span> name <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> calls <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> inclusive_ns <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> self_ns <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> bytes <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 name、calls、inclusive_ns、self_ns、bytes 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>name</code> <span class="type">string</span></dt><dd>名字</dd>
+<dt><code>calls</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>inclusive_ns</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>self_ns</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>bytes</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-Profiler">
+<h2><code>struct Profiler</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Profiler {
+
+}</code></pre></div>
+<h3>用途</h3>
+<p><code>Profiler</code> 上下文或状态结构体。</p>
+<h3>公开字段</h3>
+<p class="api-none">此类型没有公开字段。</p>
+</article>
+<article class="api-item" id="new_profiler">
+<h2><code>new_profiler</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_profiler() Profiler</code></pre></div>
+<h3>用途</h3>
+<p>创建独立的运行时采样剖析器 <code>Profiler</code>，用于收集调用栈耗时样本、热点聚合与导出 SVG 火焰图。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>空的 <code>Profiler</code> 实例，无全局隐式状态，支持在同一进程内并行维护多个子系统剖析器。</p>
+<h3>调用示例</h3><p>记录调用栈权重样本、查询热点并渲染 SVG 火焰图</p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>本机 SDK 示例</span></div><pre><code class="language-xu">@main
+<span class="syn-import"><span class="hash">#</span>runtime/pprof</span>
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> main() {
+    $prof <span class="syn-flow">:=</span> pprof.new_profiler()
+    $s1 <span class="syn-flow">:=</span> []<span class="syn-type">string</span>{}
+    s1.push(<span class="syn-str">"main"</span>)
+    s1.push(<span class="syn-str">"compile"</span>)
+    s1.push(<span class="syn-str">"emit_macho"</span>)
+    $s2 <span class="syn-flow">:=</span> []<span class="syn-type">string</span>{}
+    s2.push(<span class="syn-str">"main"</span>)
+    s2.push(<span class="syn-str">"compile"</span>)
+    s2.push(<span class="syn-str">"regalloc"</span>)
+    prof.record_sample(&amp;s1, 30)
+    prof.record_sample(&amp;s2, 20)
+    prof.record_bytes(<span class="syn-str">"emit_macho"</span>, 4096)
+
+    tops <span class="syn-flow">:=</span> prof.hotspots()
+    svg <span class="syn-flow">:=</span> prof.to_svg_flamegraph(<span class="syn-str">"Compiler Profile"</span>)
+    println(<span class="syn-str">"total="</span> + str(prof.total_weight()) + <span class="syn-str">" top="</span> + tops[0].name + <span class="syn-str">" has_svg="</span> + str(strings.contains(&amp;svg, <span class="syn-str">"&lt;svg"</span>)))
+}
+</code></pre></div>
+<p>预期输出：</p><pre><samp>total=50 top=emit_macho has_svg=true
+</samp></pre>
+</article>
+<article class="api-item" id="--Profiler-enter">
+<h2><code>($&amp;Profiler) enter</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Profiler) enter(name <span class="syn-type">string</span>)</code></pre></div>
+<h3>用途</h3>
+<p>在 <code>$&amp;Profiler</code> 上执行 <code>enter</code> 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Profiler</span></dt><dd>本次调用使用的 <code>Profiler</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>name</code> <span class="type">string</span></dt><dd>名字（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="--Profiler-leave">
+<h2><code>($&amp;Profiler) leave</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Profiler) leave() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>在 <code>$&amp;Profiler</code> 上执行 <code>leave</code> 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Profiler</span></dt><dd>本次调用使用的 <code>Profiler</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--Profiler-record_sample">
+<h2><code>($&amp;Profiler) record_sample</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Profiler) record_sample(stack &amp;[]<span class="syn-type">string</span>, weight <span class="syn-type">int</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Profiler</code> 上的操作：执行 record sample 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Profiler</span></dt><dd>本次调用使用的 <code>Profiler</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>stack</code> <span class="type">&amp;[]string</span></dt><dd>stack（只读借用，调用方仍持有原值；类型 &amp;[]string）</dd>
+<dt><code>weight</code> <span class="type">int</span></dt><dd>weight（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="--Profiler-record_bytes">
+<h2><code>($&amp;Profiler) record_bytes</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Profiler) record_bytes(name <span class="syn-type">string</span>, bytes <span class="syn-type">int</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Profiler</code> 上的操作：执行 record bytes 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Profiler</span></dt><dd>本次调用使用的 <code>Profiler</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>name</code> <span class="type">string</span></dt><dd>名字（string）</dd>
+<dt><code>bytes</code> <span class="type">int</span></dt><dd>bytes（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-Profiler-total_weight">
+<h2><code>(&amp;Profiler) total_weight</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Profiler) total_weight() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Profiler</code> 上的操作：执行 total weight 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Profiler</span></dt><dd>本次调用使用的 <code>Profiler</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Profiler-hotspots">
+<h2><code>(&amp;Profiler) hotspots</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Profiler) hotspots() []FrameStat</code></pre></div>
+<h3>用途</h3>
+<p>在 <code>&amp;Profiler</code> 上执行 <code>hotspots</code> 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Profiler</span></dt><dd>本次调用使用的 <code>Profiler</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]FrameStat — 切片结果</p>
+</article>
+<article class="api-item" id="-Profiler-to_folded">
+<h2><code>(&amp;Profiler) to_folded</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Profiler) to_folded() <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Profiler</code> 上的操作：转换为 folded。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Profiler</span></dt><dd>本次调用使用的 <code>Profiler</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="-Profiler-to_json">
+<h2><code>(&amp;Profiler) to_json</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Profiler) to_json() <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Profiler</code> 上的操作：转换为 json。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Profiler</span></dt><dd>本次调用使用的 <code>Profiler</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="-Profiler-to_svg_flamegraph">
+<h2><code>(&amp;Profiler) to_svg_flamegraph</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Profiler) to_svg_flamegraph(title <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Profiler</code> 上的操作：转换为 svg flamegraph。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Profiler</span></dt><dd>本次调用使用的 <code>Profiler</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>title</code> <span class="type">string</span></dt><dd>title（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="-Profiler-write_folded">
+<h2><code>(&amp;Profiler) write_folded</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Profiler) write_folded(path <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Profiler</code> 上的操作：执行 write folded 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Profiler</span></dt><dd>本次调用使用的 <code>Profiler</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>path</code> <span class="type">string</span></dt><dd>文件系统路径（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Profiler-write_svg">
+<h2><code>(&amp;Profiler) write_svg</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Profiler) write_svg(path <span class="syn-type">string</span>, title <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Profiler</code> 上的操作：执行 write svg 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Profiler</span></dt><dd>本次调用使用的 <code>Profiler</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>path</code> <span class="type">string</span></dt><dd>文件系统路径（string）</dd>
+<dt><code>title</code> <span class="type">string</span></dt><dd>title（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>

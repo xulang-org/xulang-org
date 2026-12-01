@@ -1,0 +1,1324 @@
+<!--title: #embedded/hal-->
+<p class="crumb">API</p>
+<h1><code>#embedded/hal</code></h1>
+<!--xu-api-version: 0.16.3-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">import: <code>#embedded/hal</code></p>
+<p class="meta">counts: 13 functions, 33 methods, 10 types, 11 constants, 9 method sets</p>
+<p class="lead">Chip-agnostic Embedded Hardware Abstraction Layer (HAL): defines <code>struct@</code> method-set contracts for GPIO, SPI, I2C, UART, PWM, ADC, and delays alongside chip-select transaction wrappers, register adapters, and host-side mocks.</p>
+
+<h2>Overview</h2>
+<ul>
+    <li><strong>Nine Core Peripheral Method Sets</strong>: Covers digital I/O (<code>InputPin</code>, <code>OutputPin</code>, <code>StatefulOutputPin</code>), synchronous buses (<code>SpiBus</code>, <code>I2cBus</code>), serial ports (<code>SerialPort</code>), pulse-width modulation (<code>PwmChannel</code>), analog-to-digital conversion (<code>AdcChannel</code>), and delays (<code>DelaySource</code>).</li>
+    <li><strong>Generic Peripheral Adapters</strong>: <code>SpiDevice#B, CS</code> manages chip-select assertion, bus flushing, and deassertion automatically; <code>I2cRegDevice#B</code> provides 8/16-bit big/little-endian register access and <code>update_bits_u8</code> bitmask updates.</li>
+    <li><strong>Unit Helpers &amp; Host Simulation</strong>: Ships <code>set_pwm_percent</code>, <code>adc_read_mv</code>, and deterministic host-side mocks (<code>MockPin</code>, <code>LoopbackSpiBus</code>, <code>MockI2cMemoryBus</code>, <code>LoopbackUart</code>, <code>MockPwm</code>, <code>MockAdc</code>) so sensor drivers can be tested on desktop before targeting <a href="/api/embedded/chips/esp32c3"><code>#embedded/chips/esp32c3</code></a>.</li>
+</ul>
+
+<h2>Examples</h2>
+
+<h3>I2C Register Manipulation and Millivolt ADC Reading</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>Example</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>embedded/hal</span>
+
+<span class="syn-kw">fn</span> main() {
+    $bus <span class="syn-flow">:=</span> hal.new_mock_i2c_bus()
+    bus.attach_device(72) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    $sensor <span class="syn-flow">:=</span> hal.new_i2c_reg_device(bus, 72) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    _ <span class="syn-flow">:=</span> sensor.write_u8(1, 96) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> sensor.update_bits_u8(1, 7, 5) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    cfg <span class="syn-flow">:=</span> sensor.read_u8(1) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    $adc <span class="syn-flow">:=</span> hal.new_mock_adc(12, 3300, 2048)
+    mv <span class="syn-flow">:=</span> hal.adc_read_mv(<span class="syn-borrow">$&amp;</span>adc) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    println(<span class="syn-str">"reg="</span> + str(cfg) + <span class="syn-str">" adc_mv="</span> + str(mv))
+}</code></pre></div>
+
+<h2>Declarations</h2>
+<article class="api-item" id="const-PIN_LOW">
+<h2><code>const PIN_LOW</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PIN_LOW = 0</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>PIN_LOW</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-PIN_HIGH">
+<h2><code>const PIN_HIGH</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PIN_HIGH = 1</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>PIN_HIGH</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-SPI_MODE_0">
+<h2><code>const SPI_MODE_0</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> SPI_MODE_0 = 0</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>SPI_MODE_0</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-SPI_MODE_1">
+<h2><code>const SPI_MODE_1</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> SPI_MODE_1 = 1</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>SPI_MODE_1</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-SPI_MODE_2">
+<h2><code>const SPI_MODE_2</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> SPI_MODE_2 = 2</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>SPI_MODE_2</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-SPI_MODE_3">
+<h2><code>const SPI_MODE_3</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> SPI_MODE_3 = 3</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>SPI_MODE_3</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-I2C_ADDR_7BIT_MAX">
+<h2><code>const I2C_ADDR_7BIT_MAX</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> I2C_ADDR_7BIT_MAX = 127</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>I2C_ADDR_7BIT_MAX</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-I2C_ADDR_10BIT_MAX">
+<h2><code>const I2C_ADDR_10BIT_MAX</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> I2C_ADDR_10BIT_MAX = 1023</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>I2C_ADDR_10BIT_MAX</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-UART_PARITY_NONE">
+<h2><code>const UART_PARITY_NONE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> UART_PARITY_NONE = 0</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>UART_PARITY_NONE</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-UART_PARITY_EVEN">
+<h2><code>const UART_PARITY_EVEN</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> UART_PARITY_EVEN = 1</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>UART_PARITY_EVEN</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-UART_PARITY_ODD">
+<h2><code>const UART_PARITY_ODD</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> UART_PARITY_ODD = 2</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>UART_PARITY_ODD</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="iface-InputPin">
+<h2><code>struct@ InputPin</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct@</span> InputPin {
+    <span class="syn-kw">fn</span> is_high() <span class="syn-type">bool</span>
+    <span class="syn-kw">fn</span> is_low() <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Method-set constraint <code>InputPin</code>.</p>
+<h3>Required methods</h3>
+<dl class="api-params">
+<dt><code>is_high</code> <span class="type">fn is_high() bool</span></dt><dd>Operation on <code>InputPin</code>: whether it is high.</dd>
+<dt><code>is_low</code> <span class="type">fn is_low() bool</span></dt><dd>Operation on <code>InputPin</code>: whether it is low.</dd>
+</dl>
+</article>
+<article class="api-item" id="InputPin-is_high">
+<h2><code>(InputPin) is_high</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> is_high() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>InputPin</code>: whether it is high.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="InputPin-is_low">
+<h2><code>(InputPin) is_low</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> is_low() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>InputPin</code>: whether it is low.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="iface-OutputPin">
+<h2><code>struct@ OutputPin</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct@</span> OutputPin {
+    <span class="syn-kw">fn</span> set_high() <span class="syn-type">int</span>
+    <span class="syn-kw">fn</span> set_low() <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Method-set constraint <code>OutputPin</code>.</p>
+<h3>Required methods</h3>
+<dl class="api-params">
+<dt><code>set_high</code> <span class="type">fn set_high() int</span></dt><dd>Operation on <code>OutputPin</code>: set high.</dd>
+<dt><code>set_low</code> <span class="type">fn set_low() int</span></dt><dd>Operation on <code>OutputPin</code>: set low.</dd>
+</dl>
+</article>
+<article class="api-item" id="OutputPin-set_high">
+<h2><code>(OutputPin) set_high</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> set_high() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>OutputPin</code>: set high.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="OutputPin-set_low">
+<h2><code>(OutputPin) set_low</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> set_low() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>OutputPin</code>: set low.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="iface-StatefulOutputPin">
+<h2><code>struct@ StatefulOutputPin</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct@</span> StatefulOutputPin {
+    <span class="syn-kw">fn</span> set_high() <span class="syn-type">int</span>
+    <span class="syn-kw">fn</span> set_low() <span class="syn-type">int</span>
+    <span class="syn-kw">fn</span> is_set_high() <span class="syn-type">bool</span>
+    <span class="syn-kw">fn</span> toggle() <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Method-set constraint <code>StatefulOutputPin</code>.</p>
+<h3>Required methods</h3>
+<dl class="api-params">
+<dt><code>set_high</code> <span class="type">fn set_high() int</span></dt><dd>Operation on <code>StatefulOutputPin</code>: set high.</dd>
+<dt><code>set_low</code> <span class="type">fn set_low() int</span></dt><dd>Operation on <code>StatefulOutputPin</code>: set low.</dd>
+<dt><code>is_set_high</code> <span class="type">fn is_set_high() bool</span></dt><dd>Operation on <code>StatefulOutputPin</code>: whether it is set high.</dd>
+<dt><code>toggle</code> <span class="type">fn toggle() int</span></dt><dd>Execute <code>toggle</code> on <code>StatefulOutputPin</code>.</dd>
+</dl>
+</article>
+<article class="api-item" id="StatefulOutputPin-set_high">
+<h2><code>(StatefulOutputPin) set_high</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> set_high() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>StatefulOutputPin</code>: set high.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="StatefulOutputPin-set_low">
+<h2><code>(StatefulOutputPin) set_low</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> set_low() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>StatefulOutputPin</code>: set low.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="StatefulOutputPin-is_set_high">
+<h2><code>(StatefulOutputPin) is_set_high</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> is_set_high() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>StatefulOutputPin</code>: whether it is set high.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="StatefulOutputPin-toggle">
+<h2><code>(StatefulOutputPin) toggle</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> toggle() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>toggle</code> on <code>StatefulOutputPin</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="iface-SpiBus">
+<h2><code>struct@ SpiBus</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct@</span> SpiBus {
+    <span class="syn-kw">fn</span> transfer(&amp;<span class="syn-type">string</span>) <span class="syn-type">string</span>
+    <span class="syn-kw">fn</span> write(&amp;<span class="syn-type">string</span>) <span class="syn-type">int</span>
+    <span class="syn-kw">fn</span> flush() <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Method-set constraint <code>SpiBus</code>.</p>
+<h3>Required methods</h3>
+<dl class="api-params">
+<dt><code>transfer</code> <span class="type">fn transfer(&amp;string) string</span></dt><dd>Execute <code>transfer</code> on <code>SpiBus</code>.</dd>
+<dt><code>write</code> <span class="type">fn write(&amp;string) int</span></dt><dd>Operation on <code>SpiBus</code>: write data and return the byte count.</dd>
+<dt><code>flush</code> <span class="type">fn flush() int</span></dt><dd>Operation on <code>SpiBus</code>: flush buffered data.</dd>
+</dl>
+</article>
+<article class="api-item" id="SpiBus-transfer">
+<h2><code>(SpiBus) transfer</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> transfer(&amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>transfer</code> on <code>SpiBus</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>string</code> <span class="type">&amp;string</span></dt><dd>string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="SpiBus-write">
+<h2><code>(SpiBus) write</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> write(&amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>SpiBus</code>: write data and return the byte count.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>string</code> <span class="type">&amp;string</span></dt><dd>string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — bytes written</p>
+</article>
+<article class="api-item" id="SpiBus-flush">
+<h2><code>(SpiBus) flush</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> flush() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>SpiBus</code>: flush buffered data.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="iface-I2cBus">
+<h2><code>struct@ I2cBus</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct@</span> I2cBus {
+    <span class="syn-kw">fn</span> write(<span class="syn-type">int</span>, &amp;<span class="syn-type">string</span>) <span class="syn-type">int</span>
+    <span class="syn-kw">fn</span> read(<span class="syn-type">int</span>, <span class="syn-type">int</span>) <span class="syn-type">string</span>
+    <span class="syn-kw">fn</span> write_read(<span class="syn-type">int</span>, &amp;<span class="syn-type">string</span>, <span class="syn-type">int</span>) <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Method-set constraint <code>I2cBus</code>.</p>
+<h3>Required methods</h3>
+<dl class="api-params">
+<dt><code>write</code> <span class="type">fn write(int, &amp;string) int</span></dt><dd>Operation on <code>I2cBus</code>: write data and return the byte count.</dd>
+<dt><code>read</code> <span class="type">fn read(int, int) string</span></dt><dd>Operation on <code>I2cBus</code>: read up to max bytes.</dd>
+<dt><code>write_read</code> <span class="type">fn write_read(int, &amp;string, int) string</span></dt><dd>Operation on <code>I2cBus</code>: write read.</dd>
+</dl>
+</article>
+<article class="api-item" id="I2cBus-write">
+<h2><code>(I2cBus) write</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> write(<span class="syn-type">int</span>, &amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>I2cBus</code>: write data and return the byte count.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>int</code> <span class="type">int</span></dt><dd>int (int)</dd>
+<dt><code>string</code> <span class="type">&amp;string</span></dt><dd>string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — bytes written</p>
+</article>
+<article class="api-item" id="I2cBus-read">
+<h2><code>(I2cBus) read</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> read(<span class="syn-type">int</span>, <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>I2cBus</code>: read up to max bytes.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>int</code> <span class="type">int</span></dt><dd>int (int)</dd>
+<dt><code>int</code> <span class="type">int</span></dt><dd>int (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="I2cBus-write_read">
+<h2><code>(I2cBus) write_read</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> write_read(<span class="syn-type">int</span>, &amp;<span class="syn-type">string</span>, <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>I2cBus</code>: write read.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>int</code> <span class="type">int</span></dt><dd>int (int)</dd>
+<dt><code>string</code> <span class="type">&amp;string</span></dt><dd>string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>int</code> <span class="type">int</span></dt><dd>int (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="iface-SerialPort">
+<h2><code>struct@ SerialPort</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct@</span> SerialPort {
+    <span class="syn-kw">fn</span> write(&amp;<span class="syn-type">string</span>) <span class="syn-type">int</span>
+    <span class="syn-kw">fn</span> read(<span class="syn-type">int</span>) <span class="syn-type">string</span>
+    <span class="syn-kw">fn</span> flush() <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Method-set constraint <code>SerialPort</code>.</p>
+<h3>Required methods</h3>
+<dl class="api-params">
+<dt><code>write</code> <span class="type">fn write(&amp;string) int</span></dt><dd>Operation on <code>SerialPort</code>: write data and return the byte count.</dd>
+<dt><code>read</code> <span class="type">fn read(int) string</span></dt><dd>Operation on <code>SerialPort</code>: read up to max bytes.</dd>
+<dt><code>flush</code> <span class="type">fn flush() int</span></dt><dd>Operation on <code>SerialPort</code>: flush buffered data.</dd>
+</dl>
+</article>
+<article class="api-item" id="SerialPort-write">
+<h2><code>(SerialPort) write</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> write(&amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>SerialPort</code>: write data and return the byte count.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>string</code> <span class="type">&amp;string</span></dt><dd>string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — bytes written</p>
+</article>
+<article class="api-item" id="SerialPort-read">
+<h2><code>(SerialPort) read</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> read(<span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>SerialPort</code>: read up to max bytes.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>int</code> <span class="type">int</span></dt><dd>int (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="SerialPort-flush">
+<h2><code>(SerialPort) flush</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> flush() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>SerialPort</code>: flush buffered data.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="iface-PwmChannel">
+<h2><code>struct@ PwmChannel</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct@</span> PwmChannel {
+    <span class="syn-kw">fn</span> max_duty() <span class="syn-type">int</span>
+    <span class="syn-kw">fn</span> set_duty(<span class="syn-type">int</span>) <span class="syn-type">int</span>
+    <span class="syn-kw">fn</span> enable() <span class="syn-type">int</span>
+    <span class="syn-kw">fn</span> disable() <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Method-set constraint <code>PwmChannel</code>.</p>
+<h3>Required methods</h3>
+<dl class="api-params">
+<dt><code>max_duty</code> <span class="type">fn max_duty() int</span></dt><dd>Operation on <code>PwmChannel</code>: max duty.</dd>
+<dt><code>set_duty</code> <span class="type">fn set_duty(int) int</span></dt><dd>Operation on <code>PwmChannel</code>: set duty.</dd>
+<dt><code>enable</code> <span class="type">fn enable() int</span></dt><dd>Execute <code>enable</code> on <code>PwmChannel</code>.</dd>
+<dt><code>disable</code> <span class="type">fn disable() int</span></dt><dd>Execute <code>disable</code> on <code>PwmChannel</code>.</dd>
+</dl>
+</article>
+<article class="api-item" id="PwmChannel-max_duty">
+<h2><code>(PwmChannel) max_duty</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> max_duty() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>PwmChannel</code>: max duty.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="PwmChannel-set_duty">
+<h2><code>(PwmChannel) set_duty</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> set_duty(<span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>PwmChannel</code>: set duty.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>int</code> <span class="type">int</span></dt><dd>int (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="PwmChannel-enable">
+<h2><code>(PwmChannel) enable</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> enable() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>enable</code> on <code>PwmChannel</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="PwmChannel-disable">
+<h2><code>(PwmChannel) disable</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> disable() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>disable</code> on <code>PwmChannel</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="iface-AdcChannel">
+<h2><code>struct@ AdcChannel</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct@</span> AdcChannel {
+    <span class="syn-kw">fn</span> read_raw() <span class="syn-type">int</span>
+    <span class="syn-kw">fn</span> resolution_bits() <span class="syn-type">int</span>
+    <span class="syn-kw">fn</span> vref_mv() <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Method-set constraint <code>AdcChannel</code>.</p>
+<h3>Required methods</h3>
+<dl class="api-params">
+<dt><code>read_raw</code> <span class="type">fn read_raw() int</span></dt><dd>Operation on <code>AdcChannel</code>: read raw.</dd>
+<dt><code>resolution_bits</code> <span class="type">fn resolution_bits() int</span></dt><dd>Operation on <code>AdcChannel</code>: resolution bits.</dd>
+<dt><code>vref_mv</code> <span class="type">fn vref_mv() int</span></dt><dd>Operation on <code>AdcChannel</code>: vref mv.</dd>
+</dl>
+</article>
+<article class="api-item" id="AdcChannel-read_raw">
+<h2><code>(AdcChannel) read_raw</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> read_raw() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>AdcChannel</code>: read raw.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="AdcChannel-resolution_bits">
+<h2><code>(AdcChannel) resolution_bits</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> resolution_bits() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>AdcChannel</code>: resolution bits.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="AdcChannel-vref_mv">
+<h2><code>(AdcChannel) vref_mv</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> vref_mv() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>AdcChannel</code>: vref mv.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="iface-DelaySource">
+<h2><code>struct@ DelaySource</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct@</span> DelaySource {
+    <span class="syn-kw">fn</span> delay_us(<span class="syn-type">int</span>)
+    <span class="syn-kw">fn</span> delay_ms(<span class="syn-type">int</span>)
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Method-set constraint <code>DelaySource</code>.</p>
+<h3>Required methods</h3>
+<dl class="api-params">
+<dt><code>delay_us</code> <span class="type">fn delay_us(int)</span></dt><dd>Operation on <code>DelaySource</code>: delay us.</dd>
+<dt><code>delay_ms</code> <span class="type">fn delay_ms(int)</span></dt><dd>Operation on <code>DelaySource</code>: delay ms.</dd>
+</dl>
+</article>
+<article class="api-item" id="DelaySource-delay_us">
+<h2><code>(DelaySource) delay_us</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> delay_us(<span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>DelaySource</code>: delay us.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>int</code> <span class="type">int</span></dt><dd>int (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="DelaySource-delay_ms">
+<h2><code>(DelaySource) delay_ms</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> delay_ms(<span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>DelaySource</code>: delay ms.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>int</code> <span class="type">int</span></dt><dd>int (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="struct-SpiConfig">
+<h2><code>struct SpiConfig</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> SpiConfig {
+    <span class="syn-kw">pub</span> freq_hz <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> mode <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> msb_first <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Hal Configuration parameters and options set.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>freq_hz</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>mode</code> <span class="type">int</span></dt><dd>mode</dd>
+<dt><code>msb_first</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+</dl>
+</article>
+<article class="api-item" id="default_spi_config">
+<h2><code>default_spi_config</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> default_spi_config(freq_hz <span class="syn-type">int</span>) SpiConfig</code></pre></div>
+<h3>Purpose</h3>
+<p>Default spi config.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>freq_hz</code> <span class="type">int</span></dt><dd>freq_hz (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>SpiConfig — a value of this type</p>
+</article>
+<article class="api-item" id="struct-UartConfig">
+<h2><code>struct UartConfig</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> UartConfig {
+    <span class="syn-kw">pub</span> baud_rate <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> data_bits <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> stop_bits <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> parity <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Hal Configuration parameters and options set.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>baud_rate</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>data_bits</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>stop_bits</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>parity</code> <span class="type">int</span></dt><dd>field (int)</dd>
+</dl>
+</article>
+<article class="api-item" id="default_uart_config">
+<h2><code>default_uart_config</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> default_uart_config(baud_rate <span class="syn-type">int</span>) UartConfig</code></pre></div>
+<h3>Purpose</h3>
+<p>Default uart config.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>baud_rate</code> <span class="type">int</span></dt><dd>baud_rate (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>UartConfig — a value of this type</p>
+</article>
+<article class="api-item" id="set_pin_state">
+<h2><code>set_pin_state</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> set_pin_state<span class="syn-import"><span class="hash">#</span>P</span>:OutputPin(pin <span class="syn-borrow">$&amp;</span>P, level <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Set pin state. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>pin</code> <span class="type">$&amp;P</span></dt><dd>pin (exclusive borrow; may modify the original; type $&amp;P)</dd>
+<dt><code>level</code> <span class="type">int</span></dt><dd>level (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="struct-SpiDevice-B-SpiBus--CS-OutputPin">
+<h2><code>struct SpiDevice#B:SpiBus, CS:OutputPin</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> SpiDevice<span class="syn-import"><span class="hash">#</span>B</span>:SpiBus, CS:OutputPin {
+    <span class="syn-kw">pub</span> bus B
+    <span class="syn-kw">pub</span> cs CS
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>SpiDevice wraps an exclusive or shared SpiBus with an active-low chip-select OutputPin, guaranteeing CS deassertion even when a bus transfer throws.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>bus</code> <span class="type">B</span></dt><dd>field (B)</dd>
+<dt><code>cs</code> <span class="type">CS</span></dt><dd>field (CS)</dd>
+</dl>
+</article>
+<article class="api-item" id="new_spi_device">
+<h2><code>new_spi_device</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_spi_device<span class="syn-import"><span class="hash">#</span>B</span>:SpiBus, CS:OutputPin(bus B, cs CS) SpiDevice<span class="syn-import"><span class="hash">#</span>B</span>, CS</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct spi device.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>bus</code> <span class="type">B</span></dt><dd>bus (B)</dd>
+<dt><code>cs</code> <span class="type">CS</span></dt><dd>cs (CS)</dd>
+</dl>
+<h3>Returns</h3>
+<p>SpiDevice#B, CS — a value of this type</p>
+</article>
+<article class="api-item" id="--SpiDevice-B--CS-transfer">
+<h2><code>($&amp;SpiDevice#B, CS) transfer</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (dev <span class="syn-borrow">$&amp;</span>SpiDevice<span class="syn-import"><span class="hash">#</span>B</span>, CS) transfer(tx &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>transfer</code> on <code>$&amp;SpiDevice#B, CS</code>. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;SpiDevice#B, CS</span></dt><dd>The <code>SpiDevice#B, CS</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>tx</code> <span class="type">&amp;string</span></dt><dd>tx (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="--SpiDevice-B--CS-write">
+<h2><code>($&amp;SpiDevice#B, CS) write</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (dev <span class="syn-borrow">$&amp;</span>SpiDevice<span class="syn-import"><span class="hash">#</span>B</span>, CS) write(tx &amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;SpiDevice#B, CS</code>: write data and return the byte count. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;SpiDevice#B, CS</span></dt><dd>The <code>SpiDevice#B, CS</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>tx</code> <span class="type">&amp;string</span></dt><dd>tx (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — bytes written</p>
+</article>
+<article class="api-item" id="--SpiDevice-B--CS-write_reg8">
+<h2><code>($&amp;SpiDevice#B, CS) write_reg8</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (dev <span class="syn-borrow">$&amp;</span>SpiDevice<span class="syn-import"><span class="hash">#</span>B</span>, CS) write_reg8(reg <span class="syn-type">int</span>, val <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;SpiDevice#B, CS</code>: write reg8. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;SpiDevice#B, CS</span></dt><dd>The <code>SpiDevice#B, CS</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>reg</code> <span class="type">int</span></dt><dd>reg (int)</dd>
+<dt><code>val</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--SpiDevice-B--CS-read_reg8">
+<h2><code>($&amp;SpiDevice#B, CS) read_reg8</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (dev <span class="syn-borrow">$&amp;</span>SpiDevice<span class="syn-import"><span class="hash">#</span>B</span>, CS) read_reg8(reg <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;SpiDevice#B, CS</code>: read reg8. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;SpiDevice#B, CS</span></dt><dd>The <code>SpiDevice#B, CS</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>reg</code> <span class="type">int</span></dt><dd>reg (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="struct-I2cRegDevice-B-I2cBus">
+<h2><code>struct I2cRegDevice#B:I2cBus</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> I2cRegDevice<span class="syn-import"><span class="hash">#</span>B</span>:I2cBus {
+    <span class="syn-kw">pub</span> bus B
+    <span class="syn-kw">pub</span> addr <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>I2cRegDevice wraps an I2cBus with a bound 7-bit or 10-bit peripheral address and provides typed 8-bit / 16-bit register accessors and bit-field updates.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>bus</code> <span class="type">B</span></dt><dd>field (B)</dd>
+<dt><code>addr</code> <span class="type">int</span></dt><dd>address</dd>
+</dl>
+</article>
+<article class="api-item" id="new_i2c_reg_device">
+<h2><code>new_i2c_reg_device</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_i2c_reg_device<span class="syn-import"><span class="hash">#</span>B</span>:I2cBus(bus B, addr <span class="syn-type">int</span>) I2cRegDevice<span class="syn-import"><span class="hash">#</span>B</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Wrap an <code>I2cBus</code> implementation and a 7-bit target address into a register-addressed <code>I2cRegDevice</code> adapter.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>bus</code> <span class="type">B</span></dt><dd>Underlying I2C bus instance satisfying <code>hal.I2cBus</code>.</dd>
+<dt><code>addr</code> <span class="type">int</span></dt><dd>7-bit I2C peripheral address in <code>0..127</code> (<code>I2C_ADDR_7BIT_MAX</code>).</dd>
+</dl>
+<h3>Returns</h3>
+<p>Generic <code>I2cRegDevice#B</code> bound to the peripheral address.</p>
+<h3>Error handling</h3><ul>
+<li>Throws an error when <code>addr</code> is outside the 7-bit <code>0..127</code> range.</li>
+</ul>
+<h3>Call example</h3><p>Update an I2C register bitfield and read millivolts</p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre><code class="language-xu">@main
+<span class="syn-import"><span class="hash">#</span>embedded/hal</span>
+
+<span class="syn-kw">fn</span> main() {
+    $bus <span class="syn-flow">:=</span> hal.new_mock_i2c_bus()
+    bus.attach_device(72) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    $sensor <span class="syn-flow">:=</span> hal.new_i2c_reg_device(bus, 72) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    _ <span class="syn-flow">:=</span> sensor.write_u8(1, 96) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> sensor.update_bits_u8(1, 7, 5) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    cfg <span class="syn-flow">:=</span> sensor.read_u8(1) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    $adc <span class="syn-flow">:=</span> hal.new_mock_adc(12, 3300, 2048)
+    mv <span class="syn-flow">:=</span> hal.adc_read_mv(<span class="syn-borrow">$&amp;</span>adc) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    println(<span class="syn-str">"reg="</span> + str(cfg) + <span class="syn-str">" adc_mv="</span> + str(mv))
+}
+</code></pre></div>
+<p>Expected output:</p><pre><samp>reg=101 adc_mv=1650
+</samp></pre>
+</article>
+<article class="api-item" id="--I2cRegDevice-B-read_u8">
+<h2><code>($&amp;I2cRegDevice#B) read_u8</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (dev <span class="syn-borrow">$&amp;</span>I2cRegDevice<span class="syn-import"><span class="hash">#</span>B</span>) read_u8(reg <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;I2cRegDevice#B</code>: read u8. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;I2cRegDevice#B</span></dt><dd>The <code>I2cRegDevice#B</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>reg</code> <span class="type">int</span></dt><dd>reg (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--I2cRegDevice-B-write_u8">
+<h2><code>($&amp;I2cRegDevice#B) write_u8</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (dev <span class="syn-borrow">$&amp;</span>I2cRegDevice<span class="syn-import"><span class="hash">#</span>B</span>) write_u8(reg <span class="syn-type">int</span>, val <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;I2cRegDevice#B</code>: write u8. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;I2cRegDevice#B</span></dt><dd>The <code>I2cRegDevice#B</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>reg</code> <span class="type">int</span></dt><dd>reg (int)</dd>
+<dt><code>val</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--I2cRegDevice-B-read_u16_be">
+<h2><code>($&amp;I2cRegDevice#B) read_u16_be</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (dev <span class="syn-borrow">$&amp;</span>I2cRegDevice<span class="syn-import"><span class="hash">#</span>B</span>) read_u16_be(reg <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;I2cRegDevice#B</code>: read u16 be. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;I2cRegDevice#B</span></dt><dd>The <code>I2cRegDevice#B</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>reg</code> <span class="type">int</span></dt><dd>reg (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--I2cRegDevice-B-read_u16_le">
+<h2><code>($&amp;I2cRegDevice#B) read_u16_le</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (dev <span class="syn-borrow">$&amp;</span>I2cRegDevice<span class="syn-import"><span class="hash">#</span>B</span>) read_u16_le(reg <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;I2cRegDevice#B</code>: read u16 le. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;I2cRegDevice#B</span></dt><dd>The <code>I2cRegDevice#B</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>reg</code> <span class="type">int</span></dt><dd>reg (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--I2cRegDevice-B-write_u16_be">
+<h2><code>($&amp;I2cRegDevice#B) write_u16_be</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (dev <span class="syn-borrow">$&amp;</span>I2cRegDevice<span class="syn-import"><span class="hash">#</span>B</span>) write_u16_be(reg <span class="syn-type">int</span>, val <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;I2cRegDevice#B</code>: write u16 be. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;I2cRegDevice#B</span></dt><dd>The <code>I2cRegDevice#B</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>reg</code> <span class="type">int</span></dt><dd>reg (int)</dd>
+<dt><code>val</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--I2cRegDevice-B-update_bits_u8">
+<h2><code>($&amp;I2cRegDevice#B) update_bits_u8</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (dev <span class="syn-borrow">$&amp;</span>I2cRegDevice<span class="syn-import"><span class="hash">#</span>B</span>) update_bits_u8(reg <span class="syn-type">int</span>, mask <span class="syn-type">int</span>, bits <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;I2cRegDevice#B</code>: update bits u8. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;I2cRegDevice#B</span></dt><dd>The <code>I2cRegDevice#B</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>reg</code> <span class="type">int</span></dt><dd>reg (int)</dd>
+<dt><code>mask</code> <span class="type">int</span></dt><dd>mask (int)</dd>
+<dt><code>bits</code> <span class="type">int</span></dt><dd>bit count (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="set_pwm_percent">
+<h2><code>set_pwm_percent</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> set_pwm_percent<span class="syn-import"><span class="hash">#</span>P</span>:PwmChannel(ch <span class="syn-borrow">$&amp;</span>P, percent <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Set pwm percent. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>ch</code> <span class="type">$&amp;P</span></dt><dd>character code (exclusive borrow; may modify the original; type $&amp;P)</dd>
+<dt><code>percent</code> <span class="type">int</span></dt><dd>percent (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="adc_read_mv">
+<h2><code>adc_read_mv</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> adc_read_mv<span class="syn-import"><span class="hash">#</span>A</span>:AdcChannel(adc <span class="syn-borrow">$&amp;</span>A) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Adc read mv. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>adc</code> <span class="type">$&amp;A</span></dt><dd>adc (exclusive borrow; may modify the original; type $&amp;A)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="struct-MockPin">
+<h2><code>struct MockPin</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> MockPin {
+    <span class="syn-kw">pub</span> high <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> transitions <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating high, transitions.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>high</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+<dt><code>transitions</code> <span class="type">int</span></dt><dd>field (int)</dd>
+</dl>
+</article>
+<article class="api-item" id="new_mock_pin">
+<h2><code>new_mock_pin</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_mock_pin(initial_high <span class="syn-type">bool</span>) MockPin</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct mock pin.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>initial_high</code> <span class="type">bool</span></dt><dd>initial_high (bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>MockPin — a value of this type</p>
+</article>
+<article class="api-item" id="-MockPin-is_high">
+<h2><code>(&amp;MockPin) is_high</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MockPin) is_high() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;MockPin</code>: whether it is high.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MockPin</span></dt><dd>The <code>MockPin</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-MockPin-is_low">
+<h2><code>(&amp;MockPin) is_low</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MockPin) is_low() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;MockPin</code>: whether it is low.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MockPin</span></dt><dd>The <code>MockPin</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-MockPin-is_set_high">
+<h2><code>(&amp;MockPin) is_set_high</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MockPin) is_set_high() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;MockPin</code>: whether it is set high.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MockPin</span></dt><dd>The <code>MockPin</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--MockPin-set_high">
+<h2><code>($&amp;MockPin) set_high</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>MockPin) set_high() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;MockPin</code>: set high.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;MockPin</span></dt><dd>The <code>MockPin</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--MockPin-set_low">
+<h2><code>($&amp;MockPin) set_low</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>MockPin) set_low() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;MockPin</code>: set low.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;MockPin</span></dt><dd>The <code>MockPin</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--MockPin-toggle">
+<h2><code>($&amp;MockPin) toggle</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>MockPin) toggle() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>toggle</code> on <code>$&amp;MockPin</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;MockPin</span></dt><dd>The <code>MockPin</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="struct-LoopbackSpiBus">
+<h2><code>struct LoopbackSpiBus</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> LoopbackSpiBus {
+    <span class="syn-kw">pub</span> regs []<span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> tx_count <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> flushed <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating regs, tx_count, flushed.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>regs</code> <span class="type">[]int</span></dt><dd>field ([]int)</dd>
+<dt><code>tx_count</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>flushed</code> <span class="type">int</span></dt><dd>field (int)</dd>
+</dl>
+</article>
+<article class="api-item" id="new_loopback_spi_bus">
+<h2><code>new_loopback_spi_bus</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_loopback_spi_bus() LoopbackSpiBus</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct loopback spi bus.</p>
+<h3>Parameters</h3>
+<p class="api-none">No arguments are required.</p>
+<h3>Returns</h3>
+<p>LoopbackSpiBus — a value of this type</p>
+</article>
+<article class="api-item" id="--LoopbackSpiBus-transfer">
+<h2><code>($&amp;LoopbackSpiBus) transfer</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (b <span class="syn-borrow">$&amp;</span>LoopbackSpiBus) transfer(tx &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>transfer</code> on <code>$&amp;LoopbackSpiBus</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">$&amp;LoopbackSpiBus</span></dt><dd>The <code>LoopbackSpiBus</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>tx</code> <span class="type">&amp;string</span></dt><dd>tx (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="--LoopbackSpiBus-write">
+<h2><code>($&amp;LoopbackSpiBus) write</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (b <span class="syn-borrow">$&amp;</span>LoopbackSpiBus) write(tx &amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;LoopbackSpiBus</code>: write data and return the byte count. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">$&amp;LoopbackSpiBus</span></dt><dd>The <code>LoopbackSpiBus</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>tx</code> <span class="type">&amp;string</span></dt><dd>tx (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — bytes written</p>
+</article>
+<article class="api-item" id="--LoopbackSpiBus-flush">
+<h2><code>($&amp;LoopbackSpiBus) flush</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (b <span class="syn-borrow">$&amp;</span>LoopbackSpiBus) flush() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;LoopbackSpiBus</code>: flush buffered data.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">$&amp;LoopbackSpiBus</span></dt><dd>The <code>LoopbackSpiBus</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="struct-MockI2cMemoryBus">
+<h2><code>struct MockI2cMemoryBus</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> MockI2cMemoryBus {
+
+}</code></pre></div>
+<h3>Purpose</h3>
+<p><code>MockI2cMemoryBus</code> context or state structure.</p>
+<h3>Public fields</h3>
+<p class="api-none">This type has no public fields.</p>
+</article>
+<article class="api-item" id="new_mock_i2c_bus">
+<h2><code>new_mock_i2c_bus</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_mock_i2c_bus() MockI2cMemoryBus</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct mock i2c bus.</p>
+<h3>Parameters</h3>
+<p class="api-none">No arguments are required.</p>
+<h3>Returns</h3>
+<p>MockI2cMemoryBus — a value of this type</p>
+</article>
+<article class="api-item" id="--MockI2cMemoryBus-attach_device">
+<h2><code>($&amp;MockI2cMemoryBus) attach_device</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (b <span class="syn-borrow">$&amp;</span>MockI2cMemoryBus) attach_device(addr <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;MockI2cMemoryBus</code>: attach device. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">$&amp;MockI2cMemoryBus</span></dt><dd>The <code>MockI2cMemoryBus</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>addr</code> <span class="type">int</span></dt><dd>address (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--MockI2cMemoryBus-write">
+<h2><code>($&amp;MockI2cMemoryBus) write</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (b <span class="syn-borrow">$&amp;</span>MockI2cMemoryBus) write(addr <span class="syn-type">int</span>, data &amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;MockI2cMemoryBus</code>: write data and return the byte count. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">$&amp;MockI2cMemoryBus</span></dt><dd>The <code>MockI2cMemoryBus</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>addr</code> <span class="type">int</span></dt><dd>address (int)</dd>
+<dt><code>data</code> <span class="type">&amp;string</span></dt><dd>data (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — bytes written</p>
+</article>
+<article class="api-item" id="--MockI2cMemoryBus-read">
+<h2><code>($&amp;MockI2cMemoryBus) read</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (b <span class="syn-borrow">$&amp;</span>MockI2cMemoryBus) read(addr <span class="syn-type">int</span>, n <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;MockI2cMemoryBus</code>: read up to max bytes. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">$&amp;MockI2cMemoryBus</span></dt><dd>The <code>MockI2cMemoryBus</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>addr</code> <span class="type">int</span></dt><dd>address (int)</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="--MockI2cMemoryBus-write_read">
+<h2><code>($&amp;MockI2cMemoryBus) write_read</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (b <span class="syn-borrow">$&amp;</span>MockI2cMemoryBus) write_read(addr <span class="syn-type">int</span>, tx &amp;<span class="syn-type">string</span>, rx_len <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;MockI2cMemoryBus</code>: write read. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">$&amp;MockI2cMemoryBus</span></dt><dd>The <code>MockI2cMemoryBus</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>addr</code> <span class="type">int</span></dt><dd>address (int)</dd>
+<dt><code>tx</code> <span class="type">&amp;string</span></dt><dd>tx (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>rx_len</code> <span class="type">int</span></dt><dd>rx_len (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="struct-LoopbackUart">
+<h2><code>struct LoopbackUart</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> LoopbackUart {
+    <span class="syn-kw">pub</span> flushed <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating flushed.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>flushed</code> <span class="type">int</span></dt><dd>field (int)</dd>
+</dl>
+</article>
+<article class="api-item" id="new_loopback_uart">
+<h2><code>new_loopback_uart</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_loopback_uart() LoopbackUart</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct loopback uart.</p>
+<h3>Parameters</h3>
+<p class="api-none">No arguments are required.</p>
+<h3>Returns</h3>
+<p>LoopbackUart — a value of this type</p>
+</article>
+<article class="api-item" id="--LoopbackUart-write">
+<h2><code>($&amp;LoopbackUart) write</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (u <span class="syn-borrow">$&amp;</span>LoopbackUart) write(data &amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;LoopbackUart</code>: write data and return the byte count.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>u</code> <span class="type">$&amp;LoopbackUart</span></dt><dd>The <code>LoopbackUart</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>data</code> <span class="type">&amp;string</span></dt><dd>data (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — bytes written</p>
+</article>
+<article class="api-item" id="--LoopbackUart-read">
+<h2><code>($&amp;LoopbackUart) read</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (u <span class="syn-borrow">$&amp;</span>LoopbackUart) read(max_bytes <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;LoopbackUart</code>: read up to max bytes.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>u</code> <span class="type">$&amp;LoopbackUart</span></dt><dd>The <code>LoopbackUart</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>max_bytes</code> <span class="type">int</span></dt><dd>max_bytes (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="--LoopbackUart-flush">
+<h2><code>($&amp;LoopbackUart) flush</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (u <span class="syn-borrow">$&amp;</span>LoopbackUart) flush() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;LoopbackUart</code>: flush buffered data.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>u</code> <span class="type">$&amp;LoopbackUart</span></dt><dd>The <code>LoopbackUart</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="struct-MockPwm">
+<h2><code>struct MockPwm</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> MockPwm {
+    <span class="syn-kw">pub</span> top <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> duty <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> enabled <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating top, duty, enabled.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>top</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>duty</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>enabled</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+</dl>
+</article>
+<article class="api-item" id="new_mock_pwm">
+<h2><code>new_mock_pwm</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_mock_pwm(max_duty <span class="syn-type">int</span>) MockPwm</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct mock pwm.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>max_duty</code> <span class="type">int</span></dt><dd>max_duty (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>MockPwm — a value of this type</p>
+</article>
+<article class="api-item" id="-MockPwm-max_duty">
+<h2><code>(&amp;MockPwm) max_duty</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MockPwm) max_duty() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;MockPwm</code>: max duty.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MockPwm</span></dt><dd>The <code>MockPwm</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--MockPwm-set_duty">
+<h2><code>($&amp;MockPwm) set_duty</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>MockPwm) set_duty(duty <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;MockPwm</code>: set duty. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;MockPwm</span></dt><dd>The <code>MockPwm</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>duty</code> <span class="type">int</span></dt><dd>duty (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--MockPwm-enable">
+<h2><code>($&amp;MockPwm) enable</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>MockPwm) enable() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>enable</code> on <code>$&amp;MockPwm</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;MockPwm</span></dt><dd>The <code>MockPwm</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--MockPwm-disable">
+<h2><code>($&amp;MockPwm) disable</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>MockPwm) disable() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>disable</code> on <code>$&amp;MockPwm</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;MockPwm</span></dt><dd>The <code>MockPwm</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="struct-MockAdc">
+<h2><code>struct MockAdc</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> MockAdc {
+    <span class="syn-kw">pub</span> raw <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> bits <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> ref_mv <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating raw, bits, ref_mv.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>raw</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>bits</code> <span class="type">int</span></dt><dd>bit count</dd>
+<dt><code>ref_mv</code> <span class="type">int</span></dt><dd>field (int)</dd>
+</dl>
+</article>
+<article class="api-item" id="new_mock_adc">
+<h2><code>new_mock_adc</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_mock_adc(bits <span class="syn-type">int</span>, ref_mv <span class="syn-type">int</span>, raw <span class="syn-type">int</span>) MockAdc</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct mock adc.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>bits</code> <span class="type">int</span></dt><dd>bit count (int)</dd>
+<dt><code>ref_mv</code> <span class="type">int</span></dt><dd>ref_mv (int)</dd>
+<dt><code>raw</code> <span class="type">int</span></dt><dd>raw (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>MockAdc — a value of this type</p>
+</article>
+<article class="api-item" id="-MockAdc-read_raw">
+<h2><code>(&amp;MockAdc) read_raw</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (a &amp;MockAdc) read_raw() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;MockAdc</code>: read raw.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>a</code> <span class="type">&amp;MockAdc</span></dt><dd>The <code>MockAdc</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-MockAdc-resolution_bits">
+<h2><code>(&amp;MockAdc) resolution_bits</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (a &amp;MockAdc) resolution_bits() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;MockAdc</code>: resolution bits.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>a</code> <span class="type">&amp;MockAdc</span></dt><dd>The <code>MockAdc</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-MockAdc-vref_mv">
+<h2><code>(&amp;MockAdc) vref_mv</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (a &amp;MockAdc) vref_mv() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;MockAdc</code>: vref mv.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>a</code> <span class="type">&amp;MockAdc</span></dt><dd>The <code>MockAdc</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>

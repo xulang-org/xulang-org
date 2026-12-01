@@ -1,0 +1,250 @@
+<!--title: #runtime/pprof-->
+<p class="crumb">API</p>
+<h1><code>#runtime/pprof</code></h1>
+<!--xu-api-version: 0.16.3-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">import: <code>#runtime/pprof</code></p>
+<p class="meta">counts: 1 functions, 11 methods, 2 types, 0 constants, 0 method sets</p>
+<p class="lead">Zero-dependency runtime call-stack profiler and flamegraph generator supporting scoped span timing, external stack sample aggregation, hotspot ranking, and standalone SVG flamegraphs.</p>
+
+<h2>Overview</h2>
+<ul>
+    <li><strong>Scoped Spans &amp; Sample Ingestion</strong>: Measure exact nanosecond spans via <code>enter(name)</code> / <code>leave()</code> (computing both <code>inclusive_ns</code> and <code>self_ns</code> automatically) or ingest sampled call stacks and byte allocations via <code>record_sample(stack, weight)</code> and <code>record_bytes(name, bytes)</code>.</li>
+    <li><strong>Hotspot Ranking &amp; Standard Exports</strong>: <code>hotspots()</code> returns <code>[]FrameStat</code> sorted by descending self weight; <code>to_folded()</code> emits semicolon-delimited folded stacks compatible with FlameGraph and Speedscope, while <code>to_json()</code> exports structured JSON summaries.</li>
+    <li><strong>Standalone SVG Flamegraphs</strong>: <code>to_svg_flamegraph(title)</code> and <code>write_svg(path, title)</code> render self-contained vector SVG flamegraphs with warm heat palettes and hover tooltips ready to open directly in any browser.</li>
+</ul>
+
+<h2>Examples</h2>
+
+<h3>Recording Call-Stack Samples, Inspecting Hotspots, and Rendering SVG</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>Example</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>runtime/pprof</span>
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> main() {
+    $prof <span class="syn-flow">:=</span> pprof.new_profiler()
+    $s1 <span class="syn-flow">:=</span> []<span class="syn-type">string</span>{}
+    s1.push(<span class="syn-str">"main"</span>)
+    s1.push(<span class="syn-str">"compile"</span>)
+    s1.push(<span class="syn-str">"emit_macho"</span>)
+    $s2 <span class="syn-flow">:=</span> []<span class="syn-type">string</span>{}
+    s2.push(<span class="syn-str">"main"</span>)
+    s2.push(<span class="syn-str">"compile"</span>)
+    s2.push(<span class="syn-str">"regalloc"</span>)
+    prof.record_sample(&amp;s1, 30)
+    prof.record_sample(&amp;s2, 20)
+    prof.record_bytes(<span class="syn-str">"emit_macho"</span>, 4096)
+
+    tops <span class="syn-flow">:=</span> prof.hotspots()
+    svg <span class="syn-flow">:=</span> prof.to_svg_flamegraph(<span class="syn-str">"Compiler Profile"</span>)
+    println(<span class="syn-str">"total="</span> + str(prof.total_weight()) + <span class="syn-str">" top="</span> + tops[0].name + <span class="syn-str">" has_svg="</span> + str(strings.contains(&amp;svg, <span class="syn-str">"&lt;svg"</span>)))
+}</code></pre></div>
+
+<h2>Declarations</h2>
+<article class="api-item" id="struct-FrameStat">
+<h2><code>struct FrameStat</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> FrameStat {
+    <span class="syn-kw">pub</span> name <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> calls <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> inclusive_ns <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> self_ns <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> bytes <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating name, calls, inclusive_ns, self_ns, bytes.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>name</code> <span class="type">string</span></dt><dd>name</dd>
+<dt><code>calls</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>inclusive_ns</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>self_ns</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>bytes</code> <span class="type">int</span></dt><dd>field (int)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-Profiler">
+<h2><code>struct Profiler</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Profiler {
+
+}</code></pre></div>
+<h3>Purpose</h3>
+<p><code>Profiler</code> context or state structure.</p>
+<h3>Public fields</h3>
+<p class="api-none">This type has no public fields.</p>
+</article>
+<article class="api-item" id="new_profiler">
+<h2><code>new_profiler</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_profiler() Profiler</code></pre></div>
+<h3>Purpose</h3>
+<p>Create an isolated runtime <code>Profiler</code> for collecting call-stack samples, ranking hotspots, and rendering SVG flamegraphs.</p>
+<h3>Parameters</h3>
+<p class="api-none">No arguments are required.</p>
+<h3>Returns</h3>
+<p>Fresh <code>Profiler</code> instance with no global state.</p>
+<h3>Call example</h3><p>Record call-stack samples, query hotspots, and render SVG</p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre><code class="language-xu">@main
+<span class="syn-import"><span class="hash">#</span>runtime/pprof</span>
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> main() {
+    $prof <span class="syn-flow">:=</span> pprof.new_profiler()
+    $s1 <span class="syn-flow">:=</span> []<span class="syn-type">string</span>{}
+    s1.push(<span class="syn-str">"main"</span>)
+    s1.push(<span class="syn-str">"compile"</span>)
+    s1.push(<span class="syn-str">"emit_macho"</span>)
+    $s2 <span class="syn-flow">:=</span> []<span class="syn-type">string</span>{}
+    s2.push(<span class="syn-str">"main"</span>)
+    s2.push(<span class="syn-str">"compile"</span>)
+    s2.push(<span class="syn-str">"regalloc"</span>)
+    prof.record_sample(&amp;s1, 30)
+    prof.record_sample(&amp;s2, 20)
+    prof.record_bytes(<span class="syn-str">"emit_macho"</span>, 4096)
+
+    tops <span class="syn-flow">:=</span> prof.hotspots()
+    svg <span class="syn-flow">:=</span> prof.to_svg_flamegraph(<span class="syn-str">"Compiler Profile"</span>)
+    println(<span class="syn-str">"total="</span> + str(prof.total_weight()) + <span class="syn-str">" top="</span> + tops[0].name + <span class="syn-str">" has_svg="</span> + str(strings.contains(&amp;svg, <span class="syn-str">"&lt;svg"</span>)))
+}
+</code></pre></div>
+<p>Expected output:</p><pre><samp>total=50 top=emit_macho has_svg=true
+</samp></pre>
+</article>
+<article class="api-item" id="--Profiler-enter">
+<h2><code>($&amp;Profiler) enter</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Profiler) enter(name <span class="syn-type">string</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>enter begins timing a named region on the current profiler call stack.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Profiler</span></dt><dd>The <code>Profiler</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>name</code> <span class="type">string</span></dt><dd>name (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Profiler-leave">
+<h2><code>($&amp;Profiler) leave</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Profiler) leave() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>leave finishes the innermost active region and accumulates self &amp; inclusive time. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Profiler</span></dt><dd>The <code>Profiler</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Profiler-record_sample">
+<h2><code>($&amp;Profiler) record_sample</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Profiler) record_sample(stack &amp;[]<span class="syn-type">string</span>, weight <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>record_sample manually records a stack trace sample (e.g. microseconds, CPU ticks, or bytes).</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Profiler</span></dt><dd>The <code>Profiler</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>stack</code> <span class="type">&amp;[]string</span></dt><dd>stack (read-only borrow; caller keeps the original; type &amp;[]string)</dd>
+<dt><code>weight</code> <span class="type">int</span></dt><dd>weight (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Profiler-record_bytes">
+<h2><code>($&amp;Profiler) record_bytes</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Profiler) record_bytes(name <span class="syn-type">string</span>, bytes <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>record_bytes attributes throughput or allocation bytes to a named symbol.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Profiler</span></dt><dd>The <code>Profiler</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>name</code> <span class="type">string</span></dt><dd>name (string)</dd>
+<dt><code>bytes</code> <span class="type">int</span></dt><dd>bytes (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Profiler-total_weight">
+<h2><code>(&amp;Profiler) total_weight</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Profiler) total_weight() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Profiler</code>: total weight.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Profiler</span></dt><dd>The <code>Profiler</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Profiler-hotspots">
+<h2><code>(&amp;Profiler) hotspots</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Profiler) hotspots() []FrameStat</code></pre></div>
+<h3>Purpose</h3>
+<p>hotspots returns per-function statistics sorted by descending self_ns (then inclusive_ns).</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Profiler</span></dt><dd>The <code>Profiler</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]FrameStat — slice result</p>
+</article>
+<article class="api-item" id="-Profiler-to_folded">
+<h2><code>(&amp;Profiler) to_folded</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Profiler) to_folded() <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>to_folded renders standard FlameGraph folded stack lines (<code>a;b;c 123\n</code>).</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Profiler</span></dt><dd>The <code>Profiler</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="-Profiler-to_json">
+<h2><code>(&amp;Profiler) to_json</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Profiler) to_json() <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>to_json serializes a structured profile summary with sorted hotspots and folded stacks.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Profiler</span></dt><dd>The <code>Profiler</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="-Profiler-to_svg_flamegraph">
+<h2><code>(&amp;Profiler) to_svg_flamegraph</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Profiler) to_svg_flamegraph(title <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>to_svg_flamegraph renders a self-contained SVG FlameGraph document.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Profiler</span></dt><dd>The <code>Profiler</code> instance used by this call (borrow).</dd>
+<dt><code>title</code> <span class="type">string</span></dt><dd>title (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="-Profiler-write_folded">
+<h2><code>(&amp;Profiler) write_folded</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Profiler) write_folded(path <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Profiler</code>: write folded. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Profiler</span></dt><dd>The <code>Profiler</code> instance used by this call (borrow).</dd>
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Profiler-write_svg">
+<h2><code>(&amp;Profiler) write_svg</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Profiler) write_svg(path <span class="syn-type">string</span>, title <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Profiler</code>: write svg. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Profiler</span></dt><dd>The <code>Profiler</code> instance used by this call (borrow).</dd>
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+<dt><code>title</code> <span class="type">string</span></dt><dd>title (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>

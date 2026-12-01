@@ -1,0 +1,36 @@
+<p class="lead">Cross-platform filesystem notification watcher monitoring single paths and recursive directory trees across Linux, macOS, and Windows.</p>
+
+<h2>Overview</h2>
+<ul>
+    <li><strong>Bitmask Operation Events</strong>: Combines <code>OP_CREATE</code> (<code>1</code>), <code>OP_WRITE</code> (<code>2</code>), <code>OP_REMOVE</code> (<code>4</code>), <code>OP_RENAME</code> (<code>8</code>), and <code>OP_CHMOD</code> (<code>16</code>) in <code>Event.op</code>; inspect flags with <code>event.has(mask)</code> or format them with <code>event.op_string()</code>.</li>
+    <li><strong>Single-Directory &amp; Recursive Watches</strong>: Register individual files or shallow directories via <code>w.add(path)</code>, or monitor entire directory hierarchies (including newly created subdirectories) via <code>w.add_recursive(path)</code>.</li>
+    <li><strong>Non-Blocking Poll &amp; Bounded Wait</strong>: Call <code>w.poll()</code> for non-blocking delta snapshots or <code>w.wait(timeout_ms)</code> to block up to a timeout for live-reload daemons and build watchers.</li>
+</ul>
+
+<h2>Examples</h2>
+
+<h3>Watching a Directory Tree for File Creation and Removal</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>Example</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>os</span>
+<span class="syn-import"><span class="hash">#</span>os/fsnotify</span>
+
+<span class="syn-kw">fn</span> main() {
+    dir <span class="syn-flow">:=</span> os.mkdir_temp(<span class="syn-str">""</span>, <span class="syn-str">"xu-fsnotify-*"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    $w <span class="syn-flow">:=</span> fsnotify.new_watcher()
+    _ <span class="syn-flow">:=</span> w.add_recursive(dir + <span class="syn-str">""</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    target <span class="syn-flow">:=</span> dir + <span class="syn-str">"/config.yaml"</span>
+    $f <span class="syn-flow">:=</span> os.create(target + <span class="syn-str">""</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> f.write(<span class="syn-str">"port: 8080\n"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    f.close() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    evs1 <span class="syn-flow">:=</span> w.poll() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    os.remove(target + <span class="syn-str">""</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    evs2 <span class="syn-flow">:=</span> w.poll() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    _ <span class="syn-flow">:=</span> w.close()
+    os.remove_all(dir)
+    println(<span class="syn-str">"created="</span> + str(evs1.len == 1 &amp;&amp; evs1[0].has(fsnotify.OP_CREATE)) + <span class="syn-str">" removed="</span> + str(evs2.len == 1 &amp;&amp; evs2[0].has(fsnotify.OP_REMOVE)))
+}</code></pre></div>
+
+<h2>Declarations</h2>

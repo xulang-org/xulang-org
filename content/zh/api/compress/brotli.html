@@ -1,0 +1,435 @@
+<!--title: #compress/brotli-->
+<p class="crumb">API</p>
+<h1><code>#compress/brotli</code></h1>
+<!--xu-api-version: 0.16.3-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">导入方式: <code>#compress/brotli</code></p>
+<p class="meta">公开 API: 15 函数, 8 方法, 4 类型, 5 常量, 0 方法集</p>
+<p class="lead">RFC 7932 Brotli 无损压缩与解压缩算法纯 Xu 实现：内置规范前缀码、上下文建模、122,784 字节 RFC 静态字典及 121 种词形变换，并提供泛型流式包装器。</p>
+
+<h2>模块概述</h2>
+<ul>
+    <li><strong>完整 RFC 7932 解码管线</strong>：支持未压缩与压缩元块（Meta-Block）、简单与复杂规范 Huffman 前缀码、字面量上下文模式（LSB6 / MSB6 / UTF8 / Signed）、距离环缓冲区及完整静态字典变换；<code>decompress_limit</code> 提供最大解压字节数上限以防御压缩炸弹。</li>
+    <li><strong>多级 LZ77 + 前缀码压缩器</strong>：<code>compress</code> 与 <code>compress_level(src, level)</code>（等级 <code>0..11</code>）根据等级自适应选择直通块或哈希链 LZ77 匹配与霍夫曼编码，输出完全符合 RFC 7932 标准帧的字节流。</li>
+    <li><strong>泛型流式读写接口</strong>：<code>StreamEncoder#W</code> 与 <code>StreamDecoder#R</code> 对接 <a href="/zh/api/io"><code>#io</code></a> 的 <code>StreamWriter</code> / <code>StreamReader</code>，适合 HTTP <code>Content-Encoding: br</code> 报文流与大文件管道传输。</li>
+</ul>
+
+<h2>代码示例</h2>
+
+<h3>内存块等级压缩与基于 io.Buffer 的流式 Brotli 编解码</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>示例</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>compress/brotli</span>
+<span class="syn-import"><span class="hash">#</span>io</span>
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> main() {
+    unit <span class="syn-flow">:=</span> <span class="syn-str">"Xu native Brotli RFC 7932 stream codec! "</span>
+    plain <span class="syn-flow">:=</span> strings.repeat(&amp;unit, 16)
+    packed <span class="syn-flow">:=</span> brotli.compress_level(&amp;plain, 6) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    restored <span class="syn-flow">:=</span> brotli.decompress(&amp;packed) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    $enc <span class="syn-flow">:=</span> brotli.new_stream_encoder_level(io.buffer(), 4) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> enc.write_str(<span class="syn-str">"stream-"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> enc.write_str(<span class="syn-str">"roundtrip"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> enc.close() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    stream_wire <span class="syn-flow">:=</span> enc.inner().bytes()
+    $dec <span class="syn-flow">:=</span> brotli.new_stream_decoder(io.cursor(stream_wire)) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    out <span class="syn-flow">:=</span> dec.read_n(64) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    println(<span class="syn-str">"match="</span> + str(restored == plain) + <span class="syn-str">" smaller="</span> + str(packed.len &lt; plain.len) + <span class="syn-str">" stream="</span> + out)
+}</code></pre></div>
+
+<h2>API 详细声明</h2>
+<article class="api-item" id="const-LEVEL_STORE">
+<h2><code>const LEVEL_STORE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> LEVEL_STORE = 0</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>LEVEL_STORE</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-LEVEL_FAST">
+<h2><code>const LEVEL_FAST</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> LEVEL_FAST = 1</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>LEVEL_FAST</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-LEVEL_DEFAULT">
+<h2><code>const LEVEL_DEFAULT</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> LEVEL_DEFAULT = 6</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>LEVEL_DEFAULT</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-LEVEL_BEST">
+<h2><code>const LEVEL_BEST</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> LEVEL_BEST = 9</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>LEVEL_BEST</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-DEFAULT_MAX_OUTPUT">
+<h2><code>const DEFAULT_MAX_OUTPUT</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> DEFAULT_MAX_OUTPUT = 268435456</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>DEFAULT_MAX_OUTPUT</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="struct-BitReader">
+<h2><code>struct BitReader</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> BitReader {
+
+}</code></pre></div>
+<h3>用途</h3>
+<p>Brotli 流式数据读取与解码器。</p>
+<h3>公开字段</h3>
+<p class="api-none">此类型没有公开字段。</p>
+</article>
+<article class="api-item" id="struct-BitWriter">
+<h2><code>struct BitWriter</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> BitWriter {
+    <span class="syn-kw">pub</span> out <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>Brotli 流式数据写入与序列化器。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>out</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+</dl>
+</article>
+<article class="api-item" id="br_push_str">
+<h2><code>br_push_str</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> br_push_str(dst <span class="syn-borrow">$&amp;</span><span class="syn-type">string</span>, s <span class="syn-type">string</span>)</code></pre></div>
+<h3>用途</h3>
+<p>执行 br push str 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;string</span></dt><dd>目标（独占借用，可修改原值；类型 $&amp;string）</dd>
+<dt><code>s</code> <span class="type">string</span></dt><dd>源字符串（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="decompress_limit">
+<h2><code>decompress_limit</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decompress_limit(src &amp;<span class="syn-type">string</span>, max_out <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 decompress limit 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>src</code> <span class="type">&amp;string</span></dt><dd>源数据（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+<dt><code>max_out</code> <span class="type">int</span></dt><dd>max_out（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="decompress">
+<h2><code>decompress</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decompress(src &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>解压。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>src</code> <span class="type">&amp;string</span></dt><dd>源数据（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="decode">
+<h2><code>decode</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decode(src <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>从编码数据中还原原始数据。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>src</code> <span class="type">string</span></dt><dd>源数据（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="compress_level">
+<h2><code>compress_level</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> compress_level(src &amp;<span class="syn-type">string</span>, level <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>按指定质量等级（<code>0..11</code>）将输入数据压缩为符合 RFC 7932 标准的 Brotli 字节流。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>src</code> <span class="type">&amp;string</span></dt><dd>待压缩的原始字节串只读借用。</dd>
+<dt><code>level</code> <span class="type">int</span></dt><dd>压缩等级 <code>0..11</code>（<code>0</code> 为未压缩存储帧，<code>1..11</code> 为自适应搜索深度的 LZ77 + 规范前缀码压缩）。</dd>
+</dl>
+<h3>返回值</h3>
+<p>标准 Brotli 压缩帧字节串，可由 <code>decompress</code> 或 <code>StreamDecoder</code> 无损还原。</p>
+<h3>错误处理</h3><ul>
+<li>当 <code>level</code> 超出 <code>0..11</code>（<code>BEST_SPEED..BEST_COMPRESSION</code>）范围时抛出错误。</li>
+</ul>
+<h3>调用示例</h3><p>等级压缩解压与流式 Brotli 读写</p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>本机 SDK 示例</span></div><pre><code class="language-xu">@main
+<span class="syn-import"><span class="hash">#</span>compress/brotli</span>
+<span class="syn-import"><span class="hash">#</span>io</span>
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> main() {
+    unit <span class="syn-flow">:=</span> <span class="syn-str">"Xu native Brotli RFC 7932 stream codec! "</span>
+    plain <span class="syn-flow">:=</span> strings.repeat(&amp;unit, 16)
+    packed <span class="syn-flow">:=</span> brotli.compress_level(&amp;plain, 6) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    restored <span class="syn-flow">:=</span> brotli.decompress(&amp;packed) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    $enc <span class="syn-flow">:=</span> brotli.new_stream_encoder_level(io.buffer(), 4) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> enc.write_str(<span class="syn-str">"stream-"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> enc.write_str(<span class="syn-str">"roundtrip"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> enc.close() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    stream_wire <span class="syn-flow">:=</span> enc.inner().bytes()
+    $dec <span class="syn-flow">:=</span> brotli.new_stream_decoder(io.cursor(stream_wire)) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    out <span class="syn-flow">:=</span> dec.read_n(64) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    println(<span class="syn-str">"match="</span> + str(restored == plain) + <span class="syn-str">" smaller="</span> + str(packed.len &lt; plain.len) + <span class="syn-str">" stream="</span> + out)
+}
+</code></pre></div>
+<p>预期输出：</p><pre><samp>match=true smaller=true stream=stream-roundtrip
+</samp></pre>
+</article>
+<article class="api-item" id="write_compressed_chunk_into">
+<h2><code>write_compressed_chunk_into</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> write_compressed_chunk_into(w <span class="syn-borrow">$&amp;</span>BitWriter, src &amp;<span class="syn-type">string</span>, off <span class="syn-type">int</span>, mlen <span class="syn-type">int</span>, max_chain <span class="syn-type">int</span>)</code></pre></div>
+<h3>用途</h3>
+<p>执行 write compressed chunk into 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>w</code> <span class="type">$&amp;BitWriter</span></dt><dd>写入侧 / 宽度（独占借用，可修改原值；类型 $&amp;BitWriter）</dd>
+<dt><code>src</code> <span class="type">&amp;string</span></dt><dd>源数据（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+<dt><code>off</code> <span class="type">int</span></dt><dd>偏移（int）</dd>
+<dt><code>mlen</code> <span class="type">int</span></dt><dd>mlen（int）</dd>
+<dt><code>max_chain</code> <span class="type">int</span></dt><dd>max_chain（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="compress">
+<h2><code>compress</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> compress(src &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>压缩。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>src</code> <span class="type">&amp;string</span></dt><dd>源数据（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="encode">
+<h2><code>encode</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> encode(src <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>执行数据编码并返回结果。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>src</code> <span class="type">string</span></dt><dd>源数据（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="struct-StreamEncoder-W-StreamWriter">
+<h2><code>struct StreamEncoder#W:StreamWriter</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> StreamEncoder<span class="syn-import"><span class="hash">#</span>W</span>:StreamWriter {
+    <span class="syn-kw">pub</span> w W
+}</code></pre></div>
+<h3>用途</h3>
+<p>Brotli 流式数据写入与序列化器。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>w</code> <span class="type">W</span></dt><dd>写入侧 / 宽度</dd>
+</dl>
+</article>
+<article class="api-item" id="new_stream_encoder">
+<h2><code>new_stream_encoder</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_stream_encoder<span class="syn-import"><span class="hash">#</span>W</span>:StreamWriter(w W) StreamEncoder<span class="syn-import"><span class="hash">#</span>W</span></code></pre></div>
+<h3>用途</h3>
+<p>构造 stream encoder。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>w</code> <span class="type">W</span></dt><dd>写入侧 / 宽度（W）</dd>
+</dl>
+<h3>返回值</h3>
+<p>StreamEncoder#W — 该类型的值</p>
+</article>
+<article class="api-item" id="new_stream_encoder_level">
+<h2><code>new_stream_encoder_level</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_stream_encoder_level<span class="syn-import"><span class="hash">#</span>W</span>:StreamWriter(w W, level <span class="syn-type">int</span>) StreamEncoder<span class="syn-import"><span class="hash">#</span>W</span></code></pre></div>
+<h3>用途</h3>
+<p>构造 stream encoder level。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>w</code> <span class="type">W</span></dt><dd>写入侧 / 宽度（W）</dd>
+<dt><code>level</code> <span class="type">int</span></dt><dd>level（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>StreamEncoder#W — 该类型的值</p>
+</article>
+<article class="api-item" id="-StreamEncoder-W-inner">
+<h2><code>(&amp;StreamEncoder#W) inner</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (e &amp;StreamEncoder<span class="syn-import"><span class="hash">#</span>W</span>) inner() &amp;W</code></pre></div>
+<h3>用途</h3>
+<p>在 <code>&amp;StreamEncoder#W</code> 上执行 <code>inner</code> 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>e</code> <span class="type">&amp;StreamEncoder#W</span></dt><dd>本次调用使用的 <code>StreamEncoder#W</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>&amp;W — 该类型的值</p>
+</article>
+<article class="api-item" id="--StreamEncoder-W-inner_mut">
+<h2><code>($&amp;StreamEncoder#W) inner_mut</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (e <span class="syn-borrow">$&amp;</span>StreamEncoder<span class="syn-import"><span class="hash">#</span>W</span>) inner_mut() <span class="syn-borrow">$&amp;</span>W</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;StreamEncoder#W</code> 上的操作：执行 inner mut 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>e</code> <span class="type">$&amp;StreamEncoder#W</span></dt><dd>本次调用使用的 <code>StreamEncoder#W</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>$&amp;W — 该类型的值</p>
+</article>
+<article class="api-item" id="--StreamEncoder-W-write_str">
+<h2><code>($&amp;StreamEncoder#W) write_str</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (e <span class="syn-borrow">$&amp;</span>StreamEncoder<span class="syn-import"><span class="hash">#</span>W</span>) write_str(chunk <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;StreamEncoder#W</code> 上的操作：写入字符串。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>e</code> <span class="type">$&amp;StreamEncoder#W</span></dt><dd>本次调用使用的 <code>StreamEncoder#W</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>chunk</code> <span class="type">string</span></dt><dd>chunk（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--StreamEncoder-W-flush">
+<h2><code>($&amp;StreamEncoder#W) flush</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (e <span class="syn-borrow">$&amp;</span>StreamEncoder<span class="syn-import"><span class="hash">#</span>W</span>) flush() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;StreamEncoder#W</code> 上的操作：刷出缓冲。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>e</code> <span class="type">$&amp;StreamEncoder#W</span></dt><dd>本次调用使用的 <code>StreamEncoder#W</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--StreamEncoder-W-close">
+<h2><code>($&amp;StreamEncoder#W) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (e <span class="syn-borrow">$&amp;</span>StreamEncoder<span class="syn-import"><span class="hash">#</span>W</span>) close() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;StreamEncoder#W</code> 上的操作：关闭资源。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>e</code> <span class="type">$&amp;StreamEncoder#W</span></dt><dd>本次调用使用的 <code>StreamEncoder#W</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="struct-StreamDecoder-R-StreamReader">
+<h2><code>struct StreamDecoder#R:StreamReader</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> StreamDecoder<span class="syn-import"><span class="hash">#</span>R</span>:StreamReader {
+    <span class="syn-kw">pub</span> r R
+}</code></pre></div>
+<h3>用途</h3>
+<p>Brotli 流式数据读取与解码器。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">R</span></dt><dd>rune（Unicode 码点）</dd>
+</dl>
+</article>
+<article class="api-item" id="new_stream_decoder">
+<h2><code>new_stream_decoder</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_stream_decoder<span class="syn-import"><span class="hash">#</span>R</span>:StreamReader(r R) StreamDecoder<span class="syn-import"><span class="hash">#</span>R</span></code></pre></div>
+<h3>用途</h3>
+<p>构造 stream decoder。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">R</span></dt><dd>rune（Unicode 码点）（R）</dd>
+</dl>
+<h3>返回值</h3>
+<p>StreamDecoder#R — 该类型的值</p>
+</article>
+<article class="api-item" id="new_stream_decoder_limit">
+<h2><code>new_stream_decoder_limit</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_stream_decoder_limit<span class="syn-import"><span class="hash">#</span>R</span>:StreamReader(r R, max_out <span class="syn-type">int</span>) StreamDecoder<span class="syn-import"><span class="hash">#</span>R</span></code></pre></div>
+<h3>用途</h3>
+<p>构造 stream decoder limit。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">R</span></dt><dd>rune（Unicode 码点）（R）</dd>
+<dt><code>max_out</code> <span class="type">int</span></dt><dd>max_out（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>StreamDecoder#R — 该类型的值</p>
+</article>
+<article class="api-item" id="-StreamDecoder-R-inner">
+<h2><code>(&amp;StreamDecoder#R) inner</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;StreamDecoder<span class="syn-import"><span class="hash">#</span>R</span>) inner() &amp;R</code></pre></div>
+<h3>用途</h3>
+<p>在 <code>&amp;StreamDecoder#R</code> 上执行 <code>inner</code> 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;StreamDecoder#R</span></dt><dd>本次调用使用的 <code>StreamDecoder#R</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>&amp;R — 该类型的值</p>
+</article>
+<article class="api-item" id="--StreamDecoder-R-inner_mut">
+<h2><code>($&amp;StreamDecoder#R) inner_mut</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d <span class="syn-borrow">$&amp;</span>StreamDecoder<span class="syn-import"><span class="hash">#</span>R</span>) inner_mut() <span class="syn-borrow">$&amp;</span>R</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;StreamDecoder#R</code> 上的操作：执行 inner mut 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">$&amp;StreamDecoder#R</span></dt><dd>本次调用使用的 <code>StreamDecoder#R</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>$&amp;R — 该类型的值</p>
+</article>
+<article class="api-item" id="--StreamDecoder-R-read_n">
+<h2><code>($&amp;StreamDecoder#R) read_n</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d <span class="syn-borrow">$&amp;</span>StreamDecoder<span class="syn-import"><span class="hash">#</span>R</span>) read_n(max <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;StreamDecoder#R</code> 上的操作：最多读 n 字节；到末尾可返回更短或空串。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">$&amp;StreamDecoder#R</span></dt><dd>本次调用使用的 <code>StreamDecoder#R</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>max</code> <span class="type">int</span></dt><dd>上限（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="copy_stream">
+<h2><code>copy_stream</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> copy_stream<span class="syn-import"><span class="hash">#</span>R</span>:StreamReader, W:StreamWriter(r R, w W) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>拷贝流。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">R</span></dt><dd>rune（Unicode 码点）（R）</dd>
+<dt><code>w</code> <span class="type">W</span></dt><dd>写入侧 / 宽度（W）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="copy_stream_level">
+<h2><code>copy_stream_level</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> copy_stream_level<span class="syn-import"><span class="hash">#</span>R</span>:StreamReader, W:StreamWriter(r R, w W, level <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 copy stream level 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">R</span></dt><dd>rune（Unicode 码点）（R）</dd>
+<dt><code>w</code> <span class="type">W</span></dt><dd>写入侧 / 宽度（W）</dd>
+<dt><code>level</code> <span class="type">int</span></dt><dd>level（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="decompress_stream">
+<h2><code>decompress_stream</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decompress_stream<span class="syn-import"><span class="hash">#</span>R</span>:StreamReader, W:StreamWriter(r R, w W) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>解压流。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">R</span></dt><dd>rune（Unicode 码点）（R）</dd>
+<dt><code>w</code> <span class="type">W</span></dt><dd>写入侧 / 宽度（W）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
