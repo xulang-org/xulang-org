@@ -56,6 +56,14 @@ pub fn ffi_call(fp int, block int) {}
 pub fn ffi_flush() {}
 fn ffi_loader(i int) int { << 0 }
 
+// host_fs.xu is omitted from the sandbox, but host_proc.xu (which stays) uses
+// the integer result type and the error formatter it declares.
+pub struct HostIntRes {
+    pub val int
+    pub err string
+}
+fn host_err_string(op string, path int, e int) string { << "" }
+
 fn host_fd_timeo_clear(fd int) {}
 fn host_wasi() bool { << false }
 fn host_win() bool { << false }
@@ -83,17 +91,22 @@ fn win_exec(app int, cmd int, dir int, out_fd int, in_fd int, err_fd int, file i
 fn win_fn(slot int, dll string, name string) int { << 0 }
 fn win_host_name(out int) {}
 fn win_init_args() {}
+fn win_kill_proc(hp int, sig int) string { << "" }
 fn win_lseek(fd int, off int, whence int) int { << 0 }
 fn win_now_ns() int { << 0 }
 fn win_now_wall() int { << 0 }
+fn win_num_cpu() int { << 1 }
 fn win_open(path int, flags int) int { << 0 }
 fn win_poll(fd int, events int, timeout_ms int) int { << 0 }
 fn win_poll_batch_fds(pfd int, tasks int, count int, timeout_ms int) int { << 0 }
 fn win_random(buf int, n int) int { << 0 }
 fn win_read(fd int, p int, n int) int { << 0 }
+fn win_set_env_var(name int, val int, unset bool) {}
 fn win_signal_configure(interest int) {}
 fn win_signal_pending(wait_ms int) int { << 0 }
 fn win_sleep(ns int) {}
+fn win_spawn_proc(path_d int, args_d int, dir_d int, env_d int, has_env bool, in_fd int, out_fd int, err_fd int) HostIntRes { << HostIntRes{val: -1, err: "os/exec: unsupported in the playground"} }
+fn win_wait_proc(hp int, nohang bool) HostIntRes { << HostIntRes{val: -1, err: "os/exec: unsupported in the playground"} }
 fn win_write(fd int, p int, n int) int { << 0 }
 fn xacp_output_append(fd int, buf int, size int) {}
 """
