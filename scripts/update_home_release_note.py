@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Point the homepage release note at the Xu 0.16.6 release.
+"""Point the homepage release note at the Xu 0.16.7 release.
 
 Each language homepage carries one release paragraph in the "How does Xu
 perform?" answer. This rewrites that paragraph for the new release, with
@@ -13,78 +13,44 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-BLOG = '/blog/xu-0-16-6'
-PREV = '/blog/xu-0-16-3'
+BLOG = '/blog/xu-0-16-7'
+PREV = '/blog/xu-0-16-6'
 
 LEAD = {
-    'en': ('delivers Standard Library Phases 6–7 (<code>crypto/mldsa</code>, <code>crypto/hpke</code>, '
-           '<code>compress/brotli</code>, <code>encoding/cbor</code>, <code>encoding/yaml</code>, '
-           '<code>embedded/hal</code>, ESP32-C3 HAL, <code>os/fsnotify</code>, <code>io/fs</code>, '
-           '<code>testing</code>, and <code>runtime/pprof</code>), lands MIR and regalloc optimization '
-           'waves 4–5 alongside global DFE and <code>--strip</code> / <code>XUSYMTB2</code> binary '
-           'pruning, upgrades XACP to <code>XUN v0.2.0-dev</code>, hardens constant-time crypto and '
-           'typed read-only constants'),
-    'zh': ('交付标准库 Phase 6–7（<code>crypto/mldsa</code>、<code>crypto/hpke</code>、'
-           '<code>compress/brotli</code>、<code>encoding/cbor</code>、<code>encoding/yaml</code>、'
-           '<code>embedded/hal</code>、ESP32-C3 HAL、<code>os/fsnotify</code>、<code>io/fs</code>、'
-           '<code>testing</code> 与 <code>runtime/pprof</code>），落地 MIR/寄存器分配优化 Wave 4–5 与全局 DFE / '
-           '<code>--strip</code> / <code>XUSYMTB2</code> 体积裁剪，升级 XACP 至 <code>XUN v0.2.0-dev</code>，'
-           '并加固常量时间密码与类型化只读常量'),
-    'zh-tw': ('交付標準庫 Phase 6–7（<code>crypto/mldsa</code>、<code>crypto/hpke</code>、'
-              '<code>compress/brotli</code>、<code>encoding/cbor</code>、<code>encoding/yaml</code>、'
-              '<code>embedded/hal</code>、ESP32-C3 HAL、<code>os/fsnotify</code>、<code>io/fs</code>、'
-              '<code>testing</code> 與 <code>runtime/pprof</code>），落地 MIR/暫存器分配最佳化 Wave 4–5 與全局 DFE / '
-              '<code>--strip</code> / <code>XUSYMTB2</code> 體積裁剪，升級 XACP 至 <code>XUN v0.2.0-dev</code>，'
-              '並加固常數時間密碼與型別化唯讀常數'),
-    'ja': ('標準ライブラリ Phase 6–7（<code>crypto/mldsa</code>、<code>crypto/hpke</code>、'
-           '<code>compress/brotli</code>、<code>encoding/cbor</code>、<code>encoding/yaml</code>、'
-           '<code>embedded/hal</code>、ESP32-C3 HAL、<code>os/fsnotify</code>、<code>io/fs</code>、'
-           '<code>testing</code>、<code>runtime/pprof</code>）の提供、MIR とレジスタ割り当て最適化 '
-           'Wave 4–5 およびグローバル DFE / <code>--strip</code> / <code>XUSYMTB2</code> によるサイズ削減、'
-           'XACP の <code>XUN v0.2.0-dev</code> 対応、定数時間暗号と型付き読み取り専用定数の強化を実現し'),
-    'ko': ('표준 라이브러리 Phase 6–7(<code>crypto/mldsa</code>, <code>crypto/hpke</code>, '
-           '<code>compress/brotli</code>, <code>encoding/cbor</code>, <code>encoding/yaml</code>, '
-           '<code>embedded/hal</code>, ESP32-C3 HAL, <code>os/fsnotify</code>, <code>io/fs</code>, '
-           '<code>testing</code>, <code>runtime/pprof</code>)을 제공하고, MIR 및 레지스터 할당 최적화 '
-           'Wave 4–5와 전역 DFE / <code>--strip</code> / <code>XUSYMTB2</code> 바이너리 축소, XACP의 '
-           '<code>XUN v0.2.0-dev</code> 업그레이드, 상수 시간 암호화 및 타입 지정 읽기 전용 상수를 강화했으며'),
-    'es': ('entrega las Fases 6–7 de la biblioteca estándar (<code>crypto/mldsa</code>, '
-           '<code>crypto/hpke</code>, <code>compress/brotli</code>, <code>encoding/cbor</code>, '
-           '<code>encoding/yaml</code>, <code>embedded/hal</code>, ESP32-C3 HAL, '
-           '<code>os/fsnotify</code>, <code>io/fs</code>, <code>testing</code> y '
-           '<code>runtime/pprof</code>), implanta las oleadas 4–5 de optimización MIR/regalloc junto con '
-           'DFE global y poda de binarios con <code>--strip</code> / <code>XUSYMTB2</code>, actualiza '
-           'XACP a <code>XUN v0.2.0-dev</code> y refuerza el cifrado de tiempo constante y las constantes '
-           'tipadas de solo lectura'),
-    'fr': ('livre les phases 6–7 de la bibliothèque standard (<code>crypto/mldsa</code>, '
-           '<code>crypto/hpke</code>, <code>compress/brotli</code>, <code>encoding/cbor</code>, '
-           '<code>encoding/yaml</code>, <code>embedded/hal</code>, ESP32-C3 HAL, '
-           '<code>os/fsnotify</code>, <code>io/fs</code>, <code>testing</code> et '
-           '<code>runtime/pprof</code>), déploie les vagues 4–5 d’optimisation MIR/regalloc avec DFE '
-           'global et réduction de taille via <code>--strip</code> / <code>XUSYMTB2</code>, met à jour '
-           'XACP vers <code>XUN v0.2.0-dev</code> et renforce la cryptographie à temps constant ainsi que '
-           'les constantes typées en lecture seule'),
-    'de': ('liefert Standardbibliothek Phase 6–7 (<code>crypto/mldsa</code>, <code>crypto/hpke</code>, '
-           '<code>compress/brotli</code>, <code>encoding/cbor</code>, <code>encoding/yaml</code>, '
-           '<code>embedded/hal</code>, ESP32-C3 HAL, <code>os/fsnotify</code>, <code>io/fs</code>, '
-           '<code>testing</code> und <code>runtime/pprof</code>), bringt MIR- und Regalloc-Optimierungen '
-           'der Wellen 4–5 samt globalem DFE und <code>--strip</code> / <code>XUSYMTB2</code>-Größenreduktion, '
-           'aktualisiert XACP auf <code>XUN v0.2.0-dev</code> und härtet Constant-Time-Kryptografie sowie '
-           'typisierte schreibgeschützte Konstanten'),
-    'ru': ('выпускает фазы 6–7 стандартной библиотеки (<code>crypto/mldsa</code>, <code>crypto/hpke</code>, '
-           '<code>compress/brotli</code>, <code>encoding/cbor</code>, <code>encoding/yaml</code>, '
-           '<code>embedded/hal</code>, ESP32-C3 HAL, <code>os/fsnotify</code>, <code>io/fs</code>, '
-           '<code>testing</code> и <code>runtime/pprof</code>), внедряет волны 4–5 оптимизаций MIR и '
-           'распределения регистров наряду с глобальным DFE и уменьшением размера через <code>--strip</code> '
-           '/ <code>XUSYMTB2</code>, обновляет XACP до <code>XUN v0.2.0-dev</code> и усиливает '
-           'константно-временную криптографию и типизированные константы только для чтения'),
-    'pt-br': ('entrega as Fases 6–7 da biblioteca padrão (<code>crypto/mldsa</code>, <code>crypto/hpke</code>, '
-              '<code>compress/brotli</code>, <code>encoding/cbor</code>, <code>encoding/yaml</code>, '
-              '<code>embedded/hal</code>, ESP32-C3 HAL, <code>os/fsnotify</code>, <code>io/fs</code>, '
-              '<code>testing</code> e <code>runtime/pprof</code>), entrega as ondas 4–5 de otimização '
-              'MIR/regalloc com DFE global e redução de binários via <code>--strip</code> / '
-              '<code>XUSYMTB2</code>, atualiza o XACP para <code>XUN v0.2.0-dev</code> e reforça a '
-              'criptografia em tempo constante e constantes tipadas somente leitura'),
+    'en': ('extends typed read-only <code>const</code> lookup-table lowering and hoists tables across '
+           'the compiler, standard library, and CLI tools, introduces the native Regexp DFA engine with '
+           'Unicode parity alongside SIMD and MIR optimizations, and adds persistent stdlib AST and '
+           'function codegen caches'),
+    'zh': ('完善类型化只读 <code>const</code> 查找表降级并完成编译器、标准库与 CLI 工具的常量表提升，'
+           '引入支持完整 Unicode 的原生 Regexp DFA 引擎与多项 SIMD/MIR 优化，并新增标准库 AST 与函数代码生成缓存'),
+    'zh-tw': ('完善型別化唯讀 <code>const</code> 查找表降級並完成編譯器、標準函式庫與 CLI 工具的常數表提升，'
+              '引入支援完整 Unicode 的原生 Regexp DFA 引擎與多項 SIMD/MIR 最佳化，並新增標準函式庫 AST 與函式程式碼生成快取'),
+    'ja': ('型付き読み取り専用 <code>const</code> ルックアップテーブルのローワリングとコンパイラ・標準ライブラリ・'
+           'CLI ツール全体でのテーブル引き上げを実装し、Unicode 対応のネイティブ Regexp DFA エンジンと '
+           'SIMD/MIR 最適化、さらに標準ライブラリ AST と関数コード生成キャッシュを導入して'),
+    'ko': ('타입 지정 읽기 전용 <code>const</code> 룩업 테이블 로어링과 컴파일러·표준 라이브러리·CLI 도구 전반의 '
+           '테이블 호이스팅을 확장하고, Unicode 호환 네이티브 Regexp DFA 엔진과 SIMD/MIR 최적화, '
+           '표준 라이브러리 AST 및 함수 코드 생성 캐시를 도입해'),
+    'es': ('amplía el descenso de tablas de búsqueda <code>const</code> tipadas de solo lectura y '
+           'promueve tablas en compilador, biblioteca estándar y herramientas CLI, introduce el motor '
+           'nativo Regexp DFA con paridad Unicode junto con optimizaciones SIMD/MIR y añade cachés '
+           'persistentes de AST estándar y generación de código por función'),
+    'fr': ('étend l’abaissement des tables de correspondance <code>const</code> typées en lecture seule '
+           'et hisse les tables à travers le compilateur, la bibliothèque standard et les outils CLI, '
+           'introduit le moteur natif Regexp DFA avec parité Unicode ainsi que des optimisations SIMD/MIR, '
+           'et ajoute des caches persistants d’AST standard et de génération de code par fonction'),
+    'de': ('erweitert das Lowering typisierter schreibgeschützter <code>const</code>-Lookup-Tabellen '
+           'samt Tabellen-Hoisting in Compiler, Standardbibliothek und CLI-Werkzeugen, führt die native '
+           'Regexp-DFA-Engine mit Unicode-Parität sowie SIMD-/MIR-Optimierungen ein und ergänzt persistente '
+           'Standardbibliothek-AST- und Funktions-Codegen-Caches'),
+    'ru': ('расширяет понижение типизированных таблиц поиска <code>const</code> только для чтения и '
+           'выносит таблицы по всему компилятору, стандартной библиотеке и CLI-инструментам, добавляет '
+           'нативный движок Regexp DFA с полной поддержкой Unicode и оптимизациями SIMD/MIR, а также '
+           'кэши AST стандартной библиотеки и кодогенерации функций'),
+    'pt-br': ('estende o rebaixamento de tabelas de consulta <code>const</code> tipadas somente leitura e '
+              'eleva tabelas no compilador, biblioteca padrão e ferramentas CLI, introduz o motor nativo '
+              'Regexp DFA com paridade Unicode além de otimizações SIMD/MIR e adiciona caches persistentes '
+              'de AST da biblioteca padrão e geração de código por função'),
 }
 
 TAIL = {
@@ -110,12 +76,12 @@ def main() -> int:
     for lang, lead in LEAD.items():
         path = ROOT / f'content/{lang}/home.html'
         text = path.read_text(encoding='utf-8')
-        marker = '<a href="' + PREV + '">Xu 0.16.3</a>'
+        marker = '<a href="' + PREV + '">Xu 0.16.6</a>'
         if marker not in text:
             print(f'{lang}: previous release paragraph not found; skipped')
             continue
         tail = TAIL[lang].format(benches=args.benches, runs=args.runs)
-        paragraph = f'      <p><a href="{BLOG}">Xu 0.16.6</a> {lead}{tail}</p>\n'
+        paragraph = f'      <p><a href="{BLOG}">Xu 0.16.7</a> {lead}{tail}</p>\n'
         lines = text.splitlines(keepends=True)
         for index, line in enumerate(lines):
             if marker in line:

@@ -26,5 +26,57 @@
   <li><strong>健全性与内存安全回归</strong>：收紧限定方法调用检查（<code>src/xu/checker/method.xu</code>），新增基于 RSS 峰值约束的内存安全回归套件（<code>scripts/memsafe_leak_audit_test.py</code>），并在包协议离线缓存校验中忽略编译器内部构建缓存文件。</li>
 </ul>
 
-<h2>4. 升级与下载</h2>
+<h2>4. 六大平台跨语言基准横测</h2>
+<p>在六大平台对全部 123 项标准工作负载完成实测（<a href="https://github.com/xulang-org/bench/actions/runs/46976216304">xulang-org/bench Actions Run #46976216304</a>，Xu commit <code>d240078f</code>，2026-12-02），<strong>Xu 零失败、对手零失败，合计 <code>123 × 6 = 738</code> 次运行</strong>（<code>xu_failed_cases = 0</code>）。倍率口径为 <code>Xu / 对手最佳中位数</code>（Clang 与 <code>rustc</code> 取 <code>O1</code>/<code>O2</code>/<code>O3</code> 最小值），越小越快：</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>平台</th>
+      <th>覆盖</th>
+      <th>vs Clang 几何均值 / 中位数（胜出）</th>
+      <th>vs rustc 几何均值 / 中位数（胜出）</th>
+      <th>vs Go 几何均值 / 中位数（胜出）</th>
+      <th>vs Swift 几何均值 / 中位数（胜出）</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>123 / 123</td><td>0.982× / 1.090× (39/118)</td><td>0.881× / 1.034× (51/122)</td><td>0.560× / 0.732× (112/123)</td><td>0.433× / 0.633× (107/118)</td></tr>
+    <tr><td>Linux ARM64</td><td>123 / 123</td><td>0.849× / 1.011× (56/118)</td><td>0.760× / 0.977× (67/122)</td><td>0.509× / 0.695× (113/123)</td><td>0.364× / 0.511× (109/114)</td></tr>
+    <tr><td>Windows ARM64</td><td>123 / 123</td><td>0.910× / 0.991× (63/118)</td><td>0.836× / 0.949× (91/122)</td><td>0.650× / 0.757× (116/123)</td><td>—</td></tr>
+    <tr><td>macOS x86_64</td><td>123 / 123</td><td>0.915× / 1.096× (48/118)</td><td>0.804× / 1.016× (58/122)</td><td>0.621× / 0.741× (95/123)</td><td>0.349× / 0.521× (105/118)</td></tr>
+    <tr><td>Linux x86_64</td><td>123 / 123</td><td>0.872× / 1.030× (57/118)</td><td>0.806× / 1.005× (58/122)</td><td>0.536× / 0.717× (106/123)</td><td>0.359× / 0.537× (102/114)</td></tr>
+    <tr><td>Windows x86_64</td><td>123 / 123</td><td>0.898× / 0.995× (61/118)</td><td>0.836× / 0.972× (70/122)</td><td>0.603× / 0.720× (109/123)</td><td>—</td></tr>
+  </tbody>
+</table></div>
+
+<p>各领域代表性工作负载中位数（括号内为同平台最佳 Clang <code>O1</code>/<code>O2</code>/<code>O3</code> 的倍率；完整矩阵见<a href="/benchmarks">多架构基准看板</a>）：</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>工作负载</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>7.39 ms (1.66×)</td><td>0.35 ms (0.58×)</td><td>13.69 ms (0.96×)</td><td>4.06 ms (0.94×)</td><td>0.34 ms (0.44×)</td><td>7.53 ms (0.93×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>13.48 ms (1.46×)</td><td>12.56 ms (0.93×)</td><td>26.50 ms (0.96×)</td><td>20.01 ms (1.26×)</td><td>6.82 ms (0.85×)</td><td>16.69 ms (1.36×)</td></tr>
+    <tr><td><code>fib</code></td><td>31.46 ms (1.31×)</td><td>10.96 ms (0.86×)</td><td>24.48 ms (0.92×)</td><td>24.08 ms (1.25×)</td><td>13.68 ms (1.01×)</td><td>21.49 ms (1.03×)</td></tr>
+    <tr><td><code>matmul</code></td><td>11.70 ms (1.14×)</td><td>6.64 ms (0.74×)</td><td>19.81 ms (0.96×)</td><td>17.44 ms (1.12×)</td><td>5.46 ms (0.79×)</td><td>12.86 ms (1.00×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>16.06 ms (1.91×)</td><td>22.48 ms (1.68×)</td><td>33.47 ms (1.17×)</td><td>50.60 ms (1.43×)</td><td>17.91 ms (1.62×)</td><td>21.95 ms (1.35×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>2.83 ms (0.77×)</td><td>0.62 ms (0.37×)</td><td>14.85 ms (0.95×)</td><td>6.15 ms (1.07×)</td><td>0.69 ms (0.33×)</td><td>7.48 ms (0.81×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>3.95 ms (0.18×)</td><td>1.94 ms (0.07×)</td><td>17.59 ms (0.37×)</td><td>6.82 ms (0.11×)</td><td>1.99 ms (0.10×)</td><td>7.43 ms (0.20×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>10.14 ms (1.25×)</td><td>6.09 ms (1.22×)</td><td>21.09 ms (1.05×)</td><td>12.65 ms (1.32×)</td><td>5.39 ms (1.50×)</td><td>13.51 ms (1.20×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>28.89 ms (1.15×)</td><td>21.77 ms (1.11×)</td><td>35.45 ms (1.01×)</td><td>29.73 ms (0.92×)</td><td>22.84 ms (0.90×)</td><td>34.74 ms (0.91×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>38.36 ms (1.06×)</td><td>31.50 ms (1.15×)</td><td>45.19 ms (1.13×)</td><td>61.18 ms (1.30×)</td><td>46.73 ms (1.19×)</td><td>52.50 ms (1.14×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>18.31 ms (1.21×)</td><td>11.30 ms (1.15×)</td><td>27.78 ms (1.06×)</td><td>25.01 ms (0.51×)</td><td>11.52 ms (1.28×)</td><td>16.72 ms (1.08×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>18.94 ms</td><td>21.89 ms</td><td>30.47 ms</td><td>28.94 ms</td><td>65.88 ms</td><td>33.62 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>5. 升级与下载</h2>
 <p>请前往<a href="/download">下载中心</a>或 <a href="https://github.com/xulang-org/xu/releases/tag/v0.16.7">GitHub Releases v0.16.7</a> 同步更新编译器、标准库与 SDK 工具链，并校验 <a href="https://github.com/xulang-org/xu/releases/download/v0.16.7/SHA256SUMS">SHA256SUMS</a>。公开 API 保持纯增量演进，未移除任何已文档化接口。</p>
