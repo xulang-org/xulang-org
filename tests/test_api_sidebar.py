@@ -224,10 +224,11 @@ class APISidebarTests(unittest.TestCase):
                     end = text.find('</p>', start)
                     self.assertNotIn('`', text[start:end], f'Raw backtick in lead of {page}')
 
-        # All 10 localized docs hub callouts track current 0.16.3 release notes
+        # All 10 localized docs hub callouts track current release notes matching VERSION
+        current_slug = 'xu-' + (ROOT / 'VERSION').read_text(encoding='utf-8').strip().replace('.', '-')
         for docs_hub in sorted((ROOT / 'content').glob('*/docs/index.html')):
             hub_text = docs_hub.read_text(encoding='utf-8')
-            self.assertIn('xu-0-16-3', hub_text, f'Stale release callout in {docs_hub}')
+            self.assertIn(current_slug, hub_text, f'Stale release callout in {docs_hub}')
             self.assertNotIn('xu-0-15-0', hub_text, f'Stale 0.15.0 link in {docs_hub}')
 
     def test_generated_search_indexes_cover_all_docs_and_packages(self):

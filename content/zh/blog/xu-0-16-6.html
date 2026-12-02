@@ -1,0 +1,94 @@
+<!--title: Xu 0.16.6 发布 · 标准库 Phase 6–7、MIR 优化 Wave 4–5、体积裁剪、XACP v0.2.0-dev 与六大平台实测-->
+<!--summary: Xu 0.16.6 汇集 0.16.4–0.16.6 稳定化成果，交付标准库 Phase 6–7（ML-DSA、HPKE、Brotli、CBOR、YAML、fsnotify、io/fs、testing、embedded/hal、ESP32-C3 HAL 与 runtime/pprof），落地 MIR/寄存器分配 Wave 4–5 与全局 DFE / XUSYMTB2 / --strip 体积裁剪，升级 XACP 至 XUN v0.2.0-dev 线协议，并加固类型化只读 const 与常量时间密码边界。-->
+<p class="crumb"><a href="/blog">博客</a></p>
+<h1>Xu 0.16.6 发布 · 标准库 Phase 6–7、MIR 优化 Wave 4–5、体积裁剪、XACP v0.2.0-dev 与六大平台实测</h1>
+<p class="meta"><time datetime="2026-12-02">2026-12-02</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.16.6">Xu v0.16.6</a></p>
+
+<p>Xu 0.16.6 正式发布！本版本将 <code>0.16.4</code>–<code>0.16.6</code> 的稳定化与优化成果汇集为官方公开 SDK：交付标准库 Phase 6 与 Phase 7（包括 NIST FIPS 204 ML-DSA、RFC 9180 HPKE、RFC 7932 Brotli、CBOR/YAML 编解码器、<code>embedded/hal</code>、ESP32-C3 外设驱动与 <code>runtime/pprof</code>），落地 MIR 与寄存器分配优化 Wave 4–5 以及二进制体积裁剪（<code>XUSYMTB2</code> / <code>--strip</code> 与代码生成前全局 DFE），将 XACP 升级至 <code>XUN v0.2.0-dev</code> 线协议，并加固类型化只读 <code>const</code> 与常量时间密码边界。</p>
+
+<p>关于上一公开版本的 OS 底座与 Phase 5 批次，见 <a href="/blog/xu-0-16-3">Xu 0.16.3 发布说明</a>；更新后的文档与模块索引见<a href="/docs/start">文档中心</a>与 <a href="/api">API 文档</a>。</p>
+
+<h2>1. 标准库 Phase 6 与 Phase 7</h2>
+<p>Phase 6 与 Phase 7 进一步扩展后量子密码学、结构化序列化、文件系统与测试基础设施、嵌入式硬件抽象层与性能剖析能力，并配套中英文 API 指南及通过校验的契约示例。</p>
+<ul>
+  <li><strong>后量子与混合密码学</strong>：<a href="/api/crypto/mldsa"><code>crypto/mldsa</code></a> 实现 NIST FIPS 204 ML-DSA-65/87 数字签名与上下文绑定验签；<a href="/api/crypto/hpke"><code>crypto/hpke</code></a> 实现 RFC 9180 混合公钥加密（<code>seal_base</code> / <code>open_base</code>）。</li>
+  <li><strong>压缩与结构化编解码</strong>：<a href="/api/compress/brotli"><code>compress/brotli</code></a> 提供纯 Xu 实现的 RFC 7932 Brotli 编解码与流式包装；<a href="/api/encoding/cbor"><code>encoding/cbor</code></a> 实现 RFC 8949 确定性 CBOR；<a href="/api/encoding/yaml"><code>encoding/yaml</code></a> 提供 YAML 1.2 Core Schema 编解码。</li>
+  <li><strong>文件系统、测试与剖析</strong>：<a href="/api/os/fsnotify"><code>os/fsnotify</code></a> 新增跨平台文件系统事件监听；<a href="/api/io/fs"><code>io/fs</code></a> 补充 <code>walk_dir</code> 与 <code>glob</code> 遍历；<a href="/api/testing"><code>testing</code></a> 扩展 fuzz 与 benchmark 运行器；<a href="/api/runtime/pprof"><code>runtime/pprof</code></a> 新增确定性调用栈剖析与 SVG 火焰图生成。</li>
+  <li><strong>嵌入式 HAL 与 ESP32-C3</strong>：<a href="/api/embedded/hal"><code>embedded/hal</code></a> 定义芯片无关的外设约束与 I2C/SPI 事务包装；<a href="/api/embedded/chips/esp32c3"><code>embedded/chips/esp32c3</code></a> 提供 RISC-V ESP32-C3 的 GPIO、<code>IO_MUX</code>、<code>UART0</code> 与 LEDC PWM 驱动。</li>
+</ul>
+
+<h2>2. MIR、循环与寄存器分配优化（Wave 4–5）</h2>
+<ul>
+  <li><strong>循环多版本化与模板进位传播</strong>：按步长缩放的循环版本化、规范缩放松不变量 <code>.piv</code> 组凝聚以解锁 Stencil 进位传播、循环 BCE 接受常量折叠切片长度，以及小规模 panic 循环展开。</li>
+  <li><strong>跨过程与控制流特化</strong>：跨过程常量与立即数引用传播、死分支内联、循环位掩码优化以及局部切片 if-conversion。</li>
+  <li><strong>内存与寄存器分配</strong>：零分配切片 reserve、<code>sret</code> 常量消除，以及面向重物化（rematerialization）的溢出权重调优。</li>
+</ul>
+
+<h2>3. 二进制体积裁剪与 XACP v0.2.0-dev</h2>
+<ul>
+  <li><strong>全局死函数消除与精简符号表</strong>：代码生成前全局 DFE、跨 8 个原生后端的 C 字符串字面量去重驻留、紧凑型 <code>XUSYMTB2</code> 符号表格式与 <code>--strip</code> 裁剪选项。</li>
+  <li><strong>标准库与运行时瘦身</strong>：Unicode 查找表去重、端口表压缩、<code>strconv.atoi</code> 路径特化，以及 HTTP 明文与缓冲路径解耦和原生 netpoll 回退折叠。</li>
+  <li><strong>XACP 协议升级</strong>：<a href="/api/xacp"><code>#xacp</code></a> 强制采用 <code>XUN v0.2.0-dev</code> 线协议编码并加固 CLI 调用路径。</li>
+</ul>
+
+<h2>4. 语言特性、常量时间密码与健全性</h2>
+<ul>
+  <li><strong>类型化只读 <code>const</code> 与延迟临时析构</strong>：补全类型化只读 <code>const</code> 语义，并在 MIR 降级中支持延迟表达式临时对象析构（<code>src/xu/mir/lower.xu</code>）。</li>
+  <li><strong>常量时间密码防折叠守卫</strong>：为 <code>crypto/subtle</code> 契约原语标注 <code>@noinline</code> 与 <code>@used</code>，防止跨过程常量折叠破坏常量时间保证。</li>
+  <li><strong>降级与后端修复</strong>：加固 <code>lower.xu</code> 对重载 <code>nconst</code> 节点的处理，并保留 Windows PE 栈探测展开帧。公开 API 保持纯增量演进，未删除任何已文档化接口。</li>
+</ul>
+
+<h2>5. 跨语言基准横测（六大平台 <code>v0.16.6</code> 实测验收）</h2>
+<p>在六大平台对全部 121 项标准工作负载完成实测（<a href="https://github.com/xulang-org/bench/actions/runs/46788695797">xulang-org/bench Actions Run #46788695797</a>，Xu commit <code>be9dbf96</code>，2026-12-02），<strong>Xu 零失败、对手零失败，合计 <code>121 × 6 = 726</code> 次运行</strong>（<code>xu_failed_cases = 0</code>）。倍率口径为 <code>Xu / 对手最佳中位数</code>（Clang 与 <code>rustc</code> 取 <code>O1</code>/<code>O2</code>/<code>O3</code> 最小值），越小越快：</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>平台</th>
+      <th>覆盖</th>
+      <th>vs Clang 几何均值 / 中位数（胜出）</th>
+      <th>vs rustc 几何均值 / 中位数（胜出）</th>
+      <th>vs Go 几何均值 / 中位数（胜出）</th>
+      <th>vs Swift 几何均值 / 中位数（胜出）</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>121 / 121</td><td>0.943× / 1.079× (39/116)</td><td>0.837× / 1.001× (60/120)</td><td>0.564× / 0.721× (105/121)</td><td>0.433× / 0.577× (106/116)</td></tr>
+    <tr><td>Linux ARM64</td><td>121 / 121</td><td>0.794× / 0.990× (64/116)</td><td>0.719× / 0.964× (73/120)</td><td>0.500× / 0.676× (114/121)</td><td>0.336× / 0.505× (111/114)</td></tr>
+    <tr><td>Windows ARM64</td><td>121 / 121</td><td>0.901× / 0.990× (64/116)</td><td>0.827× / 0.933× (95/120)</td><td>0.670× / 0.766× (116/121)</td><td>—</td></tr>
+    <tr><td>macOS x86_64</td><td>121 / 121</td><td>0.901× / 1.029× (54/116)</td><td>0.807× / 0.976× (67/120)</td><td>0.632× / 0.744× (96/121)</td><td>0.366× / 0.490× (105/116)</td></tr>
+    <tr><td>Linux x86_64</td><td>121 / 121</td><td>0.802× / 0.984× (61/116)</td><td>0.750× / 0.978× (67/120)</td><td>0.503× / 0.707× (111/121)</td><td>0.326× / 0.496× (109/114)</td></tr>
+    <tr><td>Windows x86_64</td><td>121 / 121</td><td>0.885× / 0.999× (59/116)</td><td>0.829× / 0.974× (70/120)</td><td>0.623× / 0.732× (110/121)</td><td>—</td></tr>
+  </tbody>
+</table></div>
+
+<p>各领域代表性工作负载中位数（括号内为同平台最佳 Clang <code>O1</code>/<code>O2</code>/<code>O3</code> 的倍率；完整矩阵见<a href="/benchmarks">多架构基准看板</a>）：</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>工作负载</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>3.14 ms (0.97×)</td><td>0.36 ms (0.55×)</td><td>14.37 ms (0.97×)</td><td>4.14 ms (1.02×)</td><td>0.20 ms (0.43×)</td><td>6.99 ms (0.86×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>3.44 ms (0.29×)</td><td>0.80 ms (0.06×)</td><td>13.75 ms (0.50×)</td><td>11.76 ms (0.39×)</td><td>0.25 ms (0.03×)</td><td>5.74 ms (0.44×)</td></tr>
+    <tr><td><code>fib</code></td><td>25.48 ms (1.08×)</td><td>10.99 ms (0.87×)</td><td>23.98 ms (0.93×)</td><td>29.30 ms (1.05×)</td><td>14.46 ms (0.92×)</td><td>22.09 ms (1.05×)</td></tr>
+    <tr><td><code>matmul</code></td><td>10.32 ms (0.74×)</td><td>6.62 ms (0.74×)</td><td>20.68 ms (1.00×)</td><td>29.92 ms (0.93×)</td><td>5.73 ms (0.81×)</td><td>14.19 ms (0.98×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>13.56 ms (1.02×)</td><td>13.75 ms (0.99×)</td><td>25.22 ms (0.96×)</td><td>40.99 ms (1.28×)</td><td>14.03 ms (0.99×)</td><td>15.97 ms (1.00×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>6.35 ms (1.30×)</td><td>0.67 ms (0.37×)</td><td>15.46 ms (0.92×)</td><td>9.26 ms (1.29×)</td><td>0.58 ms (0.33×)</td><td>6.97 ms (0.81×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>5.06 ms (0.17×)</td><td>1.88 ms (0.07×)</td><td>15.96 ms (0.34×)</td><td>11.18 ms (0.09×)</td><td>1.79 ms (0.09×)</td><td>7.42 ms (0.20×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>9.35 ms (1.33×)</td><td>6.04 ms (1.22×)</td><td>20.16 ms (1.05×)</td><td>12.65 ms (1.31×)</td><td>5.45 ms (1.53×)</td><td>11.53 ms (1.31×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>25.61 ms (1.14×)</td><td>21.64 ms (1.12×)</td><td>33.71 ms (0.99×)</td><td>30.39 ms (0.98×)</td><td>22.38 ms (0.90×)</td><td>26.87 ms (0.89×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>36.46 ms (1.05×)</td><td>31.14 ms (1.15×)</td><td>45.40 ms (1.12×)</td><td>49.87 ms (1.13×)</td><td>46.06 ms (1.20×)</td><td>53.90 ms (1.25×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>24.84 ms (1.72×)</td><td>11.04 ms (1.12×)</td><td>26.24 ms (1.03×)</td><td>22.83 ms (0.50×)</td><td>12.64 ms (1.30×)</td><td>16.41 ms (1.07×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>25.23 ms</td><td>17.18 ms</td><td>30.69 ms</td><td>79.71 ms</td><td>19.20 ms</td><td>27.62 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>6. 升级与下载</h2>
+<p>请前往<a href="/download">下载中心</a>或 <a href="https://github.com/xulang-org/xu/releases/tag/v0.16.6">GitHub Releases v0.16.6</a> 同步更新编译器、标准库与 SDK 工具链，并校验 <a href="https://github.com/xulang-org/xu/releases/download/v0.16.6/SHA256SUMS">SHA256SUMS</a>。建议整体重编译工程以保持编译器、标准库与工具链版本一致。</p>
