@@ -783,8 +783,8 @@ IN_LANGUAGES = {
 
 META_KEYWORDS = {
     'en': 'Xu, xulang, systems programming, operating system development, bare-metal kernels, AI inference, AOT compiler, zero GC, WebAssembly',
-    'zh': 'Xu, Xu语言, 系统编程, 操作系统研发, 裸机内核, AI 推理, AOT 编译器, 零 GC, WebAssembly',
-    'zh-tw': 'Xu, Xu語言, 系統編程, 作業系統研發, 裸機核心, AI 推論, AOT 編譯器, 零 GC, WebAssembly',
+    'zh': 'Xu, 序语言, Xu语言, 系统编程, 操作系统研发, 裸机内核, AI 推理, AOT 编译器, 零 GC, WebAssembly',
+    'zh-tw': 'Xu, 序語言, Xu語言, 系統編程, 作業系統研發, 裸機核心, AI 推論, AOT 編譯器, 零 GC, WebAssembly',
     'ja': 'Xu, xulang, システムプログラミング, OS開発, ベアメタルカーネル, AI推論, AOTコンパイラ, ゼロGC, WebAssembly',
     'ko': 'Xu, xulang, 시스템 프로그래밍, 운영체제 개발, 베어메탈 커널, AI 추론, AOT 컴파일러, 제로 GC, WebAssembly',
     'es': 'Xu, xulang, programación de sistemas, desarrollo de sistemas operativos, núcleos bare-metal, inferencia de IA, compilador AOT, sin GC, WebAssembly',
@@ -904,9 +904,9 @@ def get_seo_meta(route: str, title: str, en: bool | str, xu_version: str, body: 
 
     if not bare_path:
         desc = {
-            'en': 'Xu is a systems language for OS kernels, multi-core concurrency, and AI. Build freestanding UEFI/ELF64 kernels and run multi-core CPU & GPU inference with native AOT and inferred ownership.',
-            'zh': 'Xu 是面向操作系统、多核并发与 AI 研发的系统编程语言。使用原生 AOT 与所有权推断构建 UEFI/ELF64 裸机内核，并运行多核 CPU 与多后端 GPU 推理。',
-            'zh-tw': 'Xu 是面向作業系統、多核並行與 AI 研發的系統程式語言。使用原生 AOT 與所有權推斷建置 UEFI/ELF64 裸機核心，並執行多核 CPU 與 GPU 推論。',
+            'en': 'Xu (序语言, meaning both order and prelude) is a systems language for OS kernels, multi-core concurrency, and AI with native AOT and inferred ownership.',
+            'zh': 'Xu（序语言，“序”意为秩序与序幕）是面向操作系统、多核并发与 AI 研发的系统编程语言，采用原生 AOT 与所有权推断，零 GC。',
+            'zh-tw': 'Xu（序語言，「序」意為秩序與序幕）是面向作業系統、多核並行與 AI 研發的系統程式語言，採用原生 AOT 與所有權推斷，零 GC。',
             'ja': 'Xu は OS、マルチコア並行処理、AI 開発のためのシステム言語です。ネイティブ AOT と所有権推論でベアメタルカーネルとローカル AI 推論を構築できます。',
             'ko': 'Xu는 운영체제, 멀티코어 동시성 및 AI 개발을 위한 시스템 언어입니다. 네이티브 AOT와 소유권 추론으로 베어메탈 커널과 로컬 AI 추론을 구축하세요.',
             'es': 'Xu es un lenguaje de sistemas para sistemas operativos, concurrencia multinúcleo e IA. Construye núcleos autónomos e inferencia local con AOT nativo y propiedad inferida.',
@@ -1139,6 +1139,7 @@ def get_seo_meta(route: str, title: str, en: bool | str, xu_version: str, body: 
                     "@id": f"{origin}/#website",
                     "url": f"{origin}/",
                     "name": "Xu Programming Language",
+                    "alternateName": ["序语言", "xulang"],
                     "description": desc,
                     "inLanguage": ["en", "zh-CN", "zh-TW", "ja", "ko", "es", "fr", "de", "ru", "pt-BR"],
                     "potentialAction": {
@@ -1165,6 +1166,7 @@ def get_seo_meta(route: str, title: str, en: bool | str, xu_version: str, body: 
                     "@type": "SoftwareApplication",
                     "@id": f"{origin}/#software",
                     "name": "Xu",
+                    "alternateName": "序语言",
                     "operatingSystem": "macOS, Linux, Windows, WebAssembly",
                     "applicationCategory": "DeveloperApplication",
                     "softwareVersion": xu_version,

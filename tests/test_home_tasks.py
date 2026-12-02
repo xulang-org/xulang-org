@@ -153,6 +153,35 @@ class HomeTaskTests(unittest.TestCase):
             self.assert_links_resolve(table, lang)
         self.assertEqual(unknowns['en'], unknowns['zh'])
 
+    def test_home_expresses_chinese_name_and_meaning_across_all_locales(self):
+        meanings = {
+            'zh': ('秩序', '序幕'),
+            'zh-tw': ('秩序', '序幕'),
+            'ja': ('秩序', '序幕'),
+            'ko': ('질서', '서막'),
+            'en': ('order', 'prelude'),
+            'de': ('Ordnung', 'Auftakt'),
+            'es': ('orden', 'preludio'),
+            'fr': ('ordre', 'prélude'),
+            'pt-br': ('ordem', 'prelúdio'),
+            'ru': ('порядок', 'пролог'),
+        }
+        for page in sorted((ROOT / 'content').glob('*/home.html')):
+            lang = page.parent.name
+            with self.subTest(lang=lang):
+                home = page.read_text(encoding='utf-8')
+                hero = home.split('<section', 1)[0]
+                self.assertIn('class="hero-name-note"', hero)
+                self.assertLess(hero.index('class="hero-name-note"'), hero.index('class="ctas"'))
+                note = hero.split('class="hero-name-note"', 1)[1].split('</p>', 1)[0]
+                self.assertIn('class="hero-name-glyph"', note)
+                self.assertIn('>序<', note)
+                self.assertIn('<code>xu</code>', note)
+                expected_name = '序語言' if lang == 'zh-tw' else '序语言'
+                self.assertIn(expected_name, note)
+                for term in meanings[lang]:
+                    self.assertIn(term, note)
+
     def test_download_and_ui_explain_browser_and_native_platform_boundaries(self):
         for lang in ('en', 'zh'):
             for route in ('download.html', 'docs/ui.html'):
