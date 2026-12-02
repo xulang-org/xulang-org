@@ -35,7 +35,7 @@ class BenchmarkGroupTests(unittest.TestCase):
         expected = {b['name'] for b in rows}
         groups = platform_groups(data['platforms'])
         self.assertEqual(len(groups), len(group_workloads(rows)))
-        self.assertEqual(len(groups), 102)
+        self.assertEqual(len(groups), 104)
         self.assertEqual(sum(len(g['variants']) for g in groups), len(expected))
         multi_count = sum(1 for g in groups if len(g['variants']) > 1)
         for en in (True, False):
