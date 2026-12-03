@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Point the homepage release note at the Xu 0.16.7 release.
+"""Point the homepage release note at the Xu 0.16.8 release.
 
 Each language homepage carries one release paragraph in the "How does Xu
 perform?" answer. This rewrites that paragraph for the new release, with
@@ -13,44 +13,36 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-BLOG = '/blog/xu-0-16-7'
-PREV = '/blog/xu-0-16-6'
+BLOG = '/blog/xu-0-16-8'
+PREV = '/blog/xu-0-16-7'
 
 LEAD = {
-    'en': ('extends typed read-only <code>const</code> lookup-table lowering and hoists tables across '
-           'the compiler, standard library, and CLI tools, introduces the native Regexp DFA engine with '
-           'Unicode parity alongside SIMD and MIR optimizations, and adds persistent stdlib AST and '
-           'function codegen caches'),
-    'zh': ('完善类型化只读 <code>const</code> 查找表降级并完成编译器、标准库与 CLI 工具的常量表提升，'
-           '引入支持完整 Unicode 的原生 Regexp DFA 引擎与多项 SIMD/MIR 优化，并新增标准库 AST 与函数代码生成缓存'),
-    'zh-tw': ('完善型別化唯讀 <code>const</code> 查找表降級並完成編譯器、標準函式庫與 CLI 工具的常數表提升，'
-              '引入支援完整 Unicode 的原生 Regexp DFA 引擎與多項 SIMD/MIR 最佳化，並新增標準函式庫 AST 與函式程式碼生成快取'),
-    'ja': ('型付き読み取り専用 <code>const</code> ルックアップテーブルのローワリングとコンパイラ・標準ライブラリ・'
-           'CLI ツール全体でのテーブル引き上げを実装し、Unicode 対応のネイティブ Regexp DFA エンジンと '
-           'SIMD/MIR 最適化、さらに標準ライブラリ AST と関数コード生成キャッシュを導入して'),
-    'ko': ('타입 지정 읽기 전용 <code>const</code> 룩업 테이블 로어링과 컴파일러·표준 라이브러리·CLI 도구 전반의 '
-           '테이블 호이스팅을 확장하고, Unicode 호환 네이티브 Regexp DFA 엔진과 SIMD/MIR 최적화, '
-           '표준 라이브러리 AST 및 함수 코드 생성 캐시를 도입해'),
-    'es': ('amplía el descenso de tablas de búsqueda <code>const</code> tipadas de solo lectura y '
-           'promueve tablas en compilador, biblioteca estándar y herramientas CLI, introduce el motor '
-           'nativo Regexp DFA con paridad Unicode junto con optimizaciones SIMD/MIR y añade cachés '
-           'persistentes de AST estándar y generación de código por función'),
-    'fr': ('étend l’abaissement des tables de correspondance <code>const</code> typées en lecture seule '
-           'et hisse les tables à travers le compilateur, la bibliothèque standard et les outils CLI, '
-           'introduit le moteur natif Regexp DFA avec parité Unicode ainsi que des optimisations SIMD/MIR, '
-           'et ajoute des caches persistants d’AST standard et de génération de code par fonction'),
-    'de': ('erweitert das Lowering typisierter schreibgeschützter <code>const</code>-Lookup-Tabellen '
-           'samt Tabellen-Hoisting in Compiler, Standardbibliothek und CLI-Werkzeugen, führt die native '
-           'Regexp-DFA-Engine mit Unicode-Parität sowie SIMD-/MIR-Optimierungen ein und ergänzt persistente '
-           'Standardbibliothek-AST- und Funktions-Codegen-Caches'),
-    'ru': ('расширяет понижение типизированных таблиц поиска <code>const</code> только для чтения и '
-           'выносит таблицы по всему компилятору, стандартной библиотеке и CLI-инструментам, добавляет '
-           'нативный движок Regexp DFA с полной поддержкой Unicode и оптимизациями SIMD/MIR, а также '
-           'кэши AST стандартной библиотеки и кодогенерации функций'),
-    'pt-br': ('estende o rebaixamento de tabelas de consulta <code>const</code> tipadas somente leitura e '
-              'eleva tabelas no compilador, biblioteca padrão e ferramentas CLI, introduz o motor nativo '
-              'Regexp DFA com paridade Unicode além de otimizações SIMD/MIR e adiciona caches persistentes '
-              'de AST da biblioteca padrão e geração de código por função'),
+    'en': ('persists interprocedural GVN call summaries in <code>fn_cache</code>, expands MIR '
+           'byte-slice narrowing, <code>divc</code>, if-conversion, and small-loop unrolling optimizations, '
+           'and hardens MIR reallocation and M:N multi-core scheduler entry retention'),
+    'zh': ('在 <code>fn_cache</code> 中持久化过程间 GVN 调用摘要，扩展 MIR 字节切片窄化、<code>divc</code>、'
+           'If-Conversion 与小循环展开优化，并修复窄化插指重分配与 M:N 多核调度入口保留问题'),
+    'zh-tw': ('在 <code>fn_cache</code> 中持久化過程間 GVN 呼叫摘要，擴展 MIR 位元組切片窄化、<code>divc</code>、'
+              'If-Conversion 與小迴圈展開最佳化，並修復窄化插指重配置與 M:N 多核排程入口保留問題'),
+    'ja': ('<code>fn_cache</code> に手続き間 GVN 呼び出しサマリーを永続化し、MIR バイトスライス縮小・<code>divc</code>・'
+           'If-Conversion・小ループ展開を拡張するとともに、命令再割り当てと M:N スケジューラエントリ保持を修正して'),
+    'ko': ('<code>fn_cache</code>에 프로시저 간 GVN 호출 요약을 영속화하고 MIR 바이트 슬라이스 축소·<code>divc</code>·'
+           'If-Conversion·소형 루프 언롤링을 확장하며 명령어 재할당 및 M:N 스케줄러 엔트리 유지를 강화해'),
+    'es': ('persiste resúmenes GVN interprocedimentales en <code>fn_cache</code>, amplía las optimizaciones '
+           'MIR de estrechamiento, <code>divc</code>, conversión if y desenrollado de bucles pequeños, '
+           'y corrige la reasignación MIR y la retención del planificador M:N'),
+    'fr': ('persiste les résumés GVN interprocéduraux dans <code>fn_cache</code>, étend les optimisations '
+           'MIR de rétrécissement, <code>divc</code>, conversion conditionnelle et déroulage de petites boucles, '
+           'et fiabilise la réallocation MIR ainsi que l’ordonnanceur M:N'),
+    'de': ('persistiert interprozedurale GVN-Zusammenfassungen in <code>fn_cache</code>, erweitert MIR-Narrowing, '
+           '<code>divc</code>, If-Conversion und Schleifenentrollung und härtet die MIR-Reallokation sowie den '
+           'M:N-Scheduler'),
+    'ru': ('сохраняет межпроцедурные сводки GVN в <code>fn_cache</code>, расширяет оптимизации MIR (сужение '
+           'срезов, <code>divc</code>, if-конверсия и развёртка малых циклов) и исправляет перераспределение '
+           'инструкций и удержание планировщика M:N'),
+    'pt-br': ('persiste resumos GVN interprocedurais em <code>fn_cache</code>, expande otimizações MIR de '
+              'estreitamento, <code>divc</code>, conversão if e desenrolamento de laços pequenos e corrige a '
+              'realocação MIR e a retenção do escalonador M:N'),
 }
 
 TAIL = {
@@ -76,12 +68,12 @@ def main() -> int:
     for lang, lead in LEAD.items():
         path = ROOT / f'content/{lang}/home.html'
         text = path.read_text(encoding='utf-8')
-        marker = '<a href="' + PREV + '">Xu 0.16.6</a>'
+        marker = '<a href="' + PREV + '">Xu 0.16.7</a>'
         if marker not in text:
             print(f'{lang}: previous release paragraph not found; skipped')
             continue
         tail = TAIL[lang].format(benches=args.benches, runs=args.runs)
-        paragraph = f'      <p><a href="{BLOG}">Xu 0.16.7</a> {lead}{tail}</p>\n'
+        paragraph = f'      <p><a href="{BLOG}">Xu 0.16.8</a> {lead}{tail}</p>\n'
         lines = text.splitlines(keepends=True)
         for index, line in enumerate(lines):
             if marker in line:
