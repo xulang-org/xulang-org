@@ -47,7 +47,7 @@ class HomeTaskTests(unittest.TestCase):
                     self.assertIn(card, ecosystem)
                 expected_xum_href = 'https://github.com/xulang-org/xum'
                 self.assertIn(f'href="{expected_xum_href}"', ecosystem)
-                self.assertIn('2.87', ecosystem)
+                self.assertIn('3.29', ecosystem)
 
     def assert_links_resolve(self, markup, lang):
         for href in re.findall(r'href="([^"]+)"', markup):
