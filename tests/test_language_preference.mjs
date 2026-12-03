@@ -68,17 +68,17 @@ test('invalid stored values do not suppress locale detection; theme stays indepe
   const state = visit({saved: {'xu-theme': 'dark'}, path: '/zh/'}); state.click();
   assert.equal(state.saved['xu-theme'], 'dark');
 });
-test('system dark preference applies data-theme=dark when no theme preference is saved', () => {
-  const darkState = visit({
+test('default entry stays light even when OS prefers dark unless dark is explicitly saved', () => {
+  const defaultState = visit({
     locale: 'en-US',
     matchMedia: query => ({matches: query === '(prefers-color-scheme: dark)'}),
   });
-  assert.deepEqual(darkState.setAttributeCalls, [['data-theme', 'dark']]);
+  assert.deepEqual(defaultState.setAttributeCalls, [['data-theme', 'light']]);
 
-  const savedLightState = visit({
+  const savedDarkState = visit({
     locale: 'en-US',
-    saved: {'xu-theme': 'light'},
+    saved: {'xu-theme': 'dark'},
     matchMedia: query => ({matches: query === '(prefers-color-scheme: dark)'}),
   });
-  assert.deepEqual(savedLightState.setAttributeCalls, [['data-theme', 'light']]);
+  assert.deepEqual(savedDarkState.setAttributeCalls, [['data-theme', 'dark']]);
 });

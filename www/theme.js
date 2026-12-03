@@ -42,13 +42,7 @@
     savedTheme = localStorage.getItem(key) || '';
   } catch (e) {}
   var hasSavedTheme = savedTheme === 'light' || savedTheme === 'dark';
-  var systemThemeQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    ? window.matchMedia('(prefers-color-scheme: dark)')
-    : null;
-  var initialTheme = hasSavedTheme
-    ? savedTheme
-    : (systemThemeQuery && systemThemeQuery.matches ? 'dark' : 'light');
-  var manualThemeOverride = hasSavedTheme;
+  var initialTheme = hasSavedTheme ? savedTheme : 'light';
   var syncThemeBtn = null;
 
   function applyTheme(next) {
@@ -61,20 +55,6 @@
   }
 
   applyTheme(initialTheme);
-
-  if (systemThemeQuery && !manualThemeOverride) {
-    var onSystemThemeChange = function (e) {
-      var persisted = '';
-      try { persisted = localStorage.getItem(key) || ''; } catch (err) {}
-      if (manualThemeOverride || persisted === 'light' || persisted === 'dark') return;
-      applyTheme(e && e.matches ? 'dark' : 'light');
-    };
-    if (typeof systemThemeQuery.addEventListener === 'function') {
-      systemThemeQuery.addEventListener('change', onSystemThemeChange);
-    } else if (typeof systemThemeQuery.addListener === 'function') {
-      systemThemeQuery.addListener(onSystemThemeChange);
-    }
-  }
 
   document.addEventListener('DOMContentLoaded', function () {
     var languageSwitch = document.getElementById('language-switch');
@@ -186,6 +166,9 @@
 
     // Initialize homepage capability atlas domain filters
     initCapabilityAtlas();
+
+    // Initialize curated 3x2 pillars toggle on homepage
+    initHomePillarsToggle();
 
     // Initialize FAQ search and category filters
     initFaq();
@@ -853,23 +836,120 @@
     });
   }
 
+  function initHomePillarsToggle() {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function' || typeof document.createElement !== 'function') return;
+    var pillarsEl = document.querySelector('main.home.home-index .pillars[data-layout="bento"]');
+    if (!pillarsEl || typeof pillarsEl.querySelectorAll !== 'function') return;
+    var cards = Array.prototype.slice.call(pillarsEl.querySelectorAll('.pillar'));
+    if (cards.length <= 6 || (pillarsEl.nextElementSibling && pillarsEl.nextElementSibling.classList && pillarsEl.nextElementSibling.classList.contains('pillars-toggle-wrap'))) {
+      return;
+    }
+
+    cards.forEach(function (card, idx) {
+      if (idx >= 6 && card.classList) {
+        card.classList.add('is-pillar-extra');
+      }
+    });
+    if (pillarsEl.classList) pillarsEl.classList.add('is-curated');
+
+    var rawLang = String((document.documentElement && document.documentElement.lang) || 'en').toLowerCase();
+    var langKey = 'en';
+    if (rawLang === 'zh-tw' || rawLang === 'zh-hant') langKey = 'zh-tw';
+    else if (rawLang === 'zh' || rawLang.indexOf('zh-') === 0) langKey = 'zh';
+    else if (rawLang === 'pt-br' || rawLang.indexOf('pt-') === 0) langKey = 'pt-br';
+    else if (['ja', 'ko', 'de', 'es', 'fr', 'ru'].indexOf(rawLang.slice(0, 2)) !== -1) langKey = rawLang.slice(0, 2);
+
+    var n = cards.length;
+    var copy = {
+      en: { show: 'Explore all ' + n + ' capabilities', hide: 'Show fewer capabilities' },
+      zh: { show: '展开全部 ' + n + ' 项核心能力', hide: '收起更多能力' },
+      'zh-tw': { show: '展開全部 ' + n + ' 項核心能力', hide: '收起更多能力' },
+      ja: { show: '全 ' + n + ' 項目のコア機能を表示', hide: '表示を折りたたむ' },
+      ko: { show: '핵심 기능 ' + n + '개 모두 보기', hide: '접기' },
+      de: { show: 'Alle ' + n + ' Kernfunktionen ansehen', hide: 'Weniger anzeigen' },
+      es: { show: 'Explorar las ' + n + ' capacidades', hide: 'Mostrar menos' },
+      fr: { show: 'Explorer les ' + n + ' capacités', hide: 'Réduire' },
+      'pt-br': { show: 'Explorar todas as ' + n + ' capacidades', hide: 'Mostrar menos' },
+      ru: { show: 'Показать все ' + n + ' возможностей', hide: 'Свернуть' }
+    }[langKey];
+
+    var wrap = document.createElement('div');
+    wrap.className = 'pillars-toggle-wrap';
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pillars-toggle-btn';
+    btn.setAttribute('aria-expanded', 'false');
+
+    var labelSpan = document.createElement('span');
+    labelSpan.textContent = copy.show;
+    var iconSvg = '<svg class="pillars-toggle-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    btn.appendChild(labelSpan);
+    btn.insertAdjacentHTML('beforeend', iconSvg);
+
+    btn.addEventListener('click', function () {
+      var expanded = !pillarsEl.classList.contains('is-expanded');
+      pillarsEl.classList.toggle('is-expanded', expanded);
+      btn.setAttribute('aria-expanded', String(expanded));
+      btn.classList.toggle('is-expanded', expanded);
+      labelSpan.textContent = expanded ? copy.hide : copy.show;
+    });
+
+    wrap.appendChild(btn);
+    if (pillarsEl.parentNode) {
+      pillarsEl.parentNode.insertBefore(wrap, pillarsEl.nextSibling);
+    }
+  }
+
   function initCapabilityAtlas() {
-    if (typeof document.querySelectorAll !== 'function') return;
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
     var atlases = document.querySelectorAll('.capability-atlas');
     if (!atlases || !atlases.length) return;
+    var canDom = typeof document.createElement === 'function';
+    var rawLang = String((document.documentElement && document.documentElement.lang) || 'en').toLowerCase();
+    var isZhHans = rawLang === 'zh' || rawLang === 'zh-cn';
+    var isZhHant = rawLang === 'zh-tw' || rawLang === 'zh-hant';
+
     atlases.forEach(function (atlas) {
       if (!atlas || typeof atlas.querySelectorAll !== 'function') return;
-      var filters = atlas.querySelectorAll('.atlas-filter');
+      var filters = Array.prototype.slice.call(atlas.querySelectorAll('.atlas-filter'));
       var grid = atlas.querySelector ? atlas.querySelector('.atlas-grid') : null;
-      var groups = atlas.querySelectorAll('.atlas-group');
-      if (!filters || !filters.length || !groups || !groups.length) return;
+      var groups = Array.prototype.slice.call(atlas.querySelectorAll('.atlas-group'));
+      if (!filters.length || !groups.length) return;
+
+      var titleEl = null;
+      var statusEl = null;
+      if (canDom && grid && typeof grid.querySelector === 'function' && !grid.querySelector('.atlas-window-bar')) {
+        var bar = document.createElement('div');
+        bar.className = 'atlas-window-bar';
+        var dots = document.createElement('span');
+        dots.className = 'atlas-window-dots';
+        dots.setAttribute('aria-hidden', 'true');
+        dots.innerHTML = '<span></span><span></span><span></span>';
+        titleEl = document.createElement('span');
+        titleEl.className = 'atlas-window-title';
+        statusEl = document.createElement('span');
+        statusEl.className = 'atlas-window-status';
+        bar.appendChild(dots);
+        bar.appendChild(titleEl);
+        bar.appendChild(statusEl);
+
+        var body = document.createElement('div');
+        body.className = 'atlas-window-body';
+        groups.forEach(function (g) { body.appendChild(g); });
+        grid.appendChild(bar);
+        grid.appendChild(body);
+        if (grid.classList) grid.classList.add('has-window-chrome');
+      }
+
       function applyFilter(domain) {
-        var isFiltered = domain && domain !== 'all';
+        var isFiltered = Boolean(domain && domain !== 'all');
         if (grid && grid.classList && typeof grid.classList.toggle === 'function') {
-          grid.classList.toggle('is-filtered', Boolean(isFiltered));
+          grid.classList.toggle('is-filtered', isFiltered);
         }
+        var activeLabel = '';
         filters.forEach(function (btn) {
           var active = btn.getAttribute('data-filter') === domain;
+          if (active) activeLabel = (btn.textContent || '').trim();
           if (btn.classList && typeof btn.classList.toggle === 'function') {
             btn.classList.toggle('is-active', active);
           }
@@ -877,19 +957,66 @@
             btn.setAttribute('aria-pressed', String(active));
           }
         });
+        var visibleItems = 0;
+        var visibleGroupHeading = '';
         groups.forEach(function (group) {
           var match = !isFiltered || group.getAttribute('data-domain') === domain;
           group.hidden = !match;
+          if (match) {
+            if (!visibleGroupHeading && typeof group.querySelector === 'function') {
+              var h4 = group.querySelector('h4');
+              if (h4) visibleGroupHeading = (h4.textContent || '').trim();
+            }
+            if (typeof group.querySelectorAll === 'function') {
+              visibleItems += group.querySelectorAll('.atlas-item').length;
+            }
+          }
         });
+        if (titleEl) {
+          titleEl.textContent = isFiltered ? (visibleGroupHeading || activeLabel) : activeLabel;
+        }
+        if (statusEl) {
+          statusEl.textContent = isZhHant
+            ? visibleItems + ' 項規格'
+            : (isZhHans ? visibleItems + ' 项规格' : visibleItems + ' specs');
+        }
       }
-      filters.forEach(function (btn) {
+
+      filters.forEach(function (btn, idx) {
         if (typeof btn.addEventListener === 'function') {
           btn.addEventListener('click', function () {
             var domain = btn.getAttribute('data-filter') || 'all';
             applyFilter(domain);
           });
+          btn.addEventListener('keydown', function (e) {
+            var nextIdx = -1;
+            if (e.key === 'ArrowRight') nextIdx = (idx + 1) % filters.length;
+            else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + filters.length) % filters.length;
+            else if (e.key === 'Home') nextIdx = 0;
+            else if (e.key === 'End') nextIdx = filters.length - 1;
+            if (nextIdx >= 0) {
+              e.preventDefault();
+              if (typeof filters[nextIdx].focus === 'function') filters[nextIdx].focus();
+              applyFilter(filters[nextIdx].getAttribute('data-filter') || 'all');
+            }
+          });
         }
       });
+
+      var isHome = typeof atlas.closest === 'function' && Boolean(atlas.closest('main.home.home-index'));
+      if (isHome) {
+        var firstSpecific = null;
+        for (var i = 0; i < filters.length; i++) {
+          var d = filters[i].getAttribute('data-filter');
+          if (d && d !== 'all') {
+            firstSpecific = d;
+            break;
+          }
+        }
+        if (firstSpecific) {
+          applyFilter(firstSpecific);
+        }
+      }
     });
   }
 
@@ -1158,6 +1285,14 @@
           filterFaq();
         });
       });
+    }
+
+    var inHome = typeof faqList.closest === 'function' && Boolean(faqList.closest('main.home.home-index'));
+    if (inHome && !(typeof window !== 'undefined' && window.location && window.location.hash)) {
+      var anyOpen = Array.prototype.some.call(faqItems, function (it) { return Boolean(it.open); });
+      if (!anyOpen && faqItems[0]) {
+        faqItems[0].open = true;
+      }
     }
   }
 
@@ -1691,10 +1826,10 @@
   }
 
   function initHomeProof() {
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return;
     var proofEl = document.getElementById('proof');
     var dataEl = document.getElementById('home-proof-data');
-    if (!proofEl || !dataEl) return;
+    if (!proofEl || !dataEl || typeof proofEl.querySelector !== 'function') return;
 
     var payload;
     try {
@@ -1765,7 +1900,26 @@
 
     toolbar.appendChild(tablist);
     toolbar.appendChild(metaPills);
-    proofEl.insertBefore(toolbar, grid);
+
+    var headEl = proofEl.querySelector('.home-section-head');
+    var dashLink = proofEl.querySelector('.proof-dashboard-link');
+    if (headEl && !proofEl.querySelector('.proof-aside')) {
+      var aside = document.createElement('div');
+      aside.className = 'proof-aside';
+      aside.appendChild(headEl);
+      if (dashLink) aside.appendChild(dashLink);
+
+      var stage = document.createElement('div');
+      stage.className = 'proof-stage';
+      stage.appendChild(toolbar);
+      stage.appendChild(grid);
+
+      proofEl.insertBefore(aside, dataEl.nextSibling);
+      proofEl.insertBefore(stage, aside.nextSibling);
+      if (proofEl.classList) proofEl.classList.add('is-split');
+    } else {
+      proofEl.insertBefore(toolbar, grid);
+    }
 
     var speedRows = Array.from(proofEl.querySelectorAll('.proof-speed .proof-row'));
     var sizeRows = Array.from(proofEl.querySelectorAll('.proof-size .proof-row'));
