@@ -195,7 +195,8 @@ def _split_consts_and_decls(body: str) -> tuple[str, str]:
 
 
 def embedded_stdlib(root: Path, xu: Path, merge='playground_merge', include_maps=True):
-    embedded = '@main\n#xu/ast\n#xu/parser\n\n'
+    prog_ty = 'ast.Program' if merge == 'add_source' else 'parser.Parser'
+    embedded = '@main\n#xu/token\n#xu/ast\n' + ('' if merge == 'add_source' else '#xu/parser\n') + '\n'
     for name, source in [('runtime', 'src/runtime/str_algo.xu'), ('errors', 'src/errors/mod.xu')]:
         embedded += f'fn playground_std_{name}() string {{\n    << ' + xu_literal((xu / source).read_text(encoding='utf-8')) + '\n}\n\n'
     embedded += 'fn playground_std_maps() string {\n    << ' + xu_literal((xu / 'src/runtime/map_algo.xu').read_text(encoding='utf-8')) + '\n}\n\n'
@@ -224,11 +225,11 @@ def embedded_stdlib(root: Path, xu: Path, merge='playground_merge', include_maps
             embedded += f'fn playground_std_{name}_consts() string {{\n    << ' + xu_literal(c_part) + '\n}\n\n'
         if has_d:
             embedded += f'fn playground_std_{name}_decls() string {{\n    << ' + xu_literal(d_part) + '\n}\n\n'
-    embedded += 'fn playground_widget_flags(tokens &[]ast.Token) []bool {\n    $flags := []bool{}\n'
+    embedded += 'fn playground_widget_flags(tokens &[]token.Token) []bool {\n    $flags := []bool{}\n'
     for family, names in families.items():
-        condition = ' || '.join('token.sval == ' + json.dumps(name) for name in names)
-        embedded += f'    $want_{family} := false\n    for token in tokens {{ if token.kind == ast.TOK_IDENT && ({condition}) {{ want_{family} = true }} }}\n    flags.push(want_{family})\n'
-    embedded += '    $native_maps := false\n    for token in tokens { if token.kind == ast.TOK_MAP { native_maps = true } }\n    flags.push(native_maps)\n    << flags\n}\nfn playground_merge_widget_extensions(p $&parser.Parser, flags &[]bool) {\n    $needed := false\n    for flag in flags { if flag { needed = true } }\n'
+        condition = ' || '.join('tok.sval == ' + json.dumps(name) for name in names)
+        embedded += f'    $want_{family} := false\n    for tok in tokens {{ if tok.kind == token.TOK_IDENT && ({condition}) {{ want_{family} = true }} }}\n    flags.push(want_{family})\n'
+    embedded += '    $native_maps := false\n    for tok in tokens { if tok.kind == token.TOK_MAP { native_maps = true } }\n    flags.push(native_maps)\n    << flags\n}\nfn playground_merge_widget_extensions(p $&' + prog_ty + ', flags &[]bool) {\n    $needed := false\n    for flag in flags { if flag { needed = true } }\n'
     embedded += f'    if !needed {{ {merge}(p,playground_std_desktop_widgets(),"ui/widgets.xu")\n        << }}\n'
     if include_maps:
         embedded += f'    {merge}(p,playground_std_maps(),"runtime/map_algo.xu")\n'

@@ -27,6 +27,7 @@ When answering questions about or generating Xu code:
 - **Coroutines and Channels**: Start coroutines with `xu f()` (never `go f()`). Create typed channels with `chan Type{cap: N}`. Send with `ch <- value`, receive with `val := <-ch`.
 - **Imports**: Standard library imports use a leading `#` (e.g. `#fmt`, `#strings`, `#net/http`, `#io`, `#time`, `#sync`, `#simd`, `#bytes/span`).
 - **Top-of-file `const` rule (Xu 0.16.0+)**: Module-level `const` / `pub const` declarations must appear after the package tag/imports and strictly above `fn`, `struct`, `enum`, `interface`, `impl`, and module `let` declarations; block-local `const` inside functions is forbidden.
+- **0.17.0 contracts, aspects & module gating**: `@obligation` structs must be explicitly consumed by a value-receiver method across all control-flow paths (`XU024` otherwise); `@tap(enter, exit)` attaches zero-overhead static entry/exit hooks; module headers annotated with `@prototype` are rejected in release builds unless `--debug-build` is passed.
 
 ## Complete examples
 
@@ -48,13 +49,14 @@ Use `chan int{cap: N}`, `ch <- value` to send, and `<-ch` to receive. The exampl
 
 ## Tools and package installation
 
-- `xu build main.xu -o app`: compile a native executable.
-- `xu run main.xu`: compile and execute.
-- `xu check main.xu`: check syntax, types, and ownership.
+- `xu build main.xu -o app`: compile a native executable (use `-j N` / `XU_JOBS` for parallel per-function codegen, and `--target=xuos-x64` / `xuos-arm64` for `.xex` XuOS executables).
+- `xu run main.xu`: compile and execute (`XU_DEBUG_FREE=1|reuse` enables heap poison/quarantine or slab-reuse stress checks).
+- `xu check main.xu [--diag-format=text|json]`: check syntax, types, ownership, and `@obligation` linear contracts; `--diag-format=json` emits structured diagnostics (`XU001`–`XU099`, `XUW01`–`XUW99`).
+- `xu introspect [--jsonl] [--hover L:C] [--def L:C] [--complete L:C[:PREFIX]] [<file.xu>]`: query compiler semantic hover (with purity/single-thread metadata and doc comments), go-to-definition, and completion.
 - `xu debug main.xu`: build with debug information (DWARF compound types and symbolized panic backtraces in Xu 0.15.0+) and launch LLDB, with GDB as fallback; an installed debugger is required.
 - `xu test test.example.xu -v`: execute tests. Test and benchmark functions belong in `test.<name>.xu`, in `@main`, without parameters or return types.
 - `xu fmt main.xu`: format source.
-- `xu lsp`: serve LSP over stdin/stdout, including workspace symbol search and quick-fix code actions (such as migrating legacy `or` handlers to `>>>`). Completion mainly covers keywords, built-ins, and current-file declarations; references use identifier text matching in the current file and same-directory Xu files, and rename edits only the current file.
+- `xu lsp`: serve LSP over stdin/stdout (`xu-lsp 0.2.0` in Xu 0.17.0+ integrates `xu introspect --jsonl` and `--diag-format=json` for compiler-backed diagnostics, hover, definition, completion, workspace symbols, and quick-fix code actions).
 - `xu install`: resolve dependencies already declared in `xu.xun`, populate `vendor/`, and write `xu.lock`.
 - `xu get <module>@<version>`: syntax template for adding a dependency with a verified published SemVer tag. Replace both placeholders. A module's declared version does not establish that a matching Git tag exists.
 - `xu native`: compile/archive native modules, pack `.xulib` slices, and inspect/extract them. One-step static linking with `xu build`/`xu run` currently supports `macos-arm64` and `macos-x64` only. Other targets require object emission, conversion, and external linking.

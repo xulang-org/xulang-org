@@ -63,8 +63,8 @@ fn plan_function(f &mir.MFn, functions &ds.StrMap) FunctionPlan {
     $targets := make_ints(f.instrs.len)
     for i in 0:f.instrs.len {
         ins := &f.instrs[i]
-        if ins.kind == mir.MI_CALL { targets[i] = call_target(functions, &ins.sval) }
-        if ins.kind == mir.MI_LOAD_FN_ADDR { targets[i] = functions.lookup(&ins.sval) }
+        if ins.kind == mir.MI_CALL { targets[i] = call_target(functions, mir.mfn_sval_ref(f, ins.sym)) }
+        if ins.kind == mir.MI_LOAD_FN_ADDR { targets[i] = functions.lookup(mir.mfn_sval_ref(f, ins.sym)) }
     }
     << FunctionPlan{local_offsets: offsets, call_targets: targets}
 }
@@ -751,7 +751,7 @@ fn (s $&Machine) step(program &Program, events &string, batch_start int, checkpo
         }
         $ptr := s.literal_ptrs[fn_index][next]
         if ptr == 0 {
-            text := &ins.sval
+            text := mir.mfn_sval_ref(f, ins.sym)
             ptr = s.alloc(text.len + 1)
             if s.failed { << }
             for i in 0:text.len { s.store(ptr + i, 1, text[i], base_pages) }
@@ -842,7 +842,7 @@ fn (s $&Machine) step(program &Program, events &string, batch_start int, checkpo
             }
         } else {
             if target < 0 {
-                s.fail("unsupported playground function: " + ins.sval)
+                s.fail("unsupported playground function: " + mir.mfn_sval(f, ins.sym))
                 <<
             }
             if m.fns[target].label == "_xu_runtime_core_task_spawn" ||

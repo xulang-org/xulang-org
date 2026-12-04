@@ -32,7 +32,8 @@ UI_SOURCES = (
 
 OMIT_CORE_FILES = frozenset({
     "base64.xu", "md5.xu", "host_iface.xu", "host_fs.xu", "host_ui.xu",
-    "host_net.xu", "host_wasi.xu", "host_win.xu", "sched_netpoll.xu",
+    "host_net.xu", "host_wasi.xu", "host_win.xu", "host_xuos.xu",
+    "sched_netpoll.xu", "sched_netpoll_ops.xu",
     "intrin_event.xu", "ffi.xu", "host_xacp.xu",
 })
 
@@ -67,6 +68,7 @@ fn host_err_string(op string, path int, e int) string { << "" }
 fn host_fd_timeo_clear(fd int) {}
 fn host_wasi() bool { << false }
 fn host_win() bool { << false }
+fn host_xuos() bool { << false }
 
 fn netpoll_blocking_wid(s int) int { << -1 }
 fn netpoll_fd_close(fd int) {}
@@ -122,8 +124,8 @@ def embed_sources(src: Path, out: Path) -> None:
     ext_files = [
         *(src / "math/bits").glob("*.xu"),
     ]
-    lines = ["@main", "#xu/parser"]
-    lines.append("fn add_core(p $&parser.Parser) {")
+    lines = ["@main", "#xu/ast"]
+    lines.append("fn add_core(p $&ast.Program) {")
     for path in sorted(core_files):
         if path.name.startswith(("test.", "test_")):
             continue
@@ -168,7 +170,7 @@ def embed_sources(src: Path, out: Path) -> None:
     stub_lit = json.dumps(SANDBOX_CORE_STUBS, ensure_ascii=False).replace("$", "\\$")
     lines.append(f'    add_source(p, {stub_lit}, "runtime/core/sandbox_stubs.xu")')
     lines.append("}")
-    lines.append("fn add_extended_core(p $&parser.Parser) {")
+    lines.append("fn add_extended_core(p $&ast.Program) {")
     for path in sorted(ext_files):
         if path.name.startswith(("test.", "test_")):
             continue
@@ -176,7 +178,7 @@ def embed_sources(src: Path, out: Path) -> None:
         literal = json.dumps(path.read_text(encoding="utf-8"), ensure_ascii=False).replace("$", "\\$")
         lines.append(f'    add_source(p, {literal}, "{name}")')
     lines.append("}")
-    lines.append("fn add_browser_ui(p $&parser.Parser, full bool) {")
+    lines.append("fn add_browser_ui(p $&ast.Program, full bool) {")
     for name in UI_SOURCES[:3]:
         lines.append(f'    add_source(p, playground_std_{name}(), "{name}.xu")')
     lines.append("    if !full { << }")
@@ -185,7 +187,7 @@ def embed_sources(src: Path, out: Path) -> None:
             continue
         lines.append(f'    add_source(p, playground_std_{name}(), "{name}.xu")')
     lines.append("}")
-    lines.append("fn add_webgl_ui(p $&parser.Parser) {")
+    lines.append("fn add_webgl_ui(p $&ast.Program) {")
     lines.append('    add_source(p, playground_std_webgl(), "webgl.xu")')
     lines.append("}")
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
