@@ -695,11 +695,21 @@ def render_workload_block(b_name: str, ref_bench: dict, platforms: dict, cat_cfg
             p_best_map[pid] = min(vals)
 
     all_ratios = []
+    has_c_peer = False
+    has_rust_peer = False
     for pid, item in p_map.items():
         if not item or item.get("xu_wall_ms") is None or item["xu_wall_ms"] <= 0:
             continue
         xu_ms = item["xu_wall_ms"]
-        peers = [v for v in [item.get("c_wall_ms"), item.get("rust_wall_ms")] if v is not None and v > 0]
+        c_ms = item.get("c_wall_ms")
+        rust_ms = item.get("rust_wall_ms")
+        peers = []
+        if c_ms is not None and c_ms > 0:
+            has_c_peer = True
+            peers.append(c_ms)
+        if rust_ms is not None and rust_ms > 0:
+            has_rust_peer = True
+            peers.append(rust_ms)
         if peers:
             all_ratios.append(xu_ms / min(peers))
 
@@ -719,7 +729,12 @@ def render_workload_block(b_name: str, ref_bench: dict, platforms: dict, cat_cfg
     ratio_str = ""
     if median_ratio:
         badge = format_ratio_badge(median_ratio)
-        lbl_ratio = "vs C/Rust:" if en else "对 C/Rust:"
+        if has_c_peer and has_rust_peer:
+            lbl_ratio = "vs C/Rust:" if en else "对 C/Rust:"
+        elif has_c_peer:
+            lbl_ratio = "vs C:" if en else "对 C:"
+        else:
+            lbl_ratio = "vs Rust:" if en else "对 Rust:"
         ratio_str = (
             f'<span class="bench-meta-tag bench-meta-ratio">'
             f'<span>{lbl_ratio}</span> {badge}'
@@ -1038,12 +1053,51 @@ def render_category_directory(populated_cats: list[dict], groups: list[dict], en
         return ""
     dir_title = "Engineering Domains Directory" if en else "软件工程领域分类导航"
     dir_sub = (
-        "Click any domain card to filter the matrix below without pooling separate algorithms or input sizes."
+        "Click any domain card to filter the matrix below. Domain badges show geometric mean ratios only for peers covering 100% of workloads in that domain and update with platform selection; individual algorithms and input sizes remain separate below."
         if en else
-        "点击任意工程领域卡片即可在下方精准筛选该分类实测（各算法与输入规模仍保持独立展示，不合并均值）。"
+        "点击任意工程领域卡片即可在下方精准筛选该分类实测。卡片仅在对手覆盖该领域全部工作负载（100%）时显示几何均值倍率，并随上方平台切换联动；下方各算法与输入规模仍保持独立展示。"
     )
-    default_pid = next(iter(platforms.keys()), None) if platforms else None
-    ws_ref = platforms[default_pid].get("benches", []) if (platforms and default_pid) else []
+    active_configs = [c for c in PLATFORMS_CONFIG if platforms and c["id"] in platforms]
+    by_platform_name = {
+        c["id"]: {w["name"]: w for w in platforms[c["id"]].get("benches", [])}
+        for c in active_configs
+    }
+
+    def _complete_peer_geo(names: list[str], ratio_key: str, by_name: dict[str, dict]) -> float | None:
+        if not names:
+            return None
+        ratios: list[float] = []
+        for name in names:
+            w = by_name.get(name)
+            if not w or w.get("xu_status", "ok") != "ok":
+                return None
+            if not comparable_metric(w.get("xu_wall_ms")):
+                return None
+            ratio = w.get(ratio_key)
+            if not comparable_metric(ratio):
+                return None
+            ratios.append(float(ratio))
+        return _geomean(ratios)
+
+    def _peer_entries(geos_by_peer: dict[str, float | None], scope_label: str, n: int) -> list[dict]:
+        entries: list[dict] = []
+        for k, label in (("c", "vs C"), ("rust", "vs Rust")):
+            val = geos_by_peer.get(k)
+            if val is not None:
+                entries.append({
+                    "text": f"{label} {val:.2f}×",
+                    "cls": _ratio_chip_cls(val),
+                    "title": f"{scope_label} · {n}/{n} workloads" if en else f"{scope_label} · {n}/{n} 项全覆盖",
+                })
+        if not entries and geos_by_peer.get("go") is not None:
+            val = geos_by_peer["go"]
+            entries.append({
+                "text": f"vs Go {val:.2f}×",
+                "cls": _ratio_chip_cls(val),
+                "title": f"{scope_label} · {n}/{n} workloads" if en else f"{scope_label} · {n}/{n} 项全覆盖",
+            })
+        return entries
+
     cards = []
     for cat_cfg in populated_cats:
         ck = cat_cfg["key"]
@@ -1057,24 +1111,44 @@ def render_category_directory(populated_cats: list[dict], groups: list[dict], en
             if en else f"{len(cat_groups)} 组 · {len(variant_names)} 项"
         )
         geo_badge = ""
-        if ws_ref:
-            cat_ws = [w for w in ws_ref if w.get("category") == ck]
-            gc = _geomean([w.get("ratio_vs_c") for w in cat_ws])
-            gr = _geomean([w.get("ratio_vs_rust") for w in cat_ws])
-            parts = []
-            if gc is not None:
-                parts.append(f'<span class="bench-domain-geo {_ratio_chip_cls(gc)}">vs C {gc:.2f}×</span>')
-            if gr is not None:
-                parts.append(f'<span class="bench-domain-geo {_ratio_chip_cls(gr)}">vs Rust {gr:.2f}×</span>')
-            if parts:
+        geos_payload: dict[str, list[dict]] = {}
+        if active_configs and variant_names:
+            per_plat: dict[str, dict[str, float | None]] = {}
+            for cfg in active_configs:
+                pid = cfg["id"]
+                p_geos = {
+                    k: _complete_peer_geo(variant_names, f"ratio_vs_{k}", by_platform_name[pid])
+                    for k in ("c", "rust", "go")
+                }
+                per_plat[pid] = p_geos
+                scope_p = f"{cfg['name_en'] if en else cfg['name_zh']} {cfg['arch_tag']}"
+                geos_payload[pid] = _peer_entries(p_geos, scope_p, len(variant_names))
+
+            all_geos: dict[str, float | None] = {}
+            for k in ("c", "rust", "go"):
+                vals = [per_plat[cfg["id"]][k] for cfg in active_configs]
+                all_geos[k] = _geomean(vals) if all(v is not None for v in vals) else None
+            scope_all = f"All {len(active_configs)} platforms" if en else f"全 {len(active_configs)} 平台"
+            geos_payload["all"] = _peer_entries(all_geos, scope_all, len(variant_names))
+
+            initial_entries = geos_payload.get("all", [])
+            if initial_entries:
+                parts = [
+                    f'<span class="bench-domain-geo {e["cls"]}" title="{html.escape(e["title"], quote=True)}">{html.escape(e["text"])}</span>'
+                    for e in initial_entries
+                ]
                 geo_badge = '<div class="bench-domain-geos">' + "".join(parts) + '</div>'
 
+        geos_attr = (
+            f' data-geos="{html.escape(json.dumps(geos_payload, ensure_ascii=False), quote=True)}"'
+            if geos_payload else ""
+        )
         preview = variant_names[:4]
         chips = "".join(f'<code>{html.escape(n)}</code>' for n in preview)
         if len(variant_names) > 4:
             chips += f'<span class="bench-domain-more">+{len(variant_names) - 4}</span>'
         cards.append(
-            f'<button type="button" class="bench-domain-card" data-cat="{ck}" aria-pressed="false" onclick="selectBenchCategory(\'{ck}\', true)">'
+            f'<button type="button" class="bench-domain-card" data-cat="{ck}" aria-pressed="false"{geos_attr} onclick="selectBenchCategory(\'{ck}\', true)">'
             f'  <div class="bench-domain-card-top">'
             f'    <span class="bench-cat-icon">{cat_cfg["icon"]}</span>'
             f'    <span class="bench-domain-card-title">{cat_name}</span>'
@@ -2108,6 +2182,9 @@ function selectBenchPlatform(pid) {
   });
   if (typeof refreshBenchMatrixPlatform === 'function') {
     refreshBenchMatrixPlatform(pid);
+  }
+  if (typeof refreshBenchDomainDirectoryPlatform === 'function') {
+    refreshBenchDomainDirectoryPlatform(pid);
   }
 }
 
