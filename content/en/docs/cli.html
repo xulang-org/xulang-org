@@ -13,7 +13,8 @@
 <tr><td><code>run</code></td><td><code>xu run [options] &lt;input.xu...&gt; [-- args]</code></td><td>Compile and immediately execute on the host machine; cleans up temp artifacts unless <code>-o</code> is provided</td></tr>
 <tr><td><code>debug</code></td><td><code>xu debug [options] &lt;input.xu...&gt; [-- args]</code></td><td>Build a DWARF-enabled binary and start LLDB, or GDB if LLDB is unavailable. Requires an installed debugger. This is source debugging; <code>xu xacp debug</code> only inspects and launches a program.</td></tr>
 <tr><td><code>test</code></td><td><code>xu test [options] &lt;file.xu...&gt;</code></td><td>Build a test harness and execute <code>fn test_*</code> assertion suites and <code>fn bench_*</code> benchmarks</td></tr>
-<tr><td><code>check</code></td><td><code>xu check [options] &lt;file.xu...&gt;</code></td><td>Perform lexical, parser, type, and ownership/borrow checking without emitting machine code</td></tr>
+<tr><td><code>check</code></td><td><code>xu check [options] &lt;file.xu...&gt;</code></td><td>Perform lexical, parser, type, and ownership/borrow checking without emitting machine code; supports <code>--diag-format=json</code> with structured diagnostic codes</td></tr>
+<tr><td><code>introspect</code></td><td><code>xu introspect [options] [&lt;file.xu&gt;]</code></td><td>Query compiler semantic hover (<code>--hover L:C</code>), definition (<code>--def L:C</code>), completion (<code>--complete L:C[:PREFIX]</code>), and diagnostics/symbols (or resident <code>--jsonl</code> mode)</td></tr>
 <tr><td><code>cbind</code></td><td><code>xu cbind [-o FILE.h] [--target TARGET] [--guard MACRO] &lt;input...&gt;</code></td><td>Emit C header declarations and compile-time layout assertions from Xu FFI surfaces</td></tr>
 <tr><td><code>init</code></td><td><code>xu init [options] [module]</code></td><td>Initialize a canonical <code>xu.xun</code> manifest and starter <code>main.xu</code> source in the current directory</td></tr>
 <tr><td><code>get</code></td><td><code>xu get [options] &lt;module&gt;@&lt;version&gt;</code></td><td><strong>(Recommended)</strong> Add or update an explicit dependency, write to <code>xu.xun</code>, download to <code>vendor/</code>, and refresh <code>xu.lock</code></td></tr>
@@ -54,6 +55,8 @@
 <tr><td><code>linux-riscv64</code></td><td>Linux RISC-V 64</td><td>ELF 64-bit riscv64</td></tr>
 <tr><td><code>windows-x64</code></td><td>Windows 64-bit x86_64</td><td>PE32+ x86-64</td></tr>
 <tr><td><code>windows-arm64</code></td><td>Windows 64-bit ARM64</td><td>PE32+ ARM64</td></tr>
+<tr><td><code>xuos-x64</code></td><td>XuOS native 64-bit x86_64</td><td><code>.xex</code> executable with SHA-256 integrity hashes</td></tr>
+<tr><td><code>xuos-arm64</code></td><td>XuOS native 64-bit ARM64</td><td><code>.xex</code> executable with SHA-256 integrity hashes</td></tr>
 <tr><td><code>wasm32-wasi</code></td><td>WebAssembly runtimes with WASI Preview 1</td><td><code>.wasm</code> module with WASI imports</td></tr>
 <tr><td><code>thumbv7em-none</code></td><td>Cortex-M4/M7 Microcontrollers</td><td>Bare-metal static ELF / firmware binary</td></tr>
 <tr><td><code>riscv32imac-none</code></td><td>32-bit RISC-V Embedded Chips</td><td>Bare-metal firmware binary</td></tr>
@@ -65,9 +68,14 @@
 <thead><tr><th>Option</th><th>Description</th></tr></thead>
 <tbody>
 <tr><td><code>-o, --output &lt;path&gt;</code></td><td>Specify destination binary path. Windows automatically appends <code>.exe</code>.</td></tr>
+<tr><td><code>-j, --jobs &lt;N&gt;</code></td><td>Compile functions in parallel with <code>N</code> workers (default <code>1</code>, or set <code>XU_JOBS</code>).</td></tr>
+<tr><td><code>-s, --strip</code></td><td>Omit runtime symbol tables from release executables.</td></tr>
 <tr><td><code>--pgo &lt;file&gt;, --pgo-file=&lt;file&gt;</code></td><td>Profile-Guided Optimization: loads the specified PGO profile file to drive cold-block out-of-line layout and hot-path fall-through reordering, substantially improving L1i cache locality.</td></tr>
 <tr><td><code>--no-opt</code></td><td>Disable compiler optimization.</td></tr>
-<tr><td><code>--debug-build</code></td><td>Unoptimized source build with full DWARF line tables and debug symbols.</td></tr>
+<tr><td><code>--tensor-fusion</code></td><td>Enable MIR SIMD tensor loop fusion (same as <code>XU_TENSOR_FUSION=1</code>).</td></tr>
+<tr><td><code>--tensor-fast-math</code></td><td>Enable reassociated fast-math tensor kernels (implies <code>--tensor-fusion</code>; same as <code>XU_TENSOR_FAST_MATH=1</code>).</td></tr>
+<tr><td><code>--debug-build</code></td><td>Unoptimized source build with full DWARF line tables, allocator debug checks, and debug symbols. Modules marked <code>@prototype</code> require <code>--debug-build</code> and are rejected in release builds.</td></tr>
+<tr><td><code>--diag-format=&lt;text|json&gt;</code></td><td><code>xu check</code> output format: human-readable text or structured JSON with registered codes (<code>XU001</code>–<code>XU099</code>, <code>XUW01</code>–<code>XUW99</code>).</td></tr>
 <tr><td><code>-g, --debug</code></td><td>Emit DWARF debug information with the selected optimization policy.</td></tr>
 <tr><td><code>--offline</code></td><td>Offline build: strictly resolves dependencies from local <code>vendor/</code> or cache without network requests.</td></tr>
 <tr><td><code>--frozen</code></td><td>Frozen build: offline and requires exact matches with <code>xu.lock</code>; rejects any missing dependencies.</td></tr>
@@ -256,8 +264,10 @@ xu native extract native/native_add.xulib --target macos-arm64 -o slice.a</code>
 <tr><td><code>XUPROXY</code></td><td><code>direct</code></td><td>Module proxy URL. Use <code>,</code> for 404 fallback and <code>|</code> for network error fallback.</td></tr>
 <tr><td><code>XUPRIVATE</code></td><td>(empty)</td><td>Glob pattern matching private module paths to bypass public proxies.</td></tr>
 <tr><td><code>XUSUMDB</code></td><td><code>direct</code></td><td>Checksum database server; set to <code>off</code> to keep trust-on-first-use (TOFU).</td></tr>
-<tr><td><code>XUOS</code></td><td>(host OS)</td><td>Default target OS when <code>--target</code> is omitted (linux, macos, windows, none).</td></tr>
+<tr><td><code>XUOS</code></td><td>(host OS)</td><td>Default target OS when <code>--target</code> is omitted (linux, macos, windows, xuos, none).</td></tr>
 <tr><td><code>XUARCH</code></td><td>(host arch)</td><td>Default target arch when <code>--target</code> is omitted (arm64, x64, riscv64, etc.).</td></tr>
+<tr><td><code>XU_JOBS</code></td><td><code>1</code></td><td>Default worker count for parallel per-function codegen (overridden by <code>-j</code> / <code>--jobs</code>).</td></tr>
+<tr><td><code>XU_DEBUG_FREE</code></td><td>(unset)</td><td>Set to <code>1</code> to poison &amp; quarantine freed blocks (always enabled by <code>--debug-build</code>); set to <code>reuse</code> to poison blocks before immediate slab reuse and detect reuse hazards.</td></tr>
 </tbody></table></div>
 
 <p>See <a href="/docs/os#build">the kernel build guide</a> for freestanding targets and <a href="/docs/ai#tensor-fusion">the AI development guide</a> for the tensor optimization settings.</p>
@@ -269,7 +279,7 @@ xu lsp
 
 # Show LSP options and flags
 xu lsp --help</code></pre>
-<p>Core capabilities: realtime syntax &amp; borrow diagnostics, F12 / Cmd+Click jump to definition, Markdown hover documentation, document symbol outline (Cmd+Shift+O), workspace symbol search (<code>workspace/symbol</code>), smart completion, find all references (Shift+F12), symbol rename (F2), and quick-fix code actions (<code>textDocument/codeAction</code>, including migrating deprecated <code>or</code> error handlers to <code>&gt;&gt;&gt;</code> and mutability fixes). See <a href="/en/docs/vscode#lsp-0-15">VS Code / Cursor Guide</a>.</p>
+<p>Core capabilities: realtime syntax &amp; borrow diagnostics (<code>--diag-format=json</code> with structured <code>XU001</code>–<code>XU099</code> codes in <code>0.17.0</code>), F12 / Cmd+Click jump to definition, Markdown hover documentation (powered by <code>xu introspect</code>, preserving source doc comments and purity metadata), document symbol outline (Cmd+Shift+O), workspace symbol search (<code>workspace/symbol</code>), compiler-backed completion, find all references (Shift+F12), symbol rename (F2), and quick-fix code actions (<code>textDocument/codeAction</code>, including migrating deprecated <code>or</code> error handlers to <code>&gt;&gt;&gt;</code> and mutability fixes). See <a href="/en/docs/vscode#lsp-0-17">VS Code / Cursor Guide</a>.</p>
 
 <h2>9. Subcommand Help &amp; Formatted Output (help &amp; --help)</h2>
 <p>Xu adheres to strict CLI ergonomic conventions: <strong>all built-in subcommands and sibling tools natively support standard <code>--help</code> and <code>-h</code></strong>, always exiting with status code 0:</p>
@@ -288,15 +298,17 @@ xu lsp --help</code></pre>
 usage: xu &lt;command&gt; [arguments]
 
 Build and execution commands:
-  build          compile Xu source files into an executable or library
+  build          compile source files or a module directory into an executable
   run            compile and immediately execute a Xu program
+  debug          build DWARF and start an interactive source debugger
   test           build and run test harness binaries (fn test_*)
   check          parse and type/borrow check without code generation
+  cbind          emit C header declarations and layout assertions from FFI surface
 
 Package and module commands:
-  init           initialize a new Xu module and create xu.xun manifest
-  get            add or update a pinned module dependency in xu.xun
-  install        download remote require: packages into vendor/
+  init, new      create a new module manifest or baremetal kernel (--baremetal)
+  get            add or update a pinned dependency
+  install        install pinned dependencies into vendor
   env            print Xu toolchain and environment variables
 
 Development and diagnostic tools:
@@ -304,6 +316,7 @@ Development and diagnostic tools:
   doc            render declarations as Markdown via sibling xu-doc
   map            visualize source architecture flowchart via sibling xu-map
   doctor         check host tools and dependencies via sibling xu-doctor
+  phone          manage iOS/Android Phone toolchain, devices, packaging and run
   native         compile, archive, pack, and inspect native C modules
   xacp           inspect, run, and debug XACP-enabled programs
   lsp            Language Server Protocol daemon via sibling xu-lsp
@@ -316,22 +329,28 @@ Toolchain management:
 
 Common build options:
   -o, --output OUT  output binary path (default a.out)
+  -j, --jobs N      compile functions in parallel with N workers (default 1, or XU_JOBS)
   --target TARGET   target platform (macos-arm64, linux-x64, wasm32-wasi, xtensa-esp32-none, ...)
   --debug-build     disable optimization and emit DWARF
   -g, --debug       emit DWARF
+  -s, --strip       omit symbol tables from release executable
   --emit-obj        emit an application object (XUOBJ)
   --desktop         package a native desktop application
+  --phone           generate an iOS or Android application project
   --webview         include the WebView host in a desktop build
   --no-webview      use the Draw-only desktop host
   --www DIR         embed resources in a desktop build
   --xacp            embed XACP startup and discovery
   --xacp-port PORT  enable XACP TCP on loopback (0 = stdio only)
   --no-opt          disable optimization
+  --tensor-fusion   enable MIR SIMD tensor loop fusion (same as XU_TENSOR_FUSION=1)
+  --tensor-fast-math enable reassociated fast-math tensor kernels (implies --tensor-fusion)
   --release         select a release build (default)
+  --pgo FILE        apply .xupgo block or branch-edge counts during layout
   --ra=1            select the default register allocator
   --offline         resolve dependencies using local sources, vendor, and cache
   --frozen          use locked dependencies without writes or downloads
-  -v, --verbose    print the selected target and chip features
+  -v, --verbose     print the selected target and chip features
 
 Use "xu &lt;command&gt; --help" or "xu help &lt;command&gt;" for more information.</code></pre>
 
@@ -348,3 +367,16 @@ xu debug --binary ./app --batch --eval "image lookup -n main"</code></pre>
   <li><strong>Symbolized Panic Backtraces</strong>: On runtime panics, the backtrace walker walks the frame-pointer chain and resolves return addresses via the embedded symbol table (<code>__xu_symtab</code>) to print function names and byte offsets when present, falling back to raw offsets from <code>__xu_start</code> otherwise.</li>
   <li><strong>DWARF Compound Type Emission</strong>: Building with <code>-g</code> / <code>--debug</code> / <code>--debug-build</code> (and <code>xu debug</code>) emits DWARF debug info for compound types—including structs (with field names and byte offsets), enums, fixed-size arrays, slices, and typed pointers/references (<code>&amp;T</code>, <code>$&amp;T</code>, <code>*raw T</code>)—alongside scalar types and line tables.</li>
 </ul>
+
+<h2 id="diagnostics-introspect-0-17">Structured Diagnostics &amp; <code>xu introspect</code> (0.17.0)</h2>
+<p>Xu <code>0.17.0</code> assigns registered diagnostic codes (<code>XU001</code>–<code>XU099</code> for errors, <code>XUW01</code>–<code>XUW99</code> for warnings) across lexical, type, ownership, obligation (<code>XU024</code>), and safety checks, and exposes compiler-backed queries for editors and CI tooling:</p>
+<pre><code class="language-shell"># Machine-readable diagnostics
+xu check --diag-format=json main.xu
+
+# Compiler-backed semantic queries (hover, definition, completion)
+xu introspect --hover 12:8 main.xu
+xu introspect --def 12:8 main.xu
+xu introspect --complete 14:10:pr main.xu
+
+# Resident JSONL session used by xu-lsp
+xu introspect --jsonl</code></pre>

@@ -92,6 +92,14 @@ Known AI boundaries and caveats:
 - `slice.reserve(n int)` is a built-in method on a mutable dynamic slice. It reserves capacity for at least `n` elements and preserves length and values. Pass a nonnegative element count. See https://xulang.org/api/slices/#reserve.
 - `slice.resize_zero(n int)` is a built-in method on a mutable dynamic slice of integers, floats, or booleans. It preserves the prefix, zero-initializes the added elements when growing, and retains capacity when shrinking. See https://xulang.org/api/slices/#resize_zero.
 
+## Xu 0.17.0 compiler, diagnostics, and target additions
+
+- **Layered DAG compiler & parallel codegen**: The compiler enforces explicit DAG module layers and adds parallel per-function codegen via `xu build -j N` or `XU_JOBS=N`.
+- **Linear contracts, static aspects, recurrence folding, and JSON specialization (P0–P3)**: `@obligation` enforces explicit consumption across all branches (`XU024`); `@tap(enter, exit)` emits zero-overhead static entry/exit hooks; guarded recurrence folding optimizes integer recurrences; `encoding/json` uses layout-specialized marshaling; on-demand vec/atomic/symtab stub pruning pairs with an 8-backend target constraint matrix.
+- **Diagnostics & introspection**: `xu check --diag-format=json` emits registered diagnostic codes (`XU001`–`XU099` errors, `XUW01`–`XUW99` warnings); bottom-up call-graph purity and top-down single-thread concurrency analysis inform checks and `xu introspect` (`--hover`, `--def`, `--complete`, resident `--jsonl`), powering `xu-lsp 0.2.0`.
+- **Safety, debugging, and XuOS targets**: `XU_DEBUG_FREE=1|reuse` tests freed-memory poison and immediate slab reuse hazards; module `@prototype` blocks release builds unless `--debug-build` is set; `--target=xuos-x64` and `xuos-arm64` emit SHA-256-verified `.xex` executables.
+- **Codegen & `#net/http` performance**: ARM64 and x64 allocate `f32` values directly in FP registers; `net/http.ServeMux` precompiles routes into a segment prefix decision tree.
+
 ## Standard library and integrations
 
 The API catalog at https://xulang.org/api/ is generated from the selected released SDK. It covers formatting, errors, collections, text and encodings, files and processes, networking, cryptography, SQL, and the `ui`, `ui/draw`, `ui/layout`, `ui/widgets`, and `ui/webview` packages. Consult each package's documented target limits.

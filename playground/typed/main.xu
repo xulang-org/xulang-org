@@ -10,6 +10,7 @@
 #xu/checker
 #xu/ds
 #xu/mir
+#xu/lower
 
 // Compile user code for the Linux ARM64 runtime ABI inside the sandbox.
 // This gives the interpreter the cooperative runtime's task-switch calls.
@@ -26,21 +27,16 @@ struct Program {
 fn parse_source(source string, name string) parser.Parser {
     $tokens := []token.Token{}
     lexer.lex(source, $&tokens, name + "")
-    $ast_tokens := []ast.Token{}
-    for i in 0:tokens.len {
-        t := &tokens[i]
-        ast_tokens.push(ast.Token{kind: t.kind, line: t.line, col: t.col, ival: t.ival, sval: ~t.sval})
-    }
-    $file := parser.new_parser(ast_tokens)
+    $file := parser.new_parser(tokens)
     file.file_name = name + ""
     file.parse_module()
     << file
 }
 
-fn add_source(p $&parser.Parser, source string, name string) {
+fn add_source(p $&ast.Program, source string, name string) {
     file := parse_source(source, name + "")
     if parser.compile_tags_match(&file.compile_tags, "linux", "arm64") {
-        p.merge_from(&file)
+        p.merge_from(&file.prog)
         p.file_names.push(name)
     }
 }
@@ -56,13 +52,13 @@ fn prepare_source(source string, program $&mir.Mir) int {
         source[start] == 13 || source[start] == 9) { start += 1 }
     $text := source[start:source.len]
     if start == source.len || source[start] != 64 { text = "@main\n" + text }
-    $p := parser.new_parser([]ast.Token{})
+    $p := ast.new_program()
     file := parse_source(text, "playground.xu")
     if file.module_id != "main" {
         eprintln("error: playground projects must use @main")
         << 1
     }
-    p.merge_from(&file)
+    p.merge_from(&file.prog)
     p.file_names.push("playground.xu")
     $draw := false
     $widgets := false
@@ -92,7 +88,7 @@ fn prepare_source(source string, program $&mir.Mir) int {
     $typed := types.typed_program_new()
     checker.check_typed(&p, USER_TARGET, 0, $&chk, $&typed)
     $roots := []int{}
-    << mir.lower_typed(&p, $&typed, USER_OS, USER_ARCH, false, false, false, false, false, false, &roots, program)
+    << lower.lower_typed(&p, $&typed, USER_OS, USER_ARCH, false, false, false, false, false, false, &roots, program)
 }
 
 pub fn playground_prepare(program $&Program) int {

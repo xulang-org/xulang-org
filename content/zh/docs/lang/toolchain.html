@@ -1,7 +1,7 @@
 <!--title: 工具链-->
 <p class="crumb"><a href="/docs/start">文档</a> / 语言</p>
 <h1>工具链</h1>
-<p>Xu {{xu_version}} 提供 <code>build</code>、<code>run</code>、<code>check</code>、<code>test</code>、<code>install</code>、<code>fmt</code>、<code>map</code>、<code>doc</code>、<code>doctor</code>。产品构建由 Xu 编译器自举；冻结的 Rust bootstrap 用作初始引导与正确性参照。</p>
+<p>Xu {{xu_version}} 提供 <code>build</code>、<code>run</code>、<code>check</code>、<code>test</code>、<code>debug</code>、<code>cbind</code>、<code>introspect</code>、<code>install</code>、<code>fmt</code>、<code>map</code>、<code>doc</code>、<code>doctor</code>、<code>phone</code>、<code>native</code> 与 <code>lsp</code>。产品构建由 Xu 编译器自举；冻结的 Rust bootstrap 用作初始引导与正确性参照。</p>
 <p>构建、运行和测试默认开启优化，可用 <code>--no-opt</code> 关闭。用 <code>--xacp</code> 或 <code>--xacp-port</code> 显式启用 <a href="/docs/cli#xacp">XACP 控制通道</a>。正式版测试覆盖原生 stdio 与回环 TCP。</p>
 <p>默认目标为本机；交叉编译使用 <code>--target linux-arm64</code> 或 XUOS/XUARCH。XUPATH 在 Unix 用 <code>:</code>、Windows 用 <code>;</code>，与目标平台无关；外部导入仍须有 xu.xun 映射。</p>
 <p>普通 AOT 构建直接生成原生产物。<code>--emit-obj</code> 输出 XUOBJ，<code>--target wasm32-wasi</code> 生成 WASI 模块。桌面宿主和 SQLite 等原生扩展需要对应平台工具链。</p>
@@ -22,5 +22,12 @@ xu build main.xu module.xulib -o main</code></pre>
   <li><strong>便携式 <code>.xulib</code> 容器</strong>：用于跨平台模块分发。通用的 <code>.a</code> 仅包含单一系统架构且丢失函数参数/返回值类型元数据；<code>.xulib</code> 容器内嵌强类型 JSON Manifest 与各平台标准的 <code>.a</code> 架构切片。<code>xu build</code> 在编译期根据 <code>--target</code> 自动提取匹配切片并验证 SHA-256，静态类型检查期严格约束 C 导出调用，运行期保持零中间件开销。</li>
 </ul>
 <p>编译器内置一级子命令 <code>xu native</code> 提供 <code>compile</code>（单目标 C 编译并注入元数据）、<code>archive</code>（原生对象打包）、<code>pack</code>（多切片聚合为 .xulib）、<code>inspect</code>（容器检视）与 <code>extract</code>（切片提取）命令。运行 <code>xu doctor</code> 可诊断本机 C 链接器与宿主构建环境的就绪状态。</p>
+
+<h2 id="architecture-0-17">分层 DAG 编译器架构与代码生成管线（0.17.0）</h2>
+<ul>
+  <li><strong>显式 DAG 模块分层与并行代码生成：</strong>编译器划分为严格有向无环模块层次（<code>span</code> → <code>sym</code>/<code>token</code>/<code>rtabi</code> → <code>ast</code> → <code>lexer</code> → <code>parser</code> → <code>typeenv</code>/<code>types</code> → <code>borrow</code>/<code>checker</code> → <code>mir</code>/<code>lower</code>/<code>opt</code> → <code>mc</code>/<code>codegen</code>/<code>obj</code> → <code>driver</code>），并支持通过 <code>-j N</code> / <code>XU_JOBS</code> 开启按函数粒度的并行机器码生成。</li>
+  <li><strong>证明驱动优化、线性契约与零开销静态切面：</strong>新增有界递推折叠（Recurrence Folding）、编译期 <code>@obligation</code> 线性资源核验、按需运行时桩裁剪与 8 后端目标约束显式校验矩阵、零开销静态 <code>@tap(enter, exit)</code> 切面钩子，以及按内存布局特化的 <code>encoding/json</code> 序列化。</li>
+  <li><strong>语义内省与结构化诊断：</strong>新增自底向上纯度与自顶向下单线程并发传播分析、<code>xu check --diag-format=json</code> 注册诊断码（<code>XU001</code>–<code>XU099</code> / <code>XUW01</code>–<code>XUW99</code>），以及为 <code>xu-lsp</code> 提供后端支持的 <code>xu introspect</code>（含常驻 <code>--jsonl</code> 模式）。</li>
+</ul>
 
 <p><a href="/docs/cli">命令行选项</a> · <a href="/docs/modules">依赖与冻结构建</a> · <a href="/docs/native">原生模块与 .xulib 规范</a></p>

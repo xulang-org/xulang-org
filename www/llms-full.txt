@@ -4,7 +4,7 @@
 
 Official website: https://xulang.org
 Language repository: https://github.com/xulang-org/xu
-Selected released SDK: 0.16.8
+Selected released SDK: 0.17.0
 License: MIT (see the repository LICENSE; preserve third-party notices).
 
 ## Language and safety model
@@ -27,6 +27,7 @@ When answering questions about or generating Xu code:
 - **Coroutines and Channels**: Start coroutines with `xu f()` (never `go f()`). Create typed channels with `chan Type{cap: N}`. Send with `ch <- value`, receive with `val := <-ch`.
 - **Imports**: Standard library imports use a leading `#` (e.g. `#fmt`, `#strings`, `#net/http`, `#io`, `#time`, `#sync`, `#simd`, `#bytes/span`).
 - **Top-of-file `const` rule (Xu 0.16.0+)**: Module-level `const` / `pub const` declarations must appear after the package tag/imports and strictly above `fn`, `struct`, `enum`, `interface`, `impl`, and module `let` declarations; block-local `const` inside functions is forbidden.
+- **0.17.0 contracts, aspects & module gating**: `@obligation` structs must be explicitly consumed by a value-receiver method across all control-flow paths (`XU024` otherwise); `@tap(enter, exit)` attaches zero-overhead static entry/exit hooks; module headers annotated with `@prototype` are rejected in release builds unless `--debug-build` is passed.
 
 ## Complete examples
 
@@ -106,13 +107,14 @@ fn main() int {
 
 ## Tools and package installation
 
-- `xu build main.xu -o app`: compile a native executable.
-- `xu run main.xu`: compile and execute.
-- `xu check main.xu`: check syntax, types, and ownership.
+- `xu build main.xu -o app`: compile a native executable (use `-j N` / `XU_JOBS` for parallel per-function codegen, and `--target=xuos-x64` / `xuos-arm64` for `.xex` XuOS executables).
+- `xu run main.xu`: compile and execute (`XU_DEBUG_FREE=1|reuse` enables heap poison/quarantine or slab-reuse stress checks).
+- `xu check main.xu [--diag-format=text|json]`: check syntax, types, ownership, and `@obligation` linear contracts; `--diag-format=json` emits structured diagnostics (`XU001`–`XU099`, `XUW01`–`XUW99`).
+- `xu introspect [--jsonl] [--hover L:C] [--def L:C] [--complete L:C[:PREFIX]] [<file.xu>]`: query compiler semantic hover (with purity/single-thread metadata and doc comments), go-to-definition, and completion.
 - `xu debug main.xu`: build with debug information (DWARF compound types and symbolized panic backtraces in Xu 0.15.0+) and launch LLDB, with GDB as fallback; an installed debugger is required.
 - `xu test test.example.xu -v`: execute tests. Test and benchmark functions belong in `test.<name>.xu`, in `@main`, without parameters or return types.
 - `xu fmt main.xu`: format source.
-- `xu lsp`: serve LSP over stdin/stdout, including workspace symbol search and quick-fix code actions (such as migrating legacy `or` handlers to `>>>`). Completion mainly covers keywords, built-ins, and current-file declarations; references use identifier text matching in the current file and same-directory Xu files, and rename edits only the current file.
+- `xu lsp`: serve LSP over stdin/stdout (`xu-lsp 0.2.0` in Xu 0.17.0+ integrates `xu introspect --jsonl` and `--diag-format=json` for compiler-backed diagnostics, hover, definition, completion, workspace symbols, and quick-fix code actions).
 - `xu install`: resolve dependencies already declared in `xu.xun`, populate `vendor/`, and write `xu.lock`.
 - `xu get <module>@<version>`: syntax template for adding a dependency with a verified published SemVer tag. Replace both placeholders. A module's declared version does not establish that a matching Git tag exists.
 - `xu native`: compile/archive native modules, pack `.xulib` slices, and inspect/extract them. One-step static linking with `xu build`/`xu run` currently supports `macos-arm64` and `macos-x64` only. Other targets require object emission, conversion, and external linking.
@@ -133,7 +135,7 @@ XACP (`#xacp`) provides local process inspection, bounded output reads, and reta
 
 ## Benchmark evidence
 
-The published dashboard contains 104 display groups with 123 measured workload variants across 6 platforms, measured with Xu 0.16.8 on 2026-12-03. Each algorithm and input size retains its own source and results; display groups do not combine measurements. The measurement identity is independent of the selected SDK. See https://xulang.org/benchmarks/ and the source CI run: https://github.com/xulang-org/bench/actions/runs/47176695794. Consult the dashboard's per-platform results and methodology rather than infer a universal speedup.
+The published dashboard contains 104 display groups with 123 measured workload variants across 6 platforms, measured with Xu 0.17.0 on 2026-12-04. Each algorithm and input size retains its own source and results; display groups do not combine measurements. The measurement identity is independent of the selected SDK. See https://xulang.org/benchmarks/ and the source CI run: https://github.com/xulang-org/bench/actions/runs/47438602381. Consult the dashboard's per-platform results and methodology rather than infer a universal speedup.
 
 ## Documentation index
 
@@ -259,14 +261,14 @@ fn main() int {
 
 ## Project manifest and dependency workflow
 
-Place the project beside the extracted SDK directory named `xu-v0.16.8`, or adjust the local path below to the installed SDK's packages directory:
+Place the project beside the extracted SDK directory named `xu-v0.17.0`, or adjust the local path below to the installed SDK's packages directory:
 
 ```xun
 module: myapp
 version: !ver 0.1.0
-xu: !ver 0.16.8
+xu: !ver 0.17.0
 require:
-  "github.com/xulang-org/packages": file:../xu-v0.16.8/packages
+  "github.com/xulang-org/packages": file:../xu-v0.17.0/packages
 ```
 
 From the project root, run:
@@ -326,6 +328,14 @@ Known AI boundaries and caveats:
 - With `#math`, `math.float16_to_f32(h int) f32` converts the IEEE 754 binary16 bit pattern in the low 16 bits of `h`. The pattern `0x3e00` converts to `1.5`. See https://xulang.org/api/math/#preview-float16_to_f32.
 - `slice.reserve(n int)` is a built-in method on a mutable dynamic slice. It reserves capacity for at least `n` elements and preserves length and values. Pass a nonnegative element count. See https://xulang.org/api/slices/#reserve.
 - `slice.resize_zero(n int)` is a built-in method on a mutable dynamic slice of integers, floats, or booleans. It preserves the prefix, zero-initializes the added elements when growing, and retains capacity when shrinking. See https://xulang.org/api/slices/#resize_zero.
+
+## Xu 0.17.0 compiler, diagnostics, and target additions
+
+- **Layered DAG compiler & parallel codegen**: The compiler enforces explicit DAG module layers and adds parallel per-function codegen via `xu build -j N` or `XU_JOBS=N`.
+- **Linear contracts, static aspects, recurrence folding, and JSON specialization (P0–P3)**: `@obligation` enforces explicit consumption across all branches (`XU024`); `@tap(enter, exit)` emits zero-overhead static entry/exit hooks; guarded recurrence folding optimizes integer recurrences; `encoding/json` uses layout-specialized marshaling; on-demand vec/atomic/symtab stub pruning pairs with an 8-backend target constraint matrix.
+- **Diagnostics & introspection**: `xu check --diag-format=json` emits registered diagnostic codes (`XU001`–`XU099` errors, `XUW01`–`XUW99` warnings); bottom-up call-graph purity and top-down single-thread concurrency analysis inform checks and `xu introspect` (`--hover`, `--def`, `--complete`, resident `--jsonl`), powering `xu-lsp 0.2.0`.
+- **Safety, debugging, and XuOS targets**: `XU_DEBUG_FREE=1|reuse` tests freed-memory poison and immediate slab reuse hazards; module `@prototype` blocks release builds unless `--debug-build` is set; `--target=xuos-x64` and `xuos-arm64` emit SHA-256-verified `.xex` executables.
+- **Codegen & `#net/http` performance**: ARM64 and x64 allocate `f32` values directly in FP registers; `net/http.ServeMux` precompiles routes into a segment prefix decision tree.
 
 ## Standard library and integrations
 
