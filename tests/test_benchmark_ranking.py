@@ -3,6 +3,7 @@ from copy import deepcopy
 from html import unescape
 from html.parser import HTMLParser
 import importlib.util
+import json
 from pathlib import Path
 import re
 import sys
@@ -10,6 +11,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
+from benchmark_groups import platform_groups
 spec = importlib.util.spec_from_file_location('benchmarks', ROOT / 'scripts/gen-benchmarks.py')
 benchmarks = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(benchmarks)
@@ -166,6 +168,89 @@ class BenchmarkRankingTests(unittest.TestCase):
                     self.assertIn('5/6', row['data-txt-all'])
                     self.assertNotIn('badge-best', row['data-txt-all'])
                     self.assertIn('5/6', median_cell(data, cfg['key'], en=en))
+
+    def test_domain_card_excludes_incomplete_rust_and_falls_back_to_complete_go(self):
+        data = json.loads((ROOT / 'www/benchmarks.json').read_text(encoding='utf-8'))
+        platforms = data['platforms']
+        groups = platform_groups(platforms)
+        conc_cat = next(c for c in benchmarks.CATEGORIES_CONFIG if c['key'] == 'concurrency')
+        for en in (True, False):
+            rendered = benchmarks.render_category_directory([conc_cat], groups, en, platforms)
+            self.assertNotIn('vs Rust', rendered)
+            self.assertNotIn('vs C', rendered)
+            self.assertIn('vs Go', rendered)
+            self.assertIn('5/5', rendered)
+            match = re.search(r'data-geos="([^"]+)"', rendered)
+            self.assertIsNotNone(match)
+            payload = json.loads(unescape(match.group(1)))
+            self.assertIn('all', payload)
+            for cfg in benchmarks.PLATFORMS_CONFIG:
+                pid = cfg['id']
+                self.assertIn(pid, payload)
+                texts = [entry['text'] for entry in payload[pid]]
+                self.assertTrue(any(t.startswith('vs Go ') for t in texts))
+                self.assertFalse(any(t.startswith('vs Rust ') or t.startswith('vs C ') for t in texts))
+            self.assertGreater(len({payload[cfg['id']][0]['text'] for cfg in benchmarks.PLATFORMS_CONFIG}), 1)
+
+    def test_domain_card_aligns_workloads_to_group_category_and_omits_on_failure(self):
+        data = json.loads((ROOT / 'www/benchmarks.json').read_text(encoding='utf-8'))
+        platforms = deepcopy(data['platforms'])
+        groups = platform_groups(platforms)
+        ctrl_cat = next(c for c in benchmarks.CATEGORIES_CONFIG if c['key'] == 'control')
+        ctrl_variants = [v['bench']['name'] for g in groups if g['category'] == 'control' for v in g['variants']]
+        self.assertIn('osprey_fib', ctrl_variants)
+        self.assertIn('osprey_nestedloop', ctrl_variants)
+        self.assertEqual(len(ctrl_variants), 13)
+
+        # Verify control card computes geomean across all 13 grouped variants (not just raw category=='control').
+        rendered_ok = benchmarks.render_category_directory([ctrl_cat], groups, True, platforms)
+        payload_ok = json.loads(unescape(re.search(r'data-geos="([^"]+)"', rendered_ok).group(1)))
+        by_name_mac = {w['name']: w for w in platforms['macos-arm64']['benches']}
+        expected_13_rust = benchmarks._geomean([by_name_mac[n]['ratio_vs_rust'] for n in ctrl_variants])
+        self.assertIn(f'vs Rust {expected_13_rust:.2f}×', [e['text'] for e in payload_ok['macos-arm64']])
+
+        # Case 1: if Xu fails on a grouped control variant (osprey_fib) on linux-x64,
+        # no peer has 13/13 coverage on linux-x64 or across 'all'.
+        failed_platforms = deepcopy(platforms)
+        target_row = next(w for w in failed_platforms['linux-x64']['benches'] if w['name'] == 'osprey_fib')
+        target_row['xu_status'] = 'run_failed'
+        target_row['xu_wall_ms'] = None
+        for k in ('ratio_vs_c', 'ratio_vs_rust', 'ratio_vs_go'):
+            target_row[k] = None
+        rendered_fail = benchmarks.render_category_directory([ctrl_cat], groups, True, failed_platforms)
+        payload_fail = json.loads(unescape(re.search(r'data-geos="([^"]+)"', rendered_fail).group(1)))
+        self.assertEqual(payload_fail['linux-x64'], [])
+        self.assertEqual(payload_fail['all'], [])
+        self.assertTrue(any(e['text'].startswith('vs Rust ') for e in payload_fail['macos-arm64']))
+
+        # Case 2: if only C/Rust lack osprey_fib on linux-x64 while Xu and Go succeed,
+        # linux-x64 and 'all' omit C/Rust and fall back to Go (13/13).
+        peer_missing = deepcopy(platforms)
+        target_row2 = next(w for w in peer_missing['linux-x64']['benches'] if w['name'] == 'osprey_fib')
+        target_row2['ratio_vs_c'] = None
+        target_row2['ratio_vs_rust'] = None
+        rendered_fb = benchmarks.render_category_directory([ctrl_cat], groups, True, peer_missing)
+        payload_fb = json.loads(unescape(re.search(r'data-geos="([^"]+)"', rendered_fb).group(1)))
+        self.assertEqual([e['text'].split()[1] for e in payload_fb['linux-x64']], ['Go'])
+        self.assertEqual([e['text'].split()[1] for e in payload_fb['all']], ['Go'])
+
+    def test_workload_ratio_label_matches_available_peers(self):
+        data = json.loads((ROOT / 'www/benchmarks.json').read_text(encoding='utf-8'))
+        platforms = data['platforms']
+        groups = platform_groups(platforms)
+        by_name = {v['bench']['name']: (v['bench'], g['category']) for g in groups for v in g['variants']}
+        cats = {c['key']: c for c in benchmarks.CATEGORIES_CONFIG}
+
+        tr_bench, tr_cat = by_name['thread_ring']
+        for en, expected_lbl in ((True, 'vs Rust:'), (False, '对 Rust:')):
+            block = benchmarks.render_workload_block('thread_ring', tr_bench, platforms, cats[tr_cat], en)
+            self.assertIn(expected_lbl, block)
+            self.assertNotIn('C/Rust', block)
+
+        st_bench, st_cat = by_name['startup']
+        for en, expected_lbl in ((True, 'vs C/Rust:'), (False, '对 C/Rust:')):
+            block = benchmarks.render_workload_block('startup', st_bench, platforms, cats[st_cat], en)
+            self.assertIn(expected_lbl, block)
 
 
 if __name__ == '__main__':

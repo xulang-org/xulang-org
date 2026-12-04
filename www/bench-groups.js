@@ -164,6 +164,41 @@ function refreshBenchMatrixPlatform(pid) {
   });
 }
 
+function refreshBenchDomainDirectoryPlatform(pid) {
+  const key = pid || 'all';
+  document.querySelectorAll('.bench-domain-card[data-geos]').forEach(card => {
+    let payload = {};
+    try { payload = JSON.parse(card.dataset.geos || '{}'); } catch { return; }
+    const entries = Array.isArray(payload[key])
+      ? payload[key]
+      : (Array.isArray(payload.all) ? payload.all : []);
+    let wrap = card.querySelector('.bench-domain-geos');
+    if (entries.length === 0) {
+      if (wrap) wrap.hidden = true;
+      return;
+    }
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.className = 'bench-domain-geos';
+      const top = card.querySelector('.bench-domain-card-top');
+      if (top && top.parentNode === card) {
+        top.insertAdjacentElement('afterend', wrap);
+      } else {
+        card.prepend(wrap);
+      }
+    }
+    wrap.hidden = false;
+    wrap.innerHTML = '';
+    entries.forEach(item => {
+      const span = document.createElement('span');
+      span.className = 'bench-domain-geo' + (item.cls ? ' ' + item.cls : '');
+      if (item.title) span.title = item.title;
+      span.textContent = item.text || '';
+      wrap.appendChild(span);
+    });
+  });
+}
+
 function sortBenchMatrix(colKey, btn) {
   const tbody = document.getElementById('bench-quick-matrix-body');
   if (!tbody) return;
