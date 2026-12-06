@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Point the homepage release note at the Xu 0.17.0 release.
+"""Point the homepage release note at the Xu 0.17.1 release.
 
 Each language homepage carries one release paragraph in the "How does Xu
 perform?" answer. This rewrites that paragraph for the new release, with
@@ -13,51 +13,41 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-BLOG = '/blog/xu-0-17-0'
-PREV = '/blog/xu-0-16-8'
+BLOG = '/blog/xu-0-17-1'
+PREV = '/blog/xu-0-17-0'
 
 LEAD = {
-    'en': ('adopts an enforced DAG compiler architecture with parallel codegen (<code>-j N</code>), delivers '
-           '<code>@obligation</code> linear resource contracts, guarded recurrence folding, <code>@tap</code> static hooks, '
-           '<code>xu introspect</code>, <code>--diag-format=json</code>, and <code>xu-lsp 0.2.0</code>, adds '
-           '<code>xuos-x64</code>/<code>xuos-arm64</code> <code>.xex</code> targets, and optimizes <code>f32</code> FP '
-           'regalloc and precompiled <code>ServeMux</code> routing'),
-    'zh': ('将编译器重构为显式 DAG 分层架构并支持并行代码生成（<code>-j N</code>），落地 <code>@obligation</code> '
-           '线性契约、有界递推折叠、静态 <code>@tap</code> 钩子与 JSON 特化序列化，新增 <code>xu introspect</code>、'
-           '<code>--diag-format=json</code> 与 <code>xu-lsp 0.2.0</code>，支持 <code>xuos-x64</code>/<code>xuos-arm64</code> '
-           '<code>.xex</code> 目标并优化 <code>f32</code> FP 寄存器分配与 <code>ServeMux</code> 路由'),
-    'zh-tw': ('將編譯器重構為顯式 DAG 分層架構並支援並行程式碼產生（<code>-j N</code>），落地 <code>@obligation</code> '
-              '線性契約、有界遞迴折疊、靜態 <code>@tap</code> 鉤子與 JSON 特化序列化，新增 <code>xu introspect</code>、'
-              '<code>--diag-format=json</code> 與 <code>xu-lsp 0.2.0</code>，支援 <code>xuos-x64</code>/<code>xuos-arm64</code> '
-              '<code>.xex</code> 目標並最佳化 <code>f32</code> FP 暫存器配置與 <code>ServeMux</code> 路由'),
-    'ja': ('コンパイラを厳密な DAG レイヤ構造と並列コード生成（<code>-j N</code>）へ刷新し、<code>@obligation</code> '
-           '線形契約・漸化式畳み込み・静的 <code>@tap</code> フック・<code>xu introspect</code>・<code>--diag-format=json</code>・'
-           '<code>xu-lsp 0.2.0</code>・<code>xuos-x64</code>/<code>xuos-arm64</code> <code>.xex</code>・<code>f32</code> FP レジスタ割り当て・'
-           '事前コンパイル済み <code>ServeMux</code> を導入して'),
-    'ko': ('컴파일러를 엄격한 DAG 계층과 병렬 코드 생성(<code>-j N</code>)으로 재구성하고 <code>@obligation</code> '
-           '선형 계약·점화식 폴딩·정적 <code>@tap</code> 훅·<code>xu introspect</code>·<code>--diag-format=json</code>·'
-           '<code>xu-lsp 0.2.0</code>·<code>xuos-x64</code>/<code>xuos-arm64</code> <code>.xex</code> 및 <code>f32</code> FP 레지스터 할당·'
-           '<code>ServeMux</code> 사전 컴파일을 제공하며'),
-    'es': ('adopta una arquitectura de compilador DAG en capas con generación paralela (<code>-j N</code>), añade '
-           'contratos lineales <code>@obligation</code>, plegado de recurrencias, ganchos <code>@tap</code>, '
-           '<code>xu introspect</code>, <code>--diag-format=json</code> y <code>xu-lsp 0.2.0</code>, objetivos '
-           '<code>xuos-x64</code>/<code>xuos-arm64</code> <code>.xex</code> y optimizaciones de registros FP <code>f32</code> y <code>ServeMux</code>'),
-    'fr': ('adopte une architecture DAG en couches avec génération parallèle (<code>-j N</code>), introduit '
-           'les contrats linéaires <code>@obligation</code>, le repli de récurrences, les hooks <code>@tap</code>, '
-           '<code>xu introspect</code>, <code>--diag-format=json</code> et <code>xu-lsp 0.2.0</code>, les cibles '
-           '<code>xuos-x64</code>/<code>xuos-arm64</code> <code>.xex</code>, l’allocation FP <code>f32</code> et <code>ServeMux</code> précompilé'),
-    'de': ('führt eine geschichtete DAG-Compiler-Architektur mit parallelem Codegen (<code>-j N</code>), '
-           'lineare <code>@obligation</code>-Kontrakte, Recurrence-Folding, statische <code>@tap</code>-Hooks, '
-           '<code>xu introspect</code>, <code>--diag-format=json</code> und <code>xu-lsp 0.2.0</code>, native '
-           '<code>xuos-x64</code>/<code>xuos-arm64</code>-<code>.xex</code>-Targets sowie <code>f32</code>-FP-Regalloc und vorkompiliertes <code>ServeMux</code> ein'),
-    'ru': ('внедряет слоистую DAG-архитектуру компилятора с параллельной кодогенерацией (<code>-j N</code>), '
-           'линейные контракты <code>@obligation</code>, свёртку рекуррентных циклов, статические хуки <code>@tap</code>, '
-           '<code>xu introspect</code>, <code>--diag-format=json</code> и <code>xu-lsp 0.2.0</code>, цели '
-           '<code>xuos-x64</code>/<code>xuos-arm64</code> (<code>.xex</code>), распределение FP <code>f32</code> и предкомпиляцию <code>ServeMux</code>'),
-    'pt-br': ('adota arquitetura de compilador DAG em camadas com geração paralela (<code>-j N</code>), entrega '
-              'contratos lineares <code>@obligation</code>, dobramento de recorrências, hooks <code>@tap</code>, '
-              '<code>xu introspect</code>, <code>--diag-format=json</code> e <code>xu-lsp 0.2.0</code>, alvos '
-              '<code>xuos-x64</code>/<code>xuos-arm64</code> <code>.xex</code>, alocação FP <code>f32</code> e <code>ServeMux</code> pré-compilado'),
+    'en': ('migrates compiler IR and buffers to dense <code>[]u8</code>/<code>72B</code> <code>MInstr</code> layouts '
+           'with adaptive parallel codegen, adds priority-driven greedy regalloc, ARM64 NEON <code>fmla.2d</code>/'
+           '<code>VF=4</code>/<code>VF=8</code> auto-vectorization, and MIR Phases 1–8 loop/BCE/divc passes, and ships '
+           '<code>#container/arena</code>, <code>#container/soa</code>, zero-alloc <code>#strings</code> views, and ESP32-P4 support'),
+    'zh': ('将编译器 IR 与代码缓冲迁移至 <code>[]u8</code>/<code>72B</code> <code>MInstr</code> 紧凑布局与自适应并行代码生成，'
+           '引入优先级贪心寄存器分配、ARM64 NEON 自动向量化与 MIR Phases 1–8 循环/BCE/除法优化，并新增 '
+           '<code>#container/arena</code>、<code>#container/soa</code>、零分配 <code>#strings</code> 视图与 ESP32-P4 目标支持'),
+    'zh-tw': ('將編譯器 IR 與程式碼緩衝遷移至 <code>[]u8</code>/<code>72B</code> <code>MInstr</code> 緊湊佈局與自適應並行程式碼產生，'
+              '引入優先級貪心暫存器配置、ARM64 NEON 自動向量化與 MIR Phases 1–8 迴圈/BCE/除法最佳化，並新增 '
+              '<code>#container/arena</code>、<code>#container/soa</code>、零分配 <code>#strings</code> 視圖與 ESP32-P4 支援'),
+    'ja': ('コンパイラ IR を <code>[]u8</code>/<code>72B</code> <code>MInstr</code> へ高密度化・適応的並列化し、'
+           '優先度付き貪欲レジスタ割当・ARM64 NEON 自動ベクトル化・MIR Phases 1–8 最適化・'
+           '<code>#container/arena</code>・<code>#container/soa</code>・ESP32-P4 対応を導入して'),
+    'ko': ('컴파일러 IR을 <code>[]u8</code>/<code>72B</code> <code>MInstr</code>로 고밀도화하고 우선순위 탐욕 레지스터 할당·'
+           'ARM64 NEON 자동 벡터화·MIR Phases 1–8 최적화·<code>#container/arena</code>·<code>#container/soa</code>·'
+           'ESP32-P4 지원을 추가해'),
+    'es': ('compacta el IR a <code>[]u8</code>/<code>72B</code> <code>MInstr</code> con generación paralela adaptativa, '
+           'incorpora regalloc por prioridad, autovectorización ARM64 NEON y MIR Fases 1–8, y añade '
+           '<code>#container/arena</code>, <code>#container/soa</code>, vistas <code>#strings</code> y soporte ESP32-P4'),
+    'fr': ('compacte l’IR en <code>[]u8</code>/<code>72B</code> <code>MInstr</code> avec génération parallèle adaptative, '
+           'ajoute regalloc par priorité, auto-vectorisation ARM64 NEON et passes MIR Phases 1–8, ainsi que '
+           '<code>#container/arena</code>, <code>#container/soa</code>, vues <code>#strings</code> et support ESP32-P4'),
+    'de': ('verdichtet die Compiler-IR auf <code>[]u8</code>/<code>72B</code>-<code>MInstr</code> mit adaptivem parallelem Codegen, '
+           'ergänzt Prioritäts-Regalloc, ARM64 NEON-Vektorisierung und MIR-Phasen 1–8 sowie '
+           '<code>#container/arena</code>, <code>#container/soa</code> und ESP32-P4-Support'),
+    'ru': ('уплотняет IR до <code>[]u8</code>/<code>72B</code> <code>MInstr</code> с адаптивной параллельной кодогенерацией, '
+           'добавляет приоритетный regalloc, автовекторизацию ARM64 NEON, проходы MIR фаз 1–8, '
+           '<code>#container/arena</code>, <code>#container/soa</code> и поддержку ESP32-P4'),
+    'pt-br': ('compacta a IR para <code>[]u8</code>/<code>72B</code> <code>MInstr</code> com geração paralela adaptativa, '
+              'adiciona regalloc por prioridade, autovetorização ARM64 NEON e passes MIR Fases 1–8, além de '
+              '<code>#container/arena</code>, <code>#container/soa</code> e suporte a ESP32-P4'),
 }
 
 TAIL = {
@@ -83,12 +73,12 @@ def main() -> int:
     for lang, lead in LEAD.items():
         path = ROOT / f'content/{lang}/home.html'
         text = path.read_text(encoding='utf-8')
-        marker = '<a href="' + PREV + '">Xu 0.16.8</a>'
+        marker = '<a href="' + PREV + '">Xu 0.17.0</a>'
         if marker not in text:
             print(f'{lang}: previous release paragraph not found; skipped')
             continue
         tail = TAIL[lang].format(benches=args.benches, runs=args.runs)
-        paragraph = f'      <p><a href="{BLOG}">Xu 0.17.0</a> {lead}{tail}</p>\n'
+        paragraph = f'      <p><a href="{BLOG}">Xu 0.17.1</a> {lead}{tail}</p>\n'
         lines = text.splitlines(keepends=True)
         for index, line in enumerate(lines):
             if marker in line:

@@ -179,7 +179,7 @@ class BenchmarkRankingTests(unittest.TestCase):
             self.assertNotIn('vs Rust', rendered)
             self.assertNotIn('vs C', rendered)
             self.assertIn('vs Go', rendered)
-            self.assertIn('5/5', rendered)
+            self.assertIn('7/7', rendered)
             match = re.search(r'data-geos="([^"]+)"', rendered)
             self.assertIsNotNone(match)
             payload = json.loads(unescape(match.group(1)))
@@ -200,9 +200,9 @@ class BenchmarkRankingTests(unittest.TestCase):
         ctrl_variants = [v['bench']['name'] for g in groups if g['category'] == 'control' for v in g['variants']]
         self.assertIn('osprey_fib', ctrl_variants)
         self.assertIn('osprey_nestedloop', ctrl_variants)
-        self.assertEqual(len(ctrl_variants), 13)
+        self.assertEqual(len(ctrl_variants), 16)
 
-        # Verify control card computes geomean across all 13 grouped variants (not just raw category=='control').
+        # Verify control card computes geomean across all 16 grouped variants (not just raw category=='control').
         rendered_ok = benchmarks.render_category_directory([ctrl_cat], groups, True, platforms)
         payload_ok = json.loads(unescape(re.search(r'data-geos="([^"]+)"', rendered_ok).group(1)))
         by_name_mac = {w['name']: w for w in platforms['macos-arm64']['benches']}
@@ -210,7 +210,7 @@ class BenchmarkRankingTests(unittest.TestCase):
         self.assertIn(f'vs Rust {expected_13_rust:.2f}×', [e['text'] for e in payload_ok['macos-arm64']])
 
         # Case 1: if Xu fails on a grouped control variant (osprey_fib) on linux-x64,
-        # no peer has 13/13 coverage on linux-x64 or across 'all'.
+        # no peer has 16/16 coverage on linux-x64 or across 'all'.
         failed_platforms = deepcopy(platforms)
         target_row = next(w for w in failed_platforms['linux-x64']['benches'] if w['name'] == 'osprey_fib')
         target_row['xu_status'] = 'run_failed'
@@ -224,7 +224,7 @@ class BenchmarkRankingTests(unittest.TestCase):
         self.assertTrue(any(e['text'].startswith('vs Rust ') for e in payload_fail['macos-arm64']))
 
         # Case 2: if only C/Rust lack osprey_fib on linux-x64 while Xu and Go succeed,
-        # linux-x64 and 'all' omit C/Rust and fall back to Go (13/13).
+        # linux-x64 and 'all' omit C/Rust and fall back to Go (16/16).
         peer_missing = deepcopy(platforms)
         target_row2 = next(w for w in peer_missing['linux-x64']['benches'] if w['name'] == 'osprey_fib')
         target_row2['ratio_vs_c'] = None
