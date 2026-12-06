@@ -28,6 +28,7 @@ When answering questions about or generating Xu code:
 - **Imports**: Standard library imports use a leading `#` (e.g. `#fmt`, `#strings`, `#net/http`, `#io`, `#time`, `#sync`, `#simd`, `#bytes/span`).
 - **Top-of-file `const` rule (Xu 0.16.0+)**: Module-level `const` / `pub const` declarations must appear after the package tag/imports and strictly above `fn`, `struct`, `enum`, `interface`, `impl`, and module `let` declarations; block-local `const` inside functions is forbidden.
 - **0.17.0 contracts, aspects & module gating**: `@obligation` structs must be explicitly consumed by a value-receiver method across all control-flow paths (`XU024` otherwise); `@tap(enter, exit)` attaches zero-overhead static entry/exit hooks; module headers annotated with `@prototype` are rejected in release builds unless `--debug-build` is passed.
+- **0.17.1 containers, strings & hardware targets**: `#container/arena` provides hosted arena allocation; `#container/soa` provides Structure-of-Arrays storage backed by compile-time field reflection; `#strings` adds zero-allocation iterators/views/buffers and SWAR byte ops; `--target` adds initial ESP32-P4 support (`esp32_p4`).
 
 ## Complete examples
 

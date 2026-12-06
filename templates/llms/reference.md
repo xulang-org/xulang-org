@@ -92,7 +92,9 @@ Known AI boundaries and caveats:
 - `slice.reserve(n int)` is a built-in method on a mutable dynamic slice. It reserves capacity for at least `n` elements and preserves length and values. Pass a nonnegative element count. See https://xulang.org/api/slices/#reserve.
 - `slice.resize_zero(n int)` is a built-in method on a mutable dynamic slice of integers, floats, or booleans. It preserves the prefix, zero-initializes the added elements when growing, and retains capacity when shrinking. See https://xulang.org/api/slices/#resize_zero.
 
-## Xu 0.17.0 compiler, diagnostics, and target additions
+## Xu 0.17.1 & 0.17.0 compiler, diagnostics, and target additions
+
+- **Dense IR, Priority Regalloc, Auto-Vectorization & MIR Phases 1–8 (`0.17.1`)**: `CodeBuffer`/`mc`/`obj`/driver builders use dense `[]u8` (`72B` `MInstr`) with adaptive parallel codegen (`-j <= 4`) and 2-register error-union returns (`opt_err_reg2`); priority-driven greedy regalloc preserves ARM64 indexed load/store fusion; ARM64 NEON `fmla.2d`/`VF=4`/`VF=8` auto-vectorization and critical-path FMA scheduling pair with MIR Phases 1–8 (unroll-and-jam, guarded inner-loop unrolling, binary-heap/lookahead BCE, `divc` magic multiplication, interprocedural `[]u8` narrowing, and slice-base clone elision); runtime/stdlib add `O(1)` `size_class_of`, `#container/arena`, `#container/soa` (compile-time field reflection), zero-alloc `#strings` views/SWAR ops, vectorized `#simd`, and ESP32-P4 target support.
 
 - **Layered DAG compiler & parallel codegen**: The compiler enforces explicit DAG module layers and adds parallel per-function codegen via `xu build -j N` or `XU_JOBS=N`.
 - **Linear contracts, static aspects, recurrence folding, and JSON specialization (P0–P3)**: `@obligation` enforces explicit consumption across all branches (`XU024`); `@tap(enter, exit)` emits zero-overhead static entry/exit hooks; guarded recurrence folding optimizes integer recurrences; `encoding/json` uses layout-specialized marshaling; on-demand vec/atomic/symtab stub pruning pairs with an 8-backend target constraint matrix.

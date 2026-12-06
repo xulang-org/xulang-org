@@ -35,7 +35,7 @@ class BenchmarkGroupTests(unittest.TestCase):
         expected = {b['name'] for b in rows}
         groups = platform_groups(data['platforms'])
         self.assertEqual(len(groups), len(group_workloads(rows)))
-        self.assertEqual(len(groups), 104)
+        self.assertEqual(len(groups), 134)
         self.assertEqual(sum(len(g['variants']) for g in groups), len(expected))
         multi_count = sum(1 for g in groups if len(g['variants']) > 1)
         for en in (True, False):
@@ -234,8 +234,9 @@ class BenchmarkGroupTests(unittest.TestCase):
         for key in ('control', 'algo', 'data', 'string', 'web', 'storage', 'systems', 'graphics', 'ai', 'crypto', 'concurrency'):
             self.assertIn(f'id="cat-{key}" data-category="{key}"', page_en)
             self.assertIn(f'id="cat-{key}" data-category="{key}"', page_zh)
-        for token in ('X25519', 'parallel_mapreduce', 'MLP'):
+        for token in ('X25519', 'parallel_mapreduce', 'MLP', 'Transformer'):
             self.assertIn(token, page_en)
             self.assertIn(token, page_zh)
-        self.assertNotIn('Transformer', page_en)
-        self.assertNotIn('Transformer', page_zh)
+        ai_cat = next(c for c in benchmarks.CATEGORIES_CONFIG if c['key'] == 'ai')
+        self.assertNotIn('Transformer', benchmarks.render_category_desc(ai_cat, {'mlp_inference'}, True))
+        self.assertNotIn('Transformer', benchmarks.render_category_desc(ai_cat, {'mlp_inference'}, False))

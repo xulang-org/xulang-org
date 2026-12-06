@@ -1,0 +1,89 @@
+<!--title: Xu 0.17.1 Released: Compiler Throughput, NEON Auto-Vectorization, Priority Regalloc, Arena/SoA & 153-Workload Benchmarks-->
+<!--summary: Xu 0.17.1 delivers dense []u8/72B MInstr IR, adaptive parallel codegen, priority-driven greedy regalloc, NEON FMA/VF=4/8 auto-vectorization, MIR Phases 1–8, container/arena, container/soa, ESP32-P4 support, and 153-workload × 6-platform benchmarks.-->
+<p class="crumb"><a href="/blog">Blog</a></p>
+<h1>Xu 0.17.1 Released: Compiler Throughput, NEON Auto-Vectorization, Priority Regalloc &amp; 153-Workload Benchmarks</h1>
+<p class="meta"><time datetime="2026-12-06">2026-12-06</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.17.1">Xu v0.17.1</a></p>
+
+<p>Xu 0.17.1 is now available! Building directly on the layered 0.17 architecture, this release dramatically accelerates both compile-time throughput and native execution speed: migrating compiler IR and code buffers to dense representations, introducing priority-driven greedy register allocation and ARM64 NEON <code>fmla.2d</code> / <code>VF=4</code>/<code>VF=8</code> auto-vectorization, landing MIR Phases 1–8 loop, BCE, division, narrowing, and inlining passes, shipping hosted <code>container/arena</code>, <code>container/soa</code>, zero-alloc <code>strings</code> views, and ESP32-P4 target support, and expanding the cross-language benchmark suite to <strong>153 workloads across 6 platforms (918 verified runs)</strong>.</p>
+
+<p>Explore the updated <a href="/docs/start">documentation</a>, <a href="/api">API reference</a>, and <a href="/benchmarks">six-platform benchmark explorer</a>, or review the previous <a href="/blog/xu-0-17-0">Xu 0.17.0 release notes</a>.</p>
+
+<h2>1. Compiler Throughput, Dense IR Layout &amp; ABI Improvements</h2>
+<ul>
+  <li><strong>Dense Compiler Representation &amp; Adaptive Parallel Codegen</strong>: Migrates <code>CodeBuffer</code>, <code>mc</code>, <code>obj</code>, and driver builders to contiguous <code>[]u8</code>, compacts <code>MInstr</code> from <code>88B</code> to <code>72B</code>, eliminates deep clones in adaptive parallel codegen (<code>-j &lt;= 4</code>) with streaming instruction-pool release and Windows-x64 unwind fixes, packs non-<code>@repr("C")</code> struct fields in descending alignment order, initializes <code>MFn</code> hash/FFI pools lazily, and optimizes <code>SymTable</code>, <code>CoreLut</code>, <code>file_of</code>, and <code>sval</code> lookups.</li>
+  <li><strong>2-Register Error-Union Return ABI</strong>: Introduces <code>opt_err_reg2</code> to return small error unions directly across two machine registers without stack spilling.</li>
+</ul>
+
+<h2>2. Backend Register Allocation, Auto-Vectorization &amp; FMA Scheduling</h2>
+<ul>
+  <li><strong>Priority-Driven Greedy Register Allocation</strong>: Replaces basic live-interval assignment with priority-driven greedy register allocation while preserving ARM64 indexed load/store addressing fusion (<code>src/xu/codegen/regalloc*.xu</code>).</li>
+  <li><strong>ARM64 NEON Auto-Vectorization &amp; Critical-Path FMA</strong>: Adds ARM64 NEON <code>fmla.2d</code>/<code>fmls.2d</code> contractions and <code>VF=4</code>/<code>VF=8</code> 128-bit counted-loop auto-vectorization (<code>src/xu/opt/opt_loop_vec.xu</code>), enables <code>MI_VSTORE128</code> store fusion while vetoing SLP packs of single-use integer products (<code>src/xu/opt/opt_slp.xu</code>), and selects FMA/MADD fusions using critical-path depth estimation (<code>opt_sink_mul_add</code>).</li>
+</ul>
+
+<h2>3. MIR Loop, BCE, Division, Narrowing &amp; Inlining Optimizations (Phases 1–8)</h2>
+<ul>
+  <li><strong>Outer-Loop Unroll-and-Jam &amp; Guarded Small-Loop Unrolling</strong>: Lands 4-way outer-loop unroll-and-jam (<code>src/xu/opt/opt_loop_jam.xu</code>), table-driven small-loop full unrolling with inner-loop and div/mod profitability guards (<code>src/xu/opt/opt_loop_p11.xu</code>), and multi-push loop pre-reservation (<code>src/xu/opt/opt_loop_push_slice.xu</code>, <code>src/xu/opt/opt_loop_full.xu</code>).</li>
+  <li><strong>BCE, Narrowing, Division &amp; Clone Elision</strong>: Extends binary-heap sift-down/sift-up BCE (<code>opt_loop_heap_bce.xu</code>), 2-level unscaled and lookahead BCE (<code>opt_loop_bce.xu</code>), signed/non-negative constant division magic multiplication and branchless <code>&lt; 2*d</code> <code>MI_SELECT</code> fast paths (<code>opt_divc*.xu</code>), interprocedural <code>[]u8</code> narrowing and constant-slice folding (<code>opt_local*.xu</code>), bounded loop and panic-leaf inlining (<code>opt_inl*.xu</code>), and slice-base clone elision (<code>opt_clone_elide.xu</code>).</li>
+</ul>
+
+<h2>4. Runtime, Standard Library &amp; Target Support</h2>
+<ul>
+  <li><strong>Allocator, Linux Remapping &amp; Low-Latency Sockets</strong>: Adds <code>O(1)</code> runtime allocator <code>size_class_of</code>, bumps <code>MEDIUM_LIMIT</code> from <code>8</code> to <code>32</code> with bulk <code>free_owned_descs</code> drops, adds Linux <code>try_mremap_big</code>, and enables <code>TCP_NODELAY</code> by default on TCP sockets.</li>
+  <li><strong>New <code>#container/arena</code>, <code>#container/soa</code>, SWAR <code>#strings</code> &amp; <code>#simd</code></strong>: Introduces hosted arena allocators (<a href="/api/container/arena"><code>#container/arena</code></a>) and Structure-of-Arrays containers with compile-time field reflection (<a href="/api/container/soa"><code>#container/soa</code></a>), zero-allocation <a href="/api/strings"><code>#strings</code></a> iterators/views/buffers and SWAR byte operations, and vectorized <a href="/api/simd"><code>#simd</code></a> kernels.</li>
+  <li><strong>ESP32-P4 Target &amp; <code>@arith</code> Lowering</strong>: Adds initial ESP32-P4 chip target support (<code>src/xu/target/chips/esp32_p4/</code>) alongside arithmetic attribute lowering (<code>@arith</code>).</li>
+</ul>
+
+<h2>5. Six-Platform Cross-Language Benchmarks</h2>
+<p>Measured across all 153 canonical workloads on six platforms in <a href="https://github.com/xulang-org/bench/actions/runs/47604747539">xulang-org/bench Actions Run #47604747539</a> (Xu commit <code>f0a1da5e</code>, 2026-12-06), with <strong>0 Xu failures and 0 peer failures across <code>153 × 6 = 918</code> runs</strong> (<code>xu_failed_cases = 0</code>). Ratios represent <code>Xu / best peer median</code> (minimum across <code>O1</code>/<code>O2</code>/<code>O3</code> for Clang and <code>rustc</code>); lower is faster:</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Platform</th>
+      <th>Coverage</th>
+      <th>vs Clang Geomean / Median (Wins)</th>
+      <th>vs rustc Geomean / Median (Wins)</th>
+      <th>vs Go Geomean / Median (Wins)</th>
+      <th>vs Swift Geomean / Median (Wins)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>153 / 153</td><td>0.920× / 1.051× (61/146)</td><td>0.825× / 0.972× (89/152)</td><td>0.544× / 0.696× (145/153)</td><td>0.413× / 0.578× (141/146)</td></tr>
+    <tr><td>Linux ARM64</td><td>153 / 153</td><td>0.791× / 0.990× (81/146)</td><td>0.718× / 0.963× (101/152)</td><td>0.476× / 0.674× (145/153)</td><td>0.342× / 0.517× (141/142)</td></tr>
+    <tr><td>Windows ARM64</td><td>153 / 153</td><td>0.898× / 0.989× (83/146)</td><td>0.818× / 0.939× (119/152)</td><td>0.642× / 0.770× (150/153)</td><td>—</td></tr>
+    <tr><td>macOS x86_64</td><td>153 / 153</td><td>0.912× / 1.041× (64/146)</td><td>0.806× / 0.970× (82/152)</td><td>0.603× / 0.777× (130/153)</td><td>0.338× / 0.471× (130/146)</td></tr>
+    <tr><td>Linux x86_64</td><td>153 / 153</td><td>0.810× / 1.017× (71/146)</td><td>0.754× / 0.981× (82/152)</td><td>0.498× / 0.733× (134/153)</td><td>0.336× / 0.547× (133/142)</td></tr>
+    <tr><td>Windows x86_64</td><td>153 / 153</td><td>0.883× / 1.006× (72/146)</td><td>0.804× / 0.966× (95/152)</td><td>0.611× / 0.756× (140/153)</td><td>—</td></tr>
+  </tbody>
+</table></div>
+
+<p>Representative cross-domain workload medians (the parenthesis is the ratio against the best Clang <code>O1</code>/<code>O2</code>/<code>O3</code> on the same platform; the full matrix is on the <a href="/benchmarks">multi-architecture benchmark dashboard</a>):</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Workload</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>1.80 ms (0.95×)</td><td>0.37 ms (0.58×)</td><td>9.68 ms (0.99×)</td><td>8.73 ms (1.72×)</td><td>0.28 ms (0.46×)</td><td>4.67 ms (0.94×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>6.77 ms (0.61×)</td><td>0.39 ms (0.03×)</td><td>14.46 ms (0.52×)</td><td>6.69 ms (0.40×)</td><td>0.25 ms (0.02×)</td><td>4.53 ms (0.43×)</td></tr>
+    <tr><td><code>fib</code></td><td>2.20 ms (0.13×)</td><td>0.36 ms (0.03×)</td><td>13.16 ms (0.51×)</td><td>11.76 ms (0.36×)</td><td>0.24 ms (0.01×)</td><td>6.62 ms (0.32×)</td></tr>
+    <tr><td><code>matmul</code></td><td>6.49 ms (1.00×)</td><td>4.76 ms (0.79×)</td><td>13.88 ms (1.02×)</td><td>12.95 ms (0.85×)</td><td>6.39 ms (1.02×)</td><td>8.80 ms (0.88×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>8.11 ms (0.72×)</td><td>5.13 ms (0.38×)</td><td>17.65 ms (0.73×)</td><td>11.69 ms (0.37×)</td><td>3.37 ms (0.30×)</td><td>11.20 ms (0.70×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>6.75 ms (1.07×)</td><td>0.63 ms (0.36×)</td><td>14.26 ms (0.92×)</td><td>8.34 ms (1.03×)</td><td>0.56 ms (0.32×)</td><td>6.33 ms (0.76×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>10.08 ms (0.36×)</td><td>1.74 ms (0.07×)</td><td>16.18 ms (0.35×)</td><td>13.24 ms (0.16×)</td><td>2.18 ms (0.07×)</td><td>5.53 ms (0.21×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>5.35 ms (1.12×)</td><td>5.31 ms (1.15×)</td><td>19.08 ms (1.03×)</td><td>14.82 ms (1.33×)</td><td>6.18 ms (1.45×)</td><td>11.49 ms (1.19×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>21.13 ms (1.16×)</td><td>16.86 ms (1.04×)</td><td>33.52 ms (1.02×)</td><td>36.82 ms (1.00×)</td><td>23.98 ms (0.80×)</td><td>29.21 ms (0.94×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>32.14 ms (0.84×)</td><td>24.93 ms (1.04×)</td><td>40.16 ms (1.02×)</td><td>48.04 ms (0.84×)</td><td>32.93 ms (0.98×)</td><td>45.60 ms (1.02×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>16.08 ms (1.56×)</td><td>9.02 ms (1.15×)</td><td>25.91 ms (1.03×)</td><td>26.84 ms (0.50×)</td><td>15.19 ms (1.34×)</td><td>12.24 ms (1.19×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>22.94 ms</td><td>23.22 ms</td><td>39.86 ms</td><td>23.65 ms</td><td>58.20 ms</td><td>31.10 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>6. Upgrade &amp; Downloads</h2>
+<p>Upgrade compiler, standard library, and SDK tools together from the <a href="/download">Download center</a> or <a href="https://github.com/xulang-org/xu/releases/tag/v0.17.1">GitHub Releases v0.17.1</a>, and verify <a href="https://github.com/xulang-org/xu/releases/download/v0.17.1/SHA256SUMS">SHA256SUMS</a>. Public API changes remain additive — no documented API is removed.</p>
