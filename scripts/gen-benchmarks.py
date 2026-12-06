@@ -183,6 +183,62 @@ CATEGORY_EXTENSIONS = {
     ),
 }
 
+BATCH_HK_EXTENSIONS = {
+    "control": (
+        {"awfy_deltablue", "awfy_havlak", "des_network_sim"},
+        " Also covers AWFY DeltaBlue constraint solving, Havlak CFG loop recognition, and discrete-event network simulation.",
+        " 另涵盖 AWFY DeltaBlue 增量约束求解、Havlak 控制流循环识别与离散事件网络仿真。",
+    ),
+    "algo": (
+        {
+            "gapbs_pagerank", "gapbs_sssp_dijkstra", "gapbs_triangle_count",
+            "cdcl_sat_solver", "smith_waterman", "bwt_fm_index", "chess_alphabeta",
+        },
+        " Also covers GAPBS graph kernels (PageRank, Dijkstra SSSP, Triangle Count), CDCL SAT solving, Smith-Waterman alignment, BWT+FM-Index, and Chess Alpha-Beta search.",
+        " 另涵盖 GAPBS 图计算（PageRank、Dijkstra 最短路、三角形计数）、CDCL SAT 求解、Smith-Waterman 基因比对、BWT+FM-Index 与国际象棋 Alpha-Beta 搜索。",
+    ),
+    "data": (
+        {"related_post_gen"},
+        " Also covers inverted-index related-post ranking (related_post_gen).",
+        " 另涵盖倒排索引关联文章推荐排序（related_post_gen）。",
+    ),
+    "string": (
+        {"markdown_render"},
+        " Also covers CommonMark subset Markdown rendering (markdown_render).",
+        " 另涵盖 CommonMark 子集 Markdown 渲染（markdown_render）。",
+    ),
+    "storage": (
+        {"rtree_geospatial", "raft_sim"},
+        " Also covers 2D R-Tree geospatial indexing (rtree_geospatial) and 5-node Raft consensus simulation (raft_sim).",
+        " 另涵盖 2D R-Tree 空间索引（rtree_geospatial）与 5 节点 Raft 共识协议仿真（raft_sim）。",
+    ),
+    "systems": (
+        {"deflate_codec", "riscv32_emulator", "ip_radix_lpm", "reed_solomon_gf256"},
+        " Also covers RFC 1951 DEFLATE compression, RISC-V RV32I CPU emulation, IPv4 CIDR radix-trie LPM, and Reed-Solomon GF(2^8) erasure coding.",
+        " 另涵盖 RFC 1951 DEFLATE 压缩、RISC-V RV32I 指令集模拟、IPv4 CIDR 前缀树最长匹配路由与 Reed-Solomon GF(2^8) 纠删码。",
+    ),
+    "graphics": (
+        {"qoi_image_codec", "jpeg_dct_rle", "audio_biquad_dsp", "flexbox_layout", "lbm_fluid_2d"},
+        " Also covers QOI lossless image codec, JPEG 8×8 2D-DCT/RLE, stereo Biquad/FIR audio DSP, CSS Flexbox layout, and D2Q9 Lattice Boltzmann 2D fluid CFD.",
+        " 另涵盖 QOI 无损图像编解码、JPEG 8×8 二维 DCT/RLE、立体声 Biquad/FIR 音频 DSP、CSS Flexbox 排版与 D2Q9 格子玻尔兹曼 2D 流体仿真。",
+    ),
+    "ai": (
+        {"bpe_tokenizer", "llama_quant_infer", "hnsw_ann_search", "blackscholes_opt"},
+        " Also covers BPE subword tokenization, Q8 quantized Transformer autoregressive inference (llama_quant_infer), 4-level HNSW ANN vector search, and Black-Scholes option pricing.",
+        " 另涵盖 BPE 子词分词、Q8 量化 Transformer 自回归推理（llama_quant_infer）、4 层 HNSW 向量近邻检索与 Black-Scholes 期权定价。",
+    ),
+    "crypto": (
+        {"mlkem_ntt"},
+        " Also covers post-quantum ML-KEM polynomial NTT (mlkem_ntt).",
+        " 另涵盖后量子 ML-KEM 多项式数论变换（mlkem_ntt）。",
+    ),
+    "concurrency": (
+        {"onebrc_parallel", "resp_kv_concurrent"},
+        " Also covers 1BRC-style 8-worker parallel aggregation (onebrc_parallel) and an 8-worker concurrent RESP2 KV engine (resp_kv_concurrent).",
+        " 另涵盖 1BRC 风格 8 Worker 并行聚合（onebrc_parallel）与 8 Worker 并发 RESP2 KV 引擎（resp_kv_concurrent）。",
+    ),
+}
+
 
 def render_category_desc(cat_cfg: dict, present_names: set[str], en: bool) -> str:
     """Build category description matching workloads actually present in the dataset."""
@@ -217,6 +273,9 @@ def render_category_desc(cat_cfg: dict, present_names: set[str], en: bool) -> st
             if en else
             " 另涵盖 8 Worker 并发 MapReduce 通道扇出归约流水线（parallel_mapreduce）。"
         )
+    hk = BATCH_HK_EXTENSIONS.get(cat_cfg["key"])
+    if hk is not None and (present_names & hk[0]):
+        base = base + (hk[1] if en else hk[2])
     return base
 
 PLATFORMS_CONFIG = [
@@ -1580,12 +1639,12 @@ def render_methodology_audit_section(platforms: dict, meta: dict, en: bool) -> s
         f"Seven whole-program executions per implementation; reported wall time is the median including process launch. "
         f"The rankings use default Xu optimization. C and Rust select the lowest measured median among O1/O2/O3. {rss_note} "
         f"Only successful, output-verified runs carry metrics. Failures retain their status and diagnostics. Compiler identities and source closures were verified.{fixed_point_note}"
-        f" The upstream xulang-org/bench repository also evolves with additional engineering-domain workloads (Web protocols & serialization, storage/databases, systems/tooling, graphics/AI, PLB2, SciMark2, AWFY, and concurrency); new domains and suites appear here automatically once measured across all six CI platforms."
+        f" The upstream xulang-org/bench repository also evolves with additional engineering-domain workloads (Web protocols & serialization, storage/databases, systems/tooling, graphics/AI, GAPBS, Transformer/HNSW, RISC-V/DEFLATE, Raft, ML-KEM, PLB2, SciMark2, AWFY, and concurrency); new domains and suites appear here automatically once measured across all six CI platforms."
         if en else
         f"每项实现独立运行七次整进程，展示包含进程冷启动的 Wall 耗时中位数。"
         f"排行使用 Xu 默认优化，C 与 Rust 取同平台 O1/O2/O3 中位数的最小值。{rss_note}"
         f"仅成功且通过输出校验的运行记录实测指标，失败项保留状态和诊断。已核验编译器身份与源码闭包。{fixed_point_note}"
-        f" 上游 xulang-org/bench 仓库持续按软件工程全领域扩充跨语言负载（涵盖 Web 与协议序列化、数据库存储检索、系统工具链与压缩、图形与 AI、PLB2、SciMark2、AWFY 与并发套件等）；新增分类与套件在完成六平台统一 CI 实测并导入后即自动呈现在本看板。"
+        f" 上游 xulang-org/bench 仓库持续按软件工程全领域扩充跨语言负载（涵盖 Web 与协议序列化、数据库存储与 Raft、系统工具链/RISC-V/DEFLATE、图形与 Transformer/HNSW、GAPBS、ML-KEM、PLB2、SciMark2、AWFY 与并发套件等）；新增分类与套件在完成六平台统一 CI 实测并导入后即自动呈现在本看板。"
     )
 
     t1_title = "Audited Platform & Telemetry Matrix" if en else "6 大目标测试机环境与遥测机制"

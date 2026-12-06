@@ -130,8 +130,24 @@ class BenchmarkGroupTests(unittest.TestCase):
 
         conc_base_en = benchmarks.render_category_desc(by_key['concurrency'], {'chan_ping'}, True)
         self.assertNotIn('thread_ring', conc_base_en)
-        conc_ext_en = benchmarks.render_category_desc(by_key['concurrency'], {'chan_ping', 'thread_ring'}, True)
+        self.assertNotIn('1BRC', conc_base_en)
+        conc_ext_en = benchmarks.render_category_desc(by_key['concurrency'], {'chan_ping', 'thread_ring', 'onebrc_parallel'}, True)
         self.assertIn('thread_ring', conc_ext_en)
+        self.assertIn('1BRC', conc_ext_en)
+
+        ai_base_en = benchmarks.render_category_desc(by_key['ai'], {'mlp_inference'}, True)
+        self.assertNotIn('Transformer', ai_base_en)
+        ai_ext_en = benchmarks.render_category_desc(by_key['ai'], {'mlp_inference', 'llama_quant_infer'}, True)
+        self.assertIn('Transformer', ai_ext_en)
+        ai_ext_zh = benchmarks.render_category_desc(by_key['ai'], {'mlp_inference', 'llama_quant_infer'}, False)
+        self.assertIn('Transformer', ai_ext_zh)
+
+        self.assertNotIn('GAPBS', benchmarks.render_category_desc(by_key['algo'], {'matmul'}, True))
+        self.assertIn('GAPBS', benchmarks.render_category_desc(by_key['algo'], {'matmul', 'gapbs_pagerank'}, True))
+        self.assertNotIn('RISC-V', benchmarks.render_category_desc(by_key['systems'], {'myers_diff'}, True))
+        self.assertIn('RISC-V', benchmarks.render_category_desc(by_key['systems'], {'myers_diff', 'riscv32_emulator'}, True))
+        self.assertNotIn('ML-KEM', benchmarks.render_category_desc(by_key['crypto'], {'sha256_chain'}, True))
+        self.assertIn('ML-KEM', benchmarks.render_category_desc(by_key['crypto'], {'sha256_chain', 'mlkem_ntt'}, True))
 
     def test_eleven_domain_taxonomy_and_interactive_ui_controls(self):
         self.assertEqual(benchmarks.CATEGORIES_CONFIG[0]['key'], 'control')
