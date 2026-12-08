@@ -92,7 +92,9 @@ Known AI boundaries and caveats:
 - `slice.reserve(n int)` is a built-in method on a mutable dynamic slice. It reserves capacity for at least `n` elements and preserves length and values. Pass a nonnegative element count. See https://xulang.org/api/slices/#reserve.
 - `slice.resize_zero(n int)` is a built-in method on a mutable dynamic slice of integers, floats, or booleans. It preserves the prefix, zero-initializes the added elements when growing, and retains capacity when shrinking. See https://xulang.org/api/slices/#resize_zero.
 
-## Xu 0.17.1 & 0.17.0 compiler, diagnostics, and target additions
+## Xu 0.18.1, 0.17.2, 0.17.1 & 0.17.0 compiler, diagnostics, and target additions
+
+- **`${name}` interpolation, borrow precision, concurrency, comptime & fast dev (`0.18.0` / `0.18.1`)**: Strings use `${identifier}` interpolation while preserving bare `$` literally (`\$` escapes); 64-ary path-sensitive disjoint struct field borrows, `Opt#&T` ref enums, and loop fixed-point borrow analysis expand safe patterns without annotations; `--fast` / `XU_FAST_DEV=1` delivers single-pass linear regalloc dev builds; `split_mut` (`[$]T`), `xu.scope { ... }`, `sync.Shared#T` (`#sync`), slice drop reuse (`opt_drop_reuse`), comptime `if const`/`for const`/`@fields(T)`, `@acquire`/`@release` FFI contracts, offline Z3 MIR verification (`scripts/tools/mir_smt_verify.py`), jump-table & `f64x2` / 4x32 SIMD passes (`0.17.2`), `audio/stream` (`0.17.2`), and `block_dom`/`licm_dom` entry-block dominance soundness (`0.18.1`) ship together.
 
 - **Dense IR, Priority Regalloc, Auto-Vectorization & MIR Phases 1–8 (`0.17.1`)**: `CodeBuffer`/`mc`/`obj`/driver builders use dense `[]u8` (`72B` `MInstr`) with adaptive parallel codegen (`-j <= 4`) and 2-register error-union returns (`opt_err_reg2`); priority-driven greedy regalloc preserves ARM64 indexed load/store fusion; ARM64 NEON `fmla.2d`/`VF=4`/`VF=8` auto-vectorization and critical-path FMA scheduling pair with MIR Phases 1–8 (unroll-and-jam, guarded inner-loop unrolling, binary-heap/lookahead BCE, `divc` magic multiplication, interprocedural `[]u8` narrowing, and slice-base clone elision); runtime/stdlib add `O(1)` `size_class_of`, `#container/arena`, `#container/soa` (compile-time field reflection), zero-alloc `#strings` views/SWAR ops, vectorized `#simd`, and ESP32-P4 target support.
 
@@ -118,7 +120,7 @@ The API catalog at https://xulang.org/api/ is generated from the selected releas
 - `#net/http`: High-concurrency multi-worker HTTP server and client, HTTP/2 HPACK decoding
 - `#io`: Stream primitives, Reader/Writer interfaces, and filesystem abstractions
 - `#os`: System calls, process spawning, signals, environment variables
-- `#sync`: Mutex, WaitGroup, Once, and atomic primitives
+- `#sync`: Mutex, WaitGroup, Once, atomic primitives, and immutable atomic reference-counted handles (`sync.Shared#T`)
 - `#sync/pool`: M:N scheduler concurrency (`set_max_procs`, `max_procs`, `new_thread_pool`)
 - `#tensor`: Low-precision scalar types, strided `TensorView`, GGML blocks, and 47 pure-Xu AI primitives
 - `#core/*`: Freestanding kernel, driver & UEFI substrate (`arch`, `sync`, `task`, `virtio`, `uefi`, `acpi`, `pci`, `fdt`, `elf`, `mmio`, `mem`, `alloc`, `mmu`, `backtrace`, `net`, `disk`, `crc`, `uart`, `ahci`, `nvme`, `rtc`, `xhci`)
