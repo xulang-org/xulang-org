@@ -1,0 +1,97 @@
+<!--title: Xu 0.18.1 发布 · ${name} 字符串插值、路径敏感借用、--fast 快编译、结构化并发与优化器健全性修复-->
+<!--summary: Xu 0.18.1 落地 ${name} 字符串插值与纯 $ 字面量、路径敏感不相交结构体借用与 Opt#&T 引用枚举、--fast 快编译档、切片原地复用、split_mut（[$]T）、xu.scope、sync.Shared#T、编译期字段反射、@acquire/@release FFI 契约、Z3 MIR 验证及优化器支配边界健全性修复。-->
+<p class="crumb"><a href="/blog">博客</a></p>
+<h1>Xu 0.18.1 发布 · <code>${name}</code> 插值、路径敏感借用、<code>--fast</code> 快编译与结构化并发</h1>
+<p class="meta"><time datetime="2026-12-08">2026-12-08</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.1">Xu v0.18.1</a></p>
+
+<p>Xu 0.18.1 正式发布！<code>0.18.1</code> 替代未发布的 <code>0.18.0</code> 构建，完整纳入 0.18 系列的语言语法、借用精度、<code>--fast</code> 快编译、结构化并发、编译期反射、FFI 资源契约与离线 SMT 验证能力，汇合自 0.17.1 以来在 0.17.2 新增的跳转表/4x32 与 <code>f64x2</code> SIMD/<code>audio/stream</code> 能力，并包含关键的优化器入口块支配边界检查健全性修复。</p>
+
+<p>欢迎查阅更新后的<a href="/docs/start">文档中心</a>、<a href="/api">API 文档</a>与<a href="/benchmarks">六平台基准对比页</a>，或回顾上一版本的 <a href="/blog/xu-0-17-1">Xu 0.17.1 发布说明</a>。</p>
+
+<h2>1. 破坏性变更 — <code>${name}</code> 字符串插值与纯 <code>$</code> 字面量</h2>
+<ul>
+  <li><strong>显式花括号插值</strong>：字符串插值语法由 <code>$name</code> / <code>$$</code> 切换为 <code>${identifier}</code>（<code>src/xu/parser/parser.xu</code>、<code>src/xu/parser/expressions.xu</code>）。</li>
+  <li><strong>裸 <code>$</code> 保留字面语义</strong>：未紧跟 <code>{</code> 的 <code>$</code>（如 <code>$</code>、<code>$$</code>、<code>$1</code>、<code>$name</code>、<code>$(cmd)</code>、<code>CONOUT$</code>）一律保留为字面字符 <code>$</code>；可用 <code>\$</code> 转义（<code>\${name}</code> 得到字面量 <code>${name}</code>），不合法的 <code>${...}</code> 形式会在解析期报错。</li>
+  <li><strong>不插值上下文</strong>：反引号原始字符串、<code>const</code> 初始化器、<code>match</code> 字符串模式与 <code>static_assert</code> 消息保持不插值语义。</li>
+</ul>
+
+<h2>2. 借用检查精度、循环固定点与结构化诊断</h2>
+<ul>
+  <li><strong>路径敏感不相交字段借用与重绑定</strong>：在 <code>src/xu/borrow/path.xu</code> 新增 64 进制路径编码以允许同结构体不同子字段并发借用（如 <code>$&amp;o.sub.x</code> 与 <code>$&amp;o.sub.y</code>），按字段索引追踪结构体字面量引用借用并过滤 M156 无关返回生命周期借用，同时升级 <code>expr_ref_origin</code> 多参数溯源。</li>
+  <li><strong>引用载荷枚举与循环回边固定点分析</strong>：支持 <code>Opt#&amp;T</code> / <code>Opt#$&amp;T</code> 引用载荷枚举返回与模式绑定，并在 <code>src/xu/borrow/loop.xu</code> 引入带路径拓宽的 Kleene 固定点循环回边分析。</li>
+  <li><strong>结构化 JSON 诊断</strong>：<code>--diag-format=json</code>（<code>src/xu/typeenv/diag_json.xu</code>）新增 <code>summary</code>、<code>related_spans</code>（<code>borrow_start</code>、<code>borrow_last_use</code>）、<code>notes</code> 与 <code>help</code> 字段，并为 <code>xu check</code> 与常驻 <code>xu introspect --jsonl</code> 提供非致命词法/语法恢复诊断。</li>
+</ul>
+
+<h2>3. <code>--fast</code> 快编译档、切片原地复用与结构化并发</h2>
+<ul>
+  <li><strong><code>--fast</code> / <code>XU_FAST_DEV=1</code> 快编译档</strong>：新增单遍线性寄存器分配（<code>src/xu/codegen/regalloc_fast.xu</code>）、轻量中端 <code>opt.pm_run_fast</code> 与独立的 <code>fn_cache</code> 键隔离，全面加速 <code>xu run</code>、<code>xu build</code> 与 <code>xu test</code> 开发迭代。</li>
+  <li><strong>切片原地复用与仿射重物质化</strong>：将 Perceus 启发式原地缓冲复用扩展至拥有型切片 <code>[]T</code>（<code>src/xu/opt/opt_drop_reuse.xu</code>），并新增 <code>base + imm</code> 仿射重物质化缓解高压力循环溢出。</li>
+  <li><strong><code>split_mut</code>（<code>[$]T</code>）、<code>xu.scope</code> 与 <code>sync.Shared#T</code></strong>：提供非拥有可变视图 <code>[$]T</code> 与零拷贝不相交切片拆分 <code>split_mut</code>、词法作用域结构化协程借用 <code>xu.scope { ... }</code> 以及不可变原子引用计数句柄 <a href="/api/sync#struct-Shared-T"><code>sync.Shared#T</code></a>。</li>
+</ul>
+
+<h2>4. 编译期字段反射、FFI 资源契约、标准库与工具链升级</h2>
+<ul>
+  <li><strong>编译期字段反射与 FFI 线性契约</strong>：支持单态化期 <code>if const</code>、<code>for const</code>、<code>@fields(T)</code> 与 <code>field_get</code>/<code>field_get_mut</code>/<code>field_set</code> 无循环直线展开；新增 <code>@acquire</code>/<code>@release</code> FFI 标注接入 <code>@obligation</code> 核验与 <code>xu cbind</code> C11 头文件属性发射。</li>
+  <li><strong>标准库、音视频与 XACP 增强</strong>：汇合 <a href="/api/audio/stream"><code>#audio/stream</code></a>、GPU 纹理数组与 <code>regexp</code> Unicode 属性类；<code>os.entries</code> / <code>os.dir_fs.read_dir</code> / <code>os.remove_all</code> 改用 NUL 分隔枚举以保留含换行符文件名（同时保持 <code>os.read_dir</code>/<code>os.listdir</code> 为 <code>\n</code> 分隔）；支持 CSV 多字节 UTF-8 分隔符、JSON 竞技场分配与流式状态同步、完整 <code>xu test</code> 执行、作用域敏感 LSP 重命名、XACP <code>ui.wait_for</code>/Windows 捕获回退及 <code>--desktop --xacp [--xacp-port PORT]</code> 集成打包。</li>
+</ul>
+
+<h2>5. 离线 Z3 MIR 验证与优化器健全性修复</h2>
+<ul>
+  <li><strong>离线 Z3 MIR 等价验证与优化器加固</strong>：新增离线 <code>QF_BV</code> 验证器 <code>scripts/tools/mir_smt_verify.py</code>，修复 <code>opt_divc</code> 死指令链表与溢出安全判断，并包含 0.17.2 的跳转表分发、4x32 SIMD 与 <code>f64x2</code> SLP FMA 向量化管线。</li>
+  <li><strong>0.18.1 入口块支配边界检查修复</strong>：修复 <code>block_dom</code>（<code>src/xu/opt/opt_loop.xu</code>）与 <code>licm_dom</code>（<code>src/xu/opt/opt_licm.xu</code>）对非入口块 <code>d != 0</code> 查询 <code>target == 0</code> 时误返回 <code>true</code> 的缺陷并补全 <code>TKIND_SWITCH</code> 后继遍历，避免 <code>opt_post_ifconv_ver_bce</code> 在 <code>XU_TASK_POLL=1</code> 等嵌套切片内核下误删 <code>bb0</code> 外层 <code>ver_guard</code> 越界检查，并新增跨平台回归门禁 <code>R14_nested_ver_guard_bb0_task_poll_oob</code>。</li>
+</ul>
+
+<h2>6. 六大平台跨语言基准横测</h2>
+<p>在六大平台对全部 153 项标准工作负载完成实测（<a href="https://github.com/xulang-org/bench/actions/runs/47991132624">xulang-org/bench Actions Run #47991132624</a>，Xu commit <code>aba164bf</code>，2026-12-08），<strong>Xu 零失败、对手零失败，合计 <code>153 × 6 = 918</code> 次运行</strong>（<code>xu_failed_cases = 0</code>）。倍率口径为 <code>Xu / 对手最佳中位数</code>（Clang 与 <code>rustc</code> 取 <code>O1</code>/<code>O2</code>/<code>O3</code> 最小值），越小越快：</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>平台</th>
+      <th>覆盖</th>
+      <th>vs Clang 几何均值 / 中位数（胜出）</th>
+      <th>vs rustc 几何均值 / 中位数（胜出）</th>
+      <th>vs Go 几何均值 / 中位数（胜出）</th>
+      <th>vs Swift 几何均值 / 中位数（胜出）</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>153 / 153</td><td>0.927× / 1.068× (55/146)</td><td>0.820× / 0.981× (79/152)</td><td>0.538× / 0.688× (141/153)</td><td>0.412× / 0.567× (139/146)</td></tr>
+    <tr><td>Linux ARM64</td><td>153 / 153</td><td>0.777× / 0.992× (76/146)</td><td>0.699× / 0.939× (100/152)</td><td>0.466× / 0.690× (148/153)</td><td>0.335× / 0.509× (139/142)</td></tr>
+    <tr><td>Windows ARM64</td><td>153 / 153</td><td>0.899× / 0.985× (88/146)</td><td>0.819× / 0.940× (130/152)</td><td>0.640× / 0.766× (151/153)</td><td>—</td></tr>
+    <tr><td>macOS x86_64</td><td>153 / 153</td><td>0.879× / 1.016× (69/146)</td><td>0.773× / 0.951× (93/152)</td><td>0.586× / 0.726× (132/153)</td><td>0.327× / 0.445× (137/146)</td></tr>
+    <tr><td>Linux x86_64</td><td>153 / 153</td><td>0.806× / 1.018× (70/146)</td><td>0.733× / 0.983× (86/152)</td><td>0.496× / 0.738× (138/153)</td><td>0.344× / 0.551× (133/142)</td></tr>
+    <tr><td>Windows x86_64</td><td>153 / 153</td><td>0.895× / 1.006× (68/146)</td><td>0.804× / 0.959× (95/152)</td><td>0.588× / 0.730× (138/153)</td><td>—</td></tr>
+  </tbody>
+</table></div>
+
+<p>各领域代表性工作负载中位数（括号内为同平台最佳 Clang <code>O1</code>/<code>O2</code>/<code>O3</code> 的倍率；完整矩阵见<a href="/benchmarks">多架构基准看板</a>）：</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>工作负载</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>4.46 ms (1.30×)</td><td>0.36 ms (0.55×)</td><td>10.19 ms (1.01×)</td><td>9.08 ms (0.95×)</td><td>0.20 ms (0.43×)</td><td>7.72 ms (0.95×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>3.53 ms (0.33×)</td><td>0.18 ms (0.02×)</td><td>14.54 ms (0.53×)</td><td>7.42 ms (0.63×)</td><td>0.29 ms (0.04×)</td><td>7.95 ms (0.45×)</td></tr>
+    <tr><td><code>fib</code></td><td>3.33 ms (0.15×)</td><td>0.17 ms (0.02×)</td><td>14.28 ms (0.54×)</td><td>8.26 ms (0.35×)</td><td>0.34 ms (0.02×)</td><td>8.27 ms (0.32×)</td></tr>
+    <tr><td><code>matmul</code></td><td>9.56 ms (1.04×)</td><td>6.06 ms (0.69×)</td><td>14.56 ms (1.02×)</td><td>11.47 ms (0.85×)</td><td>4.84 ms (0.70×)</td><td>14.22 ms (0.84×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>6.72 ms (0.41×)</td><td>5.06 ms (0.36×)</td><td>19.13 ms (0.74×)</td><td>13.86 ms (0.32×)</td><td>5.84 ms (0.27×)</td><td>11.72 ms (0.70×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>6.70 ms (1.50×)</td><td>0.66 ms (0.36×)</td><td>15.06 ms (0.92×)</td><td>9.32 ms (1.06×)</td><td>0.58 ms (0.33×)</td><td>7.80 ms (0.84×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>4.35 ms (0.17×)</td><td>1.24 ms (0.07×)</td><td>15.61 ms (0.34×)</td><td>8.11 ms (0.13×)</td><td>1.88 ms (0.08×)</td><td>10.11 ms (0.20×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>8.81 ms (1.11×)</td><td>5.68 ms (1.15×)</td><td>20.09 ms (1.02×)</td><td>11.66 ms (1.17×)</td><td>4.42 ms (1.24×)</td><td>12.92 ms (1.03×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>23.79 ms (1.06×)</td><td>20.62 ms (1.07×)</td><td>34.61 ms (1.00×)</td><td>31.33 ms (0.96×)</td><td>22.10 ms (0.90×)</td><td>33.64 ms (0.92×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>31.35 ms (0.96×)</td><td>26.18 ms (0.96×)</td><td>41.34 ms (1.01×)</td><td>42.00 ms (0.86×)</td><td>46.46 ms (1.03×)</td><td>47.66 ms (1.07×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>11.74 ms (0.93×)</td><td>10.55 ms (1.08×)</td><td>24.16 ms (0.99×)</td><td>43.51 ms (0.94×)</td><td>11.74 ms (1.16×)</td><td>18.63 ms (1.06×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>15.75 ms</td><td>21.91 ms</td><td>42.56 ms</td><td>20.55 ms</td><td>10.51 ms</td><td>55.10 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>7. 升级与下载</h2>
+<p>请前往<a href="/download">下载中心</a>或 <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.1">GitHub Releases v0.18.1</a> 同步更新编译器、标准库与 SDK 工具链，并校验 <a href="https://github.com/xulang-org/xu/releases/download/v0.18.1/SHA256SUMS">SHA256SUMS</a>。迁移提示：将未加花括号的 <code>"$name"</code> 插值改写为 <code>"${name}"</code>（裸 <code>$1</code> 等写法可去掉多余 <code>$$</code> 直接保留）；公开 API 保持纯增量演进。</p>

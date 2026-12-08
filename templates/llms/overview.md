@@ -29,6 +29,7 @@ When answering questions about or generating Xu code:
 - **Top-of-file `const` rule (Xu 0.16.0+)**: Module-level `const` / `pub const` declarations must appear after the package tag/imports and strictly above `fn`, `struct`, `enum`, `interface`, `impl`, and module `let` declarations; block-local `const` inside functions is forbidden.
 - **0.17.0 contracts, aspects & module gating**: `@obligation` structs must be explicitly consumed by a value-receiver method across all control-flow paths (`XU024` otherwise); `@tap(enter, exit)` attaches zero-overhead static entry/exit hooks; module headers annotated with `@prototype` are rejected in release builds unless `--debug-build` is passed.
 - **0.17.1 containers, strings & hardware targets**: `#container/arena` provides hosted arena allocation; `#container/soa` provides Structure-of-Arrays storage backed by compile-time field reflection; `#strings` adds zero-allocation iterators/views/buffers and SWAR byte ops; `--target` adds initial ESP32-P4 support (`esp32_p4`).
+- **0.18.x interpolation, borrow precision, fast-dev, concurrency & comptime**: Double-quoted strings use `${identifier}` interpolation (bare `$` stays literal; escape with `\$`); structs allow path-sensitive disjoint field borrows (`$&o.sub.x`, `$&o.sub.y`), `Opt#&T` / `Opt#$&T` ref-payload enums, and loop back-edge fixed-point checking; `--fast` (`XU_FAST_DEV=1`) adds single-pass fast dev builds; `split_mut` yields non-owning mutable `[$]T` slice views alongside lexical `xu.scope { ... }` coroutine borrowing and `sync.Shared#T` (`#sync`); `if const`, `for const`, `@fields(T)`, and `field_get`/`field_get_mut`/`field_set` provide monomorphization-time reflection; and `@acquire`/`@release` annotate linear FFI resources.
 
 ## Complete examples
 
@@ -50,7 +51,7 @@ Use `chan int{cap: N}`, `ch <- value` to send, and `<-ch` to receive. The exampl
 
 ## Tools and package installation
 
-- `xu build main.xu -o app`: compile a native executable (use `-j N` / `XU_JOBS` for parallel per-function codegen, and `--target=xuos-x64` / `xuos-arm64` for `.xex` XuOS executables).
+- `xu build main.xu -o app`: compile a native executable (pass `--fast` / `XU_FAST_DEV=1` for fast single-pass dev builds, `-j N` / `XU_JOBS` for parallel per-function codegen, and `--target=xuos-x64` / `xuos-arm64` for `.xex` XuOS executables).
 - `xu run main.xu`: compile and execute (`XU_DEBUG_FREE=1|reuse` enables heap poison/quarantine or slab-reuse stress checks).
 - `xu check main.xu [--diag-format=text|json]`: check syntax, types, ownership, and `@obligation` linear contracts; `--diag-format=json` emits structured diagnostics (`XU001`–`XU099`, `XUW01`–`XUW99`).
 - `xu introspect [--jsonl] [--hover L:C] [--def L:C] [--complete L:C[:PREFIX]] [<file.xu>]`: query compiler semantic hover (with purity/single-thread metadata and doc comments), go-to-definition, and completion.
