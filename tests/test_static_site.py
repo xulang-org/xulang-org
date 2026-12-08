@@ -423,7 +423,7 @@ class StaticSiteTests(unittest.TestCase):
             path = output / ('playground/index.html' if lang == 'en' else f'{lang}/playground/index.html')
             self.assertTrue(path.is_file(), lang)
             html = path.read_text(encoding='utf-8')
-            for element_id in ('xu-play-src', 'xu-play-out', 'xu-play-ui', 'xu-play-canvas', 'xu-play-library', 'xu-play-meta'):
+            for element_id in ('xu-play-src', 'xu-play-out', 'xu-play-ui', 'xu-play-canvas', 'xu-play-library', 'xu-play-meta', 'xu-play-library-tree', 'xu-play-sidebar-tab-templates', 'xu-play-tree-search'):
                 self.assertIn(f'id="{element_id}"', html, (lang, element_id))
             self.assertIn('data-quick-example="ui-gallery"', html, lang)
             self.assertIn('data-quick-example="ui-webgl-3d"', html, lang)
