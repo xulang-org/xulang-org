@@ -18,6 +18,7 @@
   var currentKey = 'hello';
   var active = 'main.xu';
   var files;
+  var restoredFromSession = false;
   var expanded = new Set(['']);
   var removed = null;
   var saveTimer;
@@ -75,7 +76,10 @@
         });
         if (typeof restored['main.xu'] === 'string') projects[key] = restored;
       });
-      if (Object.hasOwn(projects, saved.selected)) currentKey = saved.selected;
+      if (Object.hasOwn(projects, saved.selected)) {
+        currentKey = saved.selected;
+        restoredFromSession = true;
+      }
     }
   } catch (_) { /* Private browsing can deny session storage. Editing still works. */ }
   var placeholder = !Object.hasOwn(projects, currentKey);
@@ -151,7 +155,9 @@
   }
   function renderTabs() {
     tabs.textContent = '';
-    Object.keys(files).forEach(function (path, index) {
+    var keys = Object.keys(files);
+    if (el('files-count')) el('files-count').textContent = String(keys.length);
+    keys.forEach(function (path, index) {
       var button = node('button');
       button.type = 'button';
       button.id = 'xu-play-file-tab-' + index;
@@ -398,6 +404,7 @@
   window.XuPlayWorkspace = {
     setExample: setExample,
     getCurrentKey: function () { return currentKey; },
+    hasRestoredSession: function () { return restoredFromSession; },
     getSavedProjects: function () {
       var saved = Object.create(null);
       Object.keys(projects).forEach(function (key) { saved[key] = Object.assign({}, projects[key]); });

@@ -209,8 +209,37 @@
     }
     var content = side.querySelector('.side-content');
 
-    // Keep the active link visible inside the sidebar rail on deep pages
+    // Restore sidebar scroll position across page navigations, then ensure active link is visible
     if (content) {
+      var sideScope = document.getElementById('api-directory') ? 'api' : (window.location && /\/blog\b/.test(window.location.pathname) ? 'blog' : 'docs');
+      var scrollKey = 'xu-side-scroll-' + sideScope;
+      var saveSideScroll = function () {
+        try {
+          if (typeof sessionStorage !== 'undefined' && sessionStorage && content.clientHeight > 0) {
+            sessionStorage.setItem(scrollKey, String(Math.max(0, Math.round(content.scrollTop || 0))));
+          }
+        } catch (_) {}
+      };
+      try {
+        if (typeof sessionStorage !== 'undefined' && sessionStorage) {
+          var savedTop = Number(sessionStorage.getItem(scrollKey));
+          if (Number.isFinite(savedTop) && savedTop > 0) content.scrollTop = savedTop;
+        }
+      } catch (_) {}
+      var scrollSaveTimer = null;
+      content.addEventListener('scroll', function () {
+        clearTimeout(scrollSaveTimer);
+        scrollSaveTimer = setTimeout(saveSideScroll, 120);
+      });
+      content.addEventListener('click', function (event) {
+        if (event && event.target && typeof event.target.closest === 'function' && event.target.closest('a[href]')) {
+          saveSideScroll();
+        }
+      });
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('pagehide', saveSideScroll);
+      }
+
       var activeLink = content.querySelector('a.on[aria-current="page"]');
       if (activeLink && typeof activeLink.getBoundingClientRect === 'function') {
         var cRect = content.getBoundingClientRect();

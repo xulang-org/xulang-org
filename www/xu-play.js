@@ -335,7 +335,7 @@
       var isMobile = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && (window.innerWidth <= 640 || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || ''));
       return isMobile
         ? text('就绪 · 点击「运行代码」', 'Ready · Tap Run Code')
-        : text('就绪 · Ctrl / Cmd + Enter 运行', 'Ready · Ctrl / Cmd + Enter to run');
+        : text('就绪', 'Ready');
     }
     function status(value) { if (meta && meta.textContent !== value) meta.textContent = value; }
     function show(value, error) {
@@ -675,6 +675,7 @@
               pendingRun = true;
             }
           } else {
+            var hasExplicitSelection = false;
             try {
               var params = new URL(window.location.href).searchParams;
               var selected = params.get('example');
@@ -685,11 +686,19 @@
               }
               if (select && examples[selected]) {
                 select.value = selected;
+                hasExplicitSelection = true;
                 if (workspace) workspace.setExample(selected, examples[selected]);
                 else source.value = mainSource(examples[selected]);
                 autoRunCode = source.value;
               }
             } catch (_) {}
+            if (!hasExplicitSelection && select && library && typeof library.getLastKey === 'function') {
+              var hasSessionProject = workspace && typeof workspace.hasRestoredSession === 'function' && workspace.hasRestoredSession();
+              if (!hasSessionProject) {
+                var lastKey = library.getLastKey();
+                if (lastKey && examples[lastKey]) select.value = lastKey;
+              }
+            }
             var current = examples[select && select.value] || (select && select.value === 'custom' ? null : examples.hello);
             if (workspace && current) workspace.setExample(select.value || 'hello', current);
             if (library) library.setActive(select.value || 'hello');
@@ -1185,6 +1194,18 @@
         if (!button.disabled) button.click();
       }
     });
+    var workspaceEl = typeof document.getElementById === 'function' ? document.getElementById('xu-play-workspace') : null;
+    if (workspaceEl && typeof workspaceEl.addEventListener === 'function') {
+      workspaceEl.addEventListener('keydown', function (event) {
+        if (!event || event.target === source || event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
+        var libraryDialog = document.getElementById('xu-play-library');
+        if (libraryDialog && libraryDialog.open) return;
+        var target = event.target;
+        if (target && target.tagName === 'INPUT') return;
+        if (typeof event.preventDefault === 'function') event.preventDefault();
+        if (!button.disabled) button.click();
+      });
+    }
 
     window.addEventListener('pagehide', clearWorker);
     load();

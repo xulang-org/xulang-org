@@ -123,6 +123,9 @@
     });
     el('panes').querySelector('.play-source-pane').hidden = media.matches && current !== 'files' && current !== 'editor';
     el('panes').querySelector('.play-results').hidden = media.matches && current !== 'preview' && current !== 'console';
+    if ((!media.matches || current === 'files') && window.XuPlayLibrary && typeof window.XuPlayLibrary.restoreTreePosition === 'function') {
+      window.XuPlayLibrary.restoreTreePosition();
+    }
     template(detailOpen);
   }
   function select(name) {
@@ -175,9 +178,10 @@
     apply();
     if (focusHidden) buttons[current].focus();
     if (focusTab) {
-      var target = current === 'editor' ? el('src') : current === 'files' ? el('add') :
+      var filesHidden = el('sidebar-files') && el('sidebar-files').hidden;
+      var target = current === 'editor' ? el('src') : current === 'files' ? (filesHidden ? (el('tree-search') || el('sidebar-tab-templates') || el('add')) : el('add')) :
         current === 'preview' ? el('preview-fit') : el('clear');
-      target.focus();
+      if (target && typeof target.focus === 'function') target.focus();
     }
     if (dialog && dialog.contains(active)) {
       if (!media.matches && active === back) el('library-search').focus();
