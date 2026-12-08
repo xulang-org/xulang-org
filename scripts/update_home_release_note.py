@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Point the homepage release note at the Xu 0.18.1 release.
+"""Point the homepage release note at the Xu 0.18.2 release.
 
 Each language homepage carries one release paragraph in the "How does Xu
 perform?" answer. This rewrites that paragraph for the new release, with
@@ -8,45 +8,45 @@ the benchmark clause filled from the measured run.
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-BLOG = '/blog/xu-0-18-1'
-PREV = '/blog/xu-0-17-1'
+BLOG = '/blog/xu-0-18-2'
+PREV = '/blog/xu-0-18-1'
 
 LEAD = {
-    'en': ('introduces <code>${name}</code> string interpolation with literal <code>$</code>, path-sensitive disjoint struct field borrows, '
-           '<code>Opt#&amp;T</code> ref enums, <code>--fast</code> dev builds, slice drop reuse, <code>split_mut</code> (<code>[$]T</code>), '
-           '<code>xu.scope</code>, <code>sync.Shared#T</code>, comptime reflection, <code>@acquire</code>/<code>@release</code> FFI contracts, '
-           'Z3 MIR verification, 0.17.2 SIMD/audio highlights, and <code>block_dom</code>/<code>licm_dom</code> soundness fixes'),
-    'zh': ('将字符串插值升级为 <code>${name}</code>（裸 <code>$</code> 保留字面量），新增路径敏感不相交字段借用、<code>Opt#&amp;T</code> 引用枚举、'
-           '<code>--fast</code> 快编译档、切片原地复用、<code>split_mut</code>（<code>[$]T</code>）、<code>xu.scope</code>、<code>sync.Shared#T</code>、'
-           '编译期字段反射、<code>@acquire</code>/<code>@release</code> FFI 契约、Z3 MIR 验证、0.17.2 SIMD/音频特性及 <code>block_dom</code>/<code>licm_dom</code> 健全性修复'),
-    'zh-tw': ('將字串插值升級為 <code>${name}</code>（裸 <code>$</code> 保留字面量），新增路徑敏感不相交欄位借用、<code>Opt#&amp;T</code> 引用列舉、'
-              '<code>--fast</code> 快編譯檔、切片原地複用、<code>split_mut</code>（<code>[$]T</code>）、<code>xu.scope</code>、<code>sync.Shared#T</code>、'
-              '編譯期欄位反射、<code>@acquire</code>/<code>@release</code> FFI 契約、Z3 MIR 驗證、0.17.2 SIMD/音訊特性及 <code>block_dom</code>/<code>licm_dom</code> 修復'),
-    'ja': ('<code>${name}</code> 文字列補間（裸 <code>$</code> リテラル維持）、パス感応フィールド借用、<code>Opt#&amp;T</code>、<code>--fast</code> 高速ビルド、'
-           'スライス再利用、<code>split_mut</code>（<code>[$]T</code>）、<code>xu.scope</code>、<code>sync.Shared#T</code>、コンパイル時リフレクション・<code>@acquire</code>/<code>@release</code> FFI 契約、'
-           'Z3 MIR 検証・0.17.2 SIMD/オーディオ拡張・<code>block_dom</code>/<code>licm_dom</code> 修正を導入して'),
-    'ko': ('<code>${name}</code> 문자열 보간(단독 <code>$</code> 리터럴 유지), 경로 민감 필드 대여·<code>Opt#&amp;T</code>, <code>--fast</code> 빠른 빌드, '
-           '슬라이스 재사용·<code>split_mut</code>(<code>[$]T</code>)·<code>xu.scope</code>·<code>sync.Shared#T</code>·컴파일 타임 리플렉션·<code>@acquire</code>/<code>@release</code> FFI 계약·Z3 MIR 검증 및 <code>block_dom</code>/<code>licm_dom</code> 수정을 추가해'),
-    'es': ('introduce interpolación <code>${name}</code> con <code>$</code> literal, préstamos disjuntos por ruta y <code>Opt#&amp;T</code>, '
-           'perfil <code>--fast</code>, reutilización de slices, <code>split_mut</code> (<code>[$]T</code>), <code>xu.scope</code>, <code>sync.Shared#T</code>, reflexión comptime, '
-           'contratos FFI <code>@acquire</code>/<code>@release</code>, verificación Z3 MIR, mejoras 0.17.2 y correcciones en <code>block_dom</code>/<code>licm_dom</code>'),
-    'fr': ('introduit l’interpolation <code>${name}</code> (<code>$</code> littéral), les emprunts disjoints par chemin et <code>Opt#&amp;T</code>, '
-           'le profil <code>--fast</code>, le réemploi de slices, <code>split_mut</code> (<code>[$]T</code>), <code>xu.scope</code>, <code>sync.Shared#T</code>, la réflexion comptime, '
-           'les contrats FFI <code>@acquire</code>/<code>@release</code>, la vérification Z3 MIR, les apports 0.17.2 et les correctifs <code>block_dom</code>/<code>licm_dom</code>'),
-    'de': ('führt <code>${name}</code>-Interpolation mit literalem <code>$</code>, pfadsensitive Feldborgungen, <code>Opt#&amp;T</code>, '
-           '<code>--fast</code>-Builds, Slice-Reuso, <code>split_mut</code> (<code>[$]T</code>), <code>xu.scope</code>, <code>sync.Shared#T</code>, Comptime-Reflexion, '
-           '<code>@acquire</code>/<code>@release</code>-FFI-Verträge, Z3-MIR-Verifikation, 0.17.2-SIMD/Audio und <code>block_dom</code>/<code>licm_dom</code>-Korrekturen ein'),
-    'ru': ('переводит интерполяцию на <code>${name}</code> с литеральным <code>$</code>, добавляет раздельные заимствования полей и <code>Opt#&amp;T</code>, '
-           'профиль <code>--fast</code>, переиспользование срезов, <code>split_mut</code> (<code>[$]T</code>), <code>xu.scope</code>, <code>sync.Shared#T</code>, comptime-рефлексию, '
-           'контракты FFI <code>@acquire</code>/<code>@release</code>, Z3 MIR-верификацию, улучшения 0.17.2 и исправления <code>block_dom</code>/<code>licm_dom</code>'),
-    'pt-br': ('introduz interpolação <code>${name}</code> com <code>$</code> literal, empréstimos disjuntos por caminho e <code>Opt#&amp;T</code>, '
-              'perfil <code>--fast</code>, reuso de slices, <code>split_mut</code> (<code>[$]T</code>), <code>xu.scope</code>, <code>sync.Shared#T</code>, reflexão comptime, '
-              'contratos FFI <code>@acquire</code>/<code>@release</code>, verificador Z3 MIR, recursos 0.17.2 e correções em <code>block_dom</code>/<code>licm_dom</code>'),
+    'en': ('isolates runtime global slot <code>G_MEDIUM_BYTES</code> (slot <code>166</code>) from <code>G_FFI_CACHE</code> (slot <code>13</code>) '
+           'with cross-platform gate <code>R15_medium_freelist_ffi_slot_isolation</code>, alongside the 0.18 suite '
+           '(<code>${name}</code> interpolation, path-sensitive disjoint borrows, <code>Opt#&amp;T</code>, <code>--fast</code>, slice drop reuse, '
+           '<code>split_mut</code>, <code>xu.scope</code>, <code>sync.Shared#T</code>, comptime reflection, <code>@acquire</code>/<code>@release</code> FFI, and Z3 MIR verification)'),
+    'zh': ('将运行时全局槽位 <code>G_MEDIUM_BYTES</code>（槽位 <code>166</code>）与 <code>G_FFI_CACHE</code>（槽位 <code>13</code>）彻底隔离并新增跨平台门禁 '
+           '<code>R15_medium_freelist_ffi_slot_isolation</code>，完整延续 0.18 系列特性（<code>${name}</code> 插值、路径敏感借用、<code>Opt#&amp;T</code>、'
+           '<code>--fast</code>、切片原地复用、<code>split_mut</code>、<code>xu.scope</code>、<code>sync.Shared#T</code>、编译期字段反射、<code>@acquire</code>/<code>@release</code> FFI 与 Z3 MIR 验证）'),
+    'zh-tw': ('將執行期全域槽位 <code>G_MEDIUM_BYTES</code>（槽位 <code>166</code>）與 <code>G_FFI_CACHE</code>（槽位 <code>13</code>）徹底隔離並新增跨平台門禁 '
+              '<code>R15_medium_freelist_ffi_slot_isolation</code>，完整延續 0.18 系列特性（<code>${name}</code> 插值、路徑敏感借用、<code>Opt#&amp;T</code>、'
+              '<code>--fast</code>、切片原地複用、<code>split_mut</code>、<code>xu.scope</code>、<code>sync.Shared#T</code>、編譯期欄位反射、<code>@acquire</code>/<code>@release</code> FFI 與 Z3 MIR 驗證）'),
+    'ja': ('ランタイムのグローバルスロット <code>G_MEDIUM_BYTES</code>（<code>166</code>）を <code>G_FFI_CACHE</code>（<code>13</code>）から分離し回帰テスト '
+           '<code>R15_medium_freelist_ffi_slot_isolation</code> を追加するとともに、0.18 の全機能（<code>${name}</code> 補間・パス感応借用・<code>Opt#&amp;T</code>・'
+           '<code>--fast</code>・スライス再利用・<code>split_mut</code>・<code>xu.scope</code>・<code>sync.Shared#T</code>・コンパイル時リフレクション・FFI 契約・Z3 MIR 検証）を備えており'),
+    'ko': ('런타임 전역 슬롯 <code>G_MEDIUM_BYTES</code>(<code>166</code>)를 <code>G_FFI_CACHE</code>(<code>13</code>)와 격리하고 회귀 게이트 '
+           '<code>R15_medium_freelist_ffi_slot_isolation</code>을 추가했으며 0.18 전체 기능(<code>${name}</code> 보간·경로 민감 대여·<code>Opt#&amp;T</code>·'
+           '<code>--fast</code>·슬라이스 재사용·<code>split_mut</code>·<code>xu.scope</code>·<code>sync.Shared#T</code>·컴파일 타임 리플렉션·FFI 계약·Z3 MIR 검증)과 함께'),
+    'es': ('aísla la ranura global <code>G_MEDIUM_BYTES</code> (<code>166</code>) de <code>G_FFI_CACHE</code> (<code>13</code>) con la puerta '
+           '<code>R15_medium_freelist_ffi_slot_isolation</code> e incluye toda la serie 0.18 (interpolación <code>${name}</code>, préstamos disjuntos, '
+           '<code>Opt#&amp;T</code>, <code>--fast</code>, reutilización de slices, <code>split_mut</code>, <code>xu.scope</code>, <code>sync.Shared#T</code>, reflexión comptime, FFI y Z3 MIR)'),
+    'fr': ('isole le slot global <code>G_MEDIUM_BYTES</code> (<code>166</code>) de <code>G_FFI_CACHE</code> (<code>13</code>) avec la porte '
+           '<code>R15_medium_freelist_ffi_slot_isolation</code> et embarque toute la série 0.18 (interpolation <code>${name}</code>, emprunts disjoints, '
+           '<code>Opt#&amp;T</code>, <code>--fast</code>, réemploi de slices, <code>split_mut</code>, <code>xu.scope</code>, <code>sync.Shared#T</code>, réflexion comptime, FFI et Z3 MIR)'),
+    'de': ('trennt den globalen Runtime-Slot <code>G_MEDIUM_BYTES</code> (<code>166</code>) von <code>G_FFI_CACHE</code> (<code>13</code>) samt Regressionstest '
+           '<code>R15_medium_freelist_ffi_slot_isolation</code> und umfasst das komplette 0.18-Paket (<code>${name}</code>-Interpolation, pfadsensitive Borrows, '
+           '<code>Opt#&amp;T</code>, <code>--fast</code>, Slice-Reuso, <code>split_mut</code>, <code>xu.scope</code>, <code>sync.Shared#T</code>, Comptime-Reflexion, FFI und Z3-MIR)'),
+    'ru': ('изолирует глобальный слот среды выполнения <code>G_MEDIUM_BYTES</code> (<code>166</code>) от <code>G_FFI_CACHE</code> (<code>13</code>) с тестом '
+           '<code>R15_medium_freelist_ffi_slot_isolation</code> и включает весь набор 0.18 (интерполяция <code>${name}</code>, раздельные заимствования, '
+           '<code>Opt#&amp;T</code>, <code>--fast</code>, переиспользование срезов, <code>split_mut</code>, <code>xu.scope</code>, <code>sync.Shared#T</code>, comptime-рефлексия, FFI и Z3 MIR)'),
+    'pt-br': ('isola o slot global de runtime <code>G_MEDIUM_BYTES</code> (<code>166</code>) de <code>G_FFI_CACHE</code> (<code>13</code>) com o teste '
+              '<code>R15_medium_freelist_ffi_slot_isolation</code> e reúne todos os recursos 0.18 (interpolação <code>${name}</code>, empréstimos disjuntos, '
+              '<code>Opt#&amp;T</code>, <code>--fast</code>, reuso de slices, <code>split_mut</code>, <code>xu.scope</code>, <code>sync.Shared#T</code>, reflexão comptime, FFI e Z3 MIR)'),
 }
 
 TAIL = {
@@ -66,18 +66,18 @@ TAIL = {
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--benches', type=int, required=True)
-    parser.add_argument('--runs', required=True, help='e.g. 726/726')
+    parser.add_argument('--runs', required=True, help='e.g. 918/918')
     args = parser.parse_args()
 
     for lang, lead in LEAD.items():
         path = ROOT / f'content/{lang}/home.html'
         text = path.read_text(encoding='utf-8')
-        marker = '<a href="' + PREV + '">Xu 0.17.1</a>'
+        marker = '<a href="' + PREV + '">Xu 0.18.1</a>'
         if marker not in text:
             print(f'{lang}: previous release paragraph not found; skipped')
             continue
         tail = TAIL[lang].format(benches=args.benches, runs=args.runs)
-        paragraph = f'      <p><a href="{BLOG}">Xu 0.18.1</a> {lead}{tail}</p>\n'
+        paragraph = f'      <p><a href="{BLOG}">Xu 0.18.2</a> {lead}{tail}</p>\n'
         lines = text.splitlines(keepends=True)
         for index, line in enumerate(lines):
             if marker in line:
