@@ -90,11 +90,12 @@ def content_route(relative: Path, lang: str) -> str:
 class RewriteHTML(HTMLParser):
     """Rewrite real URL attributes without altering examples or inline scripts."""
 
-    def __init__(self, base: str, routes: set[str], playground: bool, asset_key: str = "", content_lang: str = ""):
+    def __init__(self, base: str, routes: set[str], playground: bool, asset_key: str = "", content_lang: str = "", mascot_wasm: bool = False):
         super().__init__(convert_charrefs=False)
         self.base, self.routes, self.playground = base, routes, playground
         self.asset_key = asset_key
         self.content_lang = content_lang
+        self.mascot_wasm = mascot_wasm
         self.parts: list[str] = []
 
     def rewrite_url(self, raw: str, localized: bool = True) -> str:
@@ -140,6 +141,16 @@ class RewriteHTML(HTMLParser):
                 raw = raw.replace("xu-play.js", "xu-play.js?v=" + self.asset_key)
             end = '/>' if closed else '>'
             raw = raw[:-len(end)] + f' data-wasm-available="{str(self.playground).lower()}"' + end
+        if tag == 'script' and re.search(r'''src\s*=\s*["'][^"']*/xu-mascot-3d\.js["']''', raw):
+            if self.asset_key:
+                raw = raw.replace("xu-mascot-3d.js", "xu-mascot-3d.js?v=" + self.asset_key)
+            end = '/>' if closed else '>'
+            wasm_attr = (
+                f' data-mascot-wasm-src="{escape(self.base + "/xu-mascot-3d.wasm" + ("?v=" + self.asset_key if self.asset_key else ""), quote=True)}"'
+                if self.mascot_wasm else ''
+            )
+            glb_attr = f' data-mascot-glb-src="{escape(self.base + "/models/xu_panda_totem_cradle_vinyl_v2.glb", quote=True)}"'
+            raw = raw[:-len(end)] + f' data-mascot-wasm-available="{str(self.mascot_wasm).lower()}"' + wasm_attr + glb_attr + end
         if self.asset_key and tag in ('script', 'link'):
             for asset in ('xu-play-workspace.js', 'xu-play-library.js', 'xu-play-preview.js', 'playground.css',
                           'widget-experience.js', 'widgets.css', 'playground-design.css'):
@@ -224,7 +235,7 @@ def _platform_proof_metrics(platform: dict, fallback_date: str) -> dict:
 
     geos: dict[str, float] = {}
     peer_stats: dict[str, dict] = {}
-    for peer in ('c', 'rust', 'go', 'swift'):
+    for peer in ('c', 'rust', 'go', 'swift', 'zig'):
         key = f'ratio_vs_{peer}'
         pos = [
             float(val)
@@ -267,6 +278,8 @@ def _platform_proof_metrics(platform: dict, fallback_date: str) -> dict:
         'rustc -O3': 'rust',
         'Swift -O': 'swift',
         'Go build': 'go',
+        'Zig -OReleaseFast': 'zig',
+        'Zig -OReleaseSafe': 'zig',
     }
     raw_footprint = platform.get('footprint')
     if not isinstance(raw_footprint, list):
@@ -278,6 +291,8 @@ def _platform_proof_metrics(platform: dict, fallback_date: str) -> dict:
     }
     parsed_sizes: dict[str, tuple[float, float]] = {}
     for impl, key in footprint_map.items():
+        if key in parsed_sizes:
+            continue
         size_str = by_impl.get(impl)
         if size_str is None:
             continue
@@ -300,7 +315,7 @@ def _platform_proof_metrics(platform: dict, fallback_date: str) -> dict:
         raise ValueError('Footprint max_hi must be greater than 1')
     log_max = math.log10(max_hi)
     size_stats: dict[str, dict] = {}
-    for key in ('xu', 'c', 'rust', 'swift', 'go'):
+    for key in ('xu', 'c', 'rust', 'swift', 'go', 'zig'):
         if key in parsed_sizes:
             lo, hi = parsed_sizes[key]
             size_stats[key] = {
@@ -349,11 +364,36 @@ def home_benchmark_values(benchmark: dict) -> dict[str, str]:
         'bench_startup_ms': metrics['startup']['ms'],
     }
     for peer, stats in metrics['speed'].items():
-        values[f'bench_geo_{peer}'] = f"{stats['ratio']:.2f}"
+        values[f'bench_geo_{peer}'] = f"{stats['ratio']:.2f}" if stats['ratio'] is not None else '—'
         values[f'bench_geo_{peer}_pct'] = f"{stats['pct']:.1f}"
     for key, stats in metrics['size'].items():
         values[f'bench_size_{key}'] = stats['label']
         values[f'bench_size_{key}_pct'] = f"{stats['pct']:.1f}"
+    has_zig = metrics['speed'].get('zig', {}).get('ratio') is not None
+    values['bench_peers_en'] = 'C, Rust, Go, Swift and Zig' if has_zig else 'C, Rust, Go and Swift'
+    values['bench_peers_zh'] = 'C、Rust、Go、Swift、Zig' if has_zig else 'C、Rust、Go、Swift'
+    if has_zig:
+        z_spd = metrics['speed']['zig']
+        values['bench_zig_speed_row'] = (
+            '        <div class="proof-row" data-peer="zig">\n'
+            '          <span class="proof-label">vs Zig</span>\n'
+            f'          <span class="proof-bar" style="--w:{z_spd["pct"]:.1f}%;--parity:{metrics["parityPct"]:.1f}%"><span class="proof-fill"></span></span>\n'
+            f'          <strong class="proof-value">{z_spd["ratio"]:.2f}×</strong>\n'
+            '        </div>\n'
+        )
+    else:
+        values['bench_zig_speed_row'] = ''
+    z_sz = metrics['size'].get('zig', {})
+    if has_zig and z_sz.get('label') and z_sz['label'] != '—':
+        values['bench_zig_size_row'] = (
+            '        <div class="proof-row" data-peer="zig">\n'
+            '          <span class="proof-label">Zig</span>\n'
+            f'          <span class="proof-bar" style="--w:{z_sz["pct"]:.1f}%"><span class="proof-fill"></span></span>\n'
+            f'          <strong class="proof-value">{z_sz["label"]}</strong>\n'
+            '        </div>\n'
+        )
+    else:
+        values['bench_zig_size_row'] = ''
     return values
 
 
@@ -474,7 +514,7 @@ def build(root: Path, output: Path, base: str = '', require_playground: bool = F
     (output / '.xu-static-build').touch()
     for source in sorted((root / 'www').rglob('*')):
         relative = source.relative_to(root / 'www')
-        if not source.is_file() or 'releases' in relative.parts or source.name.startswith('.') or source.name == 'xu-play.wasm':
+        if not source.is_file() or 'releases' in relative.parts or source.name.startswith('.') or source.name in ('xu-play.wasm', 'xu-mascot-3d.wasm'):
             continue
         target = output / relative
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -483,7 +523,13 @@ def build(root: Path, output: Path, base: str = '', require_playground: bool = F
         (output / name).write_text(source, encoding='utf-8')
     if wasm.is_file():
         shutil.copyfile(wasm, output / 'xu-play.wasm')
+    mascot_wasm_src = root / 'build/mascot/xu-mascot-3d.wasm'
+    if mascot_wasm_src.is_file():
+        if mascot_wasm_src.read_bytes()[:8] != b'\x00asm\x01\x00\x00\x00':
+            raise ValueError('invalid Xu mascot 3D WASM file')
+        shutil.copyfile(mascot_wasm_src, output / 'xu-mascot-3d.wasm')
     playground = (output / 'xu-play.wasm').is_file()
+    mascot_wasm = (output / 'xu-mascot-3d.wasm').is_file()
     for route, source in pages.items():
         lang = source.relative_to(root / 'content').parts[0]
         raw = (source.read_text(encoding='utf-8').replace('{{xu_version}}', xu_version)
@@ -501,7 +547,7 @@ def build(root: Path, output: Path, base: str = '', require_playground: bool = F
         body = raw[title.end():] if title else raw
         body = playground_options(root, body, lang)
         html = render(root, title[1].strip() if title else 'Xu', route, body, xu_version)
-        parser = RewriteHTML(base, set(pages), playground, asset_key, lang)
+        parser = RewriteHTML(base, set(pages), playground, asset_key, lang, mascot_wasm)
         parser.feed(html)
         target = output / route.strip('/') / 'index.html'
         target.parent.mkdir(parents=True, exist_ok=True)

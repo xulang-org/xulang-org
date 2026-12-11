@@ -2,7 +2,7 @@
   <a href="https://xulang.org/ko">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-dark.svg">
-      <img src="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-light.svg" alt="XU — 네이티브 코드. 명확한 의도." width="100%">
+      <img src="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-light.svg" alt="XU — 밑바탕에 깃든 질서, 거침없는 표현." width="100%">
     </picture>
   </a>
 </p>
@@ -10,7 +10,8 @@
 <h1 align="center">Xu 프로그래밍 언어</h1>
 
 <p align="center">
-  네이티브 컴파일, 소유권 모델, 내장 동시성을 갖춘 시스템 언어.<br><strong>결정론적 메모리 관리. 가비지 컬렉터 없음.</strong>
+  <strong>밑바탕에 깃든 질서, 거침없는 표현.</strong><br>
+  컴파일 타임 소유권 추론과 제로 GC(수명 주석 불필요), 함수 컬러링 없는 M:N 코루틴과 셀프호스팅 네이티브 AOT로 베어메탈 커널부터 AI·WebAssembly까지.
 </p>
 
 <p align="center">

@@ -2,7 +2,7 @@
   <a href="https://xulang.org/zh-tw">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-dark.svg">
-      <img src="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-light.svg" alt="XU — 原生編譯，清晰表達。" width="100%">
+      <img src="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-light.svg" alt="XU — 底層自有秩序，表達再無束縛。" width="100%">
     </picture>
   </a>
 </p>
@@ -10,8 +10,8 @@
 <h1 align="center">XU 程式語言</h1>
 
 <p align="center">
-  一門融合原生編譯、所有權與內建併發的系統程式語言。<br>
-  <strong>確定性記憶體管理，無垃圾回收器。</strong>
+  <strong>底層自有秩序，表達再無束縛。</strong><br>
+  編譯期推導所有權與確定性析構，零 GC 且無需手寫生命週期；原生無染色多核協程與自舉 AOT 直達裸機核心、AI 與原生應用。
 </p>
 
 <p align="center">

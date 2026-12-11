@@ -56,6 +56,19 @@ def fmt_ratio(value):
 def build_section(data, en: bool):
     platforms = data['platforms']
     metadata = data['metadata']
+    has_zig = any(
+        b.get('ratio_vs_zig') is not None
+        for entry in platforms.values()
+        for b in (entry or {}).get('benches', [])
+    )
+    peer_cols = [
+        ('ratio_vs_c', 'Clang'),
+        ('ratio_vs_rust', 'rustc'),
+        ('ratio_vs_go', 'Go'),
+        ('ratio_vs_swift', 'Swift'),
+    ]
+    if has_zig:
+        peer_cols.append(('ratio_vs_zig', 'Zig'))
     rows = []
     for pid, en_name, zh_name in PLATFORMS:
         entry = platforms.get(pid)
@@ -63,8 +76,7 @@ def build_section(data, en: bool):
             continue
         benches = entry.get('benches', [])
         cells = []
-        for key, label in (('ratio_vs_c', 'Clang'), ('ratio_vs_rust', 'rustc'),
-                           ('ratio_vs_go', 'Go'), ('ratio_vs_swift', 'Swift')):
+        for key, label in peer_cols:
             geo, med, wins, total = ratio_summary(benches, key)
             if geo is None:
                 cells.append(f'<td>—</td>')
@@ -75,14 +87,17 @@ def build_section(data, en: bool):
         rows.append(f'    <tr><td>{name}</td><td>{len(benches)} / {metadata["total_benches"]}</td>'
                     + ''.join(cells) + '</tr>')
 
+    en_peer_headers = ['vs Clang Geomean / Median (Wins)', 'vs rustc Geomean / Median (Wins)',
+                       'vs Go Geomean / Median (Wins)', 'vs Swift Geomean / Median (Wins)']
+    zh_peer_headers = ['vs Clang 几何均值 / 中位数（胜出）', 'vs rustc 几何均值 / 中位数（胜出）',
+                       'vs Go 几何均值 / 中位数（胜出）', 'vs Swift 几何均值 / 中位数（胜出）']
+    if has_zig:
+        en_peer_headers.append('vs Zig Geomean / Median (Wins)')
+        zh_peer_headers.append('vs Zig 几何均值 / 中位数（胜出）')
     header_cells = '\n'.join(
         f'      <th>{label}</th>' for label in
         (['Platform', 'Coverage'] if en else ['平台', '覆盖']) +
-        (['vs Clang Geomean / Median (Wins)', 'vs rustc Geomean / Median (Wins)',
-          'vs Go Geomean / Median (Wins)', 'vs Swift Geomean / Median (Wins)']
-         if en else
-         ['vs Clang 几何均值 / 中位数（胜出）', 'vs rustc 几何均值 / 中位数（胜出）',
-          'vs Go 几何均值 / 中位数（胜出）', 'vs Swift 几何均值 / 中位数（胜出）'])
+        (en_peer_headers if en else zh_peer_headers)
     )
 
     workload_rows = []

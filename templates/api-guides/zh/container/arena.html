@@ -1,0 +1,30 @@
+<p class="lead">面向高吞吐、零碎片临时分配的区域式 Bump 内存池（Arena）：将字符串、字节切片与对齐记录紧凑写入连续缓冲，并通过 <code>reset()</code> 实现 <code>O(1)</code> 整批回收复用。</p>
+
+<h2>模块概述</h2>
+<ul>
+    <li><strong>轻量句柄访问</strong>：每次分配返回紧凑值句柄 <code>ArenaSlice</code>，避开自引用生命周期负担，并原生提供 <code>get_str</code>、<code>bytes_at</code>、<code>eq_str</code>、<code>hash_slice</code> 与 <code>parse_int_fast</code>。</li>
+    <li><strong>对齐二进制读写</strong>：支持通过 <code>alloc</code> / <code>alloc_zeroed</code> 申请指定对齐字节块，并使用带边界检查的 <code>write_u64</code> / <code>read_u64</code> 存取数据。</li>
+    <li><strong>毫秒级整批重置</strong>：在请求处理、词法/AST 解析或每帧渲染结束后调用 <code>reset()</code> 直接复用底层内存，省去逐对象释放开销。</li>
+</ul>
+
+<h2>代码示例</h2>
+
+<h3>在区域池中存放字符串并按批重置复用</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>示例</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>container/arena</span>
+
+<span class="syn-kw">fn</span> main() int {
+    $ar <span class="syn-flow">:=</span> arena.new(1024)
+    src <span class="syn-flow">:=</span> <span class="syn-str">"order:42"</span>
+    key <span class="syn-flow">:=</span> ar.put_str(&amp;src) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    got <span class="syn-flow">:=</span> ar.get_str(key)
+    used <span class="syn-flow">:=</span> ar.used_bytes()
+    println(<span class="syn-str">"arena=${got} used=${used}"</span>)
+    ar.reset()
+    <span class="syn-flow">&lt;&lt;</span> 0
+}</code></pre></div>
+
+<h2>API 详细声明</h2>

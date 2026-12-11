@@ -48,6 +48,7 @@ class HomeTaskTests(unittest.TestCase):
                 expected_xum_href = 'https://github.com/xulang-org/xum'
                 self.assertIn(f'href="{expected_xum_href}"', ecosystem)
                 self.assertIn('3.29', ecosystem)
+                self.assertNotRegex(ecosystem, r'\bv\d+\.\d+(?:\.\d+)?\b')
 
     def assert_links_resolve(self, markup, lang):
         for href in re.findall(r'href="([^"]+)"', markup):
@@ -113,9 +114,10 @@ class HomeTaskTests(unittest.TestCase):
                 self.assert_links_resolve(home, lang)
 
     def test_home_showcase_code_window_and_proof_section(self):
-        for lang in ('en', 'zh'):
+        for page in sorted((ROOT / 'content').glob('*/home.html')):
+            lang = page.parent.name
             with self.subTest(lang=lang):
-                home = source(lang, 'home.html')
+                home = page.read_text(encoding='utf-8')
                 self.assertIn('class="code-window"', home)
                 self.assertIn('id="proof"', home)
                 match = re.search(r'<a\b[^>]*\bclass="code-window-run"[^>]*\bhref="([^"]+)"', home)
@@ -123,9 +125,13 @@ class HomeTaskTests(unittest.TestCase):
                 query = parse_qs(urlsplit(unescape(match[1])).query)
                 code_match = re.search(r'<pre class="code-window-src"><code>(.*?)</code></pre>', home, re.S)
                 self.assertIsNotNone(code_match)
+                self.assertIn('<span class="syn-import"><span class="hash">#</span>errors</span>', code_match[1])
                 rendered_code = unescape(re.sub(r'<[^>]+>', '', code_match[1]))
                 self.assertEqual(query['code'][0], rendered_code)
                 self.assertIn('@main', rendered_code)
+                self.assertIn('#errors', rendered_code)
+                self.assertIn('$&int', rendered_code)
+                self.assertIn('>>> (err)', rendered_code)
                 self.assertIn('chan int', rendered_code)
                 self.assertIn('xu square(', rendered_code)
 
@@ -148,23 +154,22 @@ class HomeTaskTests(unittest.TestCase):
                 self.assertIn(unknown, cells[-1], (lang, name))
                 unknowns[lang][name] = [unknown in cell for cell in cells[5:]]
             self.assertIn('tls_connect_config', page)
-            self.assertIn('1.17.0', page)
-            self.assertIn('1.0.2', page)
+            self.assertNotRegex(page, r'packages\s+v?\d+\.\d+|SDK\s+(?:module version|内模块版本)\s+\d+\.\d+')
             self.assert_links_resolve(table, lang)
         self.assertEqual(unknowns['en'], unknowns['zh'])
 
     def test_home_expresses_chinese_name_and_meaning_across_all_locales(self):
         meanings = {
-            'zh': ('秩序', '序幕'),
-            'zh-tw': ('秩序', '序幕'),
-            'ja': ('秩序', '序幕'),
-            'ko': ('질서', '서막'),
-            'en': ('order', 'prelude'),
-            'de': ('Ordnung', 'Auftakt'),
-            'es': ('orden', 'preludio'),
-            'fr': ('ordre', 'prélude'),
-            'pt-br': ('ordem', 'prelúdio'),
-            'ru': ('порядок', 'пролог'),
+            'zh': ('秩序', '开始'),
+            'zh-tw': ('秩序', '開始'),
+            'ja': ('秩序', '始まり'),
+            'ko': ('질서', '시작'),
+            'en': ('order', 'start'),
+            'de': ('Ordnung', 'Anfang'),
+            'es': ('orden', 'comienzo'),
+            'fr': ('ordre', 'début'),
+            'pt-br': ('ordem', 'início'),
+            'ru': ('порядок', 'начало'),
         }
         for page in sorted((ROOT / 'content').glob('*/home.html')):
             lang = page.parent.name

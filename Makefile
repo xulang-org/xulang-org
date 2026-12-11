@@ -6,7 +6,7 @@ PYTHON ?= python3
 BASE_PATH ?=
 PORT ?= 8080
 .DEFAULT_GOAL := build
-.PHONY: build run check check-playground check-chan api wasm clean
+.PHONY: build run check check-playground check-chan api wasm mascot-wasm clean
 build:
 	$(PYTHON) scripts/build-static.py --base-path "$(BASE_PATH)"
 run:
@@ -23,5 +23,7 @@ api:
 	$(PYTHON) scripts/gen-api.py --src "$(XU_ROOT)/src" --packages "$(XU_PACKAGES_ROOT)" $(if $(XU_EXAMPLES_ROOT),--examples "$(XU_EXAMPLES_ROOT)" --examples-ref "$(XU_EXAMPLES_REF)")
 wasm:
 	XU_ROOT="$(XU_ROOT)" ./scripts/build-playground.sh
+mascot-wasm:
+	$(PYTHON) scripts/build-mascot-wasm.py --sdk "$(XU_ROOT)"
 clean:
-	rm -rf -- build/playground dist
+	rm -rf -- build/playground build/mascot dist

@@ -2798,7 +2798,7 @@ def render_page(pkg: Package, lang: str, xu_version: str = "", overview: str = "
         body.append(f'<p><a href="{prefix}/api/preview">' + ('开发预览 API 索引' if lang == 'zh' else 'Development preview API index') + '</a></p>')
     if pkg.module:
         prefix = "" if lang == "en" else "/zh"
-        body.append(f'<p class="note">{esc(pkg.module)} · {esc(pkg.version)} · '
+        body.append(f'<p class="note">{esc(pkg.module)} · '
                     f'<a href="{prefix}/docs/packages">{"安装与使用" if lang == "zh" else "Install and use"}</a></p>')
     if examples:
         body.append('<p><a href="#examples">' + ('示例代码' if lang == 'zh' else 'Examples') + '</a> · <a href="#api-declarations">'

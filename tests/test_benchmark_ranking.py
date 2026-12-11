@@ -33,8 +33,9 @@ class BarAttributes(HTMLParser):
 def bars(platforms, metric='wall_ms', language='swift', en=False):
     source = benchmarks.render_workload_bars_matrix('startup', platforms, en)
     rows = BarAttributes(source).rows
+    n_langs = len(rows) // len(benchmarks.BENCH_METRICS_CONFIG)
     panel = next(i for i, cfg in enumerate(benchmarks.BENCH_METRICS_CONFIG) if cfg['key'] == metric)
-    selected = rows[panel * 5:(panel + 1) * 5]
+    selected = rows[panel * n_langs:(panel + 1) * n_langs]
     return next(row for row in selected if 'fill-' + language in row['class'].split())
 
 
@@ -251,6 +252,40 @@ class BenchmarkRankingTests(unittest.TestCase):
         for en, expected_lbl in ((True, 'vs C/Rust:'), (False, '对 C/Rust:')):
             block = benchmarks.render_workload_block('startup', st_bench, platforms, cats[st_cat], en)
             self.assertIn(expected_lbl, block)
+
+    def test_native_zig_activates_automatically_when_measured(self):
+        data = self.fixture()
+        # Without Zig measurements, bars stay 5-language and omit empty Zig rows
+        self.assertFalse(benchmarks.dataset_has_zig(data))
+        self.assertNotIn('fill-zig', benchmarks.render_workload_bars_matrix('startup', data, True))
+
+        # Selecting fastest Release mode keeps RSS/size attached to that artifact
+        sample = {'implementations': {
+            'zig -OReleaseSafe': {'wall_ms': 4.0, 'rss_mib': 2.1, 'bytes': 512 * 1024},
+            'zig -OReleaseFast': {'wall_ms': 2.5, 'rss_mib': 1.9, 'bytes': 384 * 1024},
+        }}
+        self.assertEqual(benchmarks.get_bench_impl_metric(sample, 'zig', 'wall_ms'), 2.5)
+        self.assertEqual(benchmarks.get_bench_impl_metric(sample, 'zig', 'rss_mib'), 1.9)
+        self.assertEqual(benchmarks.get_bench_impl_metric(sample, 'zig', 'bytes'), 384.0)
+
+        # Adding Zig measurements activates 6th bar row, table row, coverage row, and toolchain column
+        for pid, plat in data.items():
+            plat['toolchains'] = {'clang': '19', 'rustc': '1.86', 'go': '1.24', 'swiftc': '6.0', 'zig': '0.17.1'}
+            plat['benches'][0]['implementations']['zig -OReleaseFast'] = {
+                'wall_ms': 0.8, 'cpu_ms': 0.7, 'rss_mib': 1.8, 'bytes': 384 * 1024,
+            }
+            plat['benches'][0]['zig_wall_ms'] = 0.8
+            plat['benches'][0]['ratio_vs_zig'] = 5.0 / 0.8
+        self.assertTrue(benchmarks.dataset_has_zig(data))
+        zig_bar = bars(data, 'wall_ms', 'zig', en=True)
+        self.assertIn('bench-bar-badge-best', zig_bar['data-txt-all'])
+        self.assertIn('0.80 ms', zig_bar['data-txt-all'])
+        self.assertIn('bench-cell-best', median_cell(data, 'wall_ms', 'zig', en=True))
+        cov = benchmarks.render_coverage_overview_section(data, True)
+        self.assertIn('data-language="zig" data-metric="wall_ms">6/6', cov)
+        tc = benchmarks.render_toolchain_versions(data, '0.18.2', True)
+        self.assertIn('<th>Zig</th>', tc)
+        self.assertIn('0.17.1', tc)
 
 
 if __name__ == '__main__':

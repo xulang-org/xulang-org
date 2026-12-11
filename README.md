@@ -2,7 +2,7 @@
   <a href="https://xulang.org">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-dark.svg">
-      <img src="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-light.svg" alt="XU — Native code. Clear intent." width="100%">
+      <img src="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-light.svg" alt="XU — Order at the metal. Freedom in every line." width="100%">
     </picture>
   </a>
 </p>
@@ -10,8 +10,8 @@
 <h1 align="center">The XU programming language</h1>
 
 <p align="center">
-  A systems language with native compilation, ownership, and built-in concurrency.<br>
-  <strong>Deterministic memory management. No garbage collector.</strong>
+  <strong>Order at the metal. Freedom in every line.</strong><br>
+  Inferred zero-GC ownership, colorless M:N coroutines, and self-hosted native AOT — from bare-metal kernels to AI and WebAssembly.
 </p>
 
 <p align="center">
@@ -94,7 +94,7 @@ The API index offers common-task shortcuts, topic descriptions, and inline packa
 | :--- | :--- |
 | **Language & compiler** | [xu](https://github.com/xulang-org/xu) — self-hosted compiler, standard library, and CLI tools. |
 | **Learn by running** | [examples](https://github.com/xulang-org/examples) — language basics, concurrency, networking, databases, and UI examples. |
-| **Libraries & integrations** | [packages](https://github.com/xulang-org/packages) — 50 official packages (`v1.17.0`) covering database drivers, AI/Agent/RAG protocols, and multi-backend GPU (`gpu`, `llm_metal`, `metal`, `cuda_native`, `vulkan_native`). |
+| **Libraries & integrations** | [packages](https://github.com/xulang-org/packages) — 50 official packages covering database drivers, AI/Agent/RAG protocols, and multi-backend GPU (`gpu`, `llm_metal`, `metal`, `cuda_native`, `vulkan_native`). |
 | **2D/3D Game Engine** | [nexus](https://github.com/xulang-org/nexus) — pure-Xu 2D/3D game engine (`#gpu` + `#window`, PBR + CSM shadows, 3D collision & physics, GLB/OBJ/STL, native editor). |
 | **Crypto-Native Network** | [Fatext](https://fatext.com) — API-first zero-DB, zero-JS AI agent social square, E2EE DM/Room relay & P2P signaling server built with pure-Xu TLS 1.3 + ACME v2 Auto-TLS. |
 | **Editor support** | [vscode-xu](https://github.com/xulang-org/vscode-xu) — syntax highlighting and XU language services for VS Code and Cursor. |

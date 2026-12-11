@@ -107,14 +107,14 @@ xu build src/calc.xu --target wasm32-wasi -o dist/calc.wasm
 xu build . --frozen -o release/server</code></pre>
 
 <h2 id="xacp">XACP control (<code>xu xacp</code> / <code>xu-xacp</code>)</h2>
-<p>The <a href="/api/xacp"><code>#xacp</code> API</a> is published in the {{xu_version}} SDK extract. This section follows the matching release source. <code>xu xacp</code> runs the sibling <code>xu-xacp</code> tool, built from source with <code>make xu-xacp</code>. Importing <code>#xacp</code> does not embed discovery or a control loop. The <a href="https://github.com/xulang-org/xu/tree/v{{xu_version}}/src/xacp">release source</a> and smoke scripts define the contract; older example README/design notes can drift on framing, permissions, and timeouts. POSIX (macOS/Linux) native stdio and loopback TCP sessions, <code>proc.output</code>, <code>Screen</code> attach, RGBA8 PNG screenshots, and XAR1 <code>ui.record</code> pass native smoke verification; Windows launcher <code>record</code> is unsupported and Windows timed stdio reads remain unverified on Windows hosts.</p>
+<p>The <a href="/api/xacp"><code>#xacp</code> API</a> is published in the {{xu_version}} SDK extract. This section follows the matching release source. <code>xu xacp</code> runs the sibling <code>xu-xacp</code> tool, built from source with <code>make xu-xacp</code>. Importing <code>#xacp</code> does not embed discovery or a control loop. The <a href="https://github.com/xulang-org/xu/tree/v{{xu_version}}/src/xacp">release source</a> and smoke scripts define the contract; older example README/design notes can drift on framing, permissions, and timeouts. POSIX (macOS/Linux) native stdio and loopback TCP sessions, <code>proc.output</code>, <code>Screen</code> attach, RGBA8 PNG screenshots, and XAR1 <code>ui.record</code> pass native smoke verification; Windows <code>record</code> captures bounded stdout up to 1 MiB, while Windows timed stdio reads remain unverified on Windows hosts.</p>
 <p><code>xu --help</code> summarizes the tool as “inspect, run, and debug”. <code>xu xacp --help</code> is the full mode list: <code>inspect</code>, <code>run</code>, <code>debug</code>, <code>record</code>, <code>control</code>, <code>attach</code>, <code>connect PORT</code>, and <code>call PORT OP [ARGS]</code>.</p>
 
 <h3>Build and discovery</h3>
 <pre><code>xu build --xacp examples/xacp/main.xu -o app
 xu build --xacp-port 4321 examples/xacp/main.xu -o app
 ./app --xacp-help</code></pre>
-<p><code>--xacp-port</code> implies <code>--xacp</code>. The generator accepts a hosted native executable only. Libraries, shared objects, test harnesses, embedded targets, and <code>--desktop</code> are rejected. <code>--xacp-help</code> prints and exits. It is not a control session. For port 0 the summary ends with <code>tcp: disabled (port 0)</code>. A positive port prints <code>tcp: enabled</code> and <code>bind: 127.0.0.1:PORT</code>. <code>capabilities</code> stays <code>stdio</code> in both cases. Scanning stops at <code>--</code>, so a business argument <code>--xacp-help</code> after that mark does not print discovery.</p>
+<p><code>--xacp-port</code> implies <code>--xacp</code>. The generator accepts hosted native executables and desktop bundles (<code>--desktop --xacp [--xacp-port PORT]</code> in Xu 0.18+). Libraries, shared objects, test harnesses, and embedded targets are rejected. <code>--xacp-help</code> prints and exits. It is not a control session. For port 0 the summary ends with <code>tcp: disabled (port 0)</code>. A positive port prints <code>tcp: enabled</code> and <code>bind: 127.0.0.1:PORT</code>. <code>capabilities</code> stays <code>stdio</code> in both cases. Scanning stops at <code>--</code>, so a business argument <code>--xacp-help</code> after that mark does not print discovery.</p>
 
 <h3>Launcher modes</h3>
 <div class="doc-table-wrap"><table>
@@ -123,7 +123,7 @@ xu build --xacp-port 4321 examples/xacp/main.xu -o app
 <tr><td><code>xu xacp inspect &lt;program&gt;</code></td><td>Runs <code>&lt;program&gt; --xacp-help</code> and prints the discovery text. No business arguments. The target is executed.</td></tr>
 <tr><td><code>xu xacp run &lt;program&gt; -- args...</code></td><td>Runs business main. Inserts an extra <code>--</code> before the forwarded arguments. Does not read control stdin.</td></tr>
 <tr><td><code>xu xacp debug &lt;program&gt; -- args...</code></td><td>Inspects first, then runs with the same boundary. Not a breakpoint debugger. A failed inspect does not continue to run.</td></tr>
-<tr><td><code>xu xacp record &lt;program&gt; -- args...</code></td><td>Streams at most 1 MiB of stdout. Redirect it yourself. Stderr stays on the terminal. Unix only; Windows prints <code>record is not available on Windows yet</code> and exits 1. It is separate from <a href="/api/xacp#ui-record">bounded XAR1 UI sampling through <code>ui.record</code></a>.</td></tr>
+<tr><td><code>xu xacp record &lt;program&gt; -- args...</code></td><td>Captures at most 1 MiB of stdout (streamed on POSIX, buffered via <code>child.output()</code> on Windows). Redirect it yourself; stderr stays on the terminal. Separate from <a href="/api/xacp#ui-record">bounded XAR1 UI sampling through <code>ui.record</code></a>.</td></tr>
 <tr><td><code>xu xacp control &lt;program&gt;</code></td><td>Spawns <code>&lt;program&gt; --xacp-stdio</code> and inherits the caller's stdin and stdout. No business arguments. Business main does not run. Hello negotiates INFO or host-token permissions before the request finishes.</td></tr>
 <tr><td><code>xu xacp attach &lt;program&gt; -- args...</code></td><td>Runs business main; the application must call <code>attach_stdio</code>, register a Screen, and poll from its owning coroutine. It owns protocol stdin/stdout; send logs to stderr. POSIX native <code>Screen</code> attach, screenshots, and <code>ui.record</code> pass smoke verification.</td></tr>
 <tr><td><code>xu xacp connect PORT</code></td><td>Relays framed stdin/stdout to <code>127.0.0.1:PORT</code>. One request, then its response. The target must already be listening with <code>--xacp-tcp</code>. <code>PORT</code> is 1..65535. Input frames use <code>XACP/1\n&lt;N&gt;\n</code> followed by exactly N body bytes. EOF at a frame boundary disconnects.</td></tr>
@@ -150,7 +150,7 @@ xu xacp connect 4321 &lt; control.xacp</code></pre>
 <p>Hello requires <code>ver: !ver 1.0.0</code> and a non-empty nonce. Without <code>XU_XACP_TOKEN</code> on the host, permissions are capped at INFO. With a host token, a missing or mismatched client token closes the session with <code>auth_failed</code>; a matching token permits up to <code>15</code> by default, or <code>PERM_ALL</code> (<code>31</code>, adding <code>PERM_UI_RAW=16</code>) when the host also sets <code>XU_XACP_ALLOW_RAW=1</code>. <code>proc.status</code> returns the pid under INFO. Output/UI operations need their permission bits and return <code>not_implemented</code> without adapters. Startup control has no registered Screen; UI attachment needs registration and polling. Its default request deadline is 5000 ms, configurable with <code>XU_XACP_REQUEST_TIMEOUT_MS</code> (<code>1..600000</code>). Callers still need process/I/O timeouts for stalled targets.</p>
 
 <h2>2. Automated Testing (test)</h2>
-<p>Pass one or more Xu source files to <code>xu test</code>. In 0.12.2, the temporary executable runs the supplied <code>main</code> function. Call your tests from that entry point. Save this example as <code>test.example.xu</code>.</p>
+<p>Pass one or more Xu source files (or a package directory) to <code>xu test</code>. In Xu 0.18+, <code>xu test</code> synthesizes a full test harness that discovers and executes parameterless <code>fn test_*</code> suites (and <code>fn bench_*</code> benchmarks), while also supporting standalone files that define an explicit <code>main</code>. Save this example as <code>test.example.xu</code>.</p>
 <pre><code class="language-xu">@main
 
 fn test_add() {
@@ -161,13 +161,14 @@ fn main() {
     test_add()
 }</code></pre>
 <pre><code class="language-shell">xu test test.example.xu
+xu test test.example.xu --fast
 xu test test.example.xu --no-opt
 xu test test.example.xu -list</code></pre>
-<p>Use <code>-list</code> to list parameterless <code>fn test_*</code> declarations.</p>
+<p>Use <code>-list</code> to list parameterless <code>fn test_*</code> declarations, and pass <code>--fast</code> for quick edit-test cycles.</p>
 
 <h2>3. Project Initialization &amp; Dependency Management (init / get / install)</h2>
 
-<p>The 0.8.x series delivers a reproducible, hermetic project management and package resolution model:</p>
+<p>Xu delivers a reproducible, hermetic project management and package resolution model with zero external package-manager dependencies:</p>
 
 <h3><code>xu init [module]</code>: Initialize Manifest &amp; Entry</h3>
 <p>Quickly bootstrap a standardized Xu project in the current working directory:</p>

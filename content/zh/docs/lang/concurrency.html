@@ -33,6 +33,36 @@ fn main() int {
   <li><strong>0.15.0 调度与通道加固</strong>：Xu 0.15.0 修复了 M:N 调度器 <code>EventSet</code> 排空活锁，优化了有界通道快路径，并在工作线程状态 <code>M</code> 上增加缓存行隔离（配合 ARM64 / x86-64 硬件原子指令）。</li>
   <li><strong>0.18 结构化并发与原子共享句柄</strong>：新增 <code>xu.scope { ... }</code> 词法作用域结构化协程借用（配合 <code>split_mut</code> 生成零拷贝不相交 <code>[$]T</code> 视图），以及 <a href="/api/sync#struct-Shared-T"><code>sync.Shared#T</code></a> 不可变原子引用计数句柄。</li>
 </ul>
+<pre id="scope-shared-pass" class="xu-local-only"><code class="language-xu">@main
+#sync
+
+fn scale_view(view $&amp;[$]int, factor int) {
+    for i in 0:view.len {
+        view[i] = view[i] * factor
+    }
+}
+
+fn main() int {
+    cfg := sync.shared(&quot;prod-cluster&quot;)
+    c1 := cfg.clone()
+    name := *c1.get()
+    refs := cfg.strong_count()
+    println(&quot;shared=${name} refs=${refs}&quot;)
+
+    $totals := [10, 20, 30, 40]
+    xu.scope {
+        $sp := totals.split_mut(2)
+        xu scale_view($&amp;sp.left, 2)
+        xu scale_view($&amp;sp.right, 3)
+    }
+    a := totals[0]
+    b := totals[1]
+    c := totals[2]
+    d := totals[3]
+    println(&quot;scoped=${a},${b},${c},${d}&quot;)
+    &lt;&lt; 0
+}</code></pre>
+<p><strong>预期 xu check：通过。</strong> <code>xu run</code> 输出：<code>shared=prod-cluster refs=2</code>，随后 <code>scoped=20,40,90,120</code>。</p>
 
 <h2 id="send-receive">发送与接收：转移 owned 数据，共享信道句柄</h2>
 <p><code>ch &lt;- value</code> 发送，<code>&lt;-ch</code> 接收。发送 owning 值会转移所有权；标量按值复制。信道句柄可以传给工作协程，调用方仍可使用它。引用（包括嵌套在容器内的引用）不能跨越 <code>xu</code> 或信道边界；这并不能保证外部代码中任意共享状态的安全。</p>
