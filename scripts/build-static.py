@@ -18,6 +18,7 @@ from site_layout import DOC_GROUPS, api_pages, api_sections, render, shared_cont
 from gen_llms import render_corpora
 from sync_all_benches import validate_dataset
 from benchmark_groups import platform_groups
+from benchmark_fairness import compute_scope_metrics, dataset_fairness_version
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASES_URL = 'https://github.com/xulang-org/xu/releases'
@@ -227,32 +228,43 @@ def playground_asset_key(root: Path, wasm: Path) -> str:
     return digest.hexdigest()[:16]
 
 
-def _platform_proof_metrics(platform: dict, fallback_date: str) -> dict:
-    """Compute geometric mean speedups, startup metrics, and binary size ranges for one platform."""
+def _platform_proof_metrics(platform: dict, fallback_date: str, fairness_version: int = 1) -> dict:
+    """Compute core single-threaded geometric mean speedups, startup metrics, and binary size ranges for one platform."""
     benches = platform.get('benches')
     if not isinstance(benches, list):
         raise ValueError('Benchmark platform is missing benches list')
 
+    core_scope = compute_scope_metrics(benches, 'core', fairness_version=fairness_version)
+    all_scope = compute_scope_metrics(benches, 'all', fairness_version=fairness_version)
+    active_scope = core_scope if core_scope['count'] > 0 and any(
+        core_scope['peers'][p]['geo'] is not None for p in ('c', 'rust', 'go', 'swift', 'zig')
+    ) else all_scope
+
     geos: dict[str, float] = {}
     peer_stats: dict[str, dict] = {}
+    all_speed: dict[str, dict] = {}
     for peer in ('c', 'rust', 'go', 'swift', 'zig'):
-        key = f'ratio_vs_{peer}'
-        pos = [
-            float(val)
-            for b in benches
-            if isinstance(b, dict)
-            and isinstance((val := b.get(key)), (int, float))
-            and not isinstance(val, bool)
-            and math.isfinite(val)
-            and val > 0
-        ]
-        if pos:
-            geo = math.exp(sum(math.log(v) for v in pos) / len(pos))
+        c_stat = active_scope['peers'][peer]
+        geo = c_stat['geo']
+        if geo is not None:
             geos[peer] = geo
-            wins = sum(1 for v in pos if v <= 1.0)
-            peer_stats[peer] = {'ratio': geo, 'label': f'{geo:.2f}×', 'wins': wins, 'compared': len(pos)}
+            peer_stats[peer] = {
+                'ratio': geo,
+                'label': f'{geo:.2f}×',
+                'wins': c_stat['wins'],
+                'compared': c_stat['compared'],
+            }
         else:
             peer_stats[peer] = {'ratio': None, 'label': '—', 'wins': 0, 'compared': 0}
+
+        a_stat = all_scope['peers'][peer]
+        a_geo = a_stat['geo']
+        all_speed[peer] = {
+            'ratio': a_geo,
+            'label': f'{a_geo:.2f}×' if a_geo is not None else '—',
+            'wins': a_stat['wins'],
+            'compared': a_stat['compared'],
+        }
 
     if not geos:
         raise ValueError('Platform has no positive cross-language ratio comparisons')
@@ -331,9 +343,11 @@ def _platform_proof_metrics(platform: dict, fallback_date: str) -> dict:
         'platformName': str(platform['platform_name']),
         'date': str(platform.get('date') or fallback_date),
         'total': total,
+        'coreCount': active_scope['count'],
         'passed': max(0, total - failed),
         'parityPct': round(100.0 / scale, 1),
         'speed': peer_stats,
+        'allSpeed': all_speed,
         'size': size_stats,
         'startup': {
             'kib': f'{xu_bytes / 1024:.1f}',
@@ -348,7 +362,12 @@ def home_benchmark_values(benchmark: dict) -> dict[str, str]:
     platforms = benchmark.get('platforms')
     if not isinstance(platforms, dict) or default_platform not in platforms:
         raise ValueError(f'Missing default benchmark platform: {default_platform}')
-    metrics = _platform_proof_metrics(platforms[default_platform], str(benchmark['metadata']['date']))
+    fairness_version = dataset_fairness_version(benchmark)
+    metrics = _platform_proof_metrics(
+        platforms[default_platform],
+        str(benchmark['metadata']['date']),
+        fairness_version=fairness_version,
+    )
     for peer in ('c', 'rust', 'go', 'swift'):
         if metrics['speed'][peer]['ratio'] is None:
             raise ValueError(f'Missing positive ratio_vs_{peer} values for {default_platform}')
@@ -360,6 +379,7 @@ def home_benchmark_values(benchmark: dict) -> dict[str, str]:
         'bench_parity_pct': f"{metrics['parityPct']:.1f}",
         'bench_platform_name': metrics['platformName'],
         'bench_date': str(benchmark['metadata']['date']),
+        'bench_core_count': str(metrics['coreCount']),
         'bench_startup_kib': metrics['startup']['kib'],
         'bench_startup_ms': metrics['startup']['ms'],
     }
@@ -412,9 +432,10 @@ def home_proof_payload(benchmark: dict) -> dict:
     ordered_ids = [pid for pid in short_labels if pid in platforms] + [
         pid for pid in platforms if pid not in short_labels
     ]
+    fairness_version = dataset_fairness_version(benchmark)
     entries = []
     for pid in ordered_ids:
-        metrics = _platform_proof_metrics(platforms[pid], str(meta['date']))
+        metrics = _platform_proof_metrics(platforms[pid], str(meta['date']), fairness_version=fairness_version)
         entries.append({
             'id': pid,
             'shortLabel': short_labels.get(pid, pid),
@@ -424,6 +445,7 @@ def home_proof_payload(benchmark: dict) -> dict:
         'defaultPlatform': benchmark.get('default_platform') or (ordered_ids[0] if ordered_ids else ''),
         'xuVersion': str(meta['xu_version']),
         'totalBenches': int(meta['total_benches']),
+        'fairnessVersion': fairness_version,
         'platforms': entries,
     }
 

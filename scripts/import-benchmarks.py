@@ -153,14 +153,20 @@ def load(artifacts, version, commit, run_id, measured_date, bench_root=None):
         categories = categories or data['categories']
         if categories != data['categories']:
             raise ValueError(f'{target}: mixed category definitions')
-    return {'metadata': {'date': measured_date, 'xu_version': version, 'xu_commit': commit,
-                         'bench_commit': bench_commit, 'source_closure_sha256': closure,
-                         'fixed_point_pair': fixed_point,
-                         'run_url': f'https://github.com/xulang-org/bench/actions/runs/{run_id}',
-                         'platforms': list(TARGETS), 'total_benches': len(names),
-                         'xu_failed_cases': sum(p['xu_failed_benches'] for p in platforms.values()),
-                         'methodology': '7 whole-program wall-time samples; median; verified stdout; '
-                                        'Xu / minimum same-platform clang/rustc O1/O2/O3 median'},
+    fairness_versions = {p.get('suite_fairness_version') for p in platforms.values() if p.get('suite_fairness_version') is not None}
+    top_meta = {
+        'date': measured_date, 'xu_version': version, 'xu_commit': commit,
+        'bench_commit': bench_commit, 'source_closure_sha256': closure,
+        'fixed_point_pair': fixed_point,
+        'run_url': f'https://github.com/xulang-org/bench/actions/runs/{run_id}',
+        'platforms': list(TARGETS), 'total_benches': len(names),
+        'xu_failed_cases': sum(p['xu_failed_benches'] for p in platforms.values()),
+        'methodology': '7 whole-program wall-time samples; median; verified stdout; '
+                       'Xu / minimum same-platform clang/rustc O1/O2/O3 median',
+    }
+    if len(fairness_versions) == 1:
+        top_meta['suite_fairness_version'] = next(iter(fairness_versions))
+    return {'metadata': top_meta,
             'default_platform': 'macos-arm64', 'categories': categories,
             'compiler_identities': identities, 'platforms': platforms,
             'benches': platforms['macos-arm64']['benches']}

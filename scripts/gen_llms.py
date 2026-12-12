@@ -8,6 +8,7 @@ from html import unescape
 from pathlib import Path
 import re
 from benchmark_groups import platform_groups
+from benchmark_fairness import compute_scope_metrics, dataset_fairness_version
 
 
 def project_source(project: dict) -> str:
@@ -29,11 +30,16 @@ def render_corpora(root: Path, xu_version: str) -> dict[str, str]:
     examples['errors'] = (root / 'www/api-examples/sources/05_errors/main.xu').read_text(encoding='utf-8')
     tutorial = (root / 'content/en/docs/tutorial/06.html').read_text(encoding='utf-8')
     examples['ownership'] = unescape(re.search(r'<pre><code>(.*?)</code></pre>', tutorial, re.S)[1])
+    fairness_version = dataset_fairness_version(benchmark)
+    default_pid = benchmark.get('default_platform') or next(iter(benchmark['platforms']))
+    default_benches = benchmark['platforms'][default_pid]['benches']
+    core_count = compute_scope_metrics(default_benches, 'core', fairness_version)['count']
     values = {
         'xu_version': xu_version,
         'benchmark_version': metadata['xu_version'],
         'benchmark_date': metadata['date'],
         'benchmark_count': str(metadata['total_benches']),
+        'benchmark_core_count': str(core_count),
         'benchmark_group_count': str(len(platform_groups(benchmark['platforms']))),
         'benchmark_platforms': str(len(metadata['platforms'])),
         'benchmark_run': metadata['run_url'],
