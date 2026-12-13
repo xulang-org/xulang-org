@@ -20,14 +20,8 @@ test("transparent hero mascot PNG has 8-bit RGBA channel and transparent corners
   assert.equal(colorType, 6, "Expected RGBA color_type=6 with alpha channel");
 });
 
-test("pure-Xu 3D WASM runtime parses 8.71MB GLB, steps 60 frames with 0 heap growth, and picks parts", async () => {
-  const wasmPath = path.join(ROOT, "build/mascot/xu-mascot-3d.wasm");
-  if (!fs.existsSync(wasmPath)) {
-    return;
-  }
+async function instantiateMascotWasm(wasmPath) {
   const wasmBytes = fs.readFileSync(wasmPath);
-  const glbBytes = fs.readFileSync(path.join(ROOT, "www/models/xu_panda_cub_run_v8.glb"));
-
   let memory = null;
   let stdinBuf = null;
   let stdinOff = 0;
@@ -103,21 +97,59 @@ test("pure-Xu 3D WASM runtime parses 8.71MB GLB, steps 60 frames with 0 heap gro
     catch (e) { if (e instanceof TypeError) return Number(fn(BigInt(arg))); throw e; }
   };
 
-  stdinBuf = new Uint8Array(glbBytes);
-  stdinOff = 0;
-  stdoutChunks = [];
-  assert.equal(callInt(instance.exports.mascot_load_glb, stdinBuf.length), 0);
-  const pkt = Buffer.concat(stdoutChunks);
-  assert.equal(pkt.readUInt32LE(0), 0x314d5558);
-  const mLen = pkt.readUInt32LE(4);
-  const manifest = JSON.parse(pkt.subarray(8, 8 + mLen).toString("utf8"));
+  return {
+    memory,
+    instance,
+    loadGlb(glbBytes) {
+      stdinBuf = new Uint8Array(glbBytes);
+      stdinOff = 0;
+      stdoutChunks = [];
+      assert.equal(callInt(instance.exports.mascot_load_glb, stdinBuf.length), 0);
+      const pkt = Buffer.concat(stdoutChunks);
+      assert.equal(pkt.readUInt32LE(0), 0x314d5558);
+      const mLen = pkt.readUInt32LE(4);
+      const manifest = JSON.parse(pkt.subarray(8, 8 + mLen).toString("utf8"));
+      const simState = new Uint8Array(pkt.subarray(8 + mLen));
+      return { manifest, simState };
+    },
+    stepGlb(simState, stepCmd) {
+      const comb = new Uint8Array(simState.length + 64);
+      comb.set(simState, 0);
+      comb.set(new Uint8Array(stepCmd), simState.length);
+      stdinBuf = comb;
+      stdinOff = 0;
+      stdoutChunks = [];
+      assert.equal(callInt(instance.exports.mascot_step, comb.length), 0);
+      const out = Buffer.concat(stdoutChunks);
+      return {
+        simState: new Uint8Array(out.subarray(0, simState.length)),
+        frame: out.subarray(simState.length)
+      };
+    },
+    pickGlb(simState, pickCmd) {
+      const pickIn = new Uint8Array(simState.length + 24);
+      pickIn.set(simState, 0);
+      pickIn.set(new Uint8Array(pickCmd), simState.length);
+      stdinBuf = pickIn;
+      stdinOff = 0;
+      return callInt(instance.exports.mascot_pick, pickIn.length);
+    }
+  };
+}
+
+test("pure-Xu 3D WASM runtime parses 10.10MB hug v9 GLB, steps 240 frames with 0 heap growth, and picks parts", async () => {
+  const wasmPath = path.join(ROOT, "build/mascot/xu-mascot-3d.wasm");
+  if (!fs.existsSync(wasmPath)) {
+    return;
+  }
+  const wasm = await instantiateMascotWasm(wasmPath);
+  const glbBytes = fs.readFileSync(path.join(ROOT, "www/models/xu_panda_totem_cradle_hug_v9.glb"));
+  let { manifest, simState } = wasm.loadGlb(glbBytes);
   assert.equal(manifest.partCount, 35);
-  assert.equal(manifest.totalVertices, 96411);
-  assert.equal(manifest.totalTriangles, 191360);
+  assert.equal(manifest.totalVertices, 119461);
+  assert.equal(manifest.totalTriangles, 235872);
   assert.equal(manifest.materialCount, 14);
   assert.equal(manifest.imageCount, 6);
-
-  let simState = new Uint8Array(pkt.subarray(8 + mLen));
   assert.equal(simState.length, 96 + 35 * 128);
 
   const stepCmd = new ArrayBuffer(64);
@@ -131,32 +163,25 @@ test("pure-Xu 3D WASM runtime parses 8.71MB GLB, steps 60 frames with 0 heap gro
     cv.setInt32(48, 2, true);
     cv.setInt32(52, -1, true);
     cv.setUint32(56, presetCmd, true);
-    const comb = new Uint8Array(simState.length + 64);
-    comb.set(simState, 0);
-    comb.set(new Uint8Array(stepCmd), simState.length);
-    stdinBuf = comb;
-    stdinOff = 0;
-    stdoutChunks = [];
-    assert.equal(callInt(instance.exports.mascot_step, comb.length), 0);
-    const out = Buffer.concat(stdoutChunks);
-    simState = new Uint8Array(out.subarray(0, simState.length));
-    return out.subarray(simState.length);
+    const res = wasm.stepGlb(simState, stepCmd);
+    simState = res.simState;
+    return res.frame;
   };
 
   // Frame 0 warms up the 64 KiB slab size-class in Xu's deterministic RAII allocator;
   // all subsequent frames recycle the slab with zero WASM page growth.
   const warmupFrame = runStep(0.0, 1);
   assert.equal(warmupFrame.readUInt32LE(0), 0x31465558);
-  const heapSteady = memory.buffer.byteLength;
+  const heapSteady = wasm.memory.buffer.byteLength;
 
   for (let f = 0; f < 240; f++) {
     const frame = runStep(f >= 120 ? 0.75 : 0.25, f === 60 ? 4 : 0);
     assert.equal(frame.readUInt32LE(0), 0x31465558);
-    assert.equal(frame.readUInt32LE(168), 96411);
-    assert.equal(frame.readUInt32LE(172), 191360);
+    assert.equal(frame.readUInt32LE(168), 119461);
+    assert.equal(frame.readUInt32LE(172), 235872);
   }
   assert.equal(
-    memory.buffer.byteLength,
+    wasm.memory.buffer.byteLength,
     heapSteady,
     "Expected 0 bytes of steady-state WASM heap growth across 240 frames"
   );
@@ -167,13 +192,24 @@ test("pure-Xu 3D WASM runtime parses 8.71MB GLB, steps 60 frames with 0 heap gro
   pv.setFloat32(4, 0.0, true);
   pv.setFloat32(8, 1.5, true);
   pv.setFloat32(20, 1.0, true);
-  const pickIn = new Uint8Array(simState.length + 24);
-  pickIn.set(simState, 0);
-  pickIn.set(new Uint8Array(pickCmd), simState.length);
-  stdinBuf = pickIn;
-  stdinOff = 0;
-  const hit = callInt(instance.exports.mascot_pick, pickIn.length);
+  const hit = wasm.pickGlb(simState, pickCmd);
   assert.ok(hit >= 0 && hit < 35, `Expected center pick to hit a valid mascot part, got ${hit}`);
+});
+
+test("pure-Xu 3D WASM runtime parses switchable 8.57MB quadruped run v8 GLB", async () => {
+  const wasmPath = path.join(ROOT, "build/mascot/xu-mascot-3d.wasm");
+  if (!fs.existsSync(wasmPath)) {
+    return;
+  }
+  const wasm = await instantiateMascotWasm(wasmPath);
+  const glbBytes = fs.readFileSync(path.join(ROOT, "www/models/xu_panda_cub_run_v8.glb"));
+  const { manifest, simState } = wasm.loadGlb(glbBytes);
+  assert.equal(manifest.partCount, 35);
+  assert.equal(manifest.totalVertices, 96411);
+  assert.equal(manifest.totalTriangles, 191360);
+  assert.equal(manifest.materialCount, 14);
+  assert.equal(manifest.imageCount, 6);
+  assert.equal(simState.length, 96 + 35 * 128);
 });
 
 test("static site dist wires hero transparent mascot links and 3D WASM showcase across locales", () => {
@@ -195,8 +231,15 @@ test("static site dist wires hero transparent mascot links and 3D WASM showcase 
     assert.ok(mascotHtml.includes("data-mascot-studio"), `${mascotRel} missing data-mascot-studio`);
     assert.ok(mascotHtml.includes("xu-mascot-3d.js"), `${mascotRel} missing xu-mascot-3d.js`);
     assert.ok(
-      mascotHtml.includes('data-mascot-glb-src="/models/xu_panda_cub_run_v8.glb"'),
-      `${mascotRel} missing GLB source attribute`
+      mascotHtml.includes('data-mascot-glb-src="/models/xu_panda_totem_cradle_hug_v9.glb"'),
+      `${mascotRel} missing default hug v9 GLB source attribute`
     );
+    assert.ok(
+      mascotHtml.includes('data-mascot-glb-run-src="/models/xu_panda_cub_run_v8.glb"'),
+      `${mascotRel} missing switchable run v8 GLB source attribute`
+    );
+    assert.ok(mascotHtml.includes('data-mascot-model="hug"'), `${mascotRel} missing hug model toggle`);
+    assert.ok(mascotHtml.includes('data-mascot-model="run"'), `${mascotRel} missing run model toggle`);
+    assert.ok(mascotHtml.includes("data-mascot-anim-row"), `${mascotRel} missing data-mascot-anim-row`);
   }
 });

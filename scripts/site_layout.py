@@ -943,16 +943,16 @@ def get_seo_meta(route: str, title: str, en: bool | str, xu_version: str, body: 
         }[lang]
     elif bare_path == 'mascot':
         desc = {
-            'en': 'Interactive 3D showcase of the Xu Totem Cradle Panda collectible — an 8.71 MB GLB 2.0 model with 31-joint skeletal animation parsed and driven at 60 FPS by pure-Xu zero-GC WebAssembly.',
-            'zh': 'Xu 图腾摇篮熊猫 3D 交互展台：由纯 Xu 编译的零 GC WebAssembly (wasm32-wasi) 直接解析 8.71 MB GLB 2.0 模型，结合 31 骨骼 GPU 蒙皮实时驱动抱框/站立/原地小跑、爆炸拆解与三维射线拾取。',
-            'zh-tw': 'Xu 圖騰搖籃熊貓 3D 互動展台：由純 Xu 編譯的零 GC WebAssembly (wasm32-wasi) 直接解析 8.71 MB GLB 2.0 模型，結合 31 骨骼 GPU 蒙皮即時驅動抱框/站立/原地小跑、爆炸拆解與三維射線拾取。',
-            'ja': '純 Xu 製ゼロ GC WebAssembly (wasm32-wasi) が 8.71 MB GLB 2.0 モデルと 31 ボーンのスキニングアニメーションを 60 FPS で駆動する Xu トーテムゆりかごパンダ 3D 展示。',
-            'ko': '순수 Xu 기반 제로 GC WebAssembly(wasm32-wasi)가 8.71 MB GLB 2.0 모델과 31개 본 스키닝 애니메이션을 60 FPS로 구동하는 Xu 토템 요람 판다 3D 스튜디오.',
-            'es': 'Estudio 3D interactivo de la mascota Panda Cuna Tótem de Xu: modelo GLB 2.0 de 8,71 MB con esqueleto de 31 huesos impulsado a 60 FPS por WebAssembly sin GC en Xu puro.',
-            'fr': 'Studio 3D interactif du Panda Berceau Totem Xu : modèle GLB 2.0 de 8,71 Mo avec squelette à 31 os animé à 60 FPS par WebAssembly zéro-GC en pur Xu.',
-            'de': 'Interaktives 3D-Studio des Xu Totem-Wiegen-Pandas: 8,71 MB GLB-2.0-Modell mit 31-Knochen-Skinning, gesteuert bei 60 FPS durch Zero-GC WebAssembly aus reinem Xu.',
-            'ru': 'Интерактивная 3D-студия талисмана Панда-тотем Xu: модель GLB 2.0 (8,71 МБ) со скелетом из 31 кости под управлением WebAssembly без GC на чистом Xu.',
-            'pt-br': 'Estúdio 3D interativo do Panda Berço Totem Xu: modelo GLB 2.0 de 8,71 MB com esqueleto de 31 ossos animado a 60 FPS por WebAssembly zero-GC em puro Xu.',
+            'en': 'Interactive 3D showcase of the Xu Totem Cradle Panda collectible — a 10.10 MB GLB 2.0 hug figure with a switchable 29-joint quadruped run model parsed and driven at 60 FPS by pure-Xu zero-GC WebAssembly.',
+            'zh': 'Xu 图腾摇篮熊猫 3D 交互展台：由纯 Xu 编译的零 GC WebAssembly (wasm32-wasi) 直接解析 10.10 MB 抱框形象 GLB 2.0 模型并支持切换 29 骨骼四足跑动模型，实时驱动爆炸拆解与三维射线拾取。',
+            'zh-tw': 'Xu 圖騰搖籃熊貓 3D 互動展台：由純 Xu 編譯的零 GC WebAssembly (wasm32-wasi) 直接解析 10.10 MB 抱框形象 GLB 2.0 模型並支援切換 29 骨骼四足跑動模型，即時驅動爆炸拆解與三維射線拾取。',
+            'ja': '純 Xu 製ゼロ GC WebAssembly (wasm32-wasi) が 10.10 MB GLB 2.0 抱っこフィギュアと切替可能な 29 ボーン四足ランモデルを 60 FPS で駆動する Xu トーテムゆりかごパンダ 3D 展示。',
+            'ko': '순수 Xu 기반 제로 GC WebAssembly(wasm32-wasi)가 10.10 MB GLB 2.0 프레임 안기 피규어와 전환 가능한 29본 네발 달리기 모델을 60 FPS로 구동하는 Xu 토템 요람 판다 3D 스튜디오.',
+            'es': 'Estudio 3D interactivo de la mascota Panda Cuna Tótem de Xu: figura abrazando GLB 2.0 de 10,10 MB con modelo intercambiable de carrera a cuatro patas de 29 huesos impulsados a 60 FPS por WebAssembly sin GC en Xu puro.',
+            'fr': 'Studio 3D interactif du Panda Berceau Totem Xu : figurine câlin GLB 2.0 de 10,10 Mo avec modèle commutable de course à quatre pattes à 29 os animé à 60 FPS par WebAssembly zéro-GC en pur Xu.',
+            'de': 'Interaktives 3D-Studio des Xu Totem-Wiegen-Pandas: 10,10 MB GLB-2.0-Umarmungsfigur mit umschaltbarem 29-Knochen-Vierbeiner-Laufmodell bei 60 FPS durch Zero-GC WebAssembly aus reinem Xu.',
+            'ru': 'Интерактивная 3D-студия талисмана Панда-тотем Xu: фигурка с рамкой GLB 2.0 (10,10 МБ) и переключаемая модель бега на 29 костях под управлением WebAssembly без GC на чистом Xu.',
+            'pt-br': 'Estúdio 3D interativo do Panda Berço Totem Xu: figura abraçando GLB 2.0 de 10,10 MB com modelo alternável de corrida quadrúpede de 29 ossos animado a 60 FPS por WebAssembly zero-GC em puro Xu.',
         }[lang]
     elif bare_path == 'download':
         desc = {

@@ -1343,7 +1343,28 @@ void main() {
     const scriptEl = findScriptEl();
     const wasmAvailable = scriptEl?.dataset.mascotWasmAvailable !== "false";
     const wasmUrl = scriptEl?.dataset.mascotWasmSrc || rootEl.dataset.wasmSrc || "/xu-mascot-3d.wasm";
-    const glbUrl = scriptEl?.dataset.mascotGlbSrc || rootEl.dataset.glbSrc || "/models/xu_panda_cub_run_v8.glb";
+    const params = new URLSearchParams(window.location.search);
+    const modelKey = params.get("model") === "run" ? "run" : "hug";
+    const glbHugUrl = scriptEl?.dataset.mascotGlbSrc || rootEl.dataset.glbSrc || "/models/xu_panda_totem_cradle_hug_v9.glb";
+    const glbRunUrl = scriptEl?.dataset.mascotGlbRunSrc || rootEl.dataset.glbRunSrc || "/models/xu_panda_cub_run_v8.glb";
+    const glbUrl = modelKey === "run" ? glbRunUrl : glbHugUrl;
+
+    rootEl.querySelectorAll("[data-mascot-model]").forEach((btn) => {
+      const targetKey = btn.dataset.mascotModel === "run" ? "run" : "hug";
+      const active = targetKey === modelKey;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", String(active));
+      btn.addEventListener("click", () => {
+        if (targetKey === modelKey) return;
+        const nextUrl = new URL(window.location.href);
+        if (targetKey === "run") {
+          nextUrl.searchParams.set("model", "run");
+        } else {
+          nextUrl.searchParams.delete("model");
+        }
+        window.location.assign(nextUrl.toString());
+      });
+    });
 
     const gl = canvas.getContext("webgl2", {
       alpha: true,
@@ -1444,7 +1465,7 @@ void main() {
         presetCmd: 0,
         renderMode: 0,
         dragging: false,
-        anim: skinAnimator && skinAnimator.clipNames.includes("Hug Frame") ? "Hug Frame" : "Stand",
+        anim: skinAnimator && skinAnimator.clipNames.includes("Stand") ? "Stand" : "",
         animSpeed: 1.0
       };
       let animClock = 0;
@@ -1469,6 +1490,13 @@ void main() {
           ? (rootEl.dataset.msgWasmActive || "Xu AOT WASM · wasm32-wasi · 0 GC")
           : (rootEl.dataset.msgJsFallback || "WebGL2 Preview");
         badgeEngine.dataset.engineMode = runtime.mode;
+      }
+      if (statMesh) {
+        statMesh.textContent = `${formatInt(manifest.totalVertices)} V · ${formatInt(manifest.totalTriangles)} ▲`;
+      }
+      const modelCodeEl = rootEl.querySelector(".mascot-gesture-bar code");
+      if (modelCodeEl && modelKey === "run") {
+        modelCodeEl.textContent = `xu_panda_cub_run_v8.glb · ${formatInt(manifest.totalVertices)} V · ${formatInt(manifest.totalTriangles)} ▲`;
       }
       if (overlayEl) {
         overlayEl.hidden = true;
@@ -1593,6 +1621,12 @@ void main() {
           breathingBtn.classList.toggle("is-active", uiState.breathingAmp > 0);
           breathingBtn.setAttribute("aria-pressed", String(uiState.breathingAmp > 0));
         });
+      }
+
+      const animRowEl = rootEl.querySelector("[data-mascot-anim-row]");
+      const hasInPlaceAnim = !!(skinAnimator && skinAnimator.clipNames.includes("In Place"));
+      if (animRowEl) {
+        animRowEl.hidden = !hasInPlaceAnim;
       }
 
       const animBtns = rootEl.querySelectorAll("[data-mascot-anim]");
