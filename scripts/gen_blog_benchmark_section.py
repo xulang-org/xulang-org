@@ -177,7 +177,7 @@ def build_section(data, en: bool):
             f'在 {len(metadata["platforms"])} 大平台对全部 {metadata["total_benches"]} 项标准工作负载完成实测'
             f'（<a href="{metadata["run_url"]}">xulang-org/bench Actions Run #{run_id}</a>，'
             f'Xu commit <code>{metadata["xu_commit"][:8]}</code>，{metadata["date"]}），'
-            f'<strong>Xu 零失败、对手零失败，合计 <code>{metadata["total_benches"]} × '
+            f'<strong>Xu 与对手全量通过，合计 <code>{metadata["total_benches"]} × '
             f'{len(metadata["platforms"])} = '
             f'{metadata["total_benches"] * len(metadata["platforms"])}</code> 次运行</strong>'
             f'（<code>xu_failed_cases = {metadata["xu_failed_cases"]}</code>）。倍率口径为 '

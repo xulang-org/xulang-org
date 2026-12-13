@@ -50,16 +50,16 @@ LEAD = {
 }
 
 TAIL = {
-    'en': ' and passes all {benches} canonical benchmarks across six platforms ({runs}, 0 failures).',
-    'zh': '，并通过六大平台全部 {benches} 项横测（{runs} 零失败）。',
-    'zh-tw': '，並通過六大平台全部 {benches} 項基準橫測（{runs} 零失敗）。',
-    'ja': '、全 6 プラットフォーム {benches} ベンチマーク（{runs}・失敗 0）を達成しました。',
-    'ko': ', 6개 플랫폼 {benches}개 벤치마크({runs}, 실패 0건)를 통과했습니다.',
-    'es': ' y supera los {benches} benchmarks en seis plataformas ({runs}, 0 fallos).',
-    'fr': ' et réussit les {benches} benchmarks sur six plateformes ({runs}, 0 échec).',
-    'de': ' und besteht alle {benches} Benchmarks auf sechs Plattformen ({runs}, 0 Fehler).',
-    'ru': ' и проходит все {benches} бенчмарк на шести платформах ({runs}, 0 сбоев).',
-    'pt-br': ' e passa em todos os {benches} benchmarks em seis plataformas ({runs}, 0 falhas).',
+    'en': ' and passes all {benches} canonical benchmarks across six platforms ({runs}, all passed).',
+    'zh': '，并通过六大平台全部 {benches} 项横测（{runs} 全量通过）。',
+    'zh-tw': '，並通過六大平台全部 {benches} 項基準橫測（{runs} 全量通過）。',
+    'ja': '、全 6 プラットフォーム {benches} ベンチマーク（{runs}・全件合格）を達成しました。',
+    'ko': ', 6개 플랫폼 {benches}개 벤치마크({runs}, 전량 통과)를 통과했습니다.',
+    'es': ' y supera los {benches} benchmarks en seis plataformas ({runs}, todos aprobados).',
+    'fr': ' et réussit les {benches} benchmarks sur six plateformes ({runs}, tous réussis).',
+    'de': ' und besteht alle {benches} Benchmarks auf sechs Plattformen ({runs}, alle bestanden).',
+    'ru': ' и проходит все {benches} бенчмарк на шести платформах ({runs}, все пройдены).',
+    'pt-br': ' e passa em todos os {benches} benchmarks em seis plataformas ({runs}, todos aprovados).',
 }
 
 
