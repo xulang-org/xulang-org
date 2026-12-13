@@ -989,7 +989,7 @@ void main() {
     const scriptEl = findScriptEl();
     const wasmAvailable = scriptEl?.dataset.mascotWasmAvailable !== "false";
     const wasmUrl = scriptEl?.dataset.mascotWasmSrc || rootEl.dataset.wasmSrc || "/xu-mascot-3d.wasm";
-    const glbUrl = scriptEl?.dataset.mascotGlbSrc || rootEl.dataset.glbSrc || "/models/xu_panda_totem_cradle_vinyl_v2.glb";
+    const glbUrl = scriptEl?.dataset.mascotGlbSrc || rootEl.dataset.glbSrc || "/models/xu_panda_totem_cradle_vinyl_v5.glb";
 
     const gl = canvas.getContext("webgl2", {
       alpha: true,
