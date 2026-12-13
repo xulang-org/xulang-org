@@ -1,11 +1,42 @@
 <!--title: #sync-->
 <p class="crumb">API</p>
 <h1><code>#sync</code></h1>
-<!--xu-api-version: 0.18.2-->
+<!--xu-api-version: 0.18.5-->
 <p class="banner">Xu {{xu_version}} API</p>
 <p class="meta">import: <code>#sync</code></p>
 <p class="meta">counts: 19 functions, 49 methods, 16 types, 0 constants, 0 method sets</p>
-<p class="lead">Mutex / WaitGroup / Once / RWMutex / Cond and atomic int.</p>
+<p class="lead">Core concurrency and synchronization primitives for Xu's M:N multi-core scheduler: <code>Mutex</code>, <code>RWMutex</code>, <code>WaitGroup</code>, <code>Cond</code>, <code>Once</code>, lock-free atomics (<code>AtomicInt64</code>, <code>AtomicBool</code>), concurrent <code>Map</code>, object <code>Pool</code>, and immutable atomic shared handles (<code>Shared#T</code>).</p>
+
+<h2>Overview</h2>
+<ul>
+    <li><strong>Atomic Shared Ownership (<code>Shared#T</code>)</strong>: Construct with <code>sync.shared(val)</code>, duplicate across tasks with <code>.clone()</code>, read via <code>.get()</code> (<code>&amp;T</code>), and inspect live handles via <code>.strong_count()</code>. Requires a <code>Send</code> value (no borrowed references or dynamic boxes).</li>
+    <li><strong>Mutual Exclusion &amp; Coordination</strong>: <code>Mutex</code>, <code>RWMutex</code>, <code>Cond</code> (registered waiter queues with <code>signal</code>/<code>broadcast</code>), <code>WaitGroup</code>, and one-time initializers (<code>Once</code>, <code>OnceFunc</code>, <code>OnceValue</code>, <code>OnceInt</code>).</li>
+    <li><strong>Hardware Atomics &amp; Companion Subpackages</strong>: ARM64/x86-64 atomic operations via <code>AtomicInt64</code>/<code>AtomicBool</code>; see also <a href="/api/sync/pool"><code>#sync/pool</code></a> (<code>set_max_procs</code>, worker pools), <a href="/api/sync/errgroup"><code>#sync/errgroup</code></a>, and <a href="/api/sync/singleflight"><code>#sync/singleflight</code></a>.</li>
+</ul>
+
+<h2>Examples</h2>
+
+<h3>Immutable Cross-Task Sharing with <code>sync.Shared#T</code></h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>Example</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>sync</span>
+
+<span class="syn-kw">fn</span> reader(cfg sync.Shared#string, out chan int) {
+    val <span class="syn-flow">:=</span> cfg.get()
+    out <span class="syn-flow">&lt;-</span> val.len
+}
+
+<span class="syn-kw">fn</span> main() int {
+    cfg <span class="syn-flow">:=</span> sync.shared(<span class="syn-str">"prod-cluster"</span>)
+    out <span class="syn-flow">:=</span> chan int{cap: 2}
+    <span class="syn-kw">xu</span> reader(cfg.clone(), out)
+    <span class="syn-kw">xu</span> reader(cfg.clone(), out)
+    total <span class="syn-flow">:=</span> <span class="syn-flow">&lt;-</span>out + <span class="syn-flow">&lt;-</span>out
+    refs <span class="syn-flow">:=</span> cfg.strong_count()
+    println(<span class="syn-str">"total=${total} refs=${refs}"</span>)
+    <span class="syn-flow">&lt;&lt;</span> 0
+}</code></pre></div>
+
+<h2>Declarations</h2>
 <article class="api-item" id="struct-Mutex">
 <h2><code>struct Mutex</code></h2>
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Mutex {

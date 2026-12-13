@@ -100,7 +100,7 @@ class APISidebarTests(unittest.TestCase):
 
             for package in ('index', 'fmt', 'errors', 'encoding/json', 'encoding/hex',
                             'encoding/asn1', 'net/http2', 'ui/widgets', 'ui/widgets/button',
-                            'zeta', 'archive/tar', 'index/suffixarray', 'preview/hidden',
+                            'zeta', 'custom/alpha', 'custom/beta', 'preview/hidden',
                             'net/preview/hidden', 'nested/index'):
                 add_page(package)
 
@@ -110,14 +110,14 @@ class APISidebarTests(unittest.TestCase):
             self.assertEqual(by_label['Encoding'][1], ['encoding/json', 'encoding/hex', 'encoding/asn1'])
             self.assertEqual(by_label['Net'][1], ['net/http2'])
             self.assertEqual(by_label['UI'][1], ['ui/widgets', 'ui/widgets/button'])
-            self.assertEqual(by_label['Other'], ('其他', ['archive/tar', 'index/suffixarray', 'zeta']))
+            self.assertEqual(by_label['Other'], ('其他', ['custom/alpha', 'custom/beta', 'zeta']))
             self.assertEqual([en for _icon, _zh, en, _packages in groups],
                              ['API', 'Core', 'Net', 'Encoding', 'UI', 'Other'])
 
             # A subsequent build must pick up new pages without reimporting the module.
             add_page('alpha')
             expected = ['errors', 'fmt', 'net/http2', 'encoding/json', 'encoding/hex',
-                        'encoding/asn1', 'alpha', 'archive/tar', 'index/suffixarray', 'zeta',
+                        'encoding/asn1', 'alpha', 'custom/alpha', 'custom/beta', 'zeta',
                         'ui/widgets', 'ui/widgets/button']
             for en, prefix, label in ((True, '', 'Other'), (False, '/zh', '其他')):
                 with self.subTest(language=prefix or 'en'):

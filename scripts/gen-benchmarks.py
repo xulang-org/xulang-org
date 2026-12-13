@@ -42,8 +42,8 @@ CATEGORIES_CONFIG = [
         "name_en": "Control Flow & Language Primitives",
         "pill_zh": "控制流机制",
         "pill_en": "Control & Primitives",
-        "desc_zh": "实测进程启动、整数与浮点循环、递归、嵌套循环、结构体方法及动态派发（接口、match/switch、函数值）。注：0.18.2 快照中 fib(34) 与 loop_sum/method_sum 受编译器折叠重写影响，连同 startup 均单列于微基准口径，不计入单线程同构核心均值。",
-        "desc_en": "Measured process startup, integer/f64 loops, recursion, nested loops, struct methods, and dynamic dispatch (interfaces, match/switch, function values). Note: in 0.18.2, fib(34) and loop_sum/method_sum reflect compiler recurrence/periodic folding and are excluded alongside startup from the Core Single-Threaded cohort.",
+        "desc_zh": "实测进程启动、整数与浮点循环、递归、嵌套循环、结构体方法及动态派发（接口、match/switch、函数值）。注：fib(34) 与 loop_sum/method_sum（带防折叠运行时上界）连同 startup 均单列于微基准口径，不计入单线程同构核心均值。",
+        "desc_en": "Measured process startup, integer/f64 loops, recursion, nested loops, struct methods, and dynamic dispatch (interfaces, match/switch, function values). Note: fib(34) and loop_sum/method_sum (with anti-folding runtime bounds) are excluded alongside startup from the Core Single-Threaded cohort.",
         "icon": SVG_CONTROL,
     },
     {
@@ -132,8 +132,8 @@ CATEGORIES_CONFIG = [
         "name_en": "Modern Cryptography & Security",
         "pill_zh": "现代密码学",
         "pill_en": "Cryptography",
-        "desc_zh": "实测 SHA-256 / MD5 哈希链、CRC32 流校验与 AES-128/192/256（加解密及密钥扩展）。注：0.18.2 快照中 Xu #crypto/aes 调用硬件 AES-NI / ARMv8 指令而对照侧为纯软件查表，已从「单线程同构核心」均值拆分（bench 上游已整改回对称纯软件实现）。",
-        "desc_en": "Measured SHA-256 and MD5 hash chains, CRC32 stream checksums, and AES-128/192/256 (encrypt, decrypt, key setup). Note: in 0.18.2, Xu #crypto/aes used hardware AES-NI / ARMv8 Crypto while peers used software lookup tables; excluded from the Core Single-Threaded cohort (aligned to symmetric software in the updated bench suite).",
+        "desc_zh": "实测 SHA-256 / MD5 哈希链、CRC32 流校验与 AES-128/192/256（加解密及密钥扩展）。注：fairness v2 下，9 项 AES 均使用对称纯软件字节代数并计入「单线程同构核心」；sha256_chain 与 md5_chain 调用各语言标准库/硬件路径（如 ARM64 SHA-256）并单列拆分。",
+        "desc_en": "Measured SHA-256 and MD5 hash chains, CRC32 stream checksums, and AES-128/192/256 (encrypt, decrypt, key setup). Note: in fairness v2, the 9 AES benchmarks run symmetric pure-software byte algebra inside the Core Single-Threaded cohort, while sha256_chain and md5_chain use stdlib/hardware crypto paths and remain separated.",
         "icon": SVG_CRYPTO,
     },
     {
@@ -142,8 +142,8 @@ CATEGORIES_CONFIG = [
         "name_en": "Concurrency & Parallelism",
         "pill_zh": "并发与并行",
         "pill_en": "Concurrency",
-        "desc_zh": "实测 Xu M:N 协作式微协程调度、Channel 通信与并发吞吐。各题显式标注并发模型差异：Go 为同模型 goroutine；Rust 对照为 OS std::thread（skynet 为工作窃取线程池），0.18.2 暂无 C/Swift 并发数据，全部并发项不计入单线程核心均值。",
-        "desc_en": "Measured Xu M:N cooperative coroutine scheduling, channels, and concurrent throughput. Model parity is disclosed per workload: Go uses same-model goroutines, while Rust uses OS std::thread (or a thread pool in skynet); 0.18.2 has no C/Swift concurrency data, and concurrency is excluded from the Core Single-Threaded cohort.",
+        "desc_zh": "实测 Xu M:N 协作式微协程调度、Channel 通信与并发吞吐。各题显式标注并发模型差异：Go 为同模型 goroutine；Rust 对照为 OS std::thread（skynet 为工作窃取线程池），部分负载提供 C pthreads/Win32 线程对照，全部并发项不计入单线程核心均值。",
+        "desc_en": "Measured Xu M:N cooperative coroutine scheduling, channels, and concurrent throughput. Model parity is disclosed per workload: Go uses same-model goroutines, while Rust uses OS std::thread (or a thread pool in skynet) alongside C pthreads/Win32 threads where measured; concurrency is excluded from the Core Single-Threaded cohort.",
         "icon": SVG_CONCURRENCY,
     },
 ]
@@ -1058,11 +1058,18 @@ def render_platform_scorecard(platforms: dict, en: bool, fairness_version: int |
         if en else
         f"默认展示 {core_n} 项「单线程同构核心」几何均值倍率（已剔除并发模型差异项、微基准冷启动/折叠项及标准库/软硬件非对称密码项，越小越快）；可切换查看 {all_n} 项全量口径。"
     )
-    sub_all = (
-        f"Geometric mean ratios across all {all_n} measured workloads (Xu / best peer O1–O3 median; lower is faster). Includes mixed-model concurrency, microbenchmarks, and asymmetric 0.18.2 crypto workloads."
-        if en else
-        f"全量 {all_n} 项工作负载实测几何均值倍率（Xu / 对手最佳 O1–O3 中位数，越小越快）；包含并发模型差异项、微基准及 0.18.2 非对称密码项。"
-    )
+    if fv >= 2:
+        sub_all = (
+            f"Geometric mean ratios across all {all_n} measured workloads (Xu / best peer O1–O3 median; lower is faster). Includes mixed-model concurrency, microbenchmarks, and stdlib crypto workloads."
+            if en else
+            f"全量 {all_n} 项工作负载实测几何均值倍率（Xu / 对手最佳 O1–O3 中位数，越小越快）；包含并发模型差异项、微基准及标准库密码项。"
+        )
+    else:
+        sub_all = (
+            f"Geometric mean ratios across all {all_n} measured workloads (Xu / best peer O1–O3 median; lower is faster). Includes mixed-model concurrency, microbenchmarks, and asymmetric 0.18.2 crypto workloads."
+            if en else
+            f"全量 {all_n} 项工作负载实测几何均值倍率（Xu / 对手最佳 O1–O3 中位数，越小越快）；包含并发模型差异项、微基准及 0.18.2 非对称密码项。"
+        )
 
     def _scope_payload(scope_stats: dict) -> dict:
         peers_out = {}
@@ -1132,13 +1139,22 @@ def render_platform_scorecard(platforms: dict, en: bool, fairness_version: int |
 
     conc_go_str = f"{_geomean(conc_go_geos):.3f}×" if conc_go_geos else "—"
     conc_rust_str = f"{_geomean(conc_rust_geos):.3f}×" if conc_rust_geos else "—"
-    conc_note = (
-        f'<strong>Scope &amp; Concurrency Disclosure:</strong> Default <em>Core ({core_n})</em> excludes 7 concurrency workloads, 9 AES workloads (HW vs SW in 0.18.2), 2 stdlib hash chains (<code>sha256_chain</code>, <code>md5_chain</code>), and 4 microbenchmarks (<code>startup</code>, <code>fib</code>, <code>loop_sum</code>, <code>method_sum</code>). '
-        f'Across the 7 concurrency workloads, Xu M:N coroutines average <strong>{conc_go_str} vs Go goroutines</strong> (same scheduler model) and <strong>{conc_rust_str} vs Rust <code>std::thread</code></strong> (OS-thread cross-model reference; 0.18.2 has no C/Swift concurrency data).'
-        if en else
-        f'<strong>口径与并发说明：</strong>默认「单线程同构核心（{core_n} 项）」已剔除 7 项并发、9 项 AES（0.18.2 软硬件非对称）、2 项标准库哈希链（<code>sha256_chain</code>、<code>md5_chain</code>）与 4 项微基准（<code>startup</code>、<code>fib</code>、<code>loop_sum</code>、<code>method_sum</code>）。'
-        f'7 项并发负载中，Xu M:N 协程相对 <strong>Go goroutine（同模型）6 平台均值 {conc_go_str}</strong>，相对 <strong>Rust <code>std::thread</code>（OS 线程跨模型参照）均值 {conc_rust_str}</strong>（0.18.2 暂无 C/Swift 并发数据）。'
-    )
+    if fv >= 2:
+        conc_note = (
+            f'<strong>Scope &amp; Concurrency Disclosure (fairness v2):</strong> Default <em>Core ({core_n})</em> excludes 7 concurrency workloads, 2 stdlib hash chains (<code>sha256_chain</code>, <code>md5_chain</code>), and 4 microbenchmarks (<code>startup</code>, <code>fib</code>, <code>loop_sum</code>, <code>method_sum</code>), while the 9 symmetric pure-software AES workloads are included in Core. '
+            f'Across the 7 concurrency workloads, Xu M:N coroutines average <strong>{conc_go_str} vs Go goroutines</strong> (same scheduler model) and <strong>{conc_rust_str} vs Rust <code>std::thread</code></strong> (OS-thread cross-model reference; C pthreads/Win32 threads are also measured on 3/7 workloads).'
+            if en else
+            f'<strong>口径与并发说明（fairness v2）：</strong>默认「单线程同构核心（{core_n} 项）」已纳入 9 项对称纯软件 AES，并剔除 7 项并发、2 项标准库哈希链（<code>sha256_chain</code>、<code>md5_chain</code>）与 4 项微基准（<code>startup</code>、<code>fib</code>、<code>loop_sum</code>、<code>method_sum</code>）。'
+            f'7 项并发负载中，Xu M:N 协程相对 <strong>Go goroutine（同模型）6 平台均值 {conc_go_str}</strong>，相对 <strong>Rust <code>std::thread</code>（OS 线程跨模型参照）均值 {conc_rust_str}</strong>（其中 3/7 负载同时实测了 C pthreads/Win32 线程）。'
+        )
+    else:
+        conc_note = (
+            f'<strong>Scope &amp; Concurrency Disclosure:</strong> Default <em>Core ({core_n})</em> excludes 7 concurrency workloads, 9 AES workloads (HW vs SW in 0.18.2), 2 stdlib hash chains (<code>sha256_chain</code>, <code>md5_chain</code>), and 4 microbenchmarks (<code>startup</code>, <code>fib</code>, <code>loop_sum</code>, <code>method_sum</code>). '
+            f'Across the 7 concurrency workloads, Xu M:N coroutines average <strong>{conc_go_str} vs Go goroutines</strong> (same scheduler model) and <strong>{conc_rust_str} vs Rust <code>std::thread</code></strong> (OS-thread cross-model reference; 0.18.2 has no C/Swift concurrency data).'
+            if en else
+            f'<strong>口径与并发说明：</strong>默认「单线程同构核心（{core_n} 项）」已剔除 7 项并发、9 项 AES（0.18.2 软硬件非对称）、2 项标准库哈希链（<code>sha256_chain</code>、<code>md5_chain</code>）与 4 项微基准（<code>startup</code>、<code>fib</code>、<code>loop_sum</code>、<code>method_sum</code>）。'
+            f'7 项并发负载中，Xu M:N 协程相对 <strong>Go goroutine（同模型）6 平台均值 {conc_go_str}</strong>，相对 <strong>Rust <code>std::thread</code>（OS 线程跨模型参照）均值 {conc_rust_str}</strong>（0.18.2 暂无 C/Swift 并发数据）。'
+        )
     return f"""
 <section class="bench-scorecard-section" aria-label="{title}">
   <div class="bench-scorecard-header">
@@ -1716,11 +1732,19 @@ def render_transparency_charter_section(meta: dict, en: bool) -> str:
     )
 
     p2_title = "Same-Algorithm Ports & Fairness Disclosures" if en else "同构算法与差异显式披露"
-    p2_desc = (
-        "Workloads use matched algorithmic logic across languages, with C and Rust selecting the lowest measured median among O1–O3. Known differences in 0.18.2 (HW AES vs SW lookup, recurrence/periodic folding on fib/loop_sum, and M:N coroutines vs OS threads) are disclosed explicitly and excluded from the Core Single-Threaded cohort."
-        if en else
-        "各语言遵循相同算法结构，C 与 Rust 自动选取 O1~O3 最优实测中位数，Go 与 Swift 采用官方标准编译参数。0.18.2 快照中存在的 AES 软硬件路径差异、fib/loop_sum 折叠及并发模型差异均已显式披露，并从单线程同构核心口径中拆分。"
-    )
+    fv = int(meta.get("suite_fairness_version") or 1)
+    if fv >= 2:
+        p2_desc = (
+            "Workloads use matched algorithmic logic across languages, with C and Rust selecting the lowest measured median among O1–O3. Under fairness v2, symmetric pure-software AES runs inside the Core cohort, while stdlib/HW crypto, microbenchmarks with anti-folding runtime bounds, and M:N coroutines vs OS threads are disclosed explicitly and excluded from the Core Single-Threaded cohort."
+            if en else
+            "各语言遵循相同算法结构，C 与 Rust 自动选取 O1~O3 最优实测中位数，Go 与 Swift 采用官方标准编译参数。fairness v2 口径下纯软件 AES 计入核心队列，标准库/硬件密码、带防折叠运行时上界微基准及并发模型差异均已显式披露，并从单线程同构核心均值单列拆分。"
+        )
+    else:
+        p2_desc = (
+            "Workloads use matched algorithmic logic across languages, with C and Rust selecting the lowest measured median among O1–O3. Known differences in 0.18.2 (HW AES vs SW lookup, recurrence/periodic folding on fib/loop_sum, and M:N coroutines vs OS threads) are disclosed explicitly and excluded from the Core Single-Threaded cohort."
+            if en else
+            "各语言遵循相同算法结构，C 与 Rust 自动选取 O1~O3 最优实测中位数，Go 与 Swift 采用官方标准编译参数。0.18.2 快照中存在的 AES 软硬件路径差异、fib/loop_sum 折叠及并发模型差异均已显式披露，并从单线程同构核心口径中拆分。"
+        )
 
     p3_title = "Automated Dual-Arch 6-Platform CI" if en else "双架构 6 平台自动化 CI 并行"
     p3_desc = (
@@ -2093,16 +2117,26 @@ def render_page(data: dict, lang: str) -> str:
 
     run_url = html.escape(meta.get("run_url", "https://github.com/xulang-org/bench"), quote=True)
     commit = html.escape(meta.get("xu_commit", "unrecorded"))
+    fairness_en = (
+        'In fairness v2, AES workloads use symmetric pure-software byte algebra in the Core cohort, while stdlib crypto (<code>sha256_chain</code>/<code>md5_chain</code>; ARM64 hardware SHA-256), '
+        'anti-folded microbenchmarks (<code>startup</code>/<code>fib</code>/<code>loop_sum</code>/<code>method_sum</code>), and mixed-model concurrency (Xu M:N coroutines vs Go goroutines, Rust <code>std::thread</code>, and C pthreads/Win32 threads) are separated from the Core Single-Threaded cohort.'
+        if fv >= 2 else
+        'In 0.18.2, Xu #crypto/aes uses hardware AES-NI/ARMv8 Crypto while peers use software tables; '
+        'SHA-256 uses hardware instructions on ARM64; fib(34)/loop_sum/method_sum reflect compiler folding; concurrency compares Xu M:N coroutines against Go goroutines and Rust std::thread OS threads. '
+        'These items are separated from the Core Single-Threaded cohort.'
+    )
+    fairness_zh = (
+        'fairness v2 口径下，AES 用例以对称纯软件字节代数归入核心队列；标准库密码（<code>sha256_chain</code>/<code>md5_chain</code>，ARM64 使用硬件 SHA-256 指令）、带防折叠运行时上界的微基准（<code>startup</code>/<code>fib</code>/<code>loop_sum</code>/<code>method_sum</code>）与并发对照（Xu M:N 协程对比 Go goroutine、Rust <code>std::thread</code> 与 C pthreads/Win32 线程）均已从单线程同构核心均值单列拆分。'
+        if fv >= 2 else
+        '0.18.2 快照中，Xu #crypto/aes 使用硬件指令而对照侧为纯软件查表；SHA-256 在 ARM64 上使用硬件指令；fib(34)/loop_sum/method_sum 存在编译器折叠；并发项对比 Xu M:N 协程与 Go goroutine / Rust std::thread OS 线程。以上项目均已从单线程同构核心均值单列拆分。'
+    )
     banner_text += (
         f' <a href="{run_url}">Source Actions run</a> · Xu <code>{commit}</code>. '
         'Ratios use the lowest same-platform C/Rust O1–O3 median. A dash means no measurement. '
-        'Different runner timings are not speedup evidence. In 0.18.2, Xu #crypto/aes uses hardware AES-NI/ARMv8 Crypto while peers use software tables; '
-        'SHA-256 uses hardware instructions on ARM64; fib(34)/loop_sum/method_sum reflect compiler folding; concurrency compares Xu M:N coroutines against Go goroutines and Rust std::thread OS threads. '
-        'These items are separated from the Core Single-Threaded cohort.'
+        'Different runner timings are not speedup evidence. ' + fairness_en
         if en else
         f' <a href="{run_url}">来源 Actions 运行</a> · Xu <code>{commit}</code>。'
-        '倍数使用同平台 C、Rust O1–O3 中位数的最小值；横线表示没有实测数据。不同机器的绝对耗时不能作为加速证据。'
-        '0.18.2 快照中，Xu #crypto/aes 使用硬件指令而对照侧为纯软件查表；SHA-256 在 ARM64 上使用硬件指令；fib(34)/loop_sum/method_sum 存在编译器折叠；并发项对比 Xu M:N 协程与 Go goroutine / Rust std::thread OS 线程。以上项目均已从单线程同构核心均值单列拆分。'
+        '倍数使用同平台 C、Rust O1–O3 中位数的最小值；横线表示没有实测数据。不同机器的绝对耗时不能作为加速证据。' + fairness_zh
     )
     banner_text += (' Related workloads share a display group. Each algorithm, input size, source and result remains separate; variants are never pooled.'
                     if en else ' 同类负载合并展示；不同算法、输入规模、源码和测量结果分别保留，不合并计算。')

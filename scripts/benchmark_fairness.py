@@ -265,17 +265,31 @@ def workload_disclosure(bench: dict, fairness_version: int, en: bool) -> dict | 
         if has_c and c_desc:
             models.append(("C", c_desc, "cross"))
         if not has_c and c_desc is None:
-            c_note = (
-                "No C or Swift measurements in 0.18.2."
-                if en else
-                "0.18.2 暂无 C / Swift 实测数据。"
-            )
+            if fairness_version >= 2:
+                c_note = (
+                    "No C or Swift measurements for this workload."
+                    if en else
+                    "本项暂无 C / Swift 实测数据。"
+                )
+            else:
+                c_note = (
+                    "No C or Swift measurements in 0.18.2."
+                    if en else
+                    "0.18.2 暂无 C / Swift 实测数据。"
+                )
         elif not has_c:
-            c_note = (
-                "0.18.2 published snapshot has no C or Swift measurements."
-                if en else
-                "0.18.2 已发布快照暂无 C / Swift 实测数据。"
-            )
+            if fairness_version >= 2:
+                c_note = (
+                    "No C or Swift measurements for this workload."
+                    if en else
+                    "本项暂无 C / Swift 实测数据。"
+                )
+            else:
+                c_note = (
+                    "0.18.2 published snapshot has no C or Swift measurements."
+                    if en else
+                    "0.18.2 已发布快照暂无 C / Swift 实测数据。"
+                )
         else:
             c_note = ""
         note = (

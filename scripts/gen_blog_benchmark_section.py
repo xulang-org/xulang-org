@@ -157,15 +157,25 @@ def build_section(data, en: bool):
         )
         core_heading = '<h3>Core Single-Threaded Isomorphic Cohort (Primary)</h3>'
         all_heading = '<h3>Full Suite Reference (All Measured Workloads)</h3>'
-        disclosure = (
-            'Note on cohorts excluded from Core Single-Threaded: in v0.18.2 snapshots, the 9 AES benchmarks '
-            'paired Xu hardware AES-NI / ARMv8 Crypto (<code>#crypto/aes</code>) against software lookup tables in peer languages '
-            '(remediated to symmetric pure-software byte algebra + separate stdlib HW bench in the updated suite); '
-            '<code>fib</code>, <code>loop_sum</code>, and <code>method_sum</code> were affected by <code>opt_recurrence</code> / '
-            '<code>opt_periodic</code> folding before anti-folding runtime bounds were added; and concurrency compares '
-            'Xu M:N cooperative coroutines against Go goroutines (same model) and Rust OS <code>std::thread</code> / thread pools '
-            '(cross-model), with no C/Swift concurrency data in 0.18.2.'
-        )
+        if fairness_version >= 2:
+            disclosure = (
+                'Note on cohorts separated from Core Single-Threaded (fairness v2): the 9 AES benchmarks now run '
+                'symmetric pure-software byte algebra inside the Core cohort; stdlib crypto (<code>sha256_chain</code>/'
+                '<code>md5_chain</code>, using ARM64 hardware SHA-256), microbenchmarks (<code>startup</code>, <code>fib</code>, '
+                '<code>loop_sum</code>, <code>method_sum</code> with anti-folding runtime bounds), and concurrency benchmarks '
+                '(Xu M:N cooperative coroutines vs Go goroutines, Rust OS <code>std::thread</code>/thread pools, and C pthreads/Win32 threads) '
+                'are reported separately so Core geometric means reflect pure single-threaded isomorphic code.'
+            )
+        else:
+            disclosure = (
+                'Note on cohorts excluded from Core Single-Threaded: in v0.18.2 snapshots, the 9 AES benchmarks '
+                'paired Xu hardware AES-NI / ARMv8 Crypto (<code>#crypto/aes</code>) against software lookup tables in peer languages '
+                '(remediated to symmetric pure-software byte algebra + separate stdlib HW bench in the updated suite); '
+                '<code>fib</code>, <code>loop_sum</code>, and <code>method_sum</code> were affected by <code>opt_recurrence</code> / '
+                '<code>opt_periodic</code> folding before anti-folding runtime bounds were added; and concurrency compares '
+                'Xu M:N cooperative coroutines against Go goroutines (same model) and Rust OS <code>std::thread</code> / thread pools '
+                '(cross-model), with no C/Swift concurrency data in 0.18.2.'
+            )
         workload_intro = (
             'Representative cross-domain workload medians (the parenthesis is the ratio against the '
             'best Clang <code>O1</code>/<code>O2</code>/<code>O3</code> on the same platform; the full '
@@ -187,13 +197,22 @@ def build_section(data, en: bool):
         )
         core_heading = '<h3>核心单线程同构队列（主口径）</h3>'
         all_heading = '<h3>全量基准参考（含非同构对照与微基准）</h3>'
-        disclosure = (
-            '队列分层说明：在 v0.18.2 数据快照中，9 项 AES 测试对比了 Xu 硬件 AES-NI / ARMv8 Crypto 指令（<code>#crypto/aes</code>）'
-            '与对手纯软件字节查表（bench 上游已拆分为对称纯软件与 stdlib 硬件两轨）；<code>fib</code>、<code>loop_sum</code> 与 '
-            '<code>method_sum</code> 受 <code>opt_recurrence</code> / <code>opt_periodic</code> 折叠优化影响（bench 上游已加防折叠运行时上界）；'
-            '并发测试将 Xu M:N 协作式微协程与 Go goroutine（同模型）及 Rust OS <code>std::thread</code> / 线程池（跨模型）对照，'
-            '且 0.18.2 暂无 C/Swift 并发数据。'
-        )
+        if fairness_version >= 2:
+            disclosure = (
+                '队列分层说明（fairness v2）：9 项 AES 测试已整改回对称纯软件字节代数并纳入核心单线程同构队列；'
+                '标准库密码学（<code>sha256_chain</code>/<code>md5_chain</code>，ARM64 上调用硬件 SHA-256 指令）、'
+                '微基准（<code>startup</code>、<code>fib</code>、<code>loop_sum</code>、<code>method_sum</code>，已加入防折叠运行时上界）'
+                '以及并发测试（Xu M:N 协作式微协程对比 Go goroutine、Rust OS <code>std::thread</code>/线程池与 C pthreads/Win32 线程）'
+                '均与核心队列单列统计，使主汇总表纯正反映单线程同构代码性能。'
+            )
+        else:
+            disclosure = (
+                '队列分层说明：在 v0.18.2 数据快照中，9 项 AES 测试对比了 Xu 硬件 AES-NI / ARMv8 Crypto 指令（<code>#crypto/aes</code>）'
+                '与对手纯软件字节查表（bench 上游已拆分为对称纯软件与 stdlib 硬件两轨）；<code>fib</code>、<code>loop_sum</code> 与 '
+                '<code>method_sum</code> 受 <code>opt_recurrence</code> / <code>opt_periodic</code> 折叠优化影响（bench 上游已加防折叠运行时上界）；'
+                '并发测试将 Xu M:N 协作式微协程与 Go goroutine（同模型）及 Rust OS <code>std::thread</code> / 线程池（跨模型）对照，'
+                '且 0.18.2 暂无 C/Swift 并发数据。'
+            )
         workload_intro = (
             '各领域代表性工作负载中位数（括号内为同平台最佳 Clang <code>O1</code>/<code>O2</code>/'
             '<code>O3</code> 的倍率；完整矩阵见<a href="/benchmarks">多架构基准看板</a>）：'

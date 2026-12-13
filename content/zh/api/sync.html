@@ -1,11 +1,42 @@
 <!--title: #sync-->
 <p class="crumb">API</p>
 <h1><code>#sync</code></h1>
-<!--xu-api-version: 0.18.2-->
+<!--xu-api-version: 0.18.5-->
 <p class="banner">Xu {{xu_version}} API</p>
 <p class="meta">导入方式: <code>#sync</code></p>
 <p class="meta">公开 API: 19 函数, 49 方法, 16 类型, 0 常量, 0 方法集</p>
-<p class="lead">Mutex / WaitGroup / Once / RWMutex / Cond 与原子 int。</p>
+<p class="lead">面向 Xu 多核 M:N 调度器的核心同步原语包：提供 <code>Mutex</code>、<code>RWMutex</code>、<code>WaitGroup</code>、<code>Cond</code>、<code>Once</code>、硬件原子类型（<code>AtomicInt64</code>、<code>AtomicBool</code>）、并发 <code>Map</code>、对象 <code>Pool</code>，以及不可变原子共享句柄 <code>Shared#T</code>。</p>
+
+<h2>模块概述</h2>
+<ul>
+    <li><strong>不可变原子共享句柄（<code>Shared#T</code>）</strong>：通过 <code>sync.shared(val)</code> 构造，使用 <code>.clone()</code> 跨协程安全分发，经 <code>.get()</code> 获取只读借用 <code>&amp;T</code>，并用 <code>.strong_count()</code> 查询引用计数；被包装值须满足 <code>Send</code>（不含借用或动态装箱）。</li>
+    <li><strong>互斥锁与任务协调</strong>：内置 <code>Mutex</code>、<code>RWMutex</code>、带登记队列精准唤醒的 <code>Cond</code>（<code>signal</code>/<code>broadcast</code>）、<code>WaitGroup</code> 以及单次初始化原语（<code>Once</code>、<code>OnceFunc</code>、<code>OnceValue</code>、<code>OnceInt</code>）。</li>
+    <li><strong>硬件原子操作与配套子包</strong>：提供基于 ARM64/x86-64 原子指令的 <code>AtomicInt64</code>/<code>AtomicBool</code>；另可配合 <a href="/zh/api/sync/pool"><code>#sync/pool</code></a>（<code>set_max_procs</code> 与线程池）、<a href="/zh/api/sync/errgroup"><code>#sync/errgroup</code></a> 与 <a href="/zh/api/sync/singleflight"><code>#sync/singleflight</code></a> 使用。</li>
+</ul>
+
+<h2>代码示例</h2>
+
+<h3>使用 <code>sync.Shared#T</code> 跨协程零拷贝共享只读数据</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>示例</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>sync</span>
+
+<span class="syn-kw">fn</span> reader(cfg sync.Shared#string, out chan int) {
+    val <span class="syn-flow">:=</span> cfg.get()
+    out <span class="syn-flow">&lt;-</span> val.len
+}
+
+<span class="syn-kw">fn</span> main() int {
+    cfg <span class="syn-flow">:=</span> sync.shared(<span class="syn-str">"prod-cluster"</span>)
+    out <span class="syn-flow">:=</span> chan int{cap: 2}
+    <span class="syn-kw">xu</span> reader(cfg.clone(), out)
+    <span class="syn-kw">xu</span> reader(cfg.clone(), out)
+    total <span class="syn-flow">:=</span> <span class="syn-flow">&lt;-</span>out + <span class="syn-flow">&lt;-</span>out
+    refs <span class="syn-flow">:=</span> cfg.strong_count()
+    println(<span class="syn-str">"total=${total} refs=${refs}"</span>)
+    <span class="syn-flow">&lt;&lt;</span> 0
+}</code></pre></div>
+
+<h2>API 详细声明</h2>
 <article class="api-item" id="struct-Mutex">
 <h2><code>struct Mutex</code></h2>
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Mutex {

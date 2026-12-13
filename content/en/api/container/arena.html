@@ -1,11 +1,40 @@
 <!--title: #container/arena-->
 <p class="crumb">API</p>
 <h1><code>#container/arena</code></h1>
-<!--xu-api-version: 0.18.2-->
+<!--xu-api-version: 0.18.5-->
 <p class="banner">Xu {{xu_version}} API</p>
 <p class="meta">import: <code>#container/arena</code></p>
 <p class="meta">counts: 1 functions, 25 methods, 2 types, 0 constants, 0 method sets</p>
-<p class="lead">Scoped Arena allocator over exponentially growing []u8 slabs (up to 1 MiB). Handles (ArenaSlice) store (chunk, off, len) so reset reuses all backing slabs in O(1) without releasing or reallocating memory across iterations.</p>
+<p class="lead">Region-based bump arena allocator for high-throughput, zero-fragmentation transient allocations: pack strings, byte slices, and aligned records into contiguous backing slabs and reclaim everything in <code>O(1)</code> with <code>reset()</code>.</p>
+
+<h2>Overview</h2>
+<ul>
+    <li><strong>Handle-Based Borrowing</strong>: Every allocation returns a compact value handle (<code>ArenaSlice</code>), avoiding self-referential lifetimes while supporting safe reads via <code>get_str</code>, <code>bytes_at</code>, <code>eq_str</code>, <code>hash_slice</code>, and <code>parse_int_fast</code>.</li>
+    <li><strong>Aligned Binary Storage</strong>: Allocate arbitrary aligned byte spans with <code>alloc</code> / <code>alloc_zeroed</code> and perform bounds-checked <code>write_u64</code> / <code>read_u64</code>.</li>
+    <li><strong>Instant Bulk Reuse</strong>: Call <code>reset()</code> between request frames, AST passes, or parse batches to reuse backing storage without per-object frees.</li>
+</ul>
+
+<h2>Examples</h2>
+
+<h3>Interning Strings and Resetting Between Batches</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>Example</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>container/arena</span>
+
+<span class="syn-kw">fn</span> main() int {
+    $ar <span class="syn-flow">:=</span> arena.new(1024)
+    src <span class="syn-flow">:=</span> <span class="syn-str">"order:42"</span>
+    key <span class="syn-flow">:=</span> ar.put_str(&amp;src) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    got <span class="syn-flow">:=</span> ar.get_str(key)
+    used <span class="syn-flow">:=</span> ar.used_bytes()
+    println(<span class="syn-str">"arena=${got} used=${used}"</span>)
+    ar.reset()
+    <span class="syn-flow">&lt;&lt;</span> 0
+}</code></pre></div>
+
+<h2>Declarations</h2>
 <article class="api-item" id="struct-ArenaSlice">
 <h2><code>struct ArenaSlice</code></h2>
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> ArenaSlice {

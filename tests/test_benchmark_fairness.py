@@ -35,15 +35,24 @@ class BenchmarkFairnessTests(unittest.TestCase):
         cls.version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 
     def test_snapshot_cohort_classification_and_v2_behavior(self):
-        self.assertEqual(bf.dataset_fairness_version(self.data), 1)
+        self.assertEqual(bf.dataset_fairness_version(self.data), 2)
         benches = self.data["platforms"]["macos-arm64"]["benches"]
-        counts = Counter(bf.classify_workload(b, fairness_version=1) for b in benches)
-        self.assertEqual(counts["core"], 131)
-        self.assertEqual(counts["crypto_hw_asym"], 9)
+        counts = Counter(bf.classify_workload(b, fairness_version=2) for b in benches)
+        self.assertEqual(counts["core"], 148)
         self.assertEqual(counts["crypto_stdlib"], 2)
-        self.assertEqual(counts["micro_folded"], 4)
+        self.assertEqual(counts["micro"], 4)
         self.assertEqual(counts["concurrency"], 7)
-        self.assertEqual(sum(counts.values()), 153)
+        self.assertEqual(sum(counts.values()), 161)
+
+        # In v1 datasets, AES is HW-asymmetric and fib is micro_folded.
+        self.assertEqual(
+            bf.classify_workload({"name": "aes128_encrypt", "category": "crypto"}, fairness_version=1),
+            "crypto_hw_asym",
+        )
+        self.assertEqual(
+            bf.classify_workload({"name": "fib", "category": "control"}, fairness_version=1),
+            "micro_folded",
+        )
 
         # In v2 datasets, software AES belongs in core unless explicitly marked otherwise,
         # while fib moves from micro_folded to micro.
@@ -66,10 +75,10 @@ class BenchmarkFairnessTests(unittest.TestCase):
     def test_dashboard_scorecard_defaults_to_core_and_includes_disclosures(self):
         for lang in ("en", "zh"):
             page = gen_benchmarks.render_page(self.data, lang)
-            self.assertIn("1.063×", page)
-            self.assertIn("0.988×", page)
-            self.assertIn("0.944×", page)
-            self.assertIn("0.802×", page)
+            self.assertIn("1.003×", page)
+            self.assertIn("0.921×", page)
+            self.assertIn("0.982×", page)
+            self.assertIn("0.903×", page)
             self.assertIn("selectBenchScorecardScope", page)
             self.assertIn('data-scope="core"', page)
             self.assertIn('data-scope="all"', page)
@@ -81,32 +90,32 @@ class BenchmarkFairnessTests(unittest.TestCase):
             self.assertIn("chan_ping", page)
             self.assertIn("std::thread", page)
 
-            # 0.18.2 disclosures on AES and folded microbenchmarks
+            # Fairness v2 disclosures on AES, stdlib hashes, and microbenchmarks
             for name in ("aes128_encrypt", "fib", "loop_sum", "method_sum"):
                 self.assertIn(f'id="workload-{name}"', page)
-            self.assertIn("AES-NI", page)
-            self.assertIn("opt_recurrence", page)
-            self.assertIn("opt_periodic", page)
+            self.assertIn("fairness v2", page)
+            self.assertIn("sha256_chain", page)
+            self.assertIn("md5_chain", page)
 
     def test_home_proof_metrics_use_core_cohort(self):
         values = build_static.home_benchmark_values(self.data)
-        self.assertEqual(values["bench_core_count"], "131")
-        self.assertEqual(values["bench_geo_c"], "1.06")
-        self.assertEqual(values["bench_geo_rust"], "0.97")
+        self.assertEqual(values["bench_core_count"], "148")
+        self.assertEqual(values["bench_geo_c"], "1.00")
+        self.assertEqual(values["bench_geo_rust"], "0.92")
 
     def test_blog_section_separates_core_and_full_suite(self):
         for en in (True, False):
             html = gen_blog_benchmark_section.build_section(self.data, en)
-            self.assertIn("1.063×", html)
-            self.assertIn("0.944×", html)
-            self.assertIn("opt_recurrence", html)
+            self.assertIn("1.003×", html)
+            self.assertIn("0.982×", html)
+            self.assertIn("fairness v2", html)
             self.assertIn("std::thread", html)
 
     def test_llms_overview_discloses_core_and_total_cohorts(self):
         corpora = gen_llms.render_corpora(ROOT, self.version)
         llms_txt = corpora["llms.txt"]
-        self.assertIn("131 Core Single-Threaded Isomorphic", llms_txt)
-        self.assertIn("153 measured workload variants", llms_txt)
+        self.assertIn("148 Core Single-Threaded Isomorphic", llms_txt)
+        self.assertIn("161 measured workload variants", llms_txt)
         self.assertNotIn("{{benchmark_", llms_txt)
 
 
