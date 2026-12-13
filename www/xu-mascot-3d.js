@@ -257,9 +257,9 @@
     };
   }
 
-  /* Minimal JS fallback runtime used only when site is built in a bare checkout without Xu compiler */
-  function createJsFallbackRuntime(glbBuffer) {
-    const t0 = performance.now();
+  const DIM_MAP = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+
+  function parseGlbContainer(glbBuffer) {
     const dv = new DataView(glbBuffer);
     if (dv.getUint32(0, true) !== 0x46546c67 || dv.getUint32(4, true) !== 2) {
       throw new Error("Invalid GLB 2.0 container");
@@ -274,10 +274,295 @@
       off += cLen;
     }
     const gltf = JSON.parse(new TextDecoder().decode(new Uint8Array(glbBuffer, jsonOff, jsonLen)));
+    return { gltf, dv, binOff, jsonLen, binLen };
+  }
+
+  function readAccInfo(gltf, binOff, ai, defStride) {
+    if (ai === undefined || ai < 0) return [-1, 0, 0, 0, 0];
+    const a = gltf.accessors[ai];
+    const bv = gltf.bufferViews[a.bufferView];
+    const dim = DIM_MAP[a.type] || 0;
+    const bpe = a.componentType === 5126 || a.componentType === 5125 ? 4 : (a.componentType === 5123 || a.componentType === 5122 ? 2 : 1);
+    return [binOff + (bv.byteOffset || 0) + (a.byteOffset || 0), bv.byteStride || defStride || dim * bpe, dim, a.count, a.componentType];
+  }
+
+  function readFloatAccessor(gltf, dv, binOff, ai) {
+    const [off, stride, dim, count] = readAccInfo(gltf, binOff, ai, 0);
+    if (off < 0 || count <= 0) return new Float32Array(0);
+    const out = new Float32Array(count * dim);
+    for (let i = 0; i < count; i++) {
+      const base = off + i * stride;
+      for (let k = 0; k < dim; k++) {
+        out[i * dim + k] = dv.getFloat32(base + k * 4, true);
+      }
+    }
+    return out;
+  }
+
+  function buildSkinBindingMap(gltf, binOff) {
+    const map = new Map();
+    const nodes = gltf.nodes || [];
+    const meshes = gltf.meshes || [];
+    for (let ni = 0; ni < nodes.length; ni++) {
+      const nd = nodes[ni];
+      if (nd.mesh === undefined || nd.mesh < 0 || nd.skin === undefined || nd.skin < 0) continue;
+      const mesh = meshes[nd.mesh];
+      if (!mesh) continue;
+      for (const p of mesh.primitives || []) {
+        if ((p.mode ?? 4) !== 4) continue;
+        const attrs = p.attributes || {};
+        if (attrs.POSITION === undefined || attrs.JOINTS_0 === undefined || attrs.WEIGHTS_0 === undefined) continue;
+        const pos = readAccInfo(gltf, binOff, attrs.POSITION, 12);
+        map.set(pos[0], {
+          skinned: true,
+          nodeIndex: ni,
+          skinIndex: nd.skin,
+          joints: readAccInfo(gltf, binOff, attrs.JOINTS_0, 0),
+          weights: readAccInfo(gltf, binOff, attrs.WEIGHTS_0, 0)
+        });
+      }
+    }
+    return map;
+  }
+
+  function createSkinAnimator(gltf, dv, binOff) {
+    if (!gltf.skins || gltf.skins.length === 0) return null;
+    const skin = gltf.skins[0];
+    const joints = skin.joints || [];
+    if (joints.length === 0 || joints.length > 32) return null;
+
+    const nodes = gltf.nodes || [];
+    const nodeCount = nodes.length;
+    const parents = new Int32Array(nodeCount).fill(-1);
+    for (let ni = 0; ni < nodeCount; ni++) {
+      for (const ci of nodes[ni].children || []) parents[ci] = ni;
+    }
+
+    const roots = gltf.scenes?.[gltf.scene ?? 0]?.nodes || [0];
+    const topoOrder = [];
+    const visited = new Uint8Array(nodeCount);
+    const stack = roots.slice().reverse();
+    while (stack.length) {
+      const ni = stack.pop();
+      if (ni < 0 || ni >= nodeCount || visited[ni]) continue;
+      visited[ni] = 1;
+      topoOrder.push(ni);
+      const ch = nodes[ni].children || [];
+      for (let i = ch.length - 1; i >= 0; i--) stack.push(ch[i]);
+    }
+    for (let ni = 0; ni < nodeCount; ni++) {
+      if (!visited[ni]) topoOrder.push(ni);
+    }
+
+    const restT = new Float32Array(nodeCount * 3);
+    const restR = new Float32Array(nodeCount * 4);
+    const restS = new Float32Array(nodeCount * 3);
+    const hasFixedMat = new Uint8Array(nodeCount);
+    const fixedMats = new Float32Array(nodeCount * 16);
+    for (let ni = 0; ni < nodeCount; ni++) {
+      const nd = nodes[ni];
+      if (nd.matrix) {
+        hasFixedMat[ni] = 1;
+        fixedMats.set(nd.matrix, ni * 16);
+      }
+      const t = nd.translation || [0, 0, 0];
+      const r = nd.rotation || [0, 0, 0, 1];
+      const s = nd.scale || [1, 1, 1];
+      restT.set(t, ni * 3);
+      restR.set(r, ni * 4);
+      restS.set(s, ni * 3);
+    }
+
+    const ibmRaw = skin.inverseBindMatrices !== undefined && skin.inverseBindMatrices >= 0
+      ? readFloatAccessor(gltf, dv, binOff, skin.inverseBindMatrices)
+      : new Float32Array(joints.length * 16);
+    if (skin.inverseBindMatrices === undefined) {
+      for (let j = 0; j < joints.length; j++) {
+        ibmRaw[j * 16] = ibmRaw[j * 16 + 5] = ibmRaw[j * 16 + 10] = ibmRaw[j * 16 + 15] = 1;
+      }
+    }
+
+    const clips = new Map();
+    for (const anim of gltf.animations || []) {
+      const samplers = anim.samplers || [];
+      const channels = [];
+      let duration = 0;
+      for (const ch of anim.channels || []) {
+        const tgt = ch.target || {};
+        if (tgt.node === undefined || tgt.node < 0) continue;
+        if (tgt.path !== "translation" && tgt.path !== "rotation" && tgt.path !== "scale") continue;
+        const smp = samplers[ch.sampler];
+        if (!smp) continue;
+        const times = readFloatAccessor(gltf, dv, binOff, smp.input);
+        const values = readFloatAccessor(gltf, dv, binOff, smp.output);
+        if (times.length === 0) continue;
+        if (times[times.length - 1] > duration) duration = times[times.length - 1];
+        channels.push({
+          node: tgt.node,
+          path: tgt.path,
+          interp: smp.interpolation || "LINEAR",
+          times,
+          values,
+          stride: tgt.path === "rotation" ? 4 : 3
+        });
+      }
+      clips.set(anim.name || "Anim " + clips.size, { duration, channels });
+    }
+
+    // Preallocated zero-GC evaluation buffers
+    const curT = new Float32Array(nodeCount * 3);
+    const curR = new Float32Array(nodeCount * 4);
+    const curS = new Float32Array(nodeCount * 3);
+    const localMats = new Float32Array(nodeCount * 16);
+    const worldMats = new Float32Array(nodeCount * 16);
+    const jointMats = new Float32Array(32 * 16);
+    for (let j = 0; j < 32; j++) {
+      jointMats[j * 16] = jointMats[j * 16 + 5] = jointMats[j * 16 + 10] = jointMats[j * 16 + 15] = 1;
+    }
+
+    function mulMat4At(out, oOff, a, aOff, b, bOff) {
+      for (let c = 0; c < 4; c++) {
+        const b0 = b[bOff + c * 4], b1 = b[bOff + c * 4 + 1], b2 = b[bOff + c * 4 + 2], b3 = b[bOff + c * 4 + 3];
+        out[oOff + c * 4] = a[aOff] * b0 + a[aOff + 4] * b1 + a[aOff + 8] * b2 + a[aOff + 12] * b3;
+        out[oOff + c * 4 + 1] = a[aOff + 1] * b0 + a[aOff + 5] * b1 + a[aOff + 9] * b2 + a[aOff + 13] * b3;
+        out[oOff + c * 4 + 2] = a[aOff + 2] * b0 + a[aOff + 6] * b1 + a[aOff + 10] * b2 + a[aOff + 14] * b3;
+        out[oOff + c * 4 + 3] = a[aOff + 3] * b0 + a[aOff + 7] * b1 + a[aOff + 11] * b2 + a[aOff + 15] * b3;
+      }
+    }
+
+    function slerpQuatInto(out, oOff, a, aOff, b, bOff, t) {
+      let ax = a[aOff], ay = a[aOff + 1], az = a[aOff + 2], aw = a[aOff + 3];
+      let bx = b[bOff], by = b[bOff + 1], bz = b[bOff + 2], bw = b[bOff + 3];
+      let dot = ax * bx + ay * by + az * bz + aw * bw;
+      if (dot < 0) {
+        dot = -dot;
+        bx = -bx; by = -by; bz = -bz; bw = -bw;
+      }
+      let s0, s1;
+      if (dot > 0.9995) {
+        s0 = 1 - t;
+        s1 = t;
+      } else {
+        const theta = Math.acos(Math.min(1, dot));
+        const sinT = Math.sin(theta);
+        s0 = Math.sin((1 - t) * theta) / sinT;
+        s1 = Math.sin(t * theta) / sinT;
+      }
+      let rx = s0 * ax + s1 * bx, ry = s0 * ay + s1 * by, rz = s0 * az + s1 * bz, rw = s0 * aw + s1 * bw;
+      const invLen = 1 / (Math.hypot(rx, ry, rz, rw) || 1);
+      out[oOff] = rx * invLen;
+      out[oOff + 1] = ry * invLen;
+      out[oOff + 2] = rz * invLen;
+      out[oOff + 3] = rw * invLen;
+    }
+
+    function findSegment(times, time) {
+      const n = times.length;
+      if (n <= 1 || time <= times[0]) return 0;
+      if (time >= times[n - 1]) return n - 1;
+      let lo = 0, hi = n - 1;
+      while (lo + 1 < hi) {
+        const mid = (lo + hi) >> 1;
+        if (times[mid] <= time) lo = mid;
+        else hi = mid;
+      }
+      return lo;
+    }
+
+    return {
+      clipNames: Array.from(clips.keys()),
+      sample(clipName, t) {
+        curT.set(restT);
+        curR.set(restR);
+        curS.set(restS);
+
+        const clip = clips.get(clipName) || clips.values().next().value;
+        if (clip && clip.channels.length > 0) {
+          const time = clip.duration > 0 ? ((t % clip.duration) + clip.duration) % clip.duration : 0;
+          for (let ci = 0; ci < clip.channels.length; ci++) {
+            const ch = clip.channels[ci];
+            const times = ch.times;
+            const vals = ch.values;
+            const st = ch.stride;
+            const i0 = findSegment(times, time);
+            const i1 = i0 + 1 < times.length ? i0 + 1 : i0;
+            let alpha = 0;
+            if (i1 > i0 && ch.interp !== "STEP") {
+              const span = times[i1] - times[i0];
+              if (span > 1e-7) alpha = (time - times[i0]) / span;
+            }
+            const o0 = i0 * st, o1 = i1 * st;
+            if (ch.path === "translation") {
+              const dst = ch.node * 3;
+              curT[dst] = vals[o0] + (vals[o1] - vals[o0]) * alpha;
+              curT[dst + 1] = vals[o0 + 1] + (vals[o1 + 1] - vals[o0 + 1]) * alpha;
+              curT[dst + 2] = vals[o0 + 2] + (vals[o1 + 2] - vals[o0 + 2]) * alpha;
+            } else if (ch.path === "scale") {
+              const dst = ch.node * 3;
+              curS[dst] = vals[o0] + (vals[o1] - vals[o0]) * alpha;
+              curS[dst + 1] = vals[o0 + 1] + (vals[o1 + 1] - vals[o0 + 1]) * alpha;
+              curS[dst + 2] = vals[o0 + 2] + (vals[o1 + 2] - vals[o0 + 2]) * alpha;
+            } else {
+              slerpQuatInto(curR, ch.node * 4, vals, o0, vals, o1, alpha);
+            }
+          }
+        }
+
+        for (let ni = 0; ni < nodeCount; ni++) {
+          const mOff = ni * 16;
+          if (hasFixedMat[ni]) {
+            localMats.set(fixedMats.subarray(mOff, mOff + 16), mOff);
+            continue;
+          }
+          const tOff = ni * 3, rOff = ni * 4;
+          const x = curR[rOff], y = curR[rOff + 1], z = curR[rOff + 2], w = curR[rOff + 3];
+          const x2 = x + x, y2 = y + y, z2 = z + z;
+          const xx = x * x2, xy = x * y2, xz = x * z2, yy = y * y2, yz = y * z2, zz = z * z2;
+          const wx = w * x2, wy = w * y2, wz = w * z2;
+          const sx = curS[tOff], sy = curS[tOff + 1], sz = curS[tOff + 2];
+          localMats[mOff] = (1 - (yy + zz)) * sx;
+          localMats[mOff + 1] = (xy + wz) * sx;
+          localMats[mOff + 2] = (xz - wy) * sx;
+          localMats[mOff + 3] = 0;
+          localMats[mOff + 4] = (xy - wz) * sy;
+          localMats[mOff + 5] = (1 - (xx + zz)) * sy;
+          localMats[mOff + 6] = (yz + wx) * sy;
+          localMats[mOff + 7] = 0;
+          localMats[mOff + 8] = (xz + wy) * sz;
+          localMats[mOff + 9] = (yz - wx) * sz;
+          localMats[mOff + 10] = (1 - (xx + yy)) * sz;
+          localMats[mOff + 11] = 0;
+          localMats[mOff + 12] = curT[tOff];
+          localMats[mOff + 13] = curT[tOff + 1];
+          localMats[mOff + 14] = curT[tOff + 2];
+          localMats[mOff + 15] = 1;
+        }
+
+        for (let k = 0; k < topoOrder.length; k++) {
+          const ni = topoOrder[k];
+          const pi = parents[ni];
+          const mOff = ni * 16;
+          if (pi < 0) {
+            worldMats.set(localMats.subarray(mOff, mOff + 16), mOff);
+          } else {
+            mulMat4At(worldMats, mOff, worldMats, pi * 16, localMats, mOff);
+          }
+        }
+
+        for (let j = 0; j < joints.length; j++) {
+          mulMat4At(jointMats, j * 16, worldMats, joints[j] * 16, ibmRaw, j * 16);
+        }
+        return jointMats;
+      }
+    };
+  }
+
+  /* Minimal JS fallback runtime used only when site is built in a bare checkout without Xu compiler */
+  function createJsFallbackRuntime(glbBuffer, parsedGlb) {
+    const t0 = performance.now();
+    const { gltf, dv, binOff, jsonLen, binLen } = parsedGlb || parseGlbContainer(glbBuffer);
     const bviews = gltf.bufferViews || [];
-    const accs = gltf.accessors || [];
     const texSources = (gltf.textures || []).map((t) => t.source ?? -1);
-    const dimMap = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
     const images = (gltf.images || []).map((im, index) => {
       const bv = bviews[im.bufferView] || { byteOffset: 0, byteLength: 0 };
       const absOff = binOff + (bv.byteOffset || 0);
@@ -358,10 +643,7 @@
     let totalVertices = 0, totalTriangles = 0;
 
     function accInfo(ai, defStride) {
-      if (ai === undefined || ai < 0) return [-1, 0, 0, 0, 0];
-      const a = accs[ai], bv = bviews[a.bufferView];
-      const dim = dimMap[a.type] || 0;
-      return [binOff + (bv.byteOffset || 0) + (a.byteOffset || 0), bv.byteStride || defStride || dim * 4, dim, a.count, a.componentType];
+      return readAccInfo(gltf, binOff, ai, defStride);
     }
 
     while (stack.length) {
@@ -500,7 +782,7 @@
     };
   }
 
-  /* WebGL2 Shaders: PBR + Clearcoat + Specular + Tangent Normal Map + Vertex Color + Emissive LED */
+  /* WebGL2 Shaders: PBR + Clearcoat + Specular + Tangent Normal Map + Vertex Color + Emissive LED + Skeletal Skinning */
   const VERT_SRC = `#version 300 es
 precision highp float;
 layout(location = 0) in vec3 a_pos;
@@ -508,10 +790,14 @@ layout(location = 1) in vec3 a_norm;
 layout(location = 2) in vec2 a_uv;
 layout(location = 3) in vec4 a_tan;
 layout(location = 4) in vec3 a_color;
+layout(location = 5) in uvec4 a_joints;
+layout(location = 6) in vec4 a_weights;
 
 uniform mat4 u_viewProj;
 uniform mat4 u_world;
 uniform mat3 u_normalMat;
+uniform mat4 u_joints[32];
+uniform int u_skinned;
 
 out vec3 v_worldPos;
 out vec3 v_normal;
@@ -521,10 +807,24 @@ out vec2 v_uv;
 out vec3 v_color;
 
 void main() {
-  vec4 wp = u_world * vec4(a_pos, 1.0);
+  vec4 localPos = vec4(a_pos, 1.0);
+  vec3 localNorm = a_norm;
+  vec3 localTan = a_tan.xyz;
+  if (u_skinned != 0) {
+    mat4 skinMat =
+      a_weights.x * u_joints[a_joints.x] +
+      a_weights.y * u_joints[a_joints.y] +
+      a_weights.z * u_joints[a_joints.z] +
+      a_weights.w * u_joints[a_joints.w];
+    localPos = skinMat * localPos;
+    mat3 skinRot = mat3(skinMat);
+    localNorm = skinRot * localNorm;
+    localTan = skinRot * localTan;
+  }
+  vec4 wp = u_world * localPos;
   v_worldPos = wp.xyz;
-  v_normal = normalize(u_normalMat * a_norm);
-  v_tangent = normalize(u_normalMat * a_tan.xyz);
+  v_normal = normalize(u_normalMat * localNorm);
+  v_tangent = normalize(u_normalMat * localTan);
   v_tanSign = a_tan.w;
   v_uv = a_uv;
   v_color = a_color;
@@ -852,7 +1152,7 @@ void main() {
     return { textures: decoded, fallbackTex };
   }
 
-  function createGpuParts(gl, glbBuffer, manifest) {
+  function createGpuParts(gl, glbBuffer, manifest, skinBindings) {
     const rawU8 = new Uint8Array(glbBuffer);
     const dv = new DataView(glbBuffer);
 
@@ -891,6 +1191,46 @@ void main() {
         gl.vertexAttrib3f(4, 1, 1, 1);
       }
 
+      const sb = skinBindings ? skinBindings.get(pt.pos[0]) : null;
+      let isSkinned = false;
+      let jVbo = null, jGlType = gl.UNSIGNED_SHORT, jStride = 8;
+      let wVbo = null, wGlType = gl.FLOAT, wNorm = false, wStride = 16;
+      if (sb && sb.skinned) {
+        const [jOff, jStr, jDim, _jc, jType] = sb.joints;
+        const [wOff, wStr, wDim, _wc, wType] = sb.weights;
+        if (jOff >= 0 && wOff >= 0) {
+          const jBpe = jType === 5121 ? 1 : 2;
+          jGlType = jType === 5121 ? gl.UNSIGNED_BYTE : gl.UNSIGNED_SHORT;
+          jStride = jStr || jDim * jBpe;
+          const jSpan = (pt.vertexCount - 1) * jStride + jDim * jBpe;
+          jVbo = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, jVbo);
+          gl.bufferData(gl.ARRAY_BUFFER, rawU8.subarray(jOff, jOff + jSpan), gl.STATIC_DRAW);
+          gl.enableVertexAttribArray(5);
+          gl.vertexAttribIPointer(5, 4, jGlType, jStride, 0);
+          buffers.push(jVbo);
+
+          const wBpe = wType === 5126 ? 4 : (wType === 5123 ? 2 : 1);
+          wGlType = wType === 5126 ? gl.FLOAT : (wType === 5123 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_BYTE);
+          wNorm = wType !== 5126;
+          wStride = wStr || wDim * wBpe;
+          const wSpan = (pt.vertexCount - 1) * wStride + wDim * wBpe;
+          wVbo = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, wVbo);
+          gl.bufferData(gl.ARRAY_BUFFER, rawU8.subarray(wOff, wOff + wSpan), gl.STATIC_DRAW);
+          gl.enableVertexAttribArray(6);
+          gl.vertexAttribPointer(6, 4, wGlType, wNorm, wStride, 0);
+          buffers.push(wVbo);
+          isSkinned = true;
+        }
+      }
+      if (!isSkinned) {
+        gl.disableVertexAttribArray(5);
+        gl.vertexAttribI4ui(5, 0, 0, 0, 0);
+        gl.disableVertexAttribArray(6);
+        gl.vertexAttrib4f(6, 1, 0, 0, 0);
+      }
+
       let ebo = null;
       let glIndexType = gl.UNSIGNED_SHORT;
       let indexArray = null;
@@ -922,6 +1262,19 @@ void main() {
         gl.disableVertexAttribArray(2);
         gl.disableVertexAttribArray(3);
         gl.disableVertexAttribArray(4);
+        if (isSkinned) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, jVbo);
+          gl.enableVertexAttribArray(5);
+          gl.vertexAttribIPointer(5, 4, jGlType, jStride, 0);
+          gl.bindBuffer(gl.ARRAY_BUFFER, wVbo);
+          gl.enableVertexAttribArray(6);
+          gl.vertexAttribPointer(6, 4, wGlType, wNorm, wStride, 0);
+        } else {
+          gl.disableVertexAttribArray(5);
+          gl.vertexAttribI4ui(5, 0, 0, 0, 0);
+          gl.disableVertexAttribArray(6);
+          gl.vertexAttrib4f(6, 1, 0, 0, 0);
+        }
 
         const triCount = pt.triangleCount;
         const lines = new Uint32Array(triCount * 6);
@@ -966,6 +1319,7 @@ void main() {
       return {
         meta: pt,
         vao,
+        skinned: isSkinned,
         hasVertexColor,
         indexCount: pt.indexCount,
         glIndexType,
@@ -989,7 +1343,7 @@ void main() {
     const scriptEl = findScriptEl();
     const wasmAvailable = scriptEl?.dataset.mascotWasmAvailable !== "false";
     const wasmUrl = scriptEl?.dataset.mascotWasmSrc || rootEl.dataset.wasmSrc || "/xu-mascot-3d.wasm";
-    const glbUrl = scriptEl?.dataset.mascotGlbSrc || rootEl.dataset.glbSrc || "/models/xu_panda_totem_cradle_vinyl_v5.glb";
+    const glbUrl = scriptEl?.dataset.mascotGlbSrc || rootEl.dataset.glbSrc || "/models/xu_panda_cub_run_v8.glb";
 
     const gl = canvas.getContext("webgl2", {
       alpha: true,
@@ -1007,6 +1361,9 @@ void main() {
       const glbResp = await fetch(glbUrl, { credentials: "same-origin" });
       if (!glbResp.ok) throw new Error("GLB HTTP " + glbResp.status);
       const glbBuffer = await glbResp.arrayBuffer();
+      const parsedGlb = parseGlbContainer(glbBuffer);
+      const skinBindings = buildSkinBindingMap(parsedGlb.gltf, parsedGlb.binOff);
+      const skinAnimator = createSkinAnimator(parsedGlb.gltf, parsedGlb.dv, parsedGlb.binOff);
 
       let runtime = null;
       if (wasmAvailable) {
@@ -1017,7 +1374,7 @@ void main() {
         }
       }
       if (!runtime) {
-        runtime = createJsFallbackRuntime(glbBuffer);
+        runtime = createJsFallbackRuntime(glbBuffer, parsedGlb);
       }
 
       const manifest = runtime.manifest;
@@ -1031,7 +1388,7 @@ void main() {
         Promise.resolve(compileProgram(gl, VERT_SRC, FULL_FRAG_SRC)),
         Promise.resolve(compileProgram(gl, FLOOR_VERT, FLOOR_FRAG))
       ]);
-      const gpuParts = createGpuParts(gl, glbBuffer, manifest);
+      const gpuParts = createGpuParts(gl, glbBuffer, manifest, skinBindings);
 
       // Floor contact shadow quad
       const floorVao = gl.createVertexArray();
@@ -1047,6 +1404,8 @@ void main() {
         viewProj: gl.getUniformLocation(pbrProg, "u_viewProj"),
         world: gl.getUniformLocation(pbrProg, "u_world"),
         normalMat: gl.getUniformLocation(pbrProg, "u_normalMat"),
+        joints: gl.getUniformLocation(pbrProg, "u_joints[0]") || gl.getUniformLocation(pbrProg, "u_joints"),
+        skinned: gl.getUniformLocation(pbrProg, "u_skinned"),
         cameraPos: gl.getUniformLocation(pbrProg, "u_cameraPos"),
         baseColor: gl.getUniformLocation(pbrProg, "u_baseColor"),
         pbrParams: gl.getUniformLocation(pbrProg, "u_pbrParams"),
@@ -1084,8 +1443,11 @@ void main() {
         hoveredPart: -1,
         presetCmd: 0,
         renderMode: 0,
-        dragging: false
+        dragging: false,
+        anim: "Stand",
+        animSpeed: 1.0
       };
+      let animClock = 0;
 
       // Populate telemetry & part list UI
       const badgeEngine = rootEl.querySelector("[data-mascot-engine]");
@@ -1233,6 +1595,32 @@ void main() {
         });
       }
 
+      const animBtns = rootEl.querySelectorAll("[data-mascot-anim]");
+      animBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const nextAnim = btn.dataset.mascotAnim || "Stand";
+          if (uiState.anim !== nextAnim) {
+            uiState.anim = nextAnim;
+            animClock = 0;
+          }
+          animBtns.forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle("is-active", active);
+            b.setAttribute("aria-pressed", String(active));
+          });
+        });
+      });
+
+      const slowmoBtn = rootEl.querySelector("[data-mascot-slowmo]");
+      if (slowmoBtn) {
+        slowmoBtn.addEventListener("click", () => {
+          const isSlow = uiState.animSpeed < 0.5;
+          uiState.animSpeed = isSlow ? 1.0 : 0.25;
+          slowmoBtn.classList.toggle("is-active", !isSlow);
+          slowmoBtn.setAttribute("aria-pressed", String(!isSlow));
+        });
+      }
+
       rootEl.querySelectorAll("[data-mascot-cat]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const cat = Number(btn.dataset.mascotCat);
@@ -1308,7 +1696,8 @@ void main() {
             const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
             const ndcY = 1 - ((e.clientY - rect.top) / rect.height) * 2;
             const aspect = rect.width / rect.height;
-            const hit = runtime.pick(ndcX, ndcY, aspect, uiState.hiddenCatMask, uiState.hiddenPartMask, uiState.breathingAmp);
+            const activeBreathing = uiState.anim === "Stand" ? uiState.breathingAmp : 0;
+            const hit = runtime.pick(ndcX, ndcY, aspect, uiState.hiddenCatMask, uiState.hiddenPartMask, activeBreathing);
             uiState.selectedPart = (hit >= 0 && hit < manifest.parts.length && hit !== uiState.selectedPart) ? hit : -1;
             syncSelectionClasses();
             updateInspector();
@@ -1367,6 +1756,9 @@ void main() {
         }
         const aspect = cw / ch;
 
+        const activeBreathing = uiState.anim === "Stand" ? uiState.breathingAmp : 0;
+        animClock += dt * uiState.animSpeed;
+
         const { frameView, stepMs } = runtime.step({
           dt,
           aspect,
@@ -1377,7 +1769,7 @@ void main() {
           zoomDelta: uiState.zoomDelta,
           explodeTarget: uiState.explodeTarget,
           turntableSpeed: uiState.turntableSpeed,
-          breathingAmp: uiState.breathingAmp,
+          breathingAmp: activeBreathing,
           hiddenCatMask: uiState.hiddenCatMask,
           hiddenPartMask: uiState.hiddenPartMask,
           selectedPart: uiState.selectedPart,
@@ -1435,6 +1827,9 @@ void main() {
         gl.uniform1i(u.baseTex, 0);
         gl.uniform1i(u.normalTex, 1);
         gl.uniform1i(u.emissiveTex, 2);
+        if (skinAnimator && u.joints) {
+          gl.uniformMatrix4fv(u.joints, false, skinAnimator.sample(uiState.anim, animClock));
+        }
 
         for (let i = 0; i < gpuParts.length; i++) {
           const pfo = FRAME_HEADER_BYTES + i * FRAME_PART_BYTES;
@@ -1453,6 +1848,9 @@ void main() {
             gl.enable(gl.CULL_FACE);
           }
 
+          if (u.skinned) {
+            gl.uniform1i(u.skinned, skinAnimator && gp.skinned ? 1 : 0);
+          }
           gl.uniformMatrix4fv(u.world, false, wMat);
           gl.uniformMatrix3fv(u.normalMat, false, nMat);
           gl.uniform4f(u.baseColor, mt.baseColor[0], mt.baseColor[1], mt.baseColor[2], mt.baseColor[3]);
