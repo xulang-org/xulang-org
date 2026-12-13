@@ -1709,6 +1709,27 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
     social_label = 'Official accounts' if lang != 'zh' else '官方帐号'
     menu_label = 'Navigation menu' if lang != 'zh' else '导航菜单'
     nav_label = 'Main navigation' if lang != 'zh' else '主导航'
+    ecosystem_label = {
+        'en': 'Xu Ecosystem', 'zh': 'Xu 生态站点', 'zh-tw': 'Xu 生態站點',
+        'ja': 'Xu エコシステム', 'ko': 'Xu 생태계', 'es': 'Ecosistema Xu',
+        'fr': 'Écosystème Xu', 'de': 'Xu-Ökosystem',
+        'ru': 'Экосистема Xu', 'pt-br': 'Ecossistema Xu',
+    }.get(lang, 'Xu Ecosystem')
+    ecosystem_sites = [
+        ('XUUI', 'https://ui.xulang.org'),
+        ('XUOS', 'https://os.xulang.org'),
+        ('Nexus', 'https://nexus.xulang.org'),
+        ('xum', 'https://xum.xulang.org'),
+        ('XUN', 'https://xun.xulang.org'),
+        ('Fatext', 'https://fatext.com'),
+    ]
+    footer_ecosystem = (
+        f'<span class="footer-ecosystem-label">{escape(ecosystem_label)}</span>'
+        + ''.join(
+            f'<a href="{escape(href)}" target="_blank" rel="noopener noreferrer">{escape(label)}</a>'
+            for label, href in ecosystem_sites
+        )
+    )
     footer_text = (
         '<a href="/LICENSE">MIT License</a> · Zero GC · Inferred Ownership · Custom AOT'
         if lang not in ('zh', 'zh-tw') else
@@ -1763,6 +1784,8 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
         theme_label=theme_label, ui_href=prefix + '/docs/ui',
         footer_text=footer_text,
         footer_links=footer_links,
+        ecosystem_label=ecosystem_label,
+        footer_ecosystem=footer_ecosystem,
         header_social=social_links(lang, compact=True), footer_social=social_links(lang),
         social_label=social_label,
         menu_label=menu_label,

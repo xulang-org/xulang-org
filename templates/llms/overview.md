@@ -81,6 +81,17 @@ XACP (`#xacp`) provides local process inspection, bounded output reads, and reta
 
 Headline cross-language geometric means are computed over the {{benchmark_core_count}} Core Single-Threaded Isomorphic workloads (out of {{benchmark_count}} measured workload variants across {{benchmark_group_count}} display groups and {{benchmark_platforms}} platforms, measured with Xu {{benchmark_version}} on {{benchmark_date}}). Hardware-asymmetric/stdlib crypto (such as v0.18.2 AES hardware instructions vs peer software lookup tables), microbenchmarks (such as `fib`/`loop_sum`/`method_sum` compiler-folding snapshots), and mixed-model concurrency (`thread_ring`, `chan_ping`, etc. comparing M:N coroutines vs Go goroutines vs Rust OS `std::thread`, with no C/Swift concurrency peers in 0.18.2) are kept separate from the core geometric mean. Each algorithm and input size retains its own source and results; display groups do not combine measurements. The measurement identity is independent of the selected SDK. See https://xulang.org/benchmarks/ and the source CI run: {{benchmark_run}}. Consult the dashboard's per-platform results and methodology rather than infer a universal speedup.
 
+## Ecosystem sites
+
+- Official website, docs, API, benchmarks, and WebAssembly playground: https://xulang.org/
+- Xu compiler repository landing (`xulang-org/xu`): https://xu.xulang.org/
+- XUUI Design System (semantic tokens, SVG icons, component contracts): https://ui.xulang.org/
+- XUOS (freestanding x86_64 hybrid microkernel and desktop OS): https://os.xulang.org/
+- Nexus Engine (2D/3D game engine in Xu): https://nexus.xulang.org/
+- xum (GPU-first multi-core media, live gateway, and AI engine): https://xum.xulang.org/
+- XUN (X Unquoted Notation config format and 7-language SDKs): https://xun.xulang.org/
+- Fatext (post-quantum federated E2EE protocol): https://fatext.com/
+
 ## Documentation index
 
 - Documentation hub: https://xulang.org/docs/

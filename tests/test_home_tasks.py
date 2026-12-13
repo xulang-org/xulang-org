@@ -43,11 +43,19 @@ class HomeTaskTests(unittest.TestCase):
             with self.subTest(lang=lang):
                 home = page.read_text()
                 ecosystem = home.split('id="ecosystem"', 1)[1].split('</section>', 1)[0]
-                for card in ('ecosystem-card-nexus', 'ecosystem-card-xum', 'ecosystem-card-fatext', 'ecosystem-card-packages'):
+                for card in (
+                    'ecosystem-card-nexus', 'ecosystem-card-xum', 'ecosystem-card-xuos',
+                    'ecosystem-card-xuui', 'ecosystem-card-xun', 'ecosystem-card-fatext',
+                    'ecosystem-card-packages',
+                ):
                     self.assertIn(card, ecosystem)
-                expected_xum_href = 'https://github.com/xulang-org/xum'
-                self.assertIn(f'href="{expected_xum_href}"', ecosystem)
-                self.assertIn('3.29', ecosystem)
+                for url in (
+                    'https://nexus.xulang.org', 'https://xum.xulang.org',
+                    'https://os.xulang.org', 'https://ui.xulang.org',
+                    'https://xun.xulang.org', 'https://fatext.com',
+                ):
+                    self.assertIn(f'href="{url}"', ecosystem)
+                self.assertIn('3.84', ecosystem)
                 self.assertNotRegex(ecosystem, r'\bv\d+\.\d+(?:\.\d+)?\b')
 
     def assert_links_resolve(self, markup, lang):

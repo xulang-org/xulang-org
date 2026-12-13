@@ -66,7 +66,18 @@ class StaticSiteTests(unittest.TestCase):
         self.assertIn('Sitemap: https://xulang.org/sitemap.xml', robots)
         llms = (output / 'llms.txt').read_text()
         self.assertIn('# Xu Programming Language', llms)
+        for eco_url in ('https://ui.xulang.org/', 'https://os.xulang.org/',
+                        'https://nexus.xulang.org/', 'https://xum.xulang.org/',
+                        'https://xun.xulang.org/', 'https://xu.xulang.org/',
+                        'https://fatext.com/'):
+            self.assertIn(eco_url, llms)
         chinese = (output / 'zh/index.html').read_text()
+        for page_html in (home, chinese):
+            self.assertIn('class="footer-ecosystem"', page_html)
+            for eco_url in ('https://ui.xulang.org', 'https://os.xulang.org',
+                            'https://nexus.xulang.org', 'https://xum.xulang.org',
+                            'https://xun.xulang.org', 'https://fatext.com'):
+                self.assertIn(f'href="{eco_url}"', page_html)
         benchmarks_data = json.loads((self.source / 'www/benchmarks.json').read_text())
         benchmark_count = benchmarks_data['metadata']['total_benches']
         from benchmark_groups import platform_groups
