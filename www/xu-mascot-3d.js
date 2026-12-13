@@ -1444,7 +1444,7 @@ void main() {
         presetCmd: 0,
         renderMode: 0,
         dragging: false,
-        anim: "Stand",
+        anim: skinAnimator && skinAnimator.clipNames.includes("Hug Frame") ? "Hug Frame" : "Stand",
         animSpeed: 1.0
       };
       let animClock = 0;
@@ -1597,6 +1597,9 @@ void main() {
 
       const animBtns = rootEl.querySelectorAll("[data-mascot-anim]");
       animBtns.forEach((btn) => {
+        const isCur = (btn.dataset.mascotAnim || "Stand") === uiState.anim;
+        btn.classList.toggle("is-active", isCur);
+        btn.setAttribute("aria-pressed", String(isCur));
         btn.addEventListener("click", () => {
           const nextAnim = btn.dataset.mascotAnim || "Stand";
           if (uiState.anim !== nextAnim) {
@@ -1696,7 +1699,7 @@ void main() {
             const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
             const ndcY = 1 - ((e.clientY - rect.top) / rect.height) * 2;
             const aspect = rect.width / rect.height;
-            const activeBreathing = uiState.anim === "Stand" ? uiState.breathingAmp : 0;
+            const activeBreathing = uiState.anim === "In Place" ? 0 : uiState.breathingAmp;
             const hit = runtime.pick(ndcX, ndcY, aspect, uiState.hiddenCatMask, uiState.hiddenPartMask, activeBreathing);
             uiState.selectedPart = (hit >= 0 && hit < manifest.parts.length && hit !== uiState.selectedPart) ? hit : -1;
             syncSelectionClasses();
@@ -1756,7 +1759,7 @@ void main() {
         }
         const aspect = cw / ch;
 
-        const activeBreathing = uiState.anim === "Stand" ? uiState.breathingAmp : 0;
+        const activeBreathing = uiState.anim === "In Place" ? 0 : uiState.breathingAmp;
         animClock += dt * uiState.animSpeed;
 
         const { frameView, stepMs } = runtime.step({

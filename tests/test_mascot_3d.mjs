@@ -20,7 +20,7 @@ test("transparent hero mascot PNG has 8-bit RGBA channel and transparent corners
   assert.equal(colorType, 6, "Expected RGBA color_type=6 with alpha channel");
 });
 
-test("pure-Xu 3D WASM runtime parses 8.57MB GLB, steps 60 frames with 0 heap growth, and picks parts", async () => {
+test("pure-Xu 3D WASM runtime parses 8.71MB GLB, steps 60 frames with 0 heap growth, and picks parts", async () => {
   const wasmPath = path.join(ROOT, "build/mascot/xu-mascot-3d.wasm");
   if (!fs.existsSync(wasmPath)) {
     return;
