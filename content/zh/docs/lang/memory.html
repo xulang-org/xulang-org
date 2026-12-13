@@ -2,7 +2,7 @@
 <p class="crumb"><a href="/docs/start">文档</a> / 语言</p>
 <h1>内存模型</h1>
 <p>Xu 采用所有权推断与确定性的作用域清理，不使用垃圾收集器。每个 owning 值同一时刻只有一个所有者；借用提供临时访问权，不转移所有权。这些规则不等于证明外部代码或原生宿主资源不会泄漏。</p>
-<p>下列示例均使用官方 SDK v0.10.12 检查。每个代码块单独保存为一个 <code>.xu</code> 文件；完整程序使用 <code>xu check</code>，仅含函数的示例使用 <code>xu check --lib</code>。下列诊断均为实际编译器输出的子串。含 <code>fn main</code> 的程序可运行；文件示例须用本机 SDK。</p>
+<p>下列示例均使用官方 SDK v{{xu_version}} 检查。每个代码块单独保存为一个 <code>.xu</code> 文件；完整程序使用 <code>xu check</code>，仅含函数的示例使用 <code>xu check --lib</code>。下列诊断均为实际编译器输出的子串。含 <code>fn main</code> 的程序可运行；文件示例须用本机 SDK。</p>
 <table>
 <tr><th>写法</th><th>权限 / 生命周期</th></tr>
 <tr><td>按值传递 owning <code>string</code> / <code>[]T</code></td><td>转移所有权，原绑定不再可用。</td></tr>
@@ -161,19 +161,64 @@ fn main() int {
 }</code></pre>
 <p><strong>预期 xu check：通过。</strong> <code>xu run</code> 输出：<code>42</code>.</p>
 
-<h2 id="obligations-and-guards">线性契约（<code>@obligation</code>）、复用检测与 <code>@prototype</code> 发布门禁（0.17.0）</h2>
-<p>Xu <code>0.17.0</code> 在原有零 GC 所有权推断之上新增编译期线性资源核验、分配器复用检测以及发布构建门禁：</p>
+<h2 id="obligations-and-guards">线性契约（<code>@obligation</code>）、复用检测与 <code>@prototype</code> 发布门禁（0.17.0+）</h2>
+<p>Xu <code>0.17.0+</code> 在原有零 GC 所有权推断之上新增编译期线性资源核验、分配器复用检测以及发布构建门禁：</p>
 <ul>
   <li><strong>编译期线性契约（<code>@obligation</code>）：</strong>对 <code>struct</code> 标注 <code>@obligation</code> 后，其实例必须在所有控制流路径上被按值接收者消费方法显式核销；遗漏消费或仅在部分分支消费将在编译期报错（诊断码 <code>XU024</code>）。</li>
   <li><strong>分配器复用检测（<code>XU_DEBUG_FREE</code>）：</strong>使用 <code>--debug-build</code> 或设置 <code>XU_DEBUG_FREE=1</code> 会毒化并隔离已释放堆块；设置 <code>XU_DEBUG_FREE=reuse</code> 则在保留即刻 slab 复用的同时写入毒化字节，用于压测暴露悬空复用隐患。</li>
   <li><strong>实验模块发布门禁（<code>@prototype</code>）：</strong>在模块头声明 <code>@prototype</code> 的包及任何传递依赖该包的入口在默认发布构建中会被拒绝，仅当显式传入 <code>--debug-build</code> 时允许编译。</li>
 </ul>
+<pre id="obligation-pass" class="xu-local-only"><code class="language-xu">@main
 
-<h2 id="borrow-precision-0-18">路径敏感字段借用、引用枚举与切片原地复用（0.18.0 / 0.18.1）</h2>
+@obligation
+struct Lease {
+    id int
+}
+
+fn (l Lease) release() {
+    lid := l.id
+    println(&quot;released lease #${lid}&quot;)
+}
+
+fn main() int {
+    lease := Lease{id: 7}
+    lease.release()
+    &lt;&lt; 0
+}</code></pre>
+<p><strong>预期 xu check：通过。</strong> <code>xu run</code> 输出：<code>released lease #7</code>；若遗漏 <code>lease.release()</code> 将触发 <code>XU024</code> 编译错误。</p>
+
+<h2 id="borrow-precision-0-18">路径敏感字段借用、引用枚举与切片原地复用（0.18.0 / 0.18.1+）</h2>
 <ul>
   <li><strong>路径敏感不相交字段借用与重绑定：</strong>通过 64 进制路径编码允许同一结构体不同子字段并发独占/共享借用（如 <code>$&amp;o.sub.x</code> 与 <code>$&amp;o.sub.y</code>），支持结构体字面量引用字段索引级追踪，并按被调函数显式返回生命周期过滤无关借用约束。</li>
   <li><strong>引用载荷枚举与循环回边固定点分析：</strong>允许 <code>Opt#&amp;T</code> / <code>Opt#$&amp;T</code> 引用载荷枚举返回与模式绑定，并在循环回边引入带路径拓宽的 Kleene 固定点借用收敛。</li>
   <li><strong>非拥有可变视图（<code>[$]T</code> / <code>split_mut</code>）与切片原地复用：</strong>通过 <code>split_mut</code> 对切片做零拷贝不相交可变分区；通过 Perceus 启发式 <code>opt_drop_reuse</code> 原地复用已死亡拥有型切片缓冲；<code>@acquire</code>/<code>@release</code> FFI 资源契约接入线性义务检查与 <code>xu cbind</code>。</li>
 </ul>
+<pre id="disjoint-split-pass" class="xu-local-only"><code class="language-xu">@main
+
+struct Metrics {
+    hits int
+    misses int
+}
+
+fn main() int {
+    $m := Metrics{hits: 10, misses: 2}
+    h := $&amp;m.hits
+    ms := $&amp;m.misses
+    *h += 5
+    *ms += 1
+    hits := m.hits
+    misses := m.misses
+    println(&quot;hits=${hits} misses=${misses}&quot;)
+
+    $data := [1, 2, 3, 4]
+    $sp := data.split_mut(2)
+    sp.left[0] += 10
+    sp.right[1] += 20
+    d0 := data[0]
+    d3 := data[3]
+    println(&quot;split=${d0},${d3}&quot;)
+    &lt;&lt; 0
+}</code></pre>
+<p><strong>预期 xu check：通过。</strong> <code>xu run</code> 输出：<code>hits=15 misses=3</code>，随后 <code>split=11,24</code>。</p>
 
 <p><a href="/api/os">OS API</a> · <a href="/api/io">I/O API</a> · <a href="/api/ui/draw">绘图 API</a> · <a href="/docs/lang/concurrency">并发</a></p>

@@ -66,7 +66,18 @@ class StaticSiteTests(unittest.TestCase):
         self.assertIn('Sitemap: https://xulang.org/sitemap.xml', robots)
         llms = (output / 'llms.txt').read_text()
         self.assertIn('# Xu Programming Language', llms)
+        for eco_url in ('https://ui.xulang.org/', 'https://os.xulang.org/',
+                        'https://nexus.xulang.org/', 'https://xum.xulang.org/',
+                        'https://xun.xulang.org/', 'https://xu.xulang.org/',
+                        'https://fatext.com/'):
+            self.assertIn(eco_url, llms)
         chinese = (output / 'zh/index.html').read_text()
+        for page_html in (home, chinese):
+            self.assertIn('class="footer-ecosystem"', page_html)
+            for eco_url in ('https://ui.xulang.org', 'https://os.xulang.org',
+                            'https://nexus.xulang.org', 'https://xum.xulang.org',
+                            'https://xun.xulang.org', 'https://fatext.com'):
+                self.assertIn(f'href="{eco_url}"', page_html)
         benchmarks_data = json.loads((self.source / 'www/benchmarks.json').read_text())
         benchmark_count = benchmarks_data['metadata']['total_benches']
         from benchmark_groups import platform_groups
@@ -86,8 +97,8 @@ class StaticSiteTests(unittest.TestCase):
         self.assertIn('<link rel="canonical" href="https://xulang.org/zh/">', chinese)
         self.assertIn('SoftwareApplication', chinese)
         for page, expected in ((home, 4), (chinese, 4),
-                               ((output / 'docs/faq/index.html').read_text(), 28),
-                               ((output / 'zh/docs/faq/index.html').read_text(), 28)):
+                               ((output / 'docs/faq/index.html').read_text(), 41),
+                               ((output / 'zh/docs/faq/index.html').read_text(), 41)):
             schema = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page, re.DOTALL)[1])
             faq = next(item for item in schema['@graph'] if item['@type'] == 'FAQPage') if '@graph' in schema else schema
             questions = re.findall(r'<summary><h3>(.*?)</h3></summary>', page)

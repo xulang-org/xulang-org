@@ -176,14 +176,16 @@ def _doc_href(href: str, lang: str) -> str:
 _CURATED_API_GROUPS = [
     ('xi-api', 'API', 'API', ['']),
     ('xi-cpu', '核心', 'Core', 'errors fmt flag cmp runtime runtime/core runtime/pprof time timer id testing testing/fstest testing/iotest'.split()),
-    ('xi-channel', '并发与集合', 'Concurrency & Data', 'context sync sync/pool sync/errgroup sync/semaphore sync/singleflight rate maps slices sort container/heap container/list container/ring'.split()),
+    ('xi-channel', '并发与集合', 'Concurrency & Data', 'context sync sync/pool sync/errgroup sync/semaphore sync/singleflight rate maps slices sort container/heap container/list container/ring index/suffixarray'.split()),
     ('xi-file', '文本与模板', 'Text & Templates', 'strings bytes bytes/aligned bytes/span strconv unicode unicode/utf8 unicode/utf16 unicode/norm regexp html html/query html/template text/scanner text/tabwriter text/template mime mime/multipart mime/quotedprintable'.split()),
     ('xi-terminal', 'IO 与系统', 'IO & OS', 'io io/fs bufio bufio/file os os/exec os/fsnotify os/mmap os/signal os/user path path/filepath log log/slog ffi ffi/dl xacp'.split()),
     ('xi-globe', '网络', 'Net', 'net net/http net/http2 net/http/cookiejar net/http/httptest net/http/httputil net/websocket net/netip net/url net/poller net/pool net/stream net/mail net/smtp net/textproto net/apns'.split()),
     ('xi-binary', '编码', 'Encoding', 'encoding/json encoding/hex encoding/base64 encoding/xun encoding/toml encoding/yaml encoding/cbor encoding/xml encoding/csv encoding/binary encoding/base32 encoding/ascii85 encoding/asn1 encoding/pem'.split()),
-    ('xi-file-archive', '压缩', 'Compression', 'compress/gzip compress/zlib compress/zstd compress/brotli compress/flate compress/bzip2 compress/lz4 compress/lzw'.split()),
+    ('xi-file-archive', '压缩与归档', 'Compression', 'compress/gzip compress/zlib compress/zstd compress/brotli compress/flate compress/bzip2 compress/lz4 compress/lzw archive/tar archive/zip'.split()),
     ('xi-calculator', '数学与张量', 'Math & Tensor', 'math math/big math/bits math/cmplx math/rand simd tensor tile'.split()),
     ('xi-image', '图像', 'Image', 'image image/color image/draw image/codec image/png image/jpeg image/gif image/bmp image/webp'.split()),
+    ('xi-image', '音视频与媒体', 'Audio & Media', 'audio/stream media/container media/video media/wav media/xumbridge'.split()),
+    ('xi-code', '脚本引擎', 'Scripting', 'script/aot script/bytecode script/compiler script/vm'.split()),
     ('xi-gpu', '图形与窗口', 'Graphics & Window', 'gpu gpu/layout gpu/video window window/events app'.split()),
     ('xi-database', '数据库', 'Database', 'database/sql database/sql/driver database/sqlite'.split()),
     ('xi-fingerprint', '哈希校验', 'Hash', 'hash hash/adler32 hash/crc32 hash/crc64 hash/fnv hash/maphash hash/xxhash'.split()),
@@ -795,16 +797,16 @@ META_KEYWORDS = {
 }
 
 OG_IMAGE_ALT = {
-    'en': 'Xu Programming Language — Native AOT systems language for OS kernels, concurrency, and AI inference',
-    'zh': 'Xu 编程语言 — 面向操作系统内核、多核并发与 AI 研发的原生 AOT 系统语言',
-    'zh-tw': 'Xu 程式語言 — 面向作業系統核心、多核並行與 AI 研發的原生 AOT 系統語言',
-    'ja': 'Xu プログラミング言語 — OS カーネル・並行処理・AI 向けのネイティブ AOT システム言語',
-    'ko': 'Xu 프로그래밍 언어 — OS 커널·동시성·AI 개발을 위한 네이티브 AOT 시스템 언어',
-    'es': 'Lenguaje Xu — Lenguaje de sistemas AOT nativo para núcleos de SO, concurrencia e IA',
-    'fr': 'Langage Xu — Langage système AOT natif pour noyaux OS, concurrence et IA',
-    'de': 'Programmiersprache Xu — Native AOT-Systemsprache für OS-Kernel, Nebenläufigkeit und KI',
-    'ru': 'Язык программирования Xu — Нативный AOT-язык для ядер ОС, конкурентности и ИИ',
-    'pt-br': 'Linguagem Xu — Linguagem de sistemas AOT nativa para kernels de SO, concorrência e IA',
+    'en': 'Xu Programming Language — Order at the metal, freedom in every line. Zero-GC native AOT systems language',
+    'zh': 'Xu（序语言）— 底层自有秩序，表达再无束缚。面向内核、多核并发与 AI 的零 GC 原生 AOT 系统语言',
+    'zh-tw': 'Xu（序語言）— 底層自有秩序，表達再無束縛。面向核心、多核並行與 AI 的零 GC 原生 AOT 系統語言',
+    'ja': 'Xu プログラミング言語 — 低レイヤに宿る秩序、制約なき表現力。ゼロ GC ネイティブ AOT システム言語',
+    'ko': 'Xu 프로그래밍 언어 — 밑바탕에 깃든 질서, 거침없는 표현. 제로 GC 네이티브 AOT 시스템 언어',
+    'es': 'Lenguaje Xu — Orden a nivel de metal, libertad en cada línea. Lenguaje de sistemas AOT nativo sin GC',
+    'fr': 'Langage Xu — L’ordre au cœur du système, la liberté à chaque ligne. Langage système AOT natif zéro GC',
+    'de': 'Programmiersprache Xu — Ordnung bis aufs Metall, Freiheit in jeder Zeile. Native Zero-GC-AOT-Systemsprache',
+    'ru': 'Язык программирования Xu — Порядок на уровне железа, свобода в каждой строке. Нативный AOT-язык без GC',
+    'pt-br': 'Linguagem Xu — Ordem no nível do metal, liberdade em cada linha. Linguagem de sistemas AOT nativa sem GC',
 }
 
 BREADCRUMB_HOME = {
@@ -904,16 +906,16 @@ def get_seo_meta(route: str, title: str, en: bool | str, xu_version: str, body: 
 
     if not bare_path:
         desc = {
-            'en': 'Xu (序语言, meaning both order and prelude) is a systems language for OS kernels, multi-core concurrency, and AI with native AOT and inferred ownership.',
-            'zh': 'Xu（序语言，“序”意为秩序与序幕）是面向操作系统、多核并发与 AI 研发的系统编程语言，采用原生 AOT 与所有权推断，零 GC。',
-            'zh-tw': 'Xu（序語言，「序」意為秩序與序幕）是面向作業系統、多核並行與 AI 研發的系統程式語言，採用原生 AOT 與所有權推斷，零 GC。',
-            'ja': 'Xu は OS、マルチコア並行処理、AI 開発のためのシステム言語です。ネイティブ AOT と所有権推論でベアメタルカーネルとローカル AI 推論を構築できます。',
-            'ko': 'Xu는 운영체제, 멀티코어 동시성 및 AI 개발을 위한 시스템 언어입니다. 네이티브 AOT와 소유권 추론으로 베어메탈 커널과 로컬 AI 추론을 구축하세요.',
-            'es': 'Xu es un lenguaje de sistemas para sistemas operativos, concurrencia multinúcleo e IA. Construye núcleos autónomos e inferencia local con AOT nativo y propiedad inferida.',
-            'fr': 'Xu est un langage système pour les OS, la concurrence multicœur et l’IA. Développez des noyaux autonomes et l’inférence locale avec AOT natif et propriété inférée.',
-            'de': 'Xu ist eine Systemsprache für Betriebssysteme, Mehrkern-Nebenläufigkeit und KI mit nativem AOT und Eigentumsinferenz.',
-            'ru': 'Xu — системный язык для разработки ОС, многоядерной конкурентности и ИИ с нативной AOT-компиляцией и выводом владения.',
-            'pt-br': 'Xu é uma linguagem de sistemas para sistemas operacionais, concorrência multicore e IA com AOT nativo e propriedade inferida.',
+            'en': 'Xu — Order at the metal, freedom in every line. Zero-GC systems language with inferred ownership, M:N coroutines, and self-hosted native AOT for OS and AI.',
+            'zh': 'Xu（序语言）— 底层自有秩序，表达再无束缚。编译期推导所有权、零 GC 且无需生命周期注解，内置无染色多核协程与自举原生 AOT，覆盖裸机内核、AI 与跨平台应用。',
+            'zh-tw': 'Xu（序語言）— 底層自有秩序，表達再無束縛。編譯期推導所有權、零 GC 且無需生命週期註解，內建無染色多核協程與自舉原生 AOT，涵蓋裸機核心、AI 與跨平台應用。',
+            'ja': 'Xu — 低レイヤに宿る秩序、制約なき表現力。所有権推論とゼロ GC、関数染色なき M:N コルーチンを備え、ベアメタル OS から AI まで単一コマンドで AOT コンパイル。',
+            'ko': 'Xu — 밑바탕에 깃든 질서, 거침없는 표현. 소유권 추론과 제로 GC, M:N 코루틴 및 셀프호스팅 네이티브 AOT로 베어메탈 커널부터 AI까지 컴파일합니다.',
+            'es': 'Xu — Orden a nivel de metal, libertad en cada línea. Lenguaje de sistemas sin GC con propiedad inferida, corrutinas M:N y AOT nativo para kernels de SO e IA.',
+            'fr': 'Xu — L’ordre au cœur du système, la liberté à chaque ligne. Langage système zéro GC avec propriété inférée, coroutines M:N et AOT natif pour noyaux OS et IA.',
+            'de': 'Xu — Ordnung bis aufs Metall, Freiheit in jeder Zeile. Zero-GC-Systemsprache mit inferiertem Ownership, M:N-Koroutinen und nativem AOT für OS-Kernel und KI.',
+            'ru': 'Xu — Порядок на уровне железа, свобода в каждой строке. Системный язык без GC с выводом владения, корутинами M:N и нативным AOT для ядер ОС и ИИ.',
+            'pt-br': 'Xu — Ordem no nível do metal, liberdade em cada linha. Linguagem de sistemas sem GC com propriedade inferida, corrotinas M:N e AOT nativo para SO e IA.',
         }[lang]
     elif bare_path == 'benchmarks':
         desc = {
@@ -940,6 +942,19 @@ def get_seo_meta(route: str, title: str, en: bool | str, xu_version: str, body: 
             'de': f"Interaktiver WebAssembly-Playground für Xu v{xu_version}. Xu-Code, Canvas 2D, Widgets und WebGL 3D direkt im Browser kompilieren und ausführen.",
             'ru': f"Интерактивная WebAssembly-песочница для Xu v{xu_version}. Компиляция, проверка владения и запуск кода Xu, Canvas 2D и WebGL 3D прямо в браузере.",
             'pt-br': f"Playground WebAssembly interativo para Xu v{xu_version}. Compile, verifique propriedade e execute código Xu, Canvas 2D e WebGL 3D no navegador.",
+        }[lang]
+    elif bare_path == 'mascot':
+        desc = {
+            'en': 'Interactive 3D showcase of the Xu Totem Cradle Panda collectible — a 10.10 MB GLB 2.0 hug figure with a switchable 29-joint quadruped run model parsed and driven at 60 FPS by pure-Xu zero-GC WebAssembly.',
+            'zh': 'Xu 图腾摇篮熊猫 3D 交互展台：由纯 Xu 编译的零 GC WebAssembly (wasm32-wasi) 直接解析 10.10 MB 抱框形象 GLB 2.0 模型并支持切换 29 骨骼四足跑动模型，实时驱动爆炸拆解与三维射线拾取。',
+            'zh-tw': 'Xu 圖騰搖籃熊貓 3D 互動展台：由純 Xu 編譯的零 GC WebAssembly (wasm32-wasi) 直接解析 10.10 MB 抱框形象 GLB 2.0 模型並支援切換 29 骨骼四足跑動模型，即時驅動爆炸拆解與三維射線拾取。',
+            'ja': '純 Xu 製ゼロ GC WebAssembly (wasm32-wasi) が 10.10 MB GLB 2.0 抱っこフィギュアと切替可能な 29 ボーン四足ランモデルを 60 FPS で駆動する Xu トーテムゆりかごパンダ 3D 展示。',
+            'ko': '순수 Xu 기반 제로 GC WebAssembly(wasm32-wasi)가 10.10 MB GLB 2.0 프레임 안기 피규어와 전환 가능한 29본 네발 달리기 모델을 60 FPS로 구동하는 Xu 토템 요람 판다 3D 스튜디오.',
+            'es': 'Estudio 3D interactivo de la mascota Panda Cuna Tótem de Xu: figura abrazando GLB 2.0 de 10,10 MB con modelo intercambiable de carrera a cuatro patas de 29 huesos impulsados a 60 FPS por WebAssembly sin GC en Xu puro.',
+            'fr': 'Studio 3D interactif du Panda Berceau Totem Xu : figurine câlin GLB 2.0 de 10,10 Mo avec modèle commutable de course à quatre pattes à 29 os animé à 60 FPS par WebAssembly zéro-GC en pur Xu.',
+            'de': 'Interaktives 3D-Studio des Xu Totem-Wiegen-Pandas: 10,10 MB GLB-2.0-Umarmungsfigur mit umschaltbarem 29-Knochen-Vierbeiner-Laufmodell bei 60 FPS durch Zero-GC WebAssembly aus reinem Xu.',
+            'ru': 'Интерактивная 3D-студия талисмана Панда-тотем Xu: фигурка с рамкой GLB 2.0 (10,10 МБ) и переключаемая модель бега на 29 костях под управлением WebAssembly без GC на чистом Xu.',
+            'pt-br': 'Estúdio 3D interativo do Panda Berço Totem Xu: figura abraçando GLB 2.0 de 10,10 MB com modelo alternável de corrida quadrúpede de 29 ossos animado a 60 FPS por WebAssembly zero-GC em puro Xu.',
         }[lang]
     elif bare_path == 'download':
         desc = {
@@ -1001,16 +1016,16 @@ def get_seo_meta(route: str, title: str, en: bool | str, xu_version: str, body: 
                 if lang != 'zh' else 'Xu v' + xu_version + ' 纯 Xu 全栈 AI 体系：#tensor 数值原语、MIR SIMD 融合、多核 CPU (--threads N) 与 Metal/CUDA/Vulkan GPU 推理、VLM、GBNF、微调及 Agent/RAG 扩展包。')
     elif bare_path.startswith('docs/faq'):
         desc = {
-            'en': "Xu FAQ: bare-metal OS & kernel development, ownership, borrow checking, shared-state synchronization, native/FFI safety boundaries, and toolchain features.",
-            'zh': "Xu 常见问题：操作系统与裸机开发、所有权与借用检查、共享状态同步、原生 / FFI 安全边界与工具链特性。",
-            'zh-tw': "Xu 常見問題：作業系統與裸機開發、所有權與借用檢查、共享狀態同步、原生 / FFI 安全邊界與工具鏈特性。",
-            'ja': "Xu FAQ：ベアメタル OS・カーネル開発、所有権と借用検査、共有状態の同期、FFI 安全境界、ツールチェーン機能。",
-            'ko': "Xu FAQ: 베어메탈 OS 및 커널 개발, 소유권, 빌림 검사, 공유 상태 동기화, 네이티브/FFI 안전 경계 및 툴체인 기능.",
-            'es': "Preguntas frecuentes de Xu: desarrollo de SO y núcleos bare-metal, propiedad, verificación de préstamos, FFI y herramientas.",
-            'fr': "FAQ Xu : développement OS et noyaux bare-metal, propriété, vérification d’emprunts, synchronisation, FFI et outillage.",
-            'de': "Xu FAQ: Bare-Metal-OS- und Kernel-Entwicklung, Eigentum, Borrow-Checking, Synchronisation, FFI-Grenzen und Toolchain.",
-            'ru': "Частые вопросы по Xu: разработка ОС и ядер bare-metal, владение, проверка заимствований, синхронизация, FFI и инструментарий.",
-            'pt-br': "Perguntas frequentes do Xu: desenvolvimento de SO e kernels bare-metal, propriedade, borrow checking, FFI e ferramentas.",
+            'en': "Xu FAQ: installation, errors, concurrency, bare-metal OS, desktop & mobile UI, testing, AI/GPU, XACP, and stability.",
+            'zh': "Xu 常见问题：安装更新、错误处理、并发模型、裸机与内核、桌面与移动端 UI、测试工具链、AI/GPU、XACP 与稳定性。",
+            'zh-tw': "Xu 常見問題：安裝更新、錯誤處理、並發模型、裸機與核心、桌面與行動端 UI、測試工具鏈、AI/GPU、XACP 與穩定性。",
+            'ja': "Xu FAQ：インストール、エラー処理、並行性、ベアメタル OS、デスクトップ・モバイル UI、テスト、AI/GPU、XACP、安定性。",
+            'ko': "Xu FAQ: 설치, 오류 처리, 동시성, 베어메탈 OS, 데스크톱·모바일 UI, 테스트, AI/GPU, XACP 및 안정성.",
+            'es': "Preguntas frecuentes de Xu: instalación, errores, concurrencia, SO bare-metal, UI móvil y de escritorio, pruebas, AI y XACP.",
+            'fr': "FAQ Xu : installation, erreurs, concurrence, OS bare-metal, UI bureau et mobile, tests, IA/GPU, XACP et stabilité.",
+            'de': "Xu FAQ: Installation, Fehlerbehandlung, Nebenläufigkeit, Bare-Metal-OS, Desktop/Mobile-UI, Tests, KI/GPU, XACP.",
+            'ru': "Частые вопросы по Xu: установка, ошибки, конкурентность, ОС bare-metal, UI для ПК и мобильных, тесты, ИИ/GPU, XACP.",
+            'pt-br': "Perguntas frequentes do Xu: instalação, erros, concorrência, SO bare-metal, UI desktop e mobile, testes, IA/GPU e XACP.",
         }[lang]
     elif bare_path.startswith('docs/tutorial'):
         desc = {
@@ -1088,7 +1103,7 @@ def get_seo_meta(route: str, title: str, en: bool | str, xu_version: str, body: 
 
     keywords = META_KEYWORDS.get(lang, META_KEYWORDS['en'])
     og_image_alt = OG_IMAGE_ALT.get(lang, OG_IMAGE_ALT['en'])
-    og_type = "website" if bare_path in ('', 'playground', 'benchmarks', 'download', 'releases', '404') else "article"
+    og_type = "website" if bare_path in ('', 'playground', 'benchmarks', 'mascot', 'download', 'releases', '404') else "article"
     og_locale = OG_LOCALES.get(lang, 'en_US')
     og_image = f"{origin}/img/og-card.png"
     publisher_obj = {
@@ -1583,6 +1598,7 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
     is_home = route in ('/', '/zh', '/ru') or any(route == f'/{l}' for l in ALL_LANGS)
     is_play = any(route == f'/{l}/playground' for l in ALL_LANGS if l != 'en') or route == '/playground'
     is_bench = any(route == f'/{l}/benchmarks' for l in ALL_LANGS if l != 'en') or route == '/benchmarks'
+    is_mascot = any(route == f'/{l}/mascot' for l in ALL_LANGS if l != 'en') or route == '/mascot'
     is_download = route == prefix + '/download'
     is_blog_index = route == prefix + '/blog'
     is_docs_hub = route == prefix + '/docs'
@@ -1593,6 +1609,8 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
         main = '<main class="home playground-page">' + body + '</main>'
     elif is_bench:
         main = '<main class="home bench-page">' + body + '</main>'
+    elif is_mascot:
+        main = '<main class="home mascot-page">' + body + '</main>'
     else:
         cls = (
             'doc download' if is_download
@@ -1693,6 +1711,27 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
     social_label = 'Official accounts' if lang != 'zh' else '官方帐号'
     menu_label = 'Navigation menu' if lang != 'zh' else '导航菜单'
     nav_label = 'Main navigation' if lang != 'zh' else '主导航'
+    ecosystem_label = {
+        'en': 'Xu Ecosystem', 'zh': 'Xu 生态站点', 'zh-tw': 'Xu 生態站點',
+        'ja': 'Xu エコシステム', 'ko': 'Xu 생태계', 'es': 'Ecosistema Xu',
+        'fr': 'Écosystème Xu', 'de': 'Xu-Ökosystem',
+        'ru': 'Экосистема Xu', 'pt-br': 'Ecossistema Xu',
+    }.get(lang, 'Xu Ecosystem')
+    ecosystem_sites = [
+        ('XUUI', 'https://ui.xulang.org'),
+        ('XUOS', 'https://os.xulang.org'),
+        ('Nexus', 'https://nexus.xulang.org'),
+        ('xum', 'https://xum.xulang.org'),
+        ('XUN', 'https://xun.xulang.org'),
+        ('Fatext', 'https://fatext.com'),
+    ]
+    footer_ecosystem = (
+        f'<span class="footer-ecosystem-label">{escape(ecosystem_label)}</span>'
+        + ''.join(
+            f'<a href="{escape(href)}" target="_blank" rel="noopener noreferrer">{escape(label)}</a>'
+            for label, href in ecosystem_sites
+        )
+    )
     footer_text = (
         '<a href="/LICENSE">MIT License</a> · Zero GC · Inferred Ownership · Custom AOT'
         if lang not in ('zh', 'zh-tw') else
@@ -1730,7 +1769,8 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
         playground_assets=playground_assets,
         page_assets=api_assets + ('<script src="/xu-play-webgl.js" defer></script>'
                      '<script src="/xu-play-canvas.js" defer></script>'
-                     if is_home else '') + ('<link rel="stylesheet" href="/playground-design.css"><link rel="stylesheet" href="/widgets.css">'
+                     if is_home else '') + ('<script src="/xu-mascot-3d.js" defer></script>'
+                     if is_mascot else '') + ('<link rel="stylesheet" href="/playground-design.css"><link rel="stylesheet" href="/widgets.css">'
                      if '/api/ui/widgets' in route else '') + ('<link rel="stylesheet" href="/playground.css">'
                      '<link rel="stylesheet" href="/playground-design.css">'
                      '<link rel="stylesheet" href="/widgets.css">'
@@ -1746,6 +1786,8 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
         theme_label=theme_label, ui_href=prefix + '/docs/ui',
         footer_text=footer_text,
         footer_links=footer_links,
+        ecosystem_label=ecosystem_label,
+        footer_ecosystem=footer_ecosystem,
         header_social=social_links(lang, compact=True), footer_social=social_links(lang),
         social_label=social_label,
         menu_label=menu_label,

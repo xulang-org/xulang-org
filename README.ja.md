@@ -2,7 +2,7 @@
   <a href="https://xulang.org/ja">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-dark.svg">
-      <img src="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-light.svg" alt="XU — ネイティブコード。明確な意図。" width="100%">
+      <img src="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-light.svg" alt="XU — 低レイヤに宿る秩序、制約なき表現力。" width="100%">
     </picture>
   </a>
 </p>
@@ -10,7 +10,8 @@
 <h1 align="center">Xu プログラミング言語</h1>
 
 <p align="center">
-  ネイティブコンパイル、所有権、組み込み並行性を備えたシステム言語。<br><strong>決定論的メモリ管理。ガベージコレクタ不要。</strong>
+  <strong>低レイヤに宿る秩序、制約なき表現力。</strong><br>
+  所有権推論と決定論的解放によるゼロ GC（ライフタイム注釈不要）、関数カラーリングのない M:N コルーチンとセルフホスト AOT でベアメタルから AI・WebAssembly まで。
 </p>
 
 <p align="center">

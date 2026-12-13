@@ -35,7 +35,7 @@ class BenchmarkGroupTests(unittest.TestCase):
         expected = {b['name'] for b in rows}
         groups = platform_groups(data['platforms'])
         self.assertEqual(len(groups), len(group_workloads(rows)))
-        self.assertEqual(len(groups), 134)
+        self.assertEqual(len(groups), 142)
         self.assertEqual(sum(len(g['variants']) for g in groups), len(expected))
         multi_count = sum(1 for g in groups if len(g['variants']) > 1)
         for en in (True, False):
@@ -148,6 +148,11 @@ class BenchmarkGroupTests(unittest.TestCase):
         self.assertIn('RISC-V', benchmarks.render_category_desc(by_key['systems'], {'myers_diff', 'riscv32_emulator'}, True))
         self.assertNotIn('ML-KEM', benchmarks.render_category_desc(by_key['crypto'], {'sha256_chain'}, True))
         self.assertIn('ML-KEM', benchmarks.render_category_desc(by_key['crypto'], {'sha256_chain', 'mlkem_ntt'}, True))
+        self.assertNotIn('BLAKE3', benchmarks.render_category_desc(by_key['crypto'], {'sha256_chain'}, True))
+        self.assertIn('BLAKE3', benchmarks.render_category_desc(by_key['crypto'], {'sha256_chain', 'blake3_merkle'}, True))
+        self.assertIn('WebAssembly', benchmarks.render_category_desc(by_key['control'], {'startup', 'wasm_stack_vm'}, True))
+        self.assertIn('Roaring', benchmarks.render_category_desc(by_key['storage'], {'btree_index', 'roaring_bitmap_ops'}, True))
+        self.assertIn('BVH', benchmarks.render_category_desc(by_key['graphics'], {'raytrace_sphere', 'bvh_ray_mesh'}, True))
 
     def test_eleven_domain_taxonomy_and_interactive_ui_controls(self):
         self.assertEqual(benchmarks.CATEGORIES_CONFIG[0]['key'], 'control')

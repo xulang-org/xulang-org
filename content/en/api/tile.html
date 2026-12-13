@@ -1,11 +1,35 @@
 <!--title: #tile-->
 <p class="crumb">API</p>
 <h1><code>#tile</code></h1>
-<!--xu-api-version: 0.18.2-->
+<!--xu-api-version: 0.18.5-->
 <p class="banner">Xu {{xu_version}} API</p>
 <p class="meta">import: <code>#tile</code></p>
 <p class="meta">counts: 37 functions, 0 methods, 8 types, 16 constants, 0 method sets</p>
-<p class="lead">Explicit 1D/2D tile movement, reduction, and matrix multiplication primitives. On hosted arm64 and x64 targets at -O1+, <code>gemm_i64</code> and canonical 1D loops are automatically lowered by <code>MirTilePlan</code> (<code>tile_gemm</code>) and the whole-loop SIMD matchers into L1-blocked 2D register-tile and vector micro-kernels; all other targets and -O0 execute the portable reference loops below with identical bounds and wrapping semantics. Submodules dlpack.xu: DLPack v0.8+ C-ABI compliant tensor descriptor and zero-copy view (TVM-FFI). profile.xu: Microarchitecture cache-hierarchy tuning profiles and dynamic tile bounds (TransTuning / MetaSchedule). lut.xu: Table Lookup GEMM (LUT-GEMM) for low-bit u4/s4/u2 weights (T-MAC). pipe.xu: Pipelined operator fusion and online algebraic softmax reduction (Neptune).</p>
+<p class="lead">Cache-aware matrix tiling, micro-architecture profile detection (Apple M-series, AVX-512, generic), and C-compatible DLPack tensor exchange structures for high-performance numerical and AI kernels.</p>
+
+<h2>Overview</h2>
+<ul>
+    <li><strong>Architecture-Aware Blocking</strong>: Query host cache geometry with <code>tile_arch_detect()</code> and derive optimal GEMM/stencil block sizes <code>(BM, BN, BK)</code> via <code>tile_compute_blocking</code> and <code>tile_working_set_fits_l1</code>.</li>
+    <li><strong>DLPack Zero-Copy Interop</strong>: Standard <code>CDLDevice</code>, <code>CDLDataType</code>, and device/dtype constants (<code>DL_DEVICE_CPU</code>, <code>DL_DEVICE_CUDA</code>, <code>DL_DEVICE_METAL</code>, <code>DL_DEVICE_VULKAN</code>) for sharing tensor buffers across runtimes.</li>
+</ul>
+
+<h2>Examples</h2>
+
+<h3>Deriving Cache-Friendly GEMM Tile Dimensions</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>Example</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>tile</span>
+
+<span class="syn-kw">fn</span> main() int {
+    prof <span class="syn-flow">:=</span> tile.tile_arch_detect()
+    blk <span class="syn-flow">:=</span> tile.tile_compute_blocking(&amp;prof, 256, 256, 256)
+    bm <span class="syn-flow">:=</span> blk[0]
+    bn <span class="syn-flow">:=</span> blk[1]
+    bk <span class="syn-flow">:=</span> blk[2]
+    println(<span class="syn-str">"tile=${bm}x${bn}x${bk}"</span>)
+    <span class="syn-flow">&lt;&lt;</span> 0
+}</code></pre></div>
+
+<h2>Declarations</h2>
 <article class="api-item" id="gemm_i64">
 <h2><code>gemm_i64</code></h2>
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> gemm_i64(c <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, a &amp;[]<span class="syn-type">int</span>, b &amp;[]<span class="syn-type">int</span>, m <span class="syn-type">int</span>, n <span class="syn-type">int</span>, k <span class="syn-type">int</span>)</code></pre></div>

@@ -107,14 +107,14 @@ xu build src/calc.xu --target wasm32-wasi -o dist/calc.wasm
 xu build . --frozen -o release/server</code></pre>
 
 <h2 id="xacp">XACP 控制通道（<code>xu xacp</code> / <code>xu-xacp</code>）</h2>
-<p><a href="/api/xacp"><code>#xacp</code> API</a> 已包含在正式 {{xu_version}} SDK 提取结果中。本节依据对应发布源码。<code>xu xacp</code> 执行伴生工具 <code>xu-xacp</code>，源码树用 <code>make xu-xacp</code> 构建。导入 <code>#xacp</code> 不会嵌入发现信息或控制循环。契约以<a href="https://github.com/xulang-org/xu/tree/v{{xu_version}}/src/xacp">发布源码</a>和冒烟脚本为准；旧样例 README/设计说明的分帧、权限和超时描述可能过时。POSIX（macOS/Linux）原生 stdio 与本机回环 TCP 会话、<code>proc.output</code>、<code>Screen</code> 附着、RGBA8 PNG 截图与 XAR1 <code>ui.record</code> 已通过原生冒烟验证；Windows 不支持启动器 <code>record</code> 模式，且 Windows 限时 stdio 读取尚待实机验证。</p>
+<p><a href="/api/xacp"><code>#xacp</code> API</a> 已包含在正式 {{xu_version}} SDK 提取结果中。本节依据对应发布源码。<code>xu xacp</code> 执行伴生工具 <code>xu-xacp</code>，源码树用 <code>make xu-xacp</code> 构建。导入 <code>#xacp</code> 不会嵌入发现信息或控制循环。契约以<a href="https://github.com/xulang-org/xu/tree/v{{xu_version}}/src/xacp">发布源码</a>和冒烟脚本为准；旧样例 README/设计说明的分帧、权限和超时描述可能过时。POSIX（macOS/Linux）原生 stdio 与本机回环 TCP 会话、<code>proc.output</code>、<code>Screen</code> 附着、RGBA8 PNG 截图与 XAR1 <code>ui.record</code> 已通过原生冒烟验证；Windows <code>record</code> 支持最多 1 MiB 的有界 stdout 采集，但 Windows 限时 stdio 读取尚待实机验证。</p>
 <p><code>xu --help</code> 把该工具概括为 “inspect, run, and debug”。<code>xu xacp --help</code> 才是完整模式：<code>inspect</code>、<code>run</code>、<code>debug</code>、<code>record</code>、<code>control</code>、<code>attach</code>、<code>connect PORT</code> 以及 <code>call PORT OP [ARGS]</code>。</p>
 
 <h3>构建与发现</h3>
 <pre><code>xu build --xacp examples/xacp/main.xu -o app
 xu build --xacp-port 4321 examples/xacp/main.xu -o app
 ./app --xacp-help</code></pre>
-<p><code>--xacp-port</code> 隐含 <code>--xacp</code>。生成器只接受 hosted native 可执行程序。库、共享对象、测试脚手架、嵌入式目标和 <code>--desktop</code> 都会被拒绝。<code>--xacp-help</code> 打印后退出，它不是控制会话。端口为 0 时摘要以 <code>tcp: disabled (port 0)</code> 结束。正端口会打印 <code>tcp: enabled</code> 和 <code>bind: 127.0.0.1:PORT</code>。两种情况下 <code>capabilities</code> 都是 <code>stdio</code>。扫描在 <code>--</code> 处停止，因此写在该标记之后的业务参数 <code>--xacp-help</code> 不会触发发现。</p>
+<p><code>--xacp-port</code> 隐含 <code>--xacp</code>。生成器支持 hosted native 可执行程序以及桌面应用打包（Xu 0.18+ 支持 <code>--desktop --xacp [--xacp-port PORT]</code>）；库、共享对象、测试脚手架和嵌入式目标会被拒绝。<code>--xacp-help</code> 打印后退出，它不是控制会话。端口为 0 时摘要以 <code>tcp: disabled (port 0)</code> 结束。正端口会打印 <code>tcp: enabled</code> 和 <code>bind: 127.0.0.1:PORT</code>。两种情况下 <code>capabilities</code> 都是 <code>stdio</code>。扫描在 <code>--</code> 处停止，因此写在该标记之后的业务参数 <code>--xacp-help</code> 不会触发发现。</p>
 
 <h3>启动器模式</h3>
 <div class="doc-table-wrap"><table>
@@ -123,7 +123,7 @@ xu build --xacp-port 4321 examples/xacp/main.xu -o app
 <tr><td><code>xu xacp inspect &lt;program&gt;</code></td><td>运行 <code>&lt;program&gt; --xacp-help</code> 并打印发现文本。不接受业务参数。目标程序会被执行。</td></tr>
 <tr><td><code>xu xacp run &lt;program&gt; -- args...</code></td><td>运行业务 main。在转发参数前再插入一个 <code>--</code>。不读取控制 stdin。</td></tr>
 <tr><td><code>xu xacp debug &lt;program&gt; -- args...</code></td><td>先发现，再按同样边界运行。不是断点调试器。发现失败则不会继续运行。</td></tr>
-<tr><td><code>xu xacp record &lt;program&gt; -- args...</code></td><td>流式输出最多 1 MiB 的 stdout，由调用方自行重定向。stderr 仍留给终端。仅 Unix；Windows 打印 <code>record is not available on Windows yet</code> 并以状态 1 退出。它与 <a href="/api/xacp#ui-record"><code>ui.record</code> 的有界 XAR1 UI 采样</a>不同。</td></tr>
+<tr><td><code>xu xacp record &lt;program&gt; -- args...</code></td><td>采集最多 1 MiB 的 stdout（POSIX 走管道流式输出，Windows 经 <code>child.output()</code> 有界捕获），由调用方自行重定向；stderr 仍留给终端。它与 <a href="/api/xacp#ui-record"><code>ui.record</code> 的有界 XAR1 UI 采样</a>不同。</td></tr>
 <tr><td><code>xu xacp control &lt;program&gt;</code></td><td>以 <code>&lt;program&gt; --xacp-stdio</code> 启动，并继承调用方的 stdin 与 stdout。不接受业务参数。业务 main 不运行。Hello 在请求 finish 之前协商 INFO 或宿主令牌权限。</td></tr>
 <tr><td><code>xu xacp attach &lt;program&gt; -- args...</code></td><td>运行业务 main；应用必须调用 <code>attach_stdio</code>、注册 Screen，并在所属协程中轮询。协议独占 stdin/stdout；日志写入 stderr。POSIX 原生 <code>Screen</code> 附着与 <code>ui.record</code> / 截图已通过冒烟验证。</td></tr>
 <tr><td><code>xu xacp connect PORT</code></td><td>把带帧的 stdin/stdout 中继到 <code>127.0.0.1:PORT</code>。一次请求，再等一次响应。目标必须已经用 <code>--xacp-tcp</code> 在监听。<code>PORT</code> 为 1..65535。输入帧使用 <code>XACP/1\n&lt;N&gt;\n</code>，后接恰好 N 字节正文。帧边界上的 EOF 会断开连接。</td></tr>
@@ -150,7 +150,7 @@ xu xacp connect 4321 &lt; control.xacp</code></pre>
 <p>Hello 必须提供 <code>ver: !ver 1.0.0</code> 和非空 nonce。宿主未设置 <code>XU_XACP_TOKEN</code> 时权限至多为 INFO；设置后，客户端令牌缺失或不匹配会以 <code>auth_failed</code> 关闭会话，匹配后默认允许请求 <code>15</code> 的子集，仅在宿主同时设置 <code>XU_XACP_ALLOW_RAW=1</code> 时允许 <code>PERM_ALL</code>（<code>31</code>，含 <code>PERM_UI_RAW=16</code>）。INFO 下 <code>proc.status</code> 返回 pid。输出/UI 操作需要相应权限位，没有适配器时返回 <code>not_implemented</code>。启动控制没有注册 Screen；UI 附着需要注册和轮询，默认请求期限为 5000 ms，可用 <code>XU_XACP_REQUEST_TIMEOUT_MS</code>（<code>1..600000</code>）配置。目标挂起时，调用方仍需进程/I/O 超时。</p>
 
 <h2>2. 自动化测试 (test)</h2>
-<p>向 <code>xu test</code> 传入一个或多个 Xu 源文件。0.12.2 构建的临时程序会执行所提供的 <code>main</code> 函数，请在该入口调用测试。将示例保存为 <code>test.example.xu</code>。</p>
+<p>向 <code>xu test</code> 传入一个或多个 Xu 源文件（或模块目录）。在 Xu 0.18+ 中，<code>xu test</code> 会生成完整测试脚手架以自动发现并执行无参数的 <code>fn test_*</code> 用例（及 <code>fn bench_*</code> 基准），同时也兼容包含显式 <code>main</code> 的独立文件。将示例保存为 <code>test.example.xu</code>。</p>
 <pre><code class="language-xu">@main
 
 fn test_add() {
@@ -161,13 +161,14 @@ fn main() {
     test_add()
 }</code></pre>
 <pre><code class="language-shell">xu test test.example.xu
+xu test test.example.xu --fast
 xu test test.example.xu --no-opt
 xu test test.example.xu -list</code></pre>
-<p><code>-list</code> 列出无参数的 <code>fn test_*</code> 声明。</p>
+<p><code>-list</code> 列出无参数的 <code>fn test_*</code> 声明；开发迭代期间可配合 <code>--fast</code> 加速编译测试循环。</p>
 
 <h2>3. 项目初始化与依赖管理 (init / get / install)</h2>
 
-<p>0.8.x 提供了现代化、零外部依赖的项目管理与依赖解析体系，从根源杜绝依赖漂移：</p>
+<p>Xu 内置现代化、零外部包管理器依赖的项目管理与可复现依赖解析体系，从根源杜绝依赖漂移：</p>
 
 <h3><code>xu init [module]</code>：初始化工程清单与入口</h3>
 <p>在当前目录下快速初始化一个规范的 Xu 项目：</p>

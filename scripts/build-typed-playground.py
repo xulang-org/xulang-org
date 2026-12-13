@@ -33,6 +33,10 @@ UI_SOURCES = (
 OMIT_CORE_FILES = frozenset({
     "base64.xu", "md5.xu", "host_iface.xu", "host_fs.xu", "host_ui.xu",
     "host_net.xu", "host_wasi.xu", "host_win.xu", "host_xuos.xu",
+    "host_xuos_fs.xu", "host_xuos_crypto.xu", "host_xuos_net.xu",
+    "host_xuos_ipc.xu", "host_xuos_naked_x64.xu",
+    "host_xuos_naked_stub.xu", "host_xuos_naked_stub_xuos.xu",
+    "intrin_event_win.xu",
     "sched_netpoll.xu", "sched_netpoll_ops.xu",
     "intrin_event.xu", "ffi.xu", "host_xacp.xu",
 })
@@ -40,6 +44,8 @@ OMIT_CORE_FILES = frozenset({
 SANDBOX_CORE_STUBS = """@runtime/core
 
 const ES_MAX = 64
+const MD5_HEX = "0123456789abcdef"
+const XUOS_EXEC_PID_BASE = 4096
 const WF_GENERATE_CONSOLE_CTRL_EVENT = 24
 const WF_OPEN_PROCESS = 25
 const W_CLOSE_HANDLE = 10
@@ -118,6 +124,71 @@ fn xuos_num_cpu() int { << 1 }
 fn xuos_pid() int { << 0 }
 fn xuos_tcp_close(fd int) int { << 0 }
 fn xuos_wall_ns() int { << 0 }
+pub fn xuos_dup2_fd(oldfd int, newfd int) int { << -1 }
+fn xuos_exec_kill_raw(pid int, sig int) int { << -1 }
+pub fn xuos_is_pipe_vfd(fd int) bool { << false }
+pub fn xuos_is_vfs_vfd(fd int) bool { << false }
+fn xuos_spawn_proc_fast(path &string, args &[]string, dir &string, env &[]string, has_env bool, in_fd int, out_fd int, err_fd int) HostIntRes { << HostIntRes{val: -1, err: "os/exec: unsupported in the playground"} }
+fn xuos_system_fast(cmd_desc int) int { << -1 }
+fn xuos_vfd_poll_ms(fd int, events int, timeout_ms int) int { << 0 }
+pub fn xuos_vfs_close_any(fd int) int { << -1 }
+fn xuos_wait_proc_fast(pid int, nohang bool) HostIntRes { << HostIntRes{val: -1, err: "os/exec: unsupported in the playground"} }
+fn xuos_consume_prewarm_heap(min_bytes int, out_end $&int) int { << 0 }
+fn xuos_consume_prewarm_stack(is_tiny bool, min_bytes int, out_end $&int) int { << 0 }
+pub fn xuos_sha512_can_hw() bool { << false }
+pub fn xuos_sha512_compress_arr(st8 $&[8]int, s &string, off int, blocks int, k80 &[80]int) bool { << false }
+fn xuos_vmar_arena_alloc(size int) int { << 0 }
+pub fn xuos_is_unix_vfd(fd int) bool { << false }
+fn xuos_sleep_ns_fast(ns int) bool { << false }
+fn xuos_unix_close(fd int) int { << -1 }
+fn xuos_unix_poll_ms(fd int, events int, timeout_ms int) int { << 0 }
+fn xuos_tcp_poll_ms(fd int, events int, timeout_ms int) int { << 0 }
+fn xuos_mem_copy_avx2_raw(dst int, src int, n int) {}
+fn xuos_mem_zero_avx2_raw(dst int, n int) {}
+pub fn p25_view_find_byte_raw(s &string, off int, n int, c int) int {
+    p := str_ptr(s) + off
+    want := c & 255
+    $i := 0
+    while i < n {
+        if rt_load(p + i, 1) == want { << i }
+        i += 1
+    }
+    << -1
+}
+pub fn xuos_simd_find_byte_ptr(p int, n int, b int) int {
+    want := b & 255
+    $i := 0
+    while i < n {
+        if rt_load(p + i, 1) == want { << i }
+        i += 1
+    }
+    << -1
+}
+pub fn xuos_simd_find_any3(s &string, b0 int, b1 int, b2 int, from int) int {
+    p := str_ptr(s)
+    $i := from
+    while i < s.len {
+        c := rt_load(p + i, 1)
+        if c == b0 || c == b1 || c == b2 { << i }
+        i += 1
+    }
+    << -1
+}
+pub fn lzw_grow_buf(buf &string, used int, need int, limit int) string { << "" }
+fn p28_xun_utf8_step_ptr(p int, n int, i int, b int) int { << i + 1 }
+pub fn p26_json_scan_number_raw(src &string, start int, err_kind $&int) int { << start }
+fn wasi_resolve(p int) int { << -1 }
+pub fn xuos_avx2_active() bool { << false }
+pub fn xuos_json_scan_plain_ptr(p int, n int) int { << 0 }
+pub fn xuos_json_scan_plain(s &string, from int) int { << from }
+pub fn xuos_adler32_update(d int, data &string) int { << d }
+fn md5_hex_word(v int) int { << 0 }
+fn md5_store_hex_bytes(dst int, hex int, v int) {}
+pub fn md5_can_reuse_owned32(s &string) bool { << false }
+pub fn aes_clone_table256(tbl &[256]int) []int { << []int{} }
+fn p28_sym_hash_ptr(p int, n int) int { << 0 }
+fn p28_sym_bucket_raw(h int, mask int) int { << 0 }
+pub fn p28_sym_grow_raw(bytes &string, starts &[]int, lens &[]int, table $&[]int, count int, cap_p $&int) {}
 """
 
 

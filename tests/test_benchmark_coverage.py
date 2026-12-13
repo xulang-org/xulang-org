@@ -172,6 +172,36 @@ class BenchmarkCoverageTests(unittest.TestCase):
         with patch.object(importer, 'require_bench_commit'), self.assertRaisesRegex(ValueError, 'measured Xu failure'):
             importer.load(artifacts, '0.11.2', 'a' * 40, '123', '2026-11-02', self.repo)
 
+    def test_sync_and_import_support_optional_native_zig(self):
+        (self.repo / 'tests/bench/cross/startup.zig').write_text('pub fn main() void {}\n')
+        sources = self.export()
+        self.assertIn('zig', sources['startup'])
+        self.assertNotIn('zig', sources['fib'])
+
+        artifacts = self.measured_artifacts(self.names)
+        for target in sync.TARGETS:
+            folder = artifacts / ('benchmark-reports-' + target)
+            path = folder / f'benchmarks-{target}.json'
+            payload = json.loads(path.read_text())
+            payload['metadata']['toolchains']['zig'] = '0.17.1'
+            payload['benches'][0]['implementations']['zig -OReleaseSafe'] = {
+                'wall_ms': 2.0, 'rss_mib': 1.9, 'bytes': 512000,
+            }
+            payload['benches'][0]['implementations']['zig -OReleaseFast'] = {
+                'wall_ms': 1.25, 'rss_mib': 1.7, 'bytes': 384000,
+            }
+            path.write_text(json.dumps(payload))
+            raw = (folder / 'crosslang.txt').read_text()
+            (folder / 'crosslang.txt').write_text('# zig: 0.17.1\n' + raw)
+        with patch.object(importer, 'require_bench_commit'):
+            data = importer.load(artifacts, '0.11.2', 'a' * 40, '123', '2026-11-02', self.repo)
+        row0 = data['benches'][0]
+        self.assertEqual(row0['zig_implementation'], 'zig -OReleaseFast')
+        self.assertEqual(row0['zig_wall_ms'], 1.25)
+        self.assertAlmostEqual(row0['ratio_vs_zig'], 0.8)
+        fp_impls = [entry['impl'] for entry in data['platforms']['macos-arm64']['footprint']]
+        self.assertIn('Zig -OReleaseFast', fp_impls)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -355,3 +355,41 @@ function revealBenchHash() {
 
 window.addEventListener('hashchange', revealBenchHash);
 revealBenchHash();
+
+function selectBenchScorecardScope(scope) {
+  const nextScope = scope === 'all' ? 'all' : 'core';
+  document.querySelectorAll('.bench-scope-pill').forEach(btn => {
+    const active = (btn.getAttribute('data-scope') || '') === nextScope;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+  const subEl = document.getElementById('bench-scorecard-sub');
+  if (subEl) {
+    const nextText = subEl.getAttribute(nextScope === 'all' ? 'data-sub-all' : 'data-sub-core');
+    if (nextText) subEl.textContent = nextText;
+  }
+  document.querySelectorAll('.bench-scorecard-card[data-scopes]').forEach(card => {
+    let scopes = {};
+    try { scopes = JSON.parse(card.dataset.scopes || '{}'); } catch { return; }
+    const bucket = scopes[nextScope] || scopes.core;
+    if (!bucket) return;
+    const passEl = card.querySelector('.bench-scorecard-pass');
+    if (passEl && bucket.pass) passEl.textContent = bucket.pass;
+    const peers = bucket.peers || {};
+    card.querySelectorAll('.bench-sc-cell[data-sc-peer]').forEach(cell => {
+      const peer = cell.getAttribute('data-sc-peer') || '';
+      const info = peers[peer];
+      if (!info) return;
+      const valEl = cell.querySelector('.bench-sc-val');
+      const subSpan = cell.querySelector('small');
+      if (valEl) {
+        valEl.textContent = info.val || '—';
+        valEl.classList.remove('is-fast', 'is-close', 'is-slow');
+        if (info.cls) valEl.classList.add(info.cls);
+      }
+      if (subSpan && info.sub !== undefined) {
+        subSpan.textContent = info.sub;
+      }
+    });
+  });
+}

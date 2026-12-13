@@ -2,7 +2,7 @@
   <a href="https://xulang.org/ru">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-dark.svg">
-      <img src="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-light.svg" alt="XU — Нативный код. Чёткий замысел." width="100%">
+      <img src="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-light.svg" alt="XU — Порядок на уровне железа. Свобода в каждой строке." width="100%">
     </picture>
   </a>
 </p>
@@ -10,8 +10,8 @@
 <h1 align="center">Язык программирования XU</h1>
 
 <p align="center">
-  Системный язык с нативной компиляцией, моделью владения и встроенной конкурентностью.<br>
-  <strong>Детерминированное управление памятью. Без сборщика мусора.</strong>
+  <strong>Порядок на уровне железа. Свобода в каждой строке.</strong><br>
+  Вывод владения без GC и аннотаций времени жизни, нативные корутины M:N и самохостируемый AOT — от bare-metal ядер до ИИ и WebAssembly.
 </p>
 
 <p align="center">

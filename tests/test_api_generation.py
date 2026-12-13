@@ -427,7 +427,8 @@ fn private_helper() {}
                 prefix = '' if lang == 'en' else '/zh'
                 self.assertIn(f'href="{prefix}/docs/packages"', package)
                 self.assertIn('mysql #github.com/xulang-org/packages/mysql', package)
-                self.assertIn('0.1.1', package)
+                self.assertIn('github.com/xulang-org/packages · ', package)
+                self.assertNotIn('0.1.1', package)
                 self.assertIn('<!--xu-api-version: 0.8.4-->', package)
                 self.assertIn('Xu {{xu_version}}', package)
                 index = (site / f'content/{lang}/api/index.html').read_text()

@@ -33,8 +33,9 @@ class BarAttributes(HTMLParser):
 def bars(platforms, metric='wall_ms', language='swift', en=False):
     source = benchmarks.render_workload_bars_matrix('startup', platforms, en)
     rows = BarAttributes(source).rows
+    n_langs = len(rows) // len(benchmarks.BENCH_METRICS_CONFIG)
     panel = next(i for i, cfg in enumerate(benchmarks.BENCH_METRICS_CONFIG) if cfg['key'] == metric)
-    selected = rows[panel * 5:(panel + 1) * 5]
+    selected = rows[panel * n_langs:(panel + 1) * n_langs]
     return next(row for row in selected if 'fill-' + language in row['class'].split())
 
 
@@ -175,7 +176,20 @@ class BenchmarkRankingTests(unittest.TestCase):
         groups = platform_groups(platforms)
         conc_cat = next(c for c in benchmarks.CATEGORIES_CONFIG if c['key'] == 'concurrency')
         for en in (True, False):
-            rendered = benchmarks.render_category_directory([conc_cat], groups, en, platforms)
+            rendered_full = benchmarks.render_category_directory([conc_cat], groups, en, platforms)
+            self.assertIn('vs Rust', rendered_full)
+            self.assertNotIn('vs C ', rendered_full)
+            self.assertIn('7/7', rendered_full)
+
+        # Removing Rust from one concurrency workload makes Rust 6/7 (<100%),
+        # so the directory card must omit Rust and fall back to complete Go (7/7).
+        partial_rust = deepcopy(platforms)
+        for cfg in benchmarks.PLATFORMS_CONFIG:
+            row = next(w for w in partial_rust[cfg['id']]['benches'] if w['name'] == 'chan_ping')
+            row['ratio_vs_rust'] = None
+        partial_groups = platform_groups(partial_rust)
+        for en in (True, False):
+            rendered = benchmarks.render_category_directory([conc_cat], partial_groups, en, partial_rust)
             self.assertNotIn('vs Rust', rendered)
             self.assertNotIn('vs C', rendered)
             self.assertIn('vs Go', rendered)
@@ -200,7 +214,7 @@ class BenchmarkRankingTests(unittest.TestCase):
         ctrl_variants = [v['bench']['name'] for g in groups if g['category'] == 'control' for v in g['variants']]
         self.assertIn('osprey_fib', ctrl_variants)
         self.assertIn('osprey_nestedloop', ctrl_variants)
-        self.assertEqual(len(ctrl_variants), 16)
+        self.assertEqual(len(ctrl_variants), 17)
 
         # Verify control card computes geomean across all 16 grouped variants (not just raw category=='control').
         rendered_ok = benchmarks.render_category_directory([ctrl_cat], groups, True, platforms)
@@ -241,16 +255,51 @@ class BenchmarkRankingTests(unittest.TestCase):
         by_name = {v['bench']['name']: (v['bench'], g['category']) for g in groups for v in g['variants']}
         cats = {c['key']: c for c in benchmarks.CATEGORIES_CONFIG}
 
-        tr_bench, tr_cat = by_name['thread_ring']
+        cp_bench, cp_cat = by_name['chan_ping']
         for en, expected_lbl in ((True, 'vs Rust:'), (False, '对 Rust:')):
-            block = benchmarks.render_workload_block('thread_ring', tr_bench, platforms, cats[tr_cat], en)
+            block = benchmarks.render_workload_block('chan_ping', cp_bench, platforms, cats[cp_cat], en)
             self.assertIn(expected_lbl, block)
             self.assertNotIn('C/Rust', block)
 
-        st_bench, st_cat = by_name['startup']
-        for en, expected_lbl in ((True, 'vs C/Rust:'), (False, '对 C/Rust:')):
-            block = benchmarks.render_workload_block('startup', st_bench, platforms, cats[st_cat], en)
-            self.assertIn(expected_lbl, block)
+        for name in ('thread_ring', 'startup'):
+            w_bench, w_cat = by_name[name]
+            for en, expected_lbl in ((True, 'vs C/Rust:'), (False, '对 C/Rust:')):
+                block = benchmarks.render_workload_block(name, w_bench, platforms, cats[w_cat], en)
+                self.assertIn(expected_lbl, block)
+
+    def test_native_zig_activates_automatically_when_measured(self):
+        data = self.fixture()
+        # Without Zig measurements, bars stay 5-language and omit empty Zig rows
+        self.assertFalse(benchmarks.dataset_has_zig(data))
+        self.assertNotIn('fill-zig', benchmarks.render_workload_bars_matrix('startup', data, True))
+
+        # Selecting fastest Release mode keeps RSS/size attached to that artifact
+        sample = {'implementations': {
+            'zig -OReleaseSafe': {'wall_ms': 4.0, 'rss_mib': 2.1, 'bytes': 512 * 1024},
+            'zig -OReleaseFast': {'wall_ms': 2.5, 'rss_mib': 1.9, 'bytes': 384 * 1024},
+        }}
+        self.assertEqual(benchmarks.get_bench_impl_metric(sample, 'zig', 'wall_ms'), 2.5)
+        self.assertEqual(benchmarks.get_bench_impl_metric(sample, 'zig', 'rss_mib'), 1.9)
+        self.assertEqual(benchmarks.get_bench_impl_metric(sample, 'zig', 'bytes'), 384.0)
+
+        # Adding Zig measurements activates 6th bar row, table row, coverage row, and toolchain column
+        for pid, plat in data.items():
+            plat['toolchains'] = {'clang': '19', 'rustc': '1.86', 'go': '1.24', 'swiftc': '6.0', 'zig': '0.17.1'}
+            plat['benches'][0]['implementations']['zig -OReleaseFast'] = {
+                'wall_ms': 0.8, 'cpu_ms': 0.7, 'rss_mib': 1.8, 'bytes': 384 * 1024,
+            }
+            plat['benches'][0]['zig_wall_ms'] = 0.8
+            plat['benches'][0]['ratio_vs_zig'] = 5.0 / 0.8
+        self.assertTrue(benchmarks.dataset_has_zig(data))
+        zig_bar = bars(data, 'wall_ms', 'zig', en=True)
+        self.assertIn('bench-bar-badge-best', zig_bar['data-txt-all'])
+        self.assertIn('0.80 ms', zig_bar['data-txt-all'])
+        self.assertIn('bench-cell-best', median_cell(data, 'wall_ms', 'zig', en=True))
+        cov = benchmarks.render_coverage_overview_section(data, True)
+        self.assertIn('data-language="zig" data-metric="wall_ms">6/6', cov)
+        tc = benchmarks.render_toolchain_versions(data, '0.18.2', True)
+        self.assertIn('<th>Zig</th>', tc)
+        self.assertIn('0.17.1', tc)
 
 
 if __name__ == '__main__':

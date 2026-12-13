@@ -55,13 +55,15 @@ def load(artifacts, version, commit, run_id, measured_date, bench_root=None):
         toolchains = meta.get('toolchains')
         if not isinstance(toolchains, dict):
             raise ValueError(f'{target}: missing measured toolchain versions')
-        for name in ('clang', 'rustc', 'go', 'swiftc'):
+        for name in ('clang', 'rustc', 'go', 'swiftc', 'zig'):
             match = re.search(r'^# ' + name + r': (.+)$', raw, re.M)
             actual = match.group(1).strip() if match else None
-            if toolchains.get(name) != actual:
+            if name == 'zig' and actual is None and 'zig' not in toolchains:
+                pass
+            elif toolchains.get(name) != actual:
                 raise ValueError(f'{target}: {name} version differs from measurement log')
             if actual is None:
-                labels = {'clang': 'clang ', 'rustc': 'rustc ', 'go': 'go build', 'swiftc': 'swiftc '}
+                labels = {'clang': 'clang ', 'rustc': 'rustc ', 'go': 'go build', 'swiftc': 'swiftc ', 'zig': 'zig '}
                 if any(any(impl.startswith(labels[name]) for impl in item['implementations'])
                        for item in data['benches']):
                     raise ValueError(f'{target}: measured {name} without a version')
@@ -108,16 +110,30 @@ def load(artifacts, version, commit, run_id, measured_date, bench_root=None):
                            if name in impls and positive(impls[name].get('wall_ms'))]
                 chosen = min(choices, key=lambda pair: pair[1]) if choices else (None, None)
                 item[key + '_implementation'], item[key + '_wall_ms'] = chosen
+            zig_choices = [(name, impls[name]['wall_ms']) for name in
+                           ('zig -OReleaseSafe', 'zig -OReleaseFast')
+                           if name in impls and positive(impls[name].get('wall_ms'))]
+            if zig_choices or any(k.startswith('zig ') for k in impls):
+                chosen_zig = min(zig_choices, key=lambda pair: pair[1]) if zig_choices else (None, None)
+                item['zig_implementation'], item['zig_wall_ms'] = chosen_zig
+            elif 'zig_wall_ms' in item or 'ratio_vs_zig' in item:
+                item['zig_implementation'] = item.get('zig_implementation')
+                item['zig_wall_ms'] = item.get('zig_wall_ms')
             for name, key in [('go build', 'go'), ('swiftc -O', 'swift')]:
                 item[key + '_wall_ms'] = impls.get(name, {}).get('wall_ms')
             for key in ('c', 'rust', 'go', 'swift'):
                 peer = item[key + '_wall_ms']
                 item['ratio_vs_' + key] = item['xu_wall_ms'] / peer if positive(item['xu_wall_ms']) and positive(peer) else None
+            if 'zig_wall_ms' in item:
+                peer_zig = item['zig_wall_ms']
+                item['ratio_vs_zig'] = item['xu_wall_ms'] / peer_zig if positive(item['xu_wall_ms']) and positive(peer_zig) else None
         rss_validated = not target.startswith('linux-') or meta.get('rss_method') == 'linux-post-exec-vmhwm-v1'
         footprint = []
+        zig_fp_impl = 'zig -OReleaseFast' if any('zig -OReleaseFast' in b['implementations'] for b in data['benches']) else 'zig -OReleaseSafe'
+        zig_fp_label = 'Zig -OReleaseFast' if zig_fp_impl == 'zig -OReleaseFast' else 'Zig -OReleaseSafe'
         for impl, label in [('Xu', 'Xu'), ('clang -O3', 'Clang -O3'),
                             ('rustc -O3', 'rustc -O3'), ('swiftc -O', 'Swift -O'),
-                            ('go build', 'Go build')]:
+                            ('go build', 'Go build'), (zig_fp_impl, zig_fp_label)]:
             samples = [b['implementations'][impl] for b in data['benches'] if impl in b['implementations']]
             if not samples:
                 continue
@@ -137,14 +153,20 @@ def load(artifacts, version, commit, run_id, measured_date, bench_root=None):
         categories = categories or data['categories']
         if categories != data['categories']:
             raise ValueError(f'{target}: mixed category definitions')
-    return {'metadata': {'date': measured_date, 'xu_version': version, 'xu_commit': commit,
-                         'bench_commit': bench_commit, 'source_closure_sha256': closure,
-                         'fixed_point_pair': fixed_point,
-                         'run_url': f'https://github.com/xulang-org/bench/actions/runs/{run_id}',
-                         'platforms': list(TARGETS), 'total_benches': len(names),
-                         'xu_failed_cases': sum(p['xu_failed_benches'] for p in platforms.values()),
-                         'methodology': '7 whole-program wall-time samples; median; verified stdout; '
-                                        'Xu / minimum same-platform clang/rustc O1/O2/O3 median'},
+    fairness_versions = {p.get('suite_fairness_version') for p in platforms.values() if p.get('suite_fairness_version') is not None}
+    top_meta = {
+        'date': measured_date, 'xu_version': version, 'xu_commit': commit,
+        'bench_commit': bench_commit, 'source_closure_sha256': closure,
+        'fixed_point_pair': fixed_point,
+        'run_url': f'https://github.com/xulang-org/bench/actions/runs/{run_id}',
+        'platforms': list(TARGETS), 'total_benches': len(names),
+        'xu_failed_cases': sum(p['xu_failed_benches'] for p in platforms.values()),
+        'methodology': '7 whole-program wall-time samples; median; verified stdout; '
+                       'Xu / minimum same-platform clang/rustc O1/O2/O3 median',
+    }
+    if len(fairness_versions) == 1:
+        top_meta['suite_fairness_version'] = next(iter(fairness_versions))
+    return {'metadata': top_meta,
             'default_platform': 'macos-arm64', 'categories': categories,
             'compiler_identities': identities, 'platforms': platforms,
             'benches': platforms['macos-arm64']['benches']}

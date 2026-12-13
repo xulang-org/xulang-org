@@ -2,7 +2,7 @@
   <a href="https://xulang.org/es">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-dark.svg">
-      <img src="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-light.svg" alt="XU — Código nativo. Intención clara." width="100%">
+      <img src="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-light.svg" alt="XU — Orden a nivel de metal. Libertad en cada línea." width="100%">
     </picture>
   </a>
 </p>
@@ -10,8 +10,8 @@
 <h1 align="center">El lenguaje de programación XU</h1>
 
 <p align="center">
-  Un lenguaje de sistemas con compilación nativa, propiedad y concurrencia integrada.<br>
-  <strong>Gestión determinista de memoria. Sin recolector de basura.</strong>
+  <strong>Orden a nivel de metal. Libertad en cada línea.</strong><br>
+  Propiedad inferida sin GC ni anotaciones de lifetime, corrutinas M:N nativas y AOT autoalojado — desde kernels bare-metal hasta IA y WebAssembly.
 </p>
 
 <p align="center">

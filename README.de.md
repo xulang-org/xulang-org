@@ -2,7 +2,7 @@
   <a href="https://xulang.org/de">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-dark.svg">
-      <img src="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-light.svg" alt="XU — Nativer Code. Klare Absicht." width="100%">
+      <img src="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-light.svg" alt="XU — Ordnung bis aufs Metall. Freiheit in jeder Zeile." width="100%">
     </picture>
   </a>
 </p>
@@ -10,8 +10,8 @@
 <h1 align="center">Die Programmiersprache XU</h1>
 
 <p align="center">
-  Eine Systemsprache mit nativer Kompilierung, Eigentumsmodell und integrierter Nebenläufigkeit.<br>
-  <strong>Deterministische Speicherverwaltung. Kein Garbage Collector.</strong>
+  <strong>Ordnung bis aufs Metall. Freiheit in jeder Zeile.</strong><br>
+  Inferiertes Zero-GC-Ownership ohne Lifetime-Annotationen, native M:N-Koroutinen und selbstgehostetes AOT — vom Bare-Metal-Kernel bis zu KI und WebAssembly.
 </p>
 
 <p align="center">

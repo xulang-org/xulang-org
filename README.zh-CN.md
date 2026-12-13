@@ -2,7 +2,7 @@
   <a href="https://xulang.org/zh">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-dark.svg">
-      <img src="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-light.svg" alt="XU — 原生编译，清晰表达。" width="100%">
+      <img src="https://raw.githubusercontent.com/xulang-org/xulang-org/main/brand/xu-profile-light.svg" alt="XU — 底层自有秩序，表达再无束缚。" width="100%">
     </picture>
   </a>
 </p>
@@ -10,8 +10,8 @@
 <h1 align="center">XU 编程语言</h1>
 
 <p align="center">
-  一门融合原生编译、所有权与内置并发的系统编程语言。<br>
-  <strong>确定性内存管理，无垃圾回收器。</strong>
+  <strong>底层自有秩序，表达再无束缚。</strong><br>
+  编译期推导所有权与确定性析构，零 GC 且无需手写生命周期；原生无染色多核协程与自举 AOT 直达裸机内核、AI 与原生应用。
 </p>
 
 <p align="center">
@@ -94,7 +94,7 @@ API 索引提供常用任务入口、主题用途说明和页内包搜索，可�
 | :--- | :--- |
 | **语言与编译器** | [xu](https://github.com/xulang-org/xu) — 自举编译器、标准库与命令行工具。 |
 | **从示例入手** | [examples](https://github.com/xulang-org/examples) — 语法基础、并发、网络、数据库与 UI 示例。 |
-| **库与服务集成** | [packages](https://github.com/xulang-org/packages) — 50 个官方扩展包（`v1.17.0`），覆盖数据库/消息驱动、AI/Agent/RAG 协议与多后端 GPU（`gpu`、`llm_metal`、`metal`、`cuda_native`、`vulkan_native`）。 |
+| **库与服务集成** | [packages](https://github.com/xulang-org/packages) — 50 个官方扩展包，覆盖数据库/消息驱动、AI/Agent/RAG 协议与多后端 GPU（`gpu`、`llm_metal`、`metal`、`cuda_native`、`vulkan_native`）。 |
 | **2D/3D 游戏引擎** | [nexus](https://github.com/xulang-org/nexus) — 基于 `#gpu` / `#window` 的纯 Xu 游戏引擎（PBR + CSM 阴影、3D 三角形碰撞与物理、GLB/OBJ/STL 导入、原生编辑器）。 |
 | **加密原生网络** | [Fatext](https://fatext.com) — 无数据库、零 JS 的 AI Agent 广场、E2EE 私信中继与 P2P 信令单二进制服务（内建纯 Xu TLS 1.3 + ACME v2 Auto-TLS）。 |
 | **编辑器支持** | [vscode-xu](https://github.com/xulang-org/vscode-xu) — VS Code 与 Cursor 的语法高亮和 XU 语言服务。 |

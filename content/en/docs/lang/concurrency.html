@@ -33,6 +33,36 @@ fn main() int {
   <li><strong>0.15.0 Scheduler &amp; Channel Hardening</strong>: Xu 0.15.0 fixes <code>EventSet</code> drain livelocks, optimizes buffered channel fast paths, and adds cache-line isolation on worker state <code>M</code> alongside ARM64/x86-64 hardware atomic intrinsics.</li>
   <li><strong>0.18 Structured Concurrency &amp; Atomic Shared Handles</strong>: <code>xu.scope { ... }</code> enables lexical structured coroutine scopes that borrow caller data cleanly across subtasks (paired with zero-copy disjoint <code>split_mut</code> <code>[$]T</code> views), while <a href="/api/sync#struct-Shared-T"><code>sync.Shared#T</code></a> provides immutable atomic reference-counted handles for safe cross-task sharing.</li>
 </ul>
+<pre id="scope-shared-pass" class="xu-local-only"><code class="language-xu">@main
+#sync
+
+fn scale_view(view $&amp;[$]int, factor int) {
+    for i in 0:view.len {
+        view[i] = view[i] * factor
+    }
+}
+
+fn main() int {
+    cfg := sync.shared(&quot;prod-cluster&quot;)
+    c1 := cfg.clone()
+    name := *c1.get()
+    refs := cfg.strong_count()
+    println(&quot;shared=${name} refs=${refs}&quot;)
+
+    $totals := [10, 20, 30, 40]
+    xu.scope {
+        $sp := totals.split_mut(2)
+        xu scale_view($&amp;sp.left, 2)
+        xu scale_view($&amp;sp.right, 3)
+    }
+    a := totals[0]
+    b := totals[1]
+    c := totals[2]
+    d := totals[3]
+    println(&quot;scoped=${a},${b},${c},${d}&quot;)
+    &lt;&lt; 0
+}</code></pre>
+<p><strong>Expected xu check: pass.</strong> <code>xu run</code> prints <code>shared=prod-cluster refs=2</code>, then <code>scoped=20,40,90,120</code>.</p>
 
 <h2 id="send-receive">Send and receive: transfer owned data, share channel handles</h2>
 <p><code>ch &lt;- value</code> sends and <code>&lt;-ch</code> receives. Sending an owning value transfers ownership; scalars copy. Channel handles may be passed to workers and still used by the caller. References, including references nested inside containers, cannot cross the <code>xu</code> or channel boundary. This does not establish safety for arbitrary shared state in foreign code.</p>

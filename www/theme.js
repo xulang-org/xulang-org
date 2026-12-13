@@ -1061,13 +1061,50 @@
     var activeCategory = 'all';
     var searchQuery = '';
 
+    var toolbar = document.querySelector ? document.querySelector('.faq-toolbar') : null;
+    var catButtons = document.querySelectorAll('.faq-cat-btn');
+
+    function getAttr(el, name, fallback) {
+      var val = el && el.getAttribute ? el.getAttribute(name) : null;
+      return val ? val : fallback;
+    }
+
+    var countTemplate = getAttr(toolbar, 'data-count-template', isZh ? '显示 {shown} / {total} 个问题' : 'Showing {shown} of {total} questions');
+    var emptyTemplate = getAttr(toolbar, 'data-empty-template', isZh ? '未找到包含 “{q}” 的相关问题，请尝试换用其他关键词。' : 'No questions found matching "{q}". Try another keyword.');
+    var linkLabel = getAttr(toolbar, 'data-link-label', isZh ? '直链' : 'Link');
+    var copiedLabel = getAttr(toolbar, 'data-copied-label', isZh ? '已复制' : 'Copied');
+    var copyTitle = getAttr(toolbar, 'data-copy-title', isZh ? '复制问题直链' : 'Copy link to question');
+
     var catLabels = {
+      start: isZh ? '入门与安装' : (docLang === 'ja' ? '入門とインストール' : (docLang === 'ko' ? '시작 및 설치' : 'Getting Started')),
       lang: isZh ? '语言与内存' : (docLang === 'ja' ? '言語とメモリ' : (docLang === 'ko' ? '언어 및 메모리' : 'Language & Memory')),
       os: isZh ? '操作系统与内核' : (docLang === 'ja' ? 'OS・カーネル' : (docLang === 'ko' ? '운영체제 및 커널' : 'OS & Kernel')),
-      ui: isZh ? '原生桌面 UI' : (docLang === 'ja' ? 'デスクトップ UI' : (docLang === 'ko' ? '데스크톱 UI' : 'Desktop UI')),
+      ai: isZh ? 'AI 研发与 GPU' : (docLang === 'ja' ? 'AI と GPU' : (docLang === 'ko' ? 'AI 및 GPU' : 'AI & GPU')),
+      ui: isZh ? '原生 UI 与移动端' : (docLang === 'ja' ? 'ネイティブ UI・モバイル' : (docLang === 'ko' ? '네이티브 UI 및 모바일' : 'Native UI & Mobile')),
       tools: isZh ? '工具链与生态' : (docLang === 'ja' ? 'ツールチェーン' : (docLang === 'ko' ? '툴체인 및 생태계' : 'Toolchain & Ecosystem')),
-      xacp: isZh ? 'XACP 协议' : 'XACP Protocol'
+      xacp: isZh ? 'XACP 协议' : 'XACP Protocol',
+      project: isZh ? '项目与社区' : (docLang === 'ja' ? 'プロジェクトとコミュニティ' : (docLang === 'ko' ? '프로젝트 및 커뮤니티' : 'Project & Community'))
     };
+
+    if (catButtons && catButtons.length) {
+      catButtons.forEach(function (btn) {
+        var catKey = btn.getAttribute && btn.getAttribute('data-cat');
+        if (!catKey || catKey === 'all') return;
+        var label = (btn.textContent || '').replace(/\s*\(\d+\)\s*$/, '').trim();
+        if (label) catLabels[catKey] = label;
+      });
+    }
+
+    function setCopyBtnContent(btn, iconClass, text) {
+      btn.textContent = '';
+      var icon = document.createElement('i');
+      icon.className = iconClass;
+      var span = document.createElement('span');
+      span.textContent = text;
+      btn.appendChild(icon);
+      btn.appendChild(document.createTextNode(' '));
+      btn.appendChild(span);
+    }
 
     faqItems.forEach(function (item) {
       var id = item.id;
@@ -1091,11 +1128,11 @@
           var copyBtn = document.createElement('button');
           copyBtn.type = 'button';
           copyBtn.className = 'faq-copy-anchor';
-          copyBtn.title = isZh ? '复制问题直链' : 'Copy link to question';
+          copyBtn.title = copyTitle;
           if (copyBtn.setAttribute) {
-            copyBtn.setAttribute('aria-label', isZh ? '复制问题直链' : 'Copy link to question');
+            copyBtn.setAttribute('aria-label', copyTitle);
           }
-          copyBtn.innerHTML = '<i class="xi xi-link"></i> <span>' + (isZh ? '直链' : 'Link') + '</span>';
+          setCopyBtnContent(copyBtn, 'xi xi-link', linkLabel);
           copyBtn.addEventListener('click', function (e) {
             e.stopPropagation();
             var targetHash = '#' + id;
@@ -1106,11 +1143,11 @@
             if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
               navigator.clipboard.writeText(fullUrl).then(function () {
                 if (copyBtn.classList && copyBtn.classList.add) copyBtn.classList.add('is-copied');
-                copyBtn.innerHTML = '<i class="xi xi-check"></i> <span>' + (isZh ? '已复制' : 'Copied') + '</span>';
+                setCopyBtnContent(copyBtn, 'xi xi-check', copiedLabel);
                 if (typeof setTimeout === 'function') {
                   setTimeout(function () {
                     if (copyBtn.classList && copyBtn.classList.remove) copyBtn.classList.remove('is-copied');
-                    copyBtn.innerHTML = '<i class="xi xi-link"></i> <span>' + (isZh ? '直链' : 'Link') + '</span>';
+                    setCopyBtnContent(copyBtn, 'xi xi-link', linkLabel);
                   }, 2000);
                 }
               }).catch(function () {
@@ -1138,7 +1175,6 @@
     var countBadge = document.getElementById('faq-count');
     var expandAllBtn = document.getElementById('faq-expand-all');
     var collapseAllBtn = document.getElementById('faq-collapse-all');
-    var catButtons = document.querySelectorAll('.faq-cat-btn');
     var sortSelect = document.getElementById('faq-sort');
     var defaultItems = Array.prototype.slice.call(faqItems);
 
@@ -1159,12 +1195,12 @@
           return defaultItems.indexOf(a) - defaultItems.indexOf(b);
         });
       } else if (mode === 'category') {
-        var catPriority = { lang: 1, os: 2, ai: 3, ui: 4, tools: 5, xacp: 6 };
+        var catPriority = { start: 0, lang: 1, os: 2, ai: 3, ui: 4, tools: 5, xacp: 6, project: 7 };
         sorted.sort(function (a, b) {
           var ca = (a.getAttribute && a.getAttribute('data-category')) || '';
           var cb = (b.getAttribute && b.getAttribute('data-category')) || '';
-          var pA = catPriority[ca] || 99;
-          var pB = catPriority[cb] || 99;
+          var pA = Object.prototype.hasOwnProperty.call(catPriority, ca) ? catPriority[ca] : 99;
+          var pB = Object.prototype.hasOwnProperty.call(catPriority, cb) ? catPriority[cb] : 99;
           if (pA !== pB) return pA - pB;
           return defaultItems.indexOf(a) - defaultItems.indexOf(b);
         });
@@ -1243,11 +1279,9 @@
       });
 
       if (countBadge) {
-        if (isZh) {
-          countBadge.textContent = '显示 ' + visibleCount + ' / ' + faqItems.length + ' 个问题';
-        } else {
-          countBadge.textContent = 'Showing ' + visibleCount + ' of ' + faqItems.length + ' questions';
-        }
+        countBadge.textContent = countTemplate
+          .replace('{shown}', String(visibleCount))
+          .replace('{total}', String(faqItems.length));
       }
 
       var emptyEl = document.getElementById('faq-empty-state');
@@ -1256,9 +1290,17 @@
           emptyEl = document.createElement('div');
           emptyEl.id = 'faq-empty-state';
           emptyEl.className = 'faq-empty-state';
-          emptyEl.innerHTML = '<i class="xi xi-search" style="font-size:2rem;margin-bottom:0.75rem;display:block;opacity:0.5;"></i><p>' +
-            (isZh ? '未找到包含 “' + searchQuery + '” 的相关问题，请尝试换用其他关键词。' : 'No questions found matching "' + searchQuery + '". Try another keyword.') + '</p>';
+          var icon = document.createElement('i');
+          icon.className = 'xi xi-search';
+          icon.style.cssText = 'font-size:2rem;margin-bottom:0.75rem;display:block;opacity:0.5;';
+          var emptyP = document.createElement('p');
+          emptyEl.appendChild(icon);
+          emptyEl.appendChild(emptyP);
           if (faqList.appendChild) faqList.appendChild(emptyEl);
+        }
+        var pNode = emptyEl.querySelector ? emptyEl.querySelector('p') : null;
+        if (pNode) {
+          pNode.textContent = emptyTemplate.replace('{q}', searchQuery);
         }
         if (emptyEl && emptyEl.style) emptyEl.style.display = '';
       } else if (emptyEl && emptyEl.style) {
@@ -1952,8 +1994,8 @@
 
     var speedRows = Array.from(proofEl.querySelectorAll('.proof-speed .proof-row'));
     var sizeRows = Array.from(proofEl.querySelectorAll('.proof-size .proof-row'));
-    var speedPeers = ['c', 'rust', 'go', 'swift'];
-    var sizePeers = ['xu', 'c', 'rust', 'swift', 'go'];
+    var speedPeers = ['c', 'rust', 'go', 'swift', 'zig'];
+    var sizePeers = ['xu', 'c', 'rust', 'swift', 'go', 'zig'];
     var subtitleEl = proofEl.querySelector('.home-section-head p:not(.home-kicker)');
     var displayedPlatName = (byId[payload.defaultPlatform] || platforms[0]).platformName;
 
@@ -1976,7 +2018,7 @@
       }
 
       speedRows.forEach(function (row, idx) {
-        var peer = speedPeers[idx];
+        var peer = row.getAttribute('data-peer') || speedPeers[idx];
         var stat = plat.speed && plat.speed[peer];
         var bar = row.querySelector('.proof-bar');
         var val = row.querySelector('.proof-value');
@@ -1997,7 +2039,7 @@
       });
 
       sizeRows.forEach(function (row, idx) {
-        var peer = sizePeers[idx];
+        var peer = row.getAttribute('data-peer') || sizePeers[idx];
         var stat = plat.size && plat.size[peer];
         var bar = row.querySelector('.proof-bar');
         var val = row.querySelector('.proof-value');

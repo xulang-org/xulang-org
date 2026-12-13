@@ -1,11 +1,45 @@
 <!--title: #crypto/mlkem-->
 <p class="crumb">API</p>
 <h1><code>#crypto/mlkem</code></h1>
-<!--xu-api-version: 0.18.2-->
+<!--xu-api-version: 0.18.5-->
 <p class="banner">Xu {{xu_version}} API</p>
 <p class="meta">导入方式: <code>#crypto/mlkem</code></p>
 <p class="meta">公开 API: 6 函数, 12 方法, 5 类型, 6 常量, 0 方法集</p>
-<p class="lead">标准库包 <code>#crypto/mlkem</code>。</p>
+<p class="lead">NIST FIPS 203 模块格后量子密钥封装标准（ML-KEM-768 与 ML-KEM-1024）纯 Xu 实现。可搭配 <a href="/zh/api/crypto/mldsa"><code>#crypto/mldsa</code></a> 构成完整后量子密码套件，或与 <a href="/zh/api/crypto/ecdh"><code>#crypto/ecdh</code></a> 组合实现 X25519 + ML-KEM 混合密钥交换。</p>
+
+<h2>模块概述</h2>
+<ul>
+    <li><strong>标准参数规格</strong>：完整支持 <code>ML-KEM-768</code>（封装公钥 1184 字节、密文 1088 字节）与 <code>ML-KEM-1024</code>（公钥与密文均为 1568 字节），派生 32 字节共享密钥（<code>SHARED_KEY_SIZE = 32</code>）。</li>
+    <li><strong>随机与确定性接口</strong>：生产环境使用 <code>generate_key_768()</code> 与 <code>encapsulate()</code>；测试向量与审计验证可使用 <code>new_decapsulation_key_768(&amp;seed)</code> 与 <code>encapsulate_deterministic(&amp;m)</code>。</li>
+    <li><strong>隐式拒绝机制</strong>：严格遵循 FIPS 203 规范，对篡改密文执行隐式拒绝而不泄露解封装失败预言机。</li>
+</ul>
+
+<h2>代码示例</h2>
+
+<h3>ML-KEM-768 密钥生成、封装与解封装</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>示例</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>crypto/mlkem</span>
+
+<span class="syn-kw">fn</span> main() int {
+    dk <span class="syn-flow">:=</span> mlkem.generate_key_768() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    ek <span class="syn-flow">:=</span> dk.encapsulation_key()
+    enc <span class="syn-flow">:=</span> ek.encapsulate() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    ss <span class="syn-flow">:=</span> dk.decapsulate(&amp;enc.ciphertext) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    matched <span class="syn-flow">:=</span> ss == enc.shared_key
+    println(<span class="syn-str">"mlkem_match=${matched}"</span>)
+    <span class="syn-flow">&lt;&lt;</span> 0
+}</code></pre></div>
+
+<h2>API 详细声明</h2>
 <article class="api-item" id="const-SEED_SIZE">
 <h2><code>const SEED_SIZE</code></h2>
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> SEED_SIZE = 64</code></pre></div>
