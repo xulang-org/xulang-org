@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 from html import escape, unescape
 from html.parser import HTMLParser
 import json
@@ -269,10 +270,10 @@ def _render_shell(
   <meta name="twitter:image" content="{escape(og_img)}">
   <script type="application/ld+json">{json_ld}</script>
   {fouc_guard}
-  <link rel="stylesheet" href="/assets/shell/tokens.css">
-  <link rel="stylesheet" href="/assets/shell/shell.css">
+  <link rel="stylesheet" href="/assets/shell/tokens.css?v={escape(cfg.get('_shell_ver', '1'))}">
+  <link rel="stylesheet" href="/assets/shell/shell.css?v={escape(cfg.get('_shell_ver', '1'))}">
   {extra_head}
-  <script src="/assets/shell/shell.js" defer></script>
+  <script src="/assets/shell/shell.js?v={escape(cfg.get('_shell_ver', '1'))}" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">{skip_lbl}</a>
@@ -538,6 +539,13 @@ def build_site(
 
     # Copy shared shell and site assets
     shutil.copytree(shell_dir, output / 'assets/shell')
+    shell_hash = hashlib.sha256()
+    for fname in ('tokens.css', 'shell.css', 'shell.js'):
+        fp = shell_dir / fname
+        if fp.is_file():
+            shell_hash.update(fname.encode())
+            shell_hash.update(fp.read_bytes())
+    cfg['_shell_ver'] = shell_hash.hexdigest()[:12]
     assets_dst = output / 'assets'
     if (site_dir / 'assets').is_dir():
         for item in (site_dir / 'assets').iterdir():

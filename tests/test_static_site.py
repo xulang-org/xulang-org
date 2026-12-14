@@ -141,8 +141,8 @@ class StaticSiteTests(unittest.TestCase):
                 self.assertIn(f'data-pane="{platform}"', hero)
             self.assertIn(f'curl -fsSL https://xulang.org/install.sh | bash -s -- --online --version {version} --yes', unescape(hero))
             self.assertIn(f'& ([scriptblock]::Create((irm https://xulang.org/install.ps1))) -Online -Version "{version}"', unescape(hero))
-            self.assertIn('src="/theme.js"', page)
-            self.assertIn('href="/site.css"', page)
+            self.assertRegex(page, r'src="/theme\.js\?v=[0-9a-f]{16}"')
+            self.assertRegex(page, r'href="/site\.css\?v=[0-9a-f]{16}"')
         self.assertNotIn('<span class="badge">v', home)
         for prefix in ('', '/zh', '/ja', '/zh-tw'):
             page = (output / prefix.strip('/') / 'index.html').read_text()

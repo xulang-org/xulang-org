@@ -154,7 +154,7 @@ class RewriteHTML(HTMLParser):
             glb_run_attr = f' data-mascot-glb-run-src="{escape(self.base + "/models/xu_panda_cub_run_v8.glb", quote=True)}"'
             raw = raw[:-len(end)] + f' data-mascot-wasm-available="{str(self.mascot_wasm).lower()}"' + wasm_attr + glb_attr + glb_run_attr + end
         if self.asset_key and tag in ('script', 'link'):
-            for asset in ('xu-play-workspace.js', 'xu-play-library.js', 'xu-play-preview.js', 'playground.css',
+            for asset in ('site.css', 'theme.js', 'xu-play-workspace.js', 'xu-play-library.js', 'xu-play-preview.js', 'playground.css',
                           'widget-experience.js', 'widgets.css', 'playground-design.css'):
                 raw = re.sub(r'(/' + re.escape(asset) + r')(["\'])',
                              lambda m: m[1] + '?v=' + self.asset_key + m[2], raw)
@@ -221,7 +221,7 @@ def check_links(output: Path, base: str) -> None:
 
 def playground_asset_key(root: Path, wasm: Path) -> str:
     digest = hashlib.sha256()
-    for name in ('xu-play.js', 'xu-play-webgl.js', 'xu-play-canvas.js', 'xu-play-workspace.js', 'xu-play-library.js', 'xu-play-preview.js', 'playground.css', 'widget-experience.js', 'widgets.css', 'playground-design.css', 'widgets.json', 'xu-play-worker.js', 'xu-play-runtime.mjs', 'xu-play-examples.json', 'xu-play.wasm'):
+    for name in ('site.css', 'theme.js', 'xu-play.js', 'xu-play-webgl.js', 'xu-play-canvas.js', 'xu-play-workspace.js', 'xu-play-library.js', 'xu-play-preview.js', 'playground.css', 'widget-experience.js', 'widgets.css', 'playground-design.css', 'widgets.json', 'xu-play-worker.js', 'xu-play-runtime.mjs', 'xu-play-examples.json', 'xu-play.wasm'):
         asset = wasm if name == 'xu-play.wasm' else root / 'www' / name
         if asset.exists():
             digest.update(name.encode())
@@ -647,6 +647,10 @@ def emit_ecosystem_and_cf_artifacts(root: Path, output: Path, xu_version: str) -
         '  X-Content-Type-Options: nosniff\n'
         '  Referrer-Policy: strict-origin-when-cross-origin\n'
         '  X-Frame-Options: SAMEORIGIN\n\n'
+        '/site.css\n'
+        '  Cache-Control: public, max-age=300, must-revalidate\n\n'
+        '/theme.js\n'
+        '  Cache-Control: public, max-age=300, must-revalidate\n\n'
         '/shell/*\n'
         '  Access-Control-Allow-Origin: *\n'
         '  Cache-Control: public, max-age=3600\n\n'
