@@ -82,3 +82,15 @@ test('default entry stays light even when OS prefers dark unless dark is explici
   });
   assert.deepEqual(savedDarkState.setAttributeCalls, [['data-theme', 'dark']]);
 });
+test('shared xu-lang and xu-theme cookies take priority over stale origin localStorage', () => {
+  const synced = visit({
+    path: '/',
+    locale: 'en-US',
+    saved: {'xu-lang': 'en', 'xu-theme': 'light'},
+    cookies: {'xu-lang': 'zh', 'xu-theme': 'dark'},
+  });
+  assert.deepEqual(synced.redirects, ['/zh/']);
+  assert.equal(synced.saved['xu-lang'], 'zh');
+  assert.equal(synced.saved['xu-theme'], 'dark');
+  assert.deepEqual(synced.setAttributeCalls, [['data-theme', 'dark']]);
+});

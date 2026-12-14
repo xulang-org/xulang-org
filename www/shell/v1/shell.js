@@ -25,9 +25,13 @@
   }
 
   function writeCookie(name, value) {
+    var dom = cookieDomainAttr();
     try {
+      if (dom) {
+        document.cookie = name + '=; Max-Age=0; Path=/; SameSite=Lax';
+      }
       document.cookie = name + '=' + encodeURIComponent(value) +
-        '; Path=/; Max-Age=31536000; SameSite=Lax' + cookieDomainAttr();
+        '; Path=/; Max-Age=31536000; SameSite=Lax' + dom;
     } catch (_) {}
   }
 
@@ -61,15 +65,27 @@
     }
   }
 
-  // Initial theme reconciliation (head script already applied initial theme to avoid FOUC)
-  var initialTheme = document.documentElement.getAttribute('data-theme');
-  if (initialTheme !== 'light' && initialTheme !== 'dark') {
-    var saved = '';
-    try { saved = localStorage.getItem(THEME_KEY) || ''; } catch (_) {}
-    if (saved !== 'light' && saved !== 'dark') saved = readCookie(THEME_KEY);
-    initialTheme = (saved === 'light' || saved === 'dark') ? saved : 'dark';
-    applyTheme(initialTheme);
+  // Initial theme reconciliation (cookie takes priority over origin localStorage for cross-subdomain sync)
+  var cookieTheme = readCookie(THEME_KEY);
+  var lsTheme = '';
+  try { lsTheme = localStorage.getItem(THEME_KEY) || ''; } catch (_) {}
+  var reconciledTheme = (cookieTheme === 'light' || cookieTheme === 'dark') ? cookieTheme : ((lsTheme === 'light' || lsTheme === 'dark') ? lsTheme : '');
+  if (reconciledTheme && document.documentElement.getAttribute('data-theme') !== reconciledTheme) {
+    applyTheme(reconciledTheme);
+  } else if (document.documentElement.getAttribute('data-theme') !== 'light' && document.documentElement.getAttribute('data-theme') !== 'dark') {
+    applyTheme(reconciledTheme || 'dark');
   }
+  if (cookieTheme === 'light' || cookieTheme === 'dark') {
+    try { localStorage.setItem(THEME_KEY, cookieTheme); } catch (_) {}
+  }
+
+  window.addEventListener('pageshow', function () {
+    var ct = readCookie(THEME_KEY);
+    if ((ct === 'light' || ct === 'dark') && document.documentElement.getAttribute('data-theme') !== ct) {
+      try { localStorage.setItem(THEME_KEY, ct); } catch (_) {}
+      applyTheme(ct);
+    }
+  });
 
   document.addEventListener('DOMContentLoaded', function () {
     applyTheme(document.documentElement.getAttribute('data-theme') || 'dark');

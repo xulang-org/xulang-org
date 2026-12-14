@@ -1566,38 +1566,45 @@ def build_ecosystem_switcher(lang: str, root: Path | None = None) -> str:
         ]
 
     by_id = {s['id']: s for s in sites}
-    groups = [
-        ('核心与语言' if is_zh else 'Core & Language', ['xu']),
-        ('系统与引擎' if is_zh else 'Systems & Engines', ['os', 'xum', 'nexus', 'horizon']),
-        ('规范与设计' if is_zh else 'Standards & UI', ['xun', 'ui']),
+    columns = [
+        [
+            ('核心与语言' if is_zh else 'Core & Language', ['xu']),
+            ('规范与设计' if is_zh else 'Standards & UI', ['xun', 'ui']),
+        ],
+        [
+            ('系统与引擎' if is_zh else 'Systems & Engines', ['os', 'xum', 'nexus', 'horizon']),
+        ],
     ]
     cols: list[str] = []
-    for g_title, ids in groups:
-        items: list[str] = []
-        for sid in ids:
-            s = by_id.get(sid)
-            if not s:
-                continue
-            if sid == 'xu':
-                href = f'/{lang}/' if lang != 'en' else '/'
-            else:
-                href = s['domain'].rstrip('/') + ('/zh/' if (lang == 'zh' and 'zh' in s.get('locales', [])) else '/')
-            cur = ' aria-current="true"' if sid == 'xu' else ''
-            ver = f"v{escape(str(s['version']))}" if s.get('version') else ''
-            lbl_obj = s.get('label', s['name'])
-            lbl = lbl_obj.get('zh' if is_zh else 'en', s['name']) if isinstance(lbl_obj, dict) else str(lbl_obj)
-            tag_obj = s.get('tagline', '')
-            tag = tag_obj.get('zh' if is_zh else 'en', '') if isinstance(tag_obj, dict) else str(tag_obj)
-            items.append(
-                f'<a class="xu-eco-item" href="{escape(href)}"{cur}>'
-                '<span class="xu-eco-item-main">'
-                f'<span class="xu-eco-item-name">{escape(lbl)}</span>'
-                f'<span class="xu-eco-item-desc">{escape(tag)}</span>'
-                '</span>'
-                f'<span class="xu-eco-item-ver" data-eco-ver="{escape(sid)}">{ver}</span>'
-                '</a>'
-            )
-        cols.append(f'<div><p class="xu-eco-group-title">{escape(g_title)}</p>{"".join(items)}</div>')
+    for col_groups in columns:
+        group_blocks: list[str] = []
+        for g_title, ids in col_groups:
+            items: list[str] = []
+            for sid in ids:
+                s = by_id.get(sid)
+                if not s:
+                    continue
+                if sid == 'xu':
+                    href = f'/{lang}/' if lang != 'en' else '/'
+                else:
+                    href = s['domain'].rstrip('/') + ('/zh/' if (lang == 'zh' and 'zh' in s.get('locales', [])) else '/')
+                cur = ' aria-current="true"' if sid == 'xu' else ''
+                ver = f"v{escape(str(s['version']))}" if s.get('version') else ''
+                lbl_obj = s.get('label', s['name'])
+                lbl = lbl_obj.get('zh' if is_zh else 'en', s['name']) if isinstance(lbl_obj, dict) else str(lbl_obj)
+                tag_obj = s.get('short_tagline') or s.get('tagline', '')
+                tag = tag_obj.get('zh' if is_zh else 'en', '') if isinstance(tag_obj, dict) else str(tag_obj)
+                items.append(
+                    f'<a class="xu-eco-item" href="{escape(href)}"{cur}>'
+                    '<span class="xu-eco-item-head">'
+                    f'<span class="xu-eco-item-name">{escape(lbl)}</span>'
+                    f'<span class="xu-eco-item-ver" data-eco-ver="{escape(sid)}">{ver}</span>'
+                    '</span>'
+                    f'<span class="xu-eco-item-desc">{escape(tag)}</span>'
+                    '</a>'
+                )
+            group_blocks.append(f'<div class="xu-eco-group"><p class="xu-eco-group-title">{escape(g_title)}</p>{"".join(items)}</div>')
+        cols.append(f'<div class="xu-eco-col">{"".join(group_blocks)}</div>')
 
     trigger_lbl = '生态' if is_zh else 'Ecosystem'
     all_href = '/zh/ecosystem/' if lang == 'zh' else '/ecosystem/'

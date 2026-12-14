@@ -54,34 +54,41 @@ def _loc(val: object, lang: str) -> str:
 
 def _render_eco_menu(ecosystem: dict, current_id: str, lang: str) -> str:
     sites = ecosystem.get('sites', [])
-    groups = [
-        ('Core & Language' if lang == 'en' else '核心与语言', ['xu']),
-        ('Systems & Engines' if lang == 'en' else '系统与引擎', ['os', 'xum', 'nexus', 'horizon']),
-        ('Standards & UI' if lang == 'en' else '规范与设计', ['xun', 'ui']),
+    columns = [
+        [
+            ('Core & Language' if lang == 'en' else '核心与语言', ['xu']),
+            ('Standards & UI' if lang == 'en' else '规范与设计', ['xun', 'ui']),
+        ],
+        [
+            ('Systems & Engines' if lang == 'en' else '系统与引擎', ['os', 'xum', 'nexus', 'horizon']),
+        ],
     ]
     by_id = {s['id']: s for s in sites}
     col_html: list[str] = []
-    for g_title, ids in groups:
-        items: list[str] = []
-        for sid in ids:
-            s = by_id.get(sid)
-            if not s:
-                continue
-            href = s['domain'].rstrip('/') + ('/zh/' if (lang == 'zh' and 'zh' in s.get('locales', [])) else '/')
-            cur = ' aria-current="true"' if sid == current_id else ''
-            ver = f"v{escape(s['version'])}" if s.get('version') else ''
-            label = _loc(s.get('label', s['name']), lang)
-            tag = _loc(s.get('tagline', ''), lang)
-            items.append(
-                f'<a class="xu-eco-item" href="{escape(href)}"{cur}>'
-                f'<span class="xu-eco-item-main">'
-                f'<span class="xu-eco-item-name">{escape(label)}</span>'
-                f'<span class="xu-eco-item-desc">{escape(tag)}</span>'
-                f'</span>'
-                f'<span class="xu-eco-item-ver" data-eco-ver="{escape(sid)}">{ver}</span>'
-                f'</a>'
-            )
-        col_html.append(f'<div><p class="xu-eco-group-title">{escape(g_title)}</p>{"".join(items)}</div>')
+    for col_groups in columns:
+        group_blocks: list[str] = []
+        for g_title, ids in col_groups:
+            items: list[str] = []
+            for sid in ids:
+                s = by_id.get(sid)
+                if not s:
+                    continue
+                href = s['domain'].rstrip('/') + ('/zh/' if (lang == 'zh' and 'zh' in s.get('locales', [])) else '/')
+                cur = ' aria-current="true"' if sid == current_id else ''
+                ver = f"v{escape(s['version'])}" if s.get('version') else ''
+                label = _loc(s.get('label', s['name']), lang)
+                tag = _loc(s.get('short_tagline') or s.get('tagline', ''), lang)
+                items.append(
+                    f'<a class="xu-eco-item" href="{escape(href)}"{cur}>'
+                    '<span class="xu-eco-item-head">'
+                    f'<span class="xu-eco-item-name">{escape(label)}</span>'
+                    f'<span class="xu-eco-item-ver" data-eco-ver="{escape(sid)}">{ver}</span>'
+                    '</span>'
+                    f'<span class="xu-eco-item-desc">{escape(tag)}</span>'
+                    '</a>'
+                )
+            group_blocks.append(f'<div class="xu-eco-group"><p class="xu-eco-group-title">{escape(g_title)}</p>{"".join(items)}</div>')
+        col_html.append(f'<div class="xu-eco-col">{"".join(group_blocks)}</div>')
 
     eco_url = 'https://xulang.org/zh/ecosystem/' if lang == 'zh' else 'https://xulang.org/ecosystem/'
     eco_lbl = '探索完整生态 →' if lang == 'zh' else 'Explore full ecosystem →'
@@ -196,13 +203,33 @@ def _render_shell(
         },
     }, ensure_ascii=False)
 
+    cur_lang_js = json.dumps('zh' if is_zh else 'en')
+    other_route_js = json.dumps(other_route)
     fouc_guard = (
         '<script>(function(){try{'
-        'var q=new URLSearchParams(location.search).get("theme");'
-        'var m=(document.cookie||"").match(/(?:^|;\\s*)xu-theme=(light|dark)(?:;|$)/);'
-        'var s=localStorage.getItem("xu-theme");'
-        'var t=(q==="light"||q==="dark")?q:(s==="light"||s==="dark")?s:(m?m[1]:"dark");'
+        'var sp=new URLSearchParams(location.search);'
+        'var h=location.hostname||"";'
+        'var dom=(h==="xulang.org"||h.endsWith(".xulang.org"))?"; Domain=.xulang.org; Secure":"";'
+        'function setC(k,v){if(dom)document.cookie=k+"=; Max-Age=0; Path=/; SameSite=Lax";document.cookie=k+"="+encodeURIComponent(v)+"; Max-Age=31536000; Path=/; SameSite=Lax"+dom;}'
+        'function getC(k){var m=(document.cookie||"").match(new RegExp("(?:^|;\\\\s*)"+k+"=([^;]+)"));return m?decodeURIComponent(m[1]):"";}'
+        'var q=sp.get("theme");'
+        'var ct=getC("xu-theme");'
+        'var ls="";try{ls=localStorage.getItem("xu-theme")||"";}catch(_){}'
+        'var t=(q==="light"||q==="dark")?q:(ct==="light"||ct==="dark")?ct:(ls==="light"||ls==="dark")?ls:"dark";'
         'document.documentElement.setAttribute("data-theme",t);'
+        'if(q==="light"||q==="dark"){try{localStorage.setItem("xu-theme",q);}catch(_){}setC("xu-theme",q);}'
+        'else if(ct==="light"||ct==="dark"){try{localStorage.setItem("xu-theme",ct);}catch(_){}}'
+        'var ql=(sp.get("lang")||"").toLowerCase();'
+        'var cl=(getC("xu-lang")||"").toLowerCase();'
+        'var ll="";try{ll=(localStorage.getItem("xu-lang")||"").toLowerCase();}catch(_){}'
+        'function normL(v){if(!v)return "";if(v.startsWith("zh"))return "zh";if(/^(en|ja|ko|es|fr|de|ru|pt-br)$/.test(v))return "en";return "";}'
+        'var nl=normL(ql)||normL(cl)||normL(ll);'
+        'if(normL(ql)){try{localStorage.setItem("xu-lang",normL(ql));}catch(_){}setC("xu-lang",normL(ql));}'
+        'else if(normL(cl)){try{localStorage.setItem("xu-lang",normL(cl));}catch(_){}}'
+        f'var cur={cur_lang_js},other={other_route_js};'
+        'if(nl&&nl!==cur){location.replace(other+location.search+location.hash);return;}'
+        'if(!nl&&cur==="en"&&(location.pathname==="/"||location.pathname==="/index.html")&&/^zh(?:-cn|-hans)?$/i.test(navigator.language||"")){'
+        'location.replace(other+location.search+location.hash);return;}'
         '}catch(_){}})();</script>'
     )
 
