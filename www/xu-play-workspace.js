@@ -24,6 +24,12 @@
   var saveTimer;
   var dirty = true;
   var lastLineCount = -1;
+  var editorComposing = false;
+  if (typeof editor.setAttribute === 'function') {
+    editor.setAttribute('autocorrect', 'off');
+    editor.setAttribute('autocapitalize', 'off');
+    editor.setAttribute('autocomplete', 'off');
+  }
   var token = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|#[\w/]+|\b(?:fn|pub|const|if|else|match|for|in|while|break|continue|xu|true|false|struct|enum|impl|interface|type|defer|chan|unsafe|int|i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|string|byte|usize|rune)\b|\b(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?)\b|@main|<<<|>>>|<<|>>/g;
 
   function icon(name) {
@@ -360,6 +366,22 @@
     save();
     editor.focus();
   });
+  editor.addEventListener('compositionstart', function () {
+    editorComposing = true;
+  });
+  editor.addEventListener('compositionupdate', function () {
+    updateCode();
+  });
+  editor.addEventListener('compositionend', function () {
+    editorComposing = false;
+    if (active !== 'xu.xun') {
+      files[active] = editor.value;
+      dirty = true;
+    }
+    updateCode();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 250);
+  });
   editor.addEventListener('input', function () {
     if (active !== 'xu.xun') {
       files[active] = editor.value;
@@ -372,6 +394,7 @@
   editor.addEventListener('scroll', syncScroll);
   ['click', 'keyup', 'select'].forEach(function (event) { editor.addEventListener(event, updateCursor); });
   editor.addEventListener('keydown', function (event) {
+    if (event.isComposing || editorComposing || event.keyCode === 229) return;
     if (event.key === 'Tab' && !event.shiftKey && !editor.readOnly) {
       event.preventDefault();
       editor.setRangeText('    ', editor.selectionStart, editor.selectionEnd, 'end');

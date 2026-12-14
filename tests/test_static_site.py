@@ -237,7 +237,7 @@ class StaticSiteTests(unittest.TestCase):
         self.assertRegex((output / 'playground/index.html').read_text(), r'src="/xulang-org/xu-play\.js\?v=[0-9a-f]{16}"')
         self.assertRegex((output / 'playground/index.html').read_text(), r'src="/xulang-org/xu-play-webgl\.js\?v=[0-9a-f]{16}"')
         self.assertRegex((output / 'zh/api/fmt/index.html').read_text(), r'src="/xulang-org/xu-play\.js\?v=[0-9a-f]{16}" defer data-wasm-available="false"')
-        self.assertIn('href="/xulang-org/site.css"', home)
+        self.assertRegex(home, r'href="/xulang-org/site\.css\?v=[0-9a-f]{16}"')
         self.assertIn('class="btn pri" href="/xulang-org/download/"', home)
         self.assertIn('class="btn pri" href="/xulang-org/zh/download/"', (output / 'zh/index.html').read_text())
         self.assertIn('href="/xulang-org/"', home)

@@ -320,5 +320,36 @@
         }
       });
     }
+
+    // Showcase tab switcher (accessible keyboard + click)
+    document.querySelectorAll('[data-xu-tabs]').forEach(function (root) {
+      var tabs = Array.prototype.slice.call(root.querySelectorAll('[role="tab"]'));
+      var panels = Array.prototype.slice.call(root.querySelectorAll('[role="tabpanel"]'));
+      if (!tabs.length) return;
+      function activate(tab, moveFocus) {
+        var targetId = tab.getAttribute('data-tab-target');
+        tabs.forEach(function (t) {
+          var on = t === tab;
+          t.setAttribute('aria-selected', on ? 'true' : 'false');
+          t.setAttribute('tabindex', on ? '0' : '-1');
+        });
+        panels.forEach(function (p) {
+          p.hidden = p.id !== targetId;
+        });
+        if (moveFocus) tab.focus();
+      }
+      tabs.forEach(function (tab, idx) {
+        tab.addEventListener('click', function () { activate(tab, false); });
+        tab.addEventListener('keydown', function (e) {
+          if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            activate(tabs[(idx + 1) % tabs.length], true);
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            activate(tabs[(idx - 1 + tabs.length) % tabs.length], true);
+          }
+        });
+      });
+    });
   });
 })();

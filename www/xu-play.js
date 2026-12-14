@@ -198,6 +198,11 @@
     var canvas = inline ? null : document.getElementById('xu-play-canvas');
     var uiStatus = inline ? null : document.getElementById('xu-play-ui-status');
     if (!source || !button || !output) return;
+    if (typeof source.setAttribute === 'function') {
+      source.setAttribute('autocorrect', 'off');
+      source.setAttribute('autocapitalize', 'off');
+      source.setAttribute('autocomplete', 'off');
+    }
 
     if (inline) {
       var running = false;
@@ -316,7 +321,17 @@
     var lastPasteAt = 0;
     var pendingClipboardRead = null;
     var imeProxy = null;
+    var imePreview = null;
     var imeComposing = false;
+    var imeTextActive = false;
+    var imeTouchTap = false;
+    var imeTouchStartPos = null;
+    var pointerBlurGuard = false;
+    var pointerBlurGuardTimer = null;
+    var imeResetTimer = null;
+    var imeLastCommitted = null;
+    var imeKeyDownHandled = null;
+    var imeBeforeInputHandled = null;
     button.disabled = true;
 
     function label(stopping) {
@@ -352,6 +367,10 @@
       leaveTimer = null;
       clearTimeout(pendingClipboardRead);
       pendingClipboardRead = null;
+      clearTimeout(pointerBlurGuardTimer);
+      pointerBlurGuardTimer = null;
+      clearTimeout(imeResetTimer);
+      imeResetTimer = null;
       interactive = false;
       interactionRunning = false;
       clicks = [];
@@ -363,7 +382,21 @@
       pendingHover = null;
       escapeStreak = 0;
       imeComposing = false;
-      if (imeProxy) imeProxy.value = '';
+      imeTextActive = false;
+      imeTouchTap = false;
+      imeTouchStartPos = null;
+      pointerBlurGuard = false;
+      imeLastCommitted = null;
+      imeKeyDownHandled = null;
+      imeBeforeInputHandled = null;
+      hideImePreview();
+      if (imeProxy) {
+        if (typeof document !== 'undefined' && document.activeElement === imeProxy && typeof imeProxy.blur === 'function') {
+          suppressBlurCancel = true;
+          try { imeProxy.blur(); } finally { suppressBlurCancel = false; }
+        }
+        imeProxy.value = '';
+      }
       dragCursor = '';
       lastPointerPos = null;
       lastClipboardSeq = 0;
@@ -376,6 +409,11 @@
       if (canvas) canvas.setAttribute('aria-disabled', 'true');
       if (canvas) canvas.removeAttribute('data-widget-input');
       if (canvas && canvas.style) canvas.style.cursor = '';
+    }
+    function hideImePreview() {
+      if (!imePreview) return;
+      imePreview.textContent = '';
+      imePreview.hidden = true;
     }
     function isInternalFocusTarget(target) {
       return target === button || target === canvas || target === imeProxy ||
@@ -785,6 +823,117 @@
         'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
         'Home', 'End', 'PageUp', 'PageDown'
       ]);
+      var CONTROL_KEYS = new Set([
+        'Escape', 'Tab', 'Enter', 'Backspace', 'Delete',
+        'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
+        'Home', 'End', 'PageUp', 'PageDown', 'Insert',
+        'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12'
+      ]);
+      var IME_SENTINEL = '\u200B';
+      function stripImeSentinel(str) {
+        return String(str || '').replace(/\u200B/g, '');
+      }
+      function resetImeProxy(proxy) {
+        if (!proxy || imeComposing) return;
+        proxy.value = IME_SENTINEL;
+        if (typeof proxy.setSelectionRange === 'function') {
+          try { proxy.setSelectionRange(1, 1); } catch (_) {}
+        }
+      }
+      function scheduleImeReset(proxy) {
+        clearTimeout(imeResetTimer);
+        imeResetTimer = setTimeout(function () {
+          imeResetTimer = null;
+          if (proxy && !imeComposing && inputMode) resetImeProxy(proxy);
+        }, 0);
+      }
+      function armPointerBlurGuard() {
+        pointerBlurGuard = true;
+        clearTimeout(pointerBlurGuardTimer);
+        pointerBlurGuardTimer = setTimeout(function () {
+          pointerBlurGuardTimer = null;
+          pointerBlurGuard = false;
+        }, 160);
+      }
+      function clearPointerBlurGuard() {
+        clearTimeout(pointerBlurGuardTimer);
+        pointerBlurGuardTimer = null;
+        pointerBlurGuard = false;
+      }
+      function syncImePreviewPosition() {
+        if (!imePreview || !imePreview.style || !imeProxy || !imeProxy.style) return;
+        var baseLeft = parseFloat(imeProxy.style.left) || (typeof canvas.offsetLeft === 'number' ? canvas.offsetLeft : 0);
+        var baseTop = parseFloat(imeProxy.style.top) || (typeof canvas.offsetTop === 'number' ? canvas.offsetTop : 0);
+        var offLeft = typeof canvas.offsetLeft === 'number' ? canvas.offsetLeft : 0;
+        var offTop = typeof canvas.offsetTop === 'number' ? canvas.offsetTop : 0;
+        var cw = typeof canvas.clientWidth === 'number' && canvas.clientWidth > 0 ? canvas.clientWidth : 640;
+        var maxLeft = offLeft + Math.max(0, cw - 120);
+        imePreview.style.left = Math.max(offLeft, Math.min(maxLeft, Math.round(baseLeft))) + 'px';
+        imePreview.style.top = Math.max(offTop, Math.round(baseTop - 28)) + 'px';
+      }
+      function positionImeProxy(proxy, pt) {
+        if (proxy && proxy.style && pt &&
+            typeof canvas.clientWidth === 'number' && canvas.clientWidth > 0 &&
+            typeof canvas.clientHeight === 'number' && canvas.clientHeight > 0 &&
+            typeof canvas.offsetLeft === 'number' && typeof canvas.offsetTop === 'number') {
+          var pxLeft = Math.max(canvas.offsetLeft, Math.min(canvas.offsetLeft + Math.max(0, canvas.clientWidth - 2), Math.round(canvas.offsetLeft + (pt.x / 640) * canvas.clientWidth)));
+          var pxTop = Math.max(canvas.offsetTop, Math.min(canvas.offsetTop + Math.max(0, canvas.clientHeight - 2), Math.round(canvas.offsetTop + (pt.y / 360) * canvas.clientHeight)));
+          proxy.style.left = pxLeft + 'px';
+          proxy.style.top = pxTop + 'px';
+          syncImePreviewPosition();
+        }
+      }
+      function updateImePreview(raw) {
+        var display = stripImeSentinel(raw);
+        if (!imeComposing || !display) {
+          hideImePreview();
+          return;
+        }
+        if (!imePreview && canvas.parentNode && typeof document.createElement === 'function') {
+          var el = document.createElement('div');
+          el.className = 'xu-play-ime-preview';
+          el.setAttribute('aria-hidden', 'true');
+          el.hidden = true;
+          canvas.parentNode.appendChild(el);
+          imePreview = el;
+        }
+        if (!imePreview) return;
+        imePreview.textContent = display;
+        imePreview.hidden = false;
+        syncImePreviewPosition();
+      }
+      function focusImeProxy(pt) {
+        var proxy = ensureImeProxy();
+        if (!proxy) return null;
+        if (pt) positionImeProxy(proxy, pt);
+        if (!imeComposing && String(proxy.value || '') !== IME_SENTINEL) {
+          resetImeProxy(proxy);
+        }
+        if (typeof proxy.focus === 'function') {
+          suppressBlurCancel = true;
+          try {
+            try { proxy.focus({preventScroll: true}); }
+            catch (_) { proxy.focus(); }
+          } finally {
+            suppressBlurCancel = false;
+          }
+        }
+        return proxy;
+      }
+      function isRecentHandled(slot, kind) {
+        return !!(slot && slot.kind === kind && Date.now() - slot.at < 40);
+      }
+      function emitImeDelete(inputType) {
+        if (!inputMode) return;
+        if (inputType === 'deleteContentForward') {
+          if (isRecentHandled(imeKeyDownHandled, 'delete')) return;
+          appendInput({kind: 78, key: 260, modifiers: 0, repeat: 0});
+          return;
+        }
+        if (isRecentHandled(imeKeyDownHandled, 'backspace')) return;
+        var mods = inputType === 'deleteWordBackward' ? 2 : 0;
+        appendInput({kind: 78, key: 259, modifiers: mods, repeat: 0});
+      }
       function clickAt(x, y) {
         if (!interactive || running || !ready || activeSource !== currentSource()) return;
         interactive = false;
@@ -795,11 +944,14 @@
       function handleKeyDown(event, targetEl) {
         if (event.key !== 'Escape') escapeStreak = 0;
         if (inputMode) {
-          if (event.isComposing || imeComposing || event.key === 'Process') return;
+          if (event.isComposing || imeComposing || event.key === 'Process' || event.keyCode === 229 || event.key === 'Unidentified') return;
           if ((event.ctrlKey || event.metaKey) && !SHORTCUT_EDIT_KEYS.has(event.key)) return;
           if (event.key === 'Escape') {
             if (event.shiftKey || escapeStreak >= 1) {
               escapeStreak = 0;
+              imeTextActive = false;
+              imeTouchTap = false;
+              hideImePreview();
               if (event.preventDefault) event.preventDefault();
               if (typeof canvas.blur === 'function') canvas.blur();
               if (imeProxy && typeof imeProxy.blur === 'function') imeProxy.blur();
@@ -822,8 +974,19 @@
             }
             if (targetEl === imeProxy) return;
           }
+          if (targetEl === imeProxy && !(event.ctrlKey || event.metaKey) && !CONTROL_KEYS.has(event.key)) {
+            return;
+          }
           var mapped = inputEventKey(event);
           if (mapped) {
+            if (targetEl === imeProxy) {
+              if (event.key === 'Backspace') imeKeyDownHandled = {kind: 'backspace', at: Date.now()};
+              else if (event.key === 'Delete') imeKeyDownHandled = {kind: 'delete', at: Date.now()};
+              else if (event.key === 'Enter') imeKeyDownHandled = {kind: 'enter', at: Date.now()};
+              else imeKeyDownHandled = null;
+              imeBeforeInputHandled = null;
+              imeLastCommitted = null;
+            }
             if (event.preventDefault) event.preventDefault();
             appendInput({kind: 78, key: mapped.key, modifiers: mapped.modifiers, repeat: event.repeat ? 1 : 0});
           }
@@ -850,10 +1013,28 @@
           if (event.preventDefault) event.preventDefault();
           pasteTextIntoCanvas(clip);
         }
-        if (imeProxy) imeProxy.value = '';
+        if (imeProxy) {
+          if (inputMode) resetImeProxy(imeProxy);
+          else imeProxy.value = '';
+        }
       }
       function handleBlur(event) {
         if (suppressBlurCancel || isInternalFocusTarget(event && event.relatedTarget)) return;
+        if (pointerBlurGuard && event && event.target === imeProxy && !event.relatedTarget) return;
+        if (imeComposing && imeProxy) {
+          var pending = stripImeSentinel(imeProxy.value);
+          imeComposing = false;
+          hideImePreview();
+          imeProxy.value = '';
+          if (inputMode && pending) {
+            imeLastCommitted = {text: pending, at: Date.now()};
+            pasteTextIntoCanvas(pending);
+          }
+        }
+        imeTextActive = false;
+        imeTouchTap = false;
+        imeTouchStartPos = null;
+        clearPointerBlurGuard();
         lastPointerPos = null;
         activePointerId = null;
         clearTimeout(hoverTimer);
@@ -871,36 +1052,163 @@
         if (!canvas.parentNode || typeof document.createElement !== 'function' || typeof canvas.blur !== 'function') return null;
         var proxy = document.createElement('textarea');
         proxy.className = 'xu-play-ime-proxy';
-        proxy.setAttribute('aria-hidden', 'true');
+        proxy.setAttribute('aria-label', text('画布文本输入', 'Canvas text input'));
         proxy.setAttribute('tabindex', '-1');
         proxy.setAttribute('autocomplete', 'off');
         proxy.setAttribute('autocorrect', 'off');
         proxy.setAttribute('autocapitalize', 'off');
         proxy.setAttribute('spellcheck', 'false');
+        proxy.setAttribute('enterkeyhint', 'enter');
+        proxy.setAttribute('wrap', 'off');
+        resetImeProxy(proxy);
         proxy.addEventListener('keydown', function (event) { handleKeyDown(event, proxy); });
         proxy.addEventListener('keyup', handleKeyUp);
         proxy.addEventListener('paste', handlePaste);
         proxy.addEventListener('compositionstart', function () {
           imeComposing = true;
+          imeLastCommitted = null;
+          clearTimeout(imeResetTimer);
+          imeResetTimer = null;
+        });
+        proxy.addEventListener('compositionupdate', function (event) {
+          imeComposing = true;
+          updateImePreview((event && event.data) || proxy.value);
         });
         proxy.addEventListener('compositionend', function (event) {
           imeComposing = false;
-          if (inputMode && event && event.data) pasteTextIntoCanvas(event.data);
-          proxy.value = '';
+          hideImePreview();
+          var committed = stripImeSentinel(proxy.value) || stripImeSentinel(event && event.data);
+          if (inputMode && committed) {
+            if (!(imeLastCommitted && imeLastCommitted.text === committed && Date.now() - imeLastCommitted.at < 80)) {
+              imeLastCommitted = {text: committed, at: Date.now()};
+              pasteTextIntoCanvas(committed);
+            }
+          }
+          resetImeProxy(proxy);
+          scheduleImeReset(proxy);
         });
-        proxy.addEventListener('input', function () {
-          if (imeComposing || !proxy.value) return;
-          var val = proxy.value;
-          proxy.value = '';
-          if (inputMode) pasteTextIntoCanvas(val);
+        proxy.addEventListener('beforeinput', function (event) {
+          if (!inputMode || imeComposing || (event && event.isComposing)) return;
+          var it = (event && event.inputType) || '';
+          if (it === 'insertLineBreak' || it === 'insertParagraph') {
+            if (isRecentHandled(imeKeyDownHandled, 'enter')) {
+              if (event.preventDefault) event.preventDefault();
+            }
+            return;
+          }
+          if (it === 'deleteContentBackward' || it === 'deleteWordBackward' ||
+              it === 'deleteSoftLineBackward' || it === 'deleteHardLineBackward' ||
+              it === 'deleteContentForward') {
+            var kind = it === 'deleteContentForward' ? 'delete' : 'backspace';
+            if (isRecentHandled(imeKeyDownHandled, kind)) {
+              if (event.preventDefault) event.preventDefault();
+              return;
+            }
+            if (!String(proxy.value || '')) {
+              emitImeDelete(it);
+              imeBeforeInputHandled = {kind: kind, at: Date.now()};
+              resetImeProxy(proxy);
+            }
+          }
+        });
+        proxy.addEventListener('input', function (event) {
+          var it = (event && event.inputType) || '';
+          if (imeComposing) {
+            if (event && event.isComposing === false && it && it !== 'insertCompositionText') {
+              imeComposing = false;
+              hideImePreview();
+            } else {
+              updateImePreview(proxy.value || (event && event.data));
+              return;
+            }
+          }
+          if (event && event.isComposing) {
+            imeComposing = true;
+            updateImePreview(proxy.value || (event && event.data));
+            return;
+          }
+          if (it === 'insertFromPaste' && Date.now() - lastPasteAt < 80) {
+            resetImeProxy(proxy);
+            return;
+          }
+          if (it === 'insertFromComposition') {
+            resetImeProxy(proxy);
+            return;
+          }
+          if (it === 'deleteContentBackward' || it === 'deleteWordBackward' ||
+              it === 'deleteSoftLineBackward' || it === 'deleteHardLineBackward' ||
+              it === 'deleteContentForward') {
+            var delKind = it === 'deleteContentForward' ? 'delete' : 'backspace';
+            if (isRecentHandled(imeBeforeInputHandled, delKind)) {
+              imeBeforeInputHandled = null;
+            } else {
+              emitImeDelete(it);
+            }
+            resetImeProxy(proxy);
+            return;
+          }
+          if (it === 'insertLineBreak' || it === 'insertParagraph') {
+            if (!isRecentHandled(imeKeyDownHandled, 'enter') && inputMode) {
+              appendInput({kind: 78, key: 258, modifiers: 0, repeat: 0});
+            }
+            imeKeyDownHandled = null;
+            resetImeProxy(proxy);
+            return;
+          }
+          var raw = String(proxy.value || '');
+          var clean = stripImeSentinel(raw);
+          if (!clean) {
+            if (raw.indexOf(IME_SENTINEL) === -1 && inputMode) {
+              if (isRecentHandled(imeBeforeInputHandled, 'backspace')) {
+                imeBeforeInputHandled = null;
+              } else {
+                emitImeDelete('deleteContentBackward');
+              }
+            }
+            resetImeProxy(proxy);
+            return;
+          }
+          if (imeLastCommitted && clean === imeLastCommitted.text && Date.now() - imeLastCommitted.at < 80) {
+            imeLastCommitted = null;
+            resetImeProxy(proxy);
+            return;
+          }
+          if (clean === '\n' && isRecentHandled(imeKeyDownHandled, 'enter')) {
+            imeKeyDownHandled = null;
+            resetImeProxy(proxy);
+            return;
+          }
+          imeLastCommitted = null;
+          imeKeyDownHandled = null;
+          imeBeforeInputHandled = null;
+          resetImeProxy(proxy);
+          if (inputMode) pasteTextIntoCanvas(clean);
         });
         proxy.addEventListener('blur', handleBlur);
         canvas.parentNode.appendChild(proxy);
         imeProxy = proxy;
         return imeProxy;
       }
+      canvas.addEventListener('touchstart', function () {
+        if (inputMode && (running || interactive)) armPointerBlurGuard();
+      }, {passive: true});
+      canvas.addEventListener('touchend', function () {
+        if (inputMode && imeTextActive && (running || interactive)) focusImeProxy(null);
+      }, {passive: true});
+      canvas.addEventListener('touchcancel', function () {
+        clearPointerBlurGuard();
+      }, {passive: true});
       canvas.addEventListener('click', function (event) {
-        if (inputMode) return;
+        if (inputMode) {
+          if (imeTextActive && (running || interactive)) {
+            var clickPt = canvasPoint(event);
+            var clickCursor = clickPt && window.XuPlayCanvas && typeof window.XuPlayCanvas.cursorAt === 'function'
+              ? window.XuPlayCanvas.cursorAt(canvas, clickPt.x, clickPt.y)
+              : '';
+            if (!clickPt || clickCursor === 'text') focusImeProxy(clickPt);
+          }
+          return;
+        }
         var bounds = canvas.getBoundingClientRect();
         if (!bounds.width || !bounds.height) return;
         clickAt(Math.max(0, Math.min(639, Math.floor((event.clientX - bounds.left) * 640 / bounds.width))),
@@ -1011,11 +1319,12 @@
       function pointerInput(kind, event, repeatCount) {
         var pt = canvasPoint(event);
         if (!pt) return;
+        var btnNum = event.pointerType === 'touch' && (event.button === undefined || event.button === -1) ? 0 : event.button;
         var payload = {
           kind: kind,
           x: pt.x,
           y: pt.y,
-          button: event.button === 0 ? 1 : event.button === 2 ? 2 : event.button === 1 ? 3 : 0,
+          button: btnNum === 0 ? 1 : btnNum === 2 ? 2 : btnNum === 1 ? 3 : 0,
           buttons: event.buttons || 0,
           modifiers: inputModifiers(event)
         };
@@ -1042,9 +1351,11 @@
         });
       }
       canvas.addEventListener('pointerdown', function (event) {
-        if (!inputMode || ![0,1,2].includes(event.button) || (!running && !interactive)) return;
+        var isTouch = event.pointerType === 'touch';
+        var btn = isTouch && (event.button === undefined || event.button === -1) ? 0 : event.button;
+        if (!inputMode || ![0,1,2].includes(btn) || (!running && !interactive)) return;
         if (pointerActive && activePointerId !== null && event.pointerId !== undefined && event.pointerId !== activePointerId) return;
-        event.preventDefault();
+        if (isTouch) armPointerBlurGuard();
         escapeStreak = 0;
         clearTimeout(hoverTimer);
         hoverTimer = null;
@@ -1057,28 +1368,21 @@
         var hitCursor = pt && window.XuPlayCanvas && typeof window.XuPlayCanvas.cursorAt === 'function'
           ? window.XuPlayCanvas.cursorAt(canvas, pt.x, pt.y)
           : '';
-        var proxy = hitCursor === 'text' ? ensureImeProxy() : null;
-        if (proxy && proxy.style && pt &&
-            typeof canvas.clientWidth === 'number' && canvas.clientWidth > 0 &&
-            typeof canvas.clientHeight === 'number' && canvas.clientHeight > 0 &&
-            typeof canvas.offsetLeft === 'number' && typeof canvas.offsetTop === 'number') {
-          var pxLeft = Math.max(canvas.offsetLeft, Math.min(canvas.offsetLeft + Math.max(0, canvas.clientWidth - 2), Math.round(canvas.offsetLeft + (pt.x / 640) * canvas.clientWidth)));
-          var pxTop = Math.max(canvas.offsetTop, Math.min(canvas.offsetTop + Math.max(0, canvas.clientHeight - 2), Math.round(canvas.offsetTop + (pt.y / 360) * canvas.clientHeight)));
-          proxy.style.left = pxLeft + 'px';
-          proxy.style.top = pxTop + 'px';
-        }
-        if (proxy && typeof proxy.focus === 'function') {
-          suppressBlurCancel = true;
-          try { proxy.focus({preventScroll: true}); } finally { suppressBlurCancel = false; }
-        } else if (canvas.focus) {
+        var isTextHit = hitCursor === 'text';
+        imeTextActive = isTextHit;
+        imeTouchTap = isTouch && isTextHit;
+        imeTouchStartPos = isTouch && pt ? {x: pt.x, y: pt.y} : null;
+        if (!imeTouchTap && event.preventDefault) event.preventDefault();
+        var proxy = isTextHit ? focusImeProxy(pt) : null;
+        if (!proxy && canvas.focus) {
           suppressBlurCancel = true;
           try { canvas.focus({preventScroll: true}); } finally { suppressBlurCancel = false; }
         }
         var now = Date.now();
-        if (event.button === 0 && pt && now - lastDownAt <= 450 && Math.abs(pt.x - lastDownX) <= 6 && Math.abs(pt.y - lastDownY) <= 6) {
+        if (btn === 0 && pt && now - lastDownAt <= 450 && Math.abs(pt.x - lastDownX) <= 6 && Math.abs(pt.y - lastDownY) <= 6) {
           clickStreak = Math.min(3, clickStreak + 1);
         } else {
-          clickStreak = event.button === 0 ? 1 : 0;
+          clickStreak = btn === 0 ? 1 : 0;
         }
         lastDownAt = now;
         if (pt) { lastDownX = pt.x; lastDownY = pt.y; }
@@ -1086,18 +1390,25 @@
         pointerActive = true;
         dragCursor = hitCursor;
         updateCanvasCursor(event);
-        try {
-          if (canvas.setPointerCapture) canvas.setPointerCapture(event.pointerId);
-        } catch (_) {}
+        if (!imeTouchTap) {
+          try {
+            if (canvas.setPointerCapture) canvas.setPointerCapture(event.pointerId);
+          } catch (_) {}
+        }
         pointerInput(72, event, clickStreak);
       });
       canvas.addEventListener('pointermove', function (event) {
         setLastPointer(event);
         updateCanvasCursor(event);
         if (inputMode && pointerActive) {
+          if (event.pointerType === 'touch' && imeTouchTap && imeTouchStartPos) {
+            var movePt = canvasPoint(event);
+            if (movePt && Math.abs(movePt.x - imeTouchStartPos.x) <= 6 && Math.abs(movePt.y - imeTouchStartPos.y) <= 6) return;
+            imeTouchTap = false;
+          }
           if (queuedInputs.length && queuedInputs[queuedInputs.length - 1].kind === 74) queuedInputs.pop();
           pointerInput(74, event, 0);
-        } else if (inputMode && !pointerActive && interactive) {
+        } else if (inputMode && !pointerActive && interactive && event.pointerType !== 'touch') {
           var pt = canvasPoint(event);
           pendingHover = pt ? {x: pt.x, y: pt.y, modifiers: inputModifiers(event)} : null;
           if (leaveTimer) { clearTimeout(leaveTimer); leaveTimer = null; }
@@ -1109,6 +1420,10 @@
       canvas.addEventListener('pointerup', function (event) {
         if (!inputMode || !pointerActive) return;
         if (activePointerId !== null && event.pointerId !== undefined && event.pointerId !== activePointerId) return;
+        var refocusIme = event.pointerType === 'touch' && imeTextActive;
+        imeTouchTap = false;
+        imeTouchStartPos = null;
+        clearPointerBlurGuard();
         activePointerId = null;
         clearTimeout(hoverTimer);
         hoverTimer = null;
@@ -1122,8 +1437,10 @@
         dragCursor = '';
         pointerInput(73, event, 0);
         updateCanvasCursor(event);
+        if (refocusIme) focusImeProxy(pt);
       });
-      canvas.addEventListener('pointerleave', function () {
+      canvas.addEventListener('pointerleave', function (event) {
+        if (event && event.pointerType === 'touch') return;
         lastPointerPos = null;
         clearTimeout(hoverTimer);
         hoverTimer = null;
@@ -1175,9 +1492,20 @@
         appendInput(input);
       }, {passive: false});
       canvas.addEventListener('pointercancel', function () {
+        imeTouchTap = false;
+        imeTouchStartPos = null;
+        clearPointerBlurGuard();
         lastPointerPos = null;
         activePointerId = null;
-        if (inputMode && pointerActive) { pointerActive = false; dragCursor = ''; appendInput({kind: 77}); }
+        if (inputMode && pointerActive) {
+          pointerActive = false;
+          dragCursor = '';
+          if (imeTextActive && imeProxy && typeof document !== 'undefined' && document.activeElement === imeProxy) {
+            appendInput({kind: 73, x: lastHoverPos ? lastHoverPos.x : 0, y: lastHoverPos ? lastHoverPos.y : 0, button: 1, buttons: 0, modifiers: 0});
+          } else {
+            appendInput({kind: 77});
+          }
+        }
         if (canvas.style) canvas.style.cursor = '';
       });
       canvas.addEventListener('lostpointercapture', function () {
@@ -1187,6 +1515,15 @@
       });
       canvas.addEventListener('keyup', handleKeyUp);
       canvas.addEventListener('blur', handleBlur);
+      var handleViewportResize = function () {
+        if (!inputMode || !imeProxy || typeof document === 'undefined' || document.activeElement !== imeProxy) return;
+        if (typeof canvas.scrollIntoView === 'function') {
+          try { canvas.scrollIntoView({block: 'nearest', inline: 'nearest'}); } catch (_) {}
+        }
+      };
+      if (typeof window !== 'undefined' && window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+        window.visualViewport.addEventListener('resize', handleViewportResize);
+      }
     }
     source.addEventListener('keydown', function (event) {
       if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
@@ -1207,7 +1544,12 @@
       });
     }
 
-    window.addEventListener('pagehide', clearWorker);
+    window.addEventListener('pagehide', function () {
+      if (typeof window !== 'undefined' && window.visualViewport && typeof window.visualViewport.removeEventListener === 'function' && typeof handleViewportResize === 'function') {
+        window.visualViewport.removeEventListener('resize', handleViewportResize);
+      }
+      clearWorker();
+    });
     load();
     return run;
   }

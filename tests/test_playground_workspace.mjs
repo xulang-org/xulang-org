@@ -255,4 +255,14 @@ test('workspace exposes current key, highlights expanded tokens, and auto-indent
   ed.dispatchEvent({type: 'keydown', key: 'Enter', preventDefault() { prevented = true; }});
   assert.equal(prevented, true);
   assert.equal(ed.value, 'fn demo() {\n    if true {\n        ');
+
+  // IME composition confirmation must not trigger auto-indent or corrupt highlight state.
+  let imePrevented = false;
+  ed.dispatchEvent({type: 'compositionstart'});
+  ed.dispatchEvent({type: 'keydown', key: 'Enter', isComposing: true, preventDefault() { imePrevented = true; }});
+  ed.dispatchEvent({type: 'keydown', key: 'Enter', keyCode: 229, preventDefault() { imePrevented = true; }});
+  assert.equal(imePrevented, false);
+  ed.value = 'fn demo() {\n    // 中文';
+  ed.dispatchEvent({type: 'compositionend'});
+  assert.match(get('xu-play-highlight').textContent, /中文/);
 });

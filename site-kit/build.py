@@ -321,6 +321,280 @@ def _render_shell(
 '''
 
 
+def _render_showcase(cfg: dict, lang: str) -> str:
+    sc = cfg.get('showcase')
+    if not isinstance(sc, dict):
+        return ''
+    is_zh = lang == 'zh'
+    kind = sc.get('type', 'gallery')
+
+    if kind == 'gallery':
+        items = sc.get('items', [])
+        if not items:
+            return ''
+        tabs_html: list[str] = []
+        panels_html: list[str] = []
+        for idx, item in enumerate(items):
+            active = idx == 0
+            tid = f'xu-sc-tab-{idx}'
+            pid = f'xu-sc-panel-{idx}'
+            tabs_html.append(
+                f'<button type="button" class="xu-sc-tab" id="{tid}" role="tab" '
+                f'aria-controls="{pid}" aria-selected="{"true" if active else "false"}" '
+                f'tabindex="{"0" if active else "-1"}" data-tab-target="{pid}">'
+                f'{escape(_loc(item["label"], lang))}</button>'
+            )
+            tags = ''.join(f'<span>{escape(str(t))}</span>' for t in item.get('tags', []))
+            eager = 'eager' if active else 'lazy'
+            hid = '' if active else ' hidden'
+            panels_html.append(
+                f'<div class="xu-sc-panel" id="{pid}" role="tabpanel" aria-labelledby="{tid}"{hid}>'
+                '<div class="xu-showcase-stage">'
+                f'<img src="{escape(item["image"])}" alt="{escape(_loc(item.get("alt", item["caption"]), lang))}" loading="{eager}" decoding="async">'
+                '</div>'
+                '<div class="xu-showcase-foot">'
+                f'<p>{escape(_loc(item["caption"], lang))}</p>'
+                f'<div class="xu-sc-pills">{tags}</div>'
+                '</div>'
+                '</div>'
+            )
+        title = escape(_loc(sc.get('title', cfg['name']), lang))
+        return (
+            '<section class="xu-showcase" data-xu-tabs aria-label="Product Showcase">'
+            '<div class="xu-showcase-bar">'
+            '<div class="xu-showcase-win">'
+            '<span class="xu-win-dots" aria-hidden="true"><i></i><i></i><i></i></span>'
+            f'<span class="xu-showcase-title">{title}</span>'
+            '</div>'
+            f'<div class="xu-sc-tabs" role="tablist">{"".join(tabs_html)}</div>'
+            '</div>'
+            f'{"".join(panels_html)}'
+            '</section>'
+        )
+
+    if kind == 'media_bench':
+        media_items = sc.get('media', [])
+        bars = sc.get('bars', [])
+        tabs_html = []
+        panels_html = []
+        for idx, item in enumerate(media_items):
+            active = idx == 0
+            tid = f'xu-mb-tab-{idx}'
+            pid = f'xu-mb-panel-{idx}'
+            tabs_html.append(
+                f'<button type="button" class="xu-sc-tab" id="{tid}" role="tab" '
+                f'aria-controls="{pid}" aria-selected="{"true" if active else "false"}" '
+                f'tabindex="{"0" if active else "-1"}" data-tab-target="{pid}">'
+                f'{escape(_loc(item["label"], lang))}</button>'
+            )
+            hid = '' if active else ' hidden'
+            panels_html.append(
+                f'<div class="xu-sc-panel" id="{pid}" role="tabpanel" aria-labelledby="{tid}"{hid}>'
+                '<div class="xu-showcase-stage is-media">'
+                f'<img src="{escape(item["image"])}" alt="{escape(_loc(item["caption"], lang))}" loading="{"eager" if active else "lazy"}" decoding="async">'
+                '</div>'
+                '<div class="xu-showcase-foot">'
+                f'<p>{escape(_loc(item["caption"], lang))}</p>'
+                f'<code class="xu-cmd-pill">{escape(item.get("cmd", ""))}</code>'
+                '</div>'
+                '</div>'
+            )
+        bar_rows: list[str] = []
+        max_mult = max([float(b.get('mult', 1.0)) for b in bars] or [1.0])
+        for b in bars:
+            mult = float(b.get('mult', 1.0))
+            pct = max(14.0, min(100.0, (mult / max_mult) * 100.0))
+            bar_rows.append(
+                '<div class="xu-bench-row">'
+                f'<div class="xu-bench-meta"><span class="xu-bench-name">{escape(_loc(b["label"], lang))}</span>'
+                f'<span class="xu-bench-time">{escape(str(b.get("detail", "")))}</span></div>'
+                '<div class="xu-bench-track">'
+                f'<div class="xu-bench-fill" style="width:{pct:.1f}%"></div>'
+                f'<strong class="xu-bench-val">{escape(str(b.get("badge", f"{mult:.2f}×")))}</strong>'
+                '</div>'
+                '</div>'
+            )
+        bench_title = 'Apple M4 实测对比 FFmpeg 9.0.1' if is_zh else 'Apple M4 vs FFmpeg 9.0.1'
+        bench_link = '/zh/benchmarks/' if is_zh else '/benchmarks/'
+        bench_cta = '完整 34 项评测 →' if is_zh else 'All 34 Benchmarks →'
+        return (
+            '<section class="xu-showcase-bento">'
+            '<div class="xu-showcase" data-xu-tabs>'
+            '<div class="xu-showcase-bar">'
+            f'<span class="xu-showcase-title">{escape(_loc(sc.get("media_title", "xum CLI Outputs"), lang))}</span>'
+            f'<div class="xu-sc-tabs" role="tablist">{"".join(tabs_html)}</div>'
+            '</div>'
+            f'{"".join(panels_html)}'
+            '</div>'
+            '<div class="xu-bench-card">'
+            '<div class="xu-bench-head">'
+            f'<h3>{bench_title}</h3>'
+            f'<a href="{bench_link}">{bench_cta}</a>'
+            '</div>'
+            f'<div class="xu-bench-bars">{"".join(bar_rows)}</div>'
+            '</div>'
+            '</section>'
+        )
+
+    if kind == 'os_visual':
+        has_img = bool(sc.get('image'))
+        t0_lbl = (
+            ('1280×800 实机桌面' if is_zh else '1280×800 Live Desktop')
+            if has_img else
+            ('1280×800 桌面合成器' if is_zh else '1280×800 Desktop Compositor')
+        )
+        t1_lbl = '6 层内核 · 5 大硬件目标' if is_zh else '6-Layer Core · 5 Hardware Targets'
+        targets_href = '/zh/targets/' if is_zh else '/targets/'
+        targets_cta = '查看 5 架构验证矩阵 →' if is_zh else 'Hardware Verification Matrix →'
+        title_txt = escape(_loc(sc.get('title', 'XUOS Studio · Freestanding #ui/widgets'), lang))
+        if has_img:
+            alt_txt = escape(_loc(sc.get('alt', title_txt), lang))
+            desktop_panel = (
+                '<div class="xu-sc-panel" id="xu-os-panel-0" role="tabpanel" aria-labelledby="xu-os-tab-0">'
+                '<div class="xu-showcase-stage">'
+                f'<img src="{escape(sc["image"])}" alt="{alt_txt}" loading="eager" decoding="async">'
+                '</div>'
+                '</div>'
+            )
+            bar_title = (
+                '<div class="xu-showcase-win">'
+                '<span class="xu-win-dots" aria-hidden="true"><i></i><i></i><i></i></span>'
+                f'<span class="xu-showcase-title">{title_txt}</span>'
+                '</div>'
+            )
+        else:
+            daemons = ['XuHerald', 'Display', 'Net', 'XuXunpD', 'Pkg', 'Audio', 'Lifecycle', 'Power', 'Portal']
+            daemon_pills = ''.join(f'<span>{escape(d)}</span>' for d in daemons)
+            desktop_panel = (
+                '<div class="xu-sc-panel" id="xu-os-panel-0" role="tabpanel" aria-labelledby="xu-os-tab-0">'
+                '<div class="xu-os-desktop">'
+                '<div class="xu-os-menubar">'
+                '<div class="xu-os-menu-left"><span class="xu-os-dot"></span><strong>XUOS Studio</strong><span>System</span><span>Shell</span><span>Drivers</span></div>'
+                '<span class="xu-os-status">XuHerald · 9/9 Daemons OK</span>'
+                '</div>'
+                '<div class="xu-os-windows">'
+                '<div class="xu-os-win">'
+                '<div class="xu-os-win-head"><span class="xu-win-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>XuPrompt · uart0</span></div>'
+                '<pre class="xu-os-term"><code>'
+                '<span class="t-cmd">$ xucore --boot-info</span>\n'
+                'kernel   XuCore 6-layer DAG (Zero-GC)\n'
+                'caps     HandleTable · Vmo · XuRing SQPOLL\n'
+                'crypto   XuXunpD (X25519 + ML-KEM-768)\n'
+                'bridges  Static ELF64 · Mach-O · PE32+ .sys\n'
+                '<span class="t-ok">ready    5 targets compiled &amp; QEMU verified</span>'
+                '</code></pre>'
+                '</div>'
+                '<div class="xu-os-win">'
+                '<div class="xu-os-win-head"><span>XuScope · Capabilities &amp; Surfaces</span></div>'
+                '<div class="xu-os-meters">'
+                '<div class="xu-os-meter"><div><span>DriverHost Surfaces</span><strong>1280×800</strong></div><i><b style="width:84%"></b></i></div>'
+                '<div class="xu-os-meter"><div><span>XuRing Zero-Copy IPC</span><strong>SQPOLL</strong></div><i><b style="width:92%"></b></i></div>'
+                '<div class="xu-os-meter"><div><span>Signed .xex Binaries</span><strong>SHA-256</strong></div><i><b style="width:76%"></b></i></div>'
+                '</div>'
+                '<div class="xu-os-daemons">' + daemon_pills + '</div>'
+                '</div>'
+                '</div>'
+                '</div>'
+                '</div>'
+            )
+            bar_title = f'<span class="xu-showcase-title">{title_txt}</span>'
+        arch_panel = (
+            '<div class="xu-sc-panel" id="xu-os-panel-1" role="tabpanel" aria-labelledby="xu-os-tab-1" hidden>'
+            '<div class="xu-os-arch">'
+            '<div class="xu-arch-tier">'
+            '<strong>' + ('Ring 3 用户态治理与跨系统桥' if is_zh else 'Ring 3 Daemons & Foreign Bridges') + '</strong>'
+            '<span>XuHerald · XuXunpD · XuDisplayD · Linux ELF64 · macOS Mach-O · Windows PE32+</span>'
+            '</div>'
+            '<div class="xu-arch-arrow" aria-hidden="true">↓ HandleTable · XuChannel · SQPOLL XuRing ↓</div>'
+            '<div class="xu-arch-tier is-core">'
+            '<strong>' + ('XuCore 6 层无环能力微内核 (Zero GC)' if is_zh else 'XuCore 6-Layer Acyclic Microkernel (Zero GC)') + '</strong>'
+            '<span>Capability Rights · Vmo · WaitSet · DmaFence · XuDF / libxudf DriverHost</span>'
+            '</div>'
+            '<div class="xu-arch-arrow" aria-hidden="true">↓ Hardware Isolation &amp; Boot Targets ↓</div>'
+            '<div class="xu-arch-targets">'
+            '<div><strong>x86_64</strong><span>CR3 · W^X · PKU</span></div>'
+            '<div><strong>AArch64</strong><span>TTBR0/1 · SMMUv3</span></div>'
+            '<div><strong>ESP32-P4</strong><span>Dual RISC-V · PMP</span></div>'
+            '<div><strong>RV32</strong><span>RV32IMAC · PMP</span></div>'
+            '<div><strong>Cortex-M4</strong><span>ARMv7E-M · MPU</span></div>'
+            '</div>'
+            '</div>'
+            '</div>'
+        )
+        foot_txt = escape(_loc(
+            sc['caption'], lang
+        )) if sc.get('caption') else (
+            '单套纯 Xu 代码库覆盖桌面合成器到裸机微控制器' if is_zh else 'Single pure-Xu codebase from desktop compositor to bare-metal MCUs'
+        )
+        return (
+            '<section class="xu-showcase" data-xu-tabs aria-label="XUOS Visual Preview">'
+            '<div class="xu-showcase-bar">'
+            f'{bar_title}'
+            '<div class="xu-sc-tabs" role="tablist">'
+            f'<button type="button" class="xu-sc-tab" id="xu-os-tab-0" role="tab" aria-controls="xu-os-panel-0" aria-selected="true" tabindex="0" data-tab-target="xu-os-panel-0">{t0_lbl}</button>'
+            f'<button type="button" class="xu-sc-tab" id="xu-os-tab-1" role="tab" aria-controls="xu-os-panel-1" aria-selected="false" tabindex="-1" data-tab-target="xu-os-panel-1">{t1_lbl}</button>'
+            '</div>'
+            '</div>'
+            f'{desktop_panel}{arch_panel}'
+            '<div class="xu-showcase-foot">'
+            f'<p>{foot_txt}</p>'
+            f'<a class="xu-sc-link" href="{targets_href}">{targets_cta}</a>'
+            '</div>'
+            '</section>'
+        )
+
+    if kind == 'xun_compare':
+        cases = sc.get('cases', [])
+        if not cases:
+            return ''
+        tabs_html = []
+        panels_html = []
+        play_href = '/zh/playground/' if is_zh else '/playground/'
+        play_cta = '打开 XUN 在线校验器 →' if is_zh else 'Open Live Validator →'
+        for idx, case in enumerate(cases):
+            active = idx == 0
+            tid = f'xu-xc-tab-{idx}'
+            pid = f'xu-xc-panel-{idx}'
+            tabs_html.append(
+                f'<button type="button" class="xu-sc-tab" id="{tid}" role="tab" '
+                f'aria-controls="{pid}" aria-selected="{"true" if active else "false"}" '
+                f'tabindex="{"0" if active else "-1"}" data-tab-target="{pid}">'
+                f'{escape(_loc(case["label"], lang))}</button>'
+            )
+            hid = '' if active else ' hidden'
+            panels_html.append(
+                f'<div class="xu-sc-panel" id="{pid}" role="tabpanel" aria-labelledby="{tid}"{hid}>'
+                '<div class="xu-compare-grid">'
+                '<div class="xu-compare-pane is-bad">'
+                '<div class="xu-compare-head"><span>YAML</span><span class="xu-pill is-warn">' + escape(_loc(case['yaml_badge'], lang)) + '</span></div>'
+                f'<pre><code>{escape(case["yaml_code"])}</code></pre>'
+                f'<div class="xu-compare-out"><span>{"解析结果" if is_zh else "Parsed"}:</span> <code>{escape(_loc(case["yaml_out"], lang))}</code></div>'
+                '</div>'
+                '<div class="xu-compare-pane is-good">'
+                '<div class="xu-compare-head"><span>XUN (.xun)</span><span class="xu-pill is-ok">' + escape(_loc(case['xun_badge'], lang)) + '</span></div>'
+                f'<pre><code>{escape(case["xun_code"])}</code></pre>'
+                f'<div class="xu-compare-out"><span>{"解析结果" if is_zh else "Parsed"}:</span> <code>{escape(_loc(case["xun_out"], lang))}</code></div>'
+                '</div>'
+                '</div>'
+                '</div>'
+            )
+        return (
+            '<section class="xu-showcase" data-xu-tabs aria-label="XUN vs YAML Comparison">'
+            '<div class="xu-showcase-bar">'
+            f'<span class="xu-showcase-title">{"一目了然：为什么需要 XUN" if is_zh else "At a Glance: XUN vs YAML"}</span>'
+            f'<div class="xu-sc-tabs" role="tablist">{"".join(tabs_html)}</div>'
+            '</div>'
+            f'{"".join(panels_html)}'
+            '<div class="xu-showcase-foot">'
+            f'<p>{"20 个显式 !tag 标签 · 7 种语言官方一致实现" if is_zh else "20 explicit !tags · 7 conformant official SDKs"}</p>'
+            f'<a class="xu-sc-link" href="{play_href}">{play_cta}</a>'
+            '</div>'
+            '</section>'
+        )
+
+    return ''
+
+
 def _render_home_body(cfg: dict, lang: str) -> str:
     is_zh = lang == 'zh'
     ver = cfg['_version']
@@ -339,6 +613,8 @@ def _render_home_body(cfg: dict, lang: str) -> str:
         ext = ' target="_blank" rel="noopener noreferrer"' if href.startswith(('http://', 'https://')) and 'xulang.org' not in href else ''
         ctas.append(f'<a class="{cls}" href="{escape(href)}"{ext}>{escape(_loc(cta["label"], lang))}</a>')
 
+    showcase_html = _render_showcase(cfg, lang)
+
     stats_html = ''
     if cfg.get('metrics'):
         items = ''.join(
@@ -350,21 +626,27 @@ def _render_home_body(cfg: dict, lang: str) -> str:
     cards_html = ''
     if cfg.get('cards'):
         cards = []
-        for c in cfg['cards']:
+        raw_cards = cfg['cards']
+        cols = 2 if len(raw_cards) in (2, 4) else 3
+        for c in raw_cards:
             href = c.get('href', '')
             if href and href.startswith('/') and is_zh:
                 href = '/zh' + ('' if href == '/' else href)
             tag_open = f'<a class="xu-card" href="{escape(href)}">' if href else '<article class="xu-card">'
             tag_close = '</a>' if href else '</article>'
+            tags = ''
+            if c.get('tags'):
+                tags = '<div class="xu-card-tags">' + ''.join(f'<span>{escape(str(t))}</span>' for t in c['tags']) + '</div>'
             cards.append(
                 f'{tag_open}'
                 f'<span class="xu-card-kicker">{escape(_loc(c["kicker"], lang))}</span>'
                 f'<strong>{escape(_loc(c["title"], lang))}</strong>'
                 f'<p>{_loc(c["body_html"], lang)}</p>'
+                f'{tags}'
                 f'{tag_close}'
             )
-        title = '核心能力与架构' if is_zh else 'Capabilities & Architecture'
-        cards_html = f'<h2 class="xu-section-title">{title}</h2><section class="xu-cards">{"".join(cards)}</section>'
+        title = '核心能力' if is_zh else 'Core Capabilities'
+        cards_html = f'<h2 class="xu-section-title">{title}</h2><section class="xu-cards" data-cols="{cols}">{"".join(cards)}</section>'
 
     panel_html = ''
     if cfg.get('quickstart'):
@@ -397,13 +679,13 @@ def _render_home_body(cfg: dict, lang: str) -> str:
     return (
         '<div class="xu-container">'
         '<section class="xu-hero">'
-        f'<img class="xu-hero-mark" src="{escape(mark)}" width="76" height="76" alt="{escape(cfg["name"])}">'
+        f'<img class="xu-hero-mark" src="{escape(mark)}" width="68" height="68" alt="{escape(cfg["name"])}">'
         f'<span class="xu-hero-eyebrow">{escape(eyebrow)}</span>'
         f'<h1>{headline_html}</h1>'
         f'<p class="xu-hero-lead">{escape(lead)}</p>'
         f'<div class="xu-cta-row">{"".join(ctas)}</div>'
         '</section>'
-        f'{stats_html}{cards_html}{panel_html}{bridge_html}'
+        f'{showcase_html}{stats_html}{cards_html}{panel_html}{bridge_html}'
         '</div>'
     )
 

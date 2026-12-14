@@ -1026,3 +1026,156 @@ test('non-zh/en locale falls back to English, reset clears UI, quick example run
   assert.equal(elements['xu-play-ui'].hidden, true);
   assert.equal(context.window.XuPlayCanvas.stopped, stopsBefore + 1);
 });
+
+test('mobile touch focus, Android 229 backspace, IME preview, and duplicate-commit guards work on canvas text inputs', async () => {
+  const {elements, workers, context} = await mount({ui: true});
+  const origCreate = context.document.createElement;
+  context.document.createElement = tag => {
+    const el = origCreate(tag);
+    el.style = {};
+    if (tag === 'textarea') {
+      el.value = '';
+      el.blur = () => {
+        if (context.document.activeElement === el) context.document.activeElement = null;
+      };
+    }
+    return el;
+  };
+  const container = new Element('div');
+  const canvas = elements['xu-play-canvas'];
+  container.appendChild(canvas);
+  canvas.blur = () => {
+    if (context.document.activeElement === canvas) context.document.activeElement = null;
+  };
+  canvas.clientWidth = 640;
+  canvas.clientHeight = 360;
+  canvas.offsetLeft = 0;
+  canvas.offsetTop = 0;
+  context.window.XuPlayCanvas.cursorAt = (_cv, x) => (x >= 100 ? 'text' : 'pointer');
+
+  elements['xu-play-src'].value = 'widget input';
+  elements['xu-play-run'].click();
+  const res = {type: 'result', exit: 0, stdout: 'ok', stderr: '', ui: {commands: 'frame', interactive: true, input: true}};
+  workers[0].respond(res);
+
+  // Touch tap inside 'text' region must not preventDefault or setPointerCapture on pointerdown.
+  let downPrevented = 0;
+  let pointerCaptures = 0;
+  canvas.setPointerCapture = () => { pointerCaptures += 1; };
+  canvas.listeners.touchstart();
+  canvas.listeners.pointerdown({
+    pointerType: 'touch', clientX: 170, clientY: 110, button: -1, buttons: 1, pointerId: 11,
+    preventDefault() { downPrevented += 1; }
+  });
+  assert.equal(downPrevented, 0, 'touch tap on text input must keep browser gesture alive for iOS keyboard');
+  assert.equal(pointerCaptures, 0, 'touch tap on text input must not grab pointer capture');
+  const proxy = container.children.find(child => child.className === 'xu-play-ime-proxy');
+  assert.ok(proxy, 'IME proxy textarea created on touch tap');
+  assert.equal(proxy.attributes['aria-hidden'], undefined, 'focusable IME proxy must not carry aria-hidden');
+  assert.equal(proxy.value, '\u200B', 'proxy initialized with sentinel for virtual keyboard Backspace');
+
+  // Wire activeElement tracking on proxy to simulate real browser focus/blur.
+  let proxyFocusCount = 0;
+  proxy.focus = () => {
+    proxyFocusCount += 1;
+    proxy.focused = true;
+    context.document.activeElement = proxy;
+  };
+  proxy.focus();
+  proxyFocusCount = 0;
+
+  // Minor fingertip jitter (<= 6px in canvas coords) does not emit drag EV_POINTER_MOVE.
+  canvas.listeners.pointermove({pointerType: 'touch', clientX: 171, clientY: 110, button: -1, buttons: 1, pointerId: 11});
+  workers[0].respond(res);
+  assert.ok(!workers[0].messages.at(-1).events.some(e => e.kind === 74), 'tiny touch jitter must not select characters');
+
+  // Re-tapping while IME proxy already focused: transient blur with null relatedTarget must not emit kind 77.
+  const msgsBeforeRetap = workers[0].messages.length;
+  canvas.listeners.touchstart();
+  proxy.listeners.blur({target: proxy, relatedTarget: null});
+  assert.equal(workers[0].messages.length, msgsBeforeRetap, 'touch tap transient blur must not send EV_POINTER_CANCEL');
+
+  // Release + touchend + click focus IME proxy cleanly (for iOS Safari activation).
+  canvas.listeners.pointerup({pointerType: 'touch', clientX: 170, clientY: 110, button: -1, buttons: 0, pointerId: 11});
+  workers[0].respond(res);
+  canvas.listeners.touchend();
+  canvas.listeners.click({clientX: 170, clientY: 110});
+  assert.ok(proxyFocusCount >= 2, 'touchend and click focus IME proxy so iOS keyboard opens');
+
+  // Android Gboard 229 / Unidentified keydown ignored; deleting sentinel emits KEY_BACKSPACE cleanly.
+  const msgsBefore229 = workers[0].messages.length;
+  proxy.listeners.keydown({key: 'Unidentified', keyCode: 229, preventDefault() {}});
+  assert.equal(workers[0].messages.length, msgsBefore229);
+  proxy.value = '';
+  proxy.listeners.input({inputType: 'deleteContentBackward', data: null});
+  assert.equal(workers[0].messages.at(-1).events.at(-1).key, 259);
+  assert.equal(proxy.value, '\u200B', 'sentinel restored after backspace');
+  workers[0].respond(res);
+
+  // deleteWordBackward maps to Ctrl+Backspace (key 259, modifiers 2).
+  proxy.listeners.input({inputType: 'deleteWordBackward', data: null});
+  assert.equal(workers[0].messages.at(-1).events.at(-1).key, 259);
+  assert.equal(workers[0].messages.at(-1).events.at(-1).modifiers, 2);
+  workers[0].respond(res);
+
+  // Printable keydown on proxy skips preventDefault/append so input emits once (including repeated chars).
+  let keyPrevented = 0;
+  proxy.listeners.keydown({key: 'o', preventDefault() { keyPrevented += 1; }});
+  assert.equal(keyPrevented, 0);
+  proxy.value = '\u200Bo';
+  proxy.listeners.input({inputType: 'insertText', data: 'o'});
+  workers[0].respond(res);
+  proxy.listeners.keydown({key: 'o', preventDefault() { keyPrevented += 1; }});
+  proxy.value = '\u200Bo';
+  proxy.listeners.input({inputType: 'insertText', data: 'o'});
+  assert.deepEqual(
+    Array.from(workers[0].messages.at(-1).events.slice(-2), e => [e.kind, e.key, e.modifiers]),
+    [[78, 111, 16], [78, 111, 16]]
+  );
+  workers[0].respond(res);
+
+  // IME composition updates preview and avoids double-commit on trailing Safari insertFromComposition.
+  proxy.listeners.compositionstart({data: ''});
+  proxy.value = '\u200Bni';
+  proxy.listeners.compositionupdate({data: 'ni'});
+  const preview = container.children.find(child => child.className === 'xu-play-ime-preview');
+  assert.ok(preview && !preview.hidden);
+  assert.equal(preview.textContent, 'ni');
+  proxy.value = '\u200B你好';
+  proxy.listeners.compositionend({data: '你好'});
+  assert.equal(preview.hidden, true);
+  assert.deepEqual(
+    Array.from(workers[0].messages.at(-1).events.slice(-2), e => [e.key, e.modifiers]),
+    [[0x4F60, 16], [0x597D, 16]]
+  );
+  // Trailing insertFromComposition / duplicate input must be ignored.
+  const msgsAfterCompose = workers[0].messages.length;
+  proxy.value = '\u200B你好';
+  proxy.listeners.input({inputType: 'insertFromComposition', data: '你好'});
+  assert.equal(workers[0].messages.length, msgsAfterCompose);
+  workers[0].respond(res);
+
+  // Insert line break via virtual keyboard maps to KEY_ENTER (258).
+  proxy.listeners.input({inputType: 'insertLineBreak', data: null});
+  assert.equal(workers[0].messages.at(-1).events.at(-1).key, 258);
+  workers[0].respond(res);
+
+  // pointercancel while IME proxy holds focus finishes pointer gesture (kind 73) without EV_POINTER_CANCEL (77).
+  canvas.listeners.pointerdown({pointerType: 'touch', clientX: 170, clientY: 110, button: 0, buttons: 1, pointerId: 12});
+  workers[0].respond(res);
+  canvas.listeners.pointercancel();
+  assert.equal(workers[0].messages.at(-1).events.at(-1).kind, 73);
+  workers[0].respond(res);
+
+  // Genuine blur during an active composition flushes uncommitted English word before emitting EV_POINTER_CANCEL.
+  proxy.listeners.compositionstart({data: ''});
+  proxy.value = '\u200Bhi';
+  proxy.listeners.blur({target: proxy, relatedTarget: null});
+  assert.deepEqual(
+    Array.from(workers[0].messages.at(-1).events.slice(-2), e => [e.kind, e.key, e.modifiers]),
+    [[78, 104, 16], [78, 105, 16]]
+  );
+  workers[0].respond(res);
+  assert.equal(workers[0].messages.at(-1).events.at(-1).kind, 77);
+  assert.ok(!workers[0].messages.at(-1).events.some(e => e.key === 0x200B), 'sentinel never leaked to Xu');
+});
