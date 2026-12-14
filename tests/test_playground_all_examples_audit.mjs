@@ -172,7 +172,7 @@ test('interactive state and rendering audit across previously broken widget and 
     assert.equal(shown.stdout, 'Tooltip: visible\n');
     const cmds = Array.from(canvas.XuPlayCanvas.frame(shown.ui.commands));
     assert.ok(cmds.some(c => c.op === 'layout_text' && c.args[5] === 'Focus help · Escape closes this tooltip.'));
-    assert.ok(cmds.some(c => c.op === 'path_fill' && c.args[0] === '#fffdfbff'), 'tooltip surface must paint opaque fill');
+    assert.ok(cmds.some(c => c.op === 'path_fill' && c.args[0] === '#ffffffff'), 'tooltip surface must paint opaque fill');
     assert.deepEqual(clipViolations(shown.ui.commands), [], 'tooltip text must not clip');
     const hidden = runtime.run(src, {events: [...click(120, 150), ...key(256)]});
     assert.equal(hidden.stdout, 'Tooltip: hidden\n');
@@ -206,8 +206,8 @@ test('interactive state and rendering audit across previously broken widget and 
     assert.equal(displayTab.exit, 0);
     assert.match(displayTab.stdout, /^Page: 2 \|/);
     const cmds = Array.from(canvas.XuPlayCanvas.frame(displayTab.ui.commands));
-    assert.ok(!cmds.some(c => c.op === 'fill_rect' && c.args[4] === '#231f27ff'), 'light-theme gallery must not paint dark Editor box');
-    assert.ok(cmds.some(c => c.op === 'fill_rect' && c.args[4] === '#eeebe7ff'), 'light-theme Editor should paint #eeebe7ff fill');
+    assert.ok(!cmds.some(c => c.op === 'fill_rect' && c.args[4] === '#18181bff'), 'light-theme gallery must not paint dark Editor box');
+    assert.ok(cmds.some(c => c.op === 'fill_rect' && c.args[4] === '#f4f4f5ff'), 'light-theme Editor should paint #f4f4f5ff fill');
     const selectedBadge = cmds.find(c => c.op === 'layout_text' && c.args[5] === 'Shared Xu');
     assert.ok(selectedBadge, 'Display tab renders Shared Xu badge');
     assert.equal(selectedBadge.args[3], '#fff8faff', 'selected light-theme Badge must use light on-accent text');

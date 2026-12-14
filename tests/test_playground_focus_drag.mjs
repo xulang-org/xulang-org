@@ -11,7 +11,7 @@ vm.runInNewContext(readFileSync(new URL('../www/xu-play-canvas.js', import.meta.
 const click = (x,y) => [{kind:72,x,y,button:1,buttons:1},{kind:73,x,y,button:1}];
 const key = key => [{kind:78,key},{kind:79,key}];
 
-for (const [theme,brand,ink] of [['light','#be123cff','#fff8faff'],['dark','#ff5274ff','#190c12ff']]) {
+for (const [theme,brand,ink] of [['light','#be123cff','#ffffffff'],['dark','#fb7185ff','#18050aff']]) {
   test('ButtonGroup pointer and keyboard selection has one contrasting boundary: ' + theme, async () => {
     const runtime = await createRuntime(module);
     const source = projects['widget-button-group'].files['main.xu']
@@ -51,8 +51,8 @@ for (const [theme,brand,ink] of [['light','#be123cff','#fff8faff'],['dark','#ff5
 }
 
 for (const [theme,brand,ink,danger,border] of [
-  ['light','#be123cff','#fff8faff','#b82138ff','#857987ff'],
-  ['dark','#ff5274ff','#190c12ff','#ff8e9dff','#8a7e90ff']
+  ['light','#be123cff','#ffffffff','#be123cff','#71717aff'],
+  ['dark','#fb7185ff','#18050aff','#fb7185ff','#71717aff']
 ]) {
   test('all shared control styles paint one boundary across focus and selection states: '+theme,async()=>{
     const runtime=await createRuntime(module);

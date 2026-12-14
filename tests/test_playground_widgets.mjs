@@ -35,8 +35,8 @@ test('gallery uses real measurements, press/release states, focus rings, and cub
   assert.ok(host.frame(initial.ui.commands).some(c => c.op === 'path_cubic'));
   const pressed = run(click(80,120).slice(0,1));
   assert.match(pressed.stdout, /Count: 0/);
-  assert.match(pressed.ui.commands, /path_fill\t#141116ff/, 'pressed controls use the pinned dark control-pressed token');
-  assert.match(pressed.ui.commands, /path_stroke\t#ff5274ff\t2/);
+  assert.match(pressed.ui.commands, /path_fill\t#141418ff/, 'pressed controls use the pinned dark control-pressed token');
+  assert.match(pressed.ui.commands, /path_stroke\t#fb7185ff\t2/);
   assert.match(run(click(80,120)).stdout, /Count: 1/);
   const edited = run([], source.replace('14.0', '22.0'));
   assert.notEqual(labels(edited)[0].args[4], labels(initial)[0].args[4]);
@@ -70,10 +70,10 @@ test('checked checkbox and switch paint the pinned brand color instead of SDK bl
   const selected = run([...click(60,185), ...click(60,240)]);
   assert.match(selected.stdout, /Checkbox: true \| Switch: true/);
   const fills = result => host.frame(result.ui.commands).filter(c =>
-    c.op === 'path_fill' && c.args[0] === '#ff5274ff').length;
+    c.op === 'path_fill' && c.args[0] === '#fb7185ff').length;
   assert.equal(fills(selected), fills(initial) + 2, 'both checked fills use the XUUI dark brand token');
   assert.doesNotMatch(selected.ui.commands, /#3b82f6(?:ff)?/i);
-  assert.match(selected.ui.commands, /#190c12ff/, 'marks and thumbs use on-brand ink');
+  assert.match(selected.ui.commands, /#18050aff/, 'marks and thumbs use on-brand ink');
 });
 
 test('typed input rejects invalid records and Canvas validates fractional paths and text', () => {
