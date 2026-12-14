@@ -47,18 +47,34 @@ jobs:
           name: ${{ inputs.project_name }}-dist
           path: site-repo/site/dist
           retention-days: 7
+      - name: Check Cloudflare credentials
+        id: cf
+        if: ${{ github.event_name != 'pull_request' }}
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Deploy to Cloudflare Pages
-        if: ${{ github.event_name != 'pull_request' && secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        if: ${{ github.event_name != 'pull_request' && steps.cf.outputs.enabled == 'true' }}
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy site-repo/site/dist --project-name=${{ inputs.project_name }} --branch=${{ inputs.branch_name }}
       - name: Notify xulang.org hub of subsite deployment
-        if: ${{ github.event_name != 'pull_request' && inputs.branch_name == 'main' && secrets.ECOSYSTEM_DISPATCH_TOKEN != '' }}
+        if: ${{ github.event_name != 'pull_request' && inputs.branch_name == 'main' && steps.cf.outputs.enabled == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.ECOSYSTEM_DISPATCH_TOKEN }}
         run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "ECOSYSTEM_DISPATCH_TOKEN not configured; skipping hub dispatch."
+            exit 0
+          fi
           gh api repos/xulang-org/xulang-org/dispatches \
             -f event_type=subsite-deployed \
             -f "client_payload[project]=${{ inputs.project_name }}"
