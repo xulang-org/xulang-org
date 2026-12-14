@@ -30,18 +30,18 @@ class BarAttributes(HTMLParser):
             self.rows.append(attrs)
 
 
-def bars(platforms, metric='wall_ms', language='swift', en=False):
-    source = benchmarks.render_workload_bars_matrix('startup', platforms, en)
+def bars(platforms, metric='wall_ms', language='swift', en=False, workload='startup'):
+    source = benchmarks.render_workload_bars_matrix(workload, platforms, en)
     rows = BarAttributes(source).rows
-    n_langs = len(rows) // len(benchmarks.BENCH_METRICS_CONFIG)
-    panel = next(i for i, cfg in enumerate(benchmarks.BENCH_METRICS_CONFIG) if cfg['key'] == metric)
+    n_langs = len(rows) // len(benchmarks.BENCH_BAR_METRICS_CONFIG)
+    panel = next(i for i, cfg in enumerate(benchmarks.BENCH_BAR_METRICS_CONFIG) if cfg['key'] == metric)
     selected = rows[panel * n_langs:(panel + 1) * n_langs]
     return next(row for row in selected if 'fill-' + language in row['class'].split())
 
 
-def median_cell(platforms, metric='wall_ms', language='swift', en=False):
+def median_cell(platforms, metric='wall_ms', language='swift', en=False, workload='startup'):
     cfg = next(cfg for cfg in benchmarks.BENCH_METRICS_CONFIG if cfg['key'] == metric)
-    source = benchmarks.render_workload_metric_table('startup', platforms, cfg, en)
+    source = benchmarks.render_workload_metric_table(workload, platforms, cfg, en)
     row = next(row for row in re.findall(r'<tr[^>]*>.*?</tr>', source, re.S)
                if 'bench-bar-lang ' + language + '"' in row)
     return re.search(r'<td[^>]*bench-cell-median[^>]*>.*?</td>', row, re.S)[0]
@@ -127,19 +127,24 @@ class BenchmarkRankingTests(unittest.TestCase):
         self.assertIn('bench-cell-best', median_cell(data))
         self.assertIn('1.00', bars(data)['data-txt-all'])
 
-    def test_zero_cpu_is_displayed_without_a_bar_ratio_or_best_badge(self):
+    def test_zero_timing_is_displayed_without_a_bar_ratio_or_best_badge(self):
         data = self.fixture()
         for p in data.values():
             for name, impl in p['benches'][0]['implementations'].items():
                 if name != 'go build':
+                    impl['wall_ms'] = 0
                     impl['cpu_ms'] = 0
-        row = bars(data, 'cpu_ms', 'xu')
+        row = bars(data, 'wall_ms', 'xu')
         self.assertEqual(row['data-pct-windows-arm64'], '0.0')
         self.assertIn('0.00', row['data-txt-windows-arm64'])
         self.assertNotIn('×', row['data-txt-windows-arm64'])
         self.assertNotIn('badge-best', row['data-txt-windows-arm64'])
-        self.assertNotIn('badge-best', bars(data, 'cpu_ms', 'go')['data-txt-windows-arm64'])
+        self.assertNotIn('badge-best', bars(data, 'wall_ms', 'go')['data-txt-windows-arm64'])
         self.assertNotIn('bench-cell-best', median_cell(data, 'cpu_ms', 'go'))
+        cpu_table = benchmarks.render_workload_metric_table(
+            'startup', data, next(c for c in benchmarks.BENCH_METRICS_CONFIG if c['key'] == 'cpu_ms'), False
+        )
+        self.assertIn('0.00 ms*', cpu_table)
 
     def test_invalid_metrics_are_missing_and_never_ranked(self):
         for invalid in (None, -1, float('nan'), float('inf'), '1.2', True):
@@ -161,13 +166,16 @@ class BenchmarkRankingTests(unittest.TestCase):
     def test_incomplete_results_are_excluded_for_each_metric_and_locale(self):
         data = self.fixture()
         del data['windows-x64']['benches'][0]['implementations']['swiftc -O']
-        for cfg in benchmarks.BENCH_METRICS_CONFIG:
+        for cfg in benchmarks.BENCH_BAR_METRICS_CONFIG:
             for en in (False, True):
-                with self.subTest(metric=cfg['key'], en=en):
+                with self.subTest(bar_metric=cfg['key'], en=en):
                     row = bars(data, cfg['key'], en=en)
                     self.assertNotEqual(row['data-pct-all'], '0.0')
                     self.assertIn('5/6', row['data-txt-all'])
                     self.assertNotIn('badge-best', row['data-txt-all'])
+        for cfg in benchmarks.BENCH_METRICS_CONFIG:
+            for en in (False, True):
+                with self.subTest(table_metric=cfg['key'], en=en):
                     self.assertIn('5/6', median_cell(data, cfg['key'], en=en))
 
     def test_domain_card_excludes_incomplete_rust_and_falls_back_to_complete_go(self):
@@ -300,6 +308,67 @@ class BenchmarkRankingTests(unittest.TestCase):
         tc = benchmarks.render_toolchain_versions(data, '0.18.2', True)
         self.assertIn('<th>Zig</th>', tc)
         self.assertIn('0.17.1', tc)
+
+    def test_bars_matrix_uses_three_distinct_dimensions_and_raw_table_keeps_cpu_time(self):
+        data = self.fixture()
+        bars_html = benchmarks.render_workload_bars_matrix('startup', data, False)
+        self.assertIn('data-metric="wall_ms"', bars_html)
+        self.assertIn('data-metric="rss_mib"', bars_html)
+        self.assertIn('data-metric="bytes"', bars_html)
+        self.assertNotIn('data-metric="cpu_ms"', bars_html)
+
+        cat_cfg = benchmarks.CATEGORIES_CONFIG[0]
+        block = benchmarks.render_workload_block('startup', data['macos-arm64']['benches'][0], data, cat_cfg, False, label='startup')
+        self.assertIn('data-metric="cpu_ms"', block)
+        self.assertIn('进程 CPU 总核时 (User+Sys)', block)
+
+    def test_non_zig_workload_omits_empty_zig_row_even_when_dataset_has_zig(self):
+        data = self.fixture()
+        for pid, plat in data.items():
+            plat['toolchains'] = {'clang': '19', 'rustc': '1.86', 'go': '1.24', 'swiftc': '6.0', 'zig': '0.17.1'}
+            plat['benches'][0]['implementations']['zig -OReleaseFast'] = {
+                'wall_ms': 0.8, 'cpu_ms': 0.7, 'rss_mib': 1.8, 'bytes': 384 * 1024,
+            }
+            plat['benches'][0]['zig_wall_ms'] = 0.8
+            plat['benches'][0]['ratio_vs_zig'] = 5.0 / 0.8
+            plat['benches'].append({
+                'name': 'nested_loop',
+                'implementations': {
+                    'Xu': {'wall_ms': 4.0, 'cpu_ms': 3.9, 'rss_mib': 1.2, 'bytes': 32 * 1024},
+                    'clang -O3': {'wall_ms': 4.2, 'cpu_ms': 4.1, 'rss_mib': 1.2, 'bytes': 32 * 1024},
+                    'rustc -O3': {'wall_ms': 4.5, 'cpu_ms': 4.4, 'rss_mib': 1.3, 'bytes': 400 * 1024},
+                    'swiftc -O': {'wall_ms': 5.0, 'cpu_ms': 4.9, 'rss_mib': 1.5, 'bytes': 50 * 1024},
+                    'go build': {'wall_ms': 8.0, 'cpu_ms': 7.9, 'rss_mib': 3.0, 'bytes': 2000 * 1024},
+                },
+            })
+        self.assertTrue(benchmarks.dataset_has_zig(data))
+        self.assertTrue(benchmarks.workload_has_zig('startup', data))
+        self.assertFalse(benchmarks.workload_has_zig('nested_loop', data))
+
+        startup_bars = benchmarks.render_workload_bars_matrix('startup', data, False)
+        nested_bars = benchmarks.render_workload_bars_matrix('nested_loop', data, False)
+        self.assertIn('fill-zig', startup_bars)
+        self.assertNotIn('fill-zig', nested_bars)
+
+        wall_cfg = benchmarks.BENCH_METRICS_CONFIG[0]
+        startup_tbl = benchmarks.render_workload_metric_table('startup', data, wall_cfg, False)
+        nested_tbl = benchmarks.render_workload_metric_table('nested_loop', data, wall_cfg, False)
+        self.assertIn('bench-bar-lang zig', startup_tbl)
+        self.assertNotIn('bench-bar-lang zig', nested_tbl)
+
+    def test_scorecard_marks_partial_zig_subset_and_unavailable_platform_peers(self):
+        real_data = json.loads((ROOT / 'www/benchmarks.json').read_text(encoding='utf-8'))
+        zh_sc = benchmarks.render_platform_scorecard(real_data['platforms'], False, fairness_version=2)
+        en_sc = benchmarks.render_platform_scorecard(real_data['platforms'], True, fairness_version=2)
+        for html_out, tag, unavail in ((zh_sc, '子集', '未测'), (en_sc, 'sub', 'N/A')):
+            self.assertIn('bench-scorecard-metrics has-5-peers', html_out)
+            self.assertIn('bench-sc-cell is-partial', html_out)
+            self.assertIn(f'<em class="bench-sc-tag">{tag}</em>', html_out)
+            self.assertIn('bench-sc-cell is-unavailable', html_out)
+            self.assertIn(f'<small>{unavail}</small>', html_out)
+        # Paired OS ordering: macOS ARM64 followed by macOS x86_64
+        self.assertLess(zh_sc.index('data-pid="macos-arm64"'), zh_sc.index('data-pid="macos-x64"'))
+        self.assertLess(zh_sc.index('data-pid="macos-x64"'), zh_sc.index('data-pid="linux-arm64"'))
 
 
 if __name__ == '__main__':

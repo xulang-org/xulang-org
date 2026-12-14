@@ -380,6 +380,9 @@ function selectBenchScorecardScope(scope) {
       const peer = cell.getAttribute('data-sc-peer') || '';
       const info = peers[peer];
       if (!info) return;
+      cell.classList.toggle('is-partial', Boolean(info.partial));
+      cell.classList.toggle('is-unavailable', Boolean(info.unavailable));
+      if (info.title) cell.title = info.title;
       const valEl = cell.querySelector('.bench-sc-val');
       const subSpan = cell.querySelector('small');
       if (valEl) {

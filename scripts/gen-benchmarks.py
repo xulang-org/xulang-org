@@ -490,6 +490,22 @@ def dataset_has_zig(platforms: dict) -> bool:
     return False
 
 
+def workload_has_zig(b_name: str, platforms: dict) -> bool:
+    """Return True when at least one platform carries native Zig measurements for this workload."""
+    for pdata in platforms.values():
+        if not isinstance(pdata, dict):
+            continue
+        b = next((row for row in pdata.get("benches", []) if row.get("name") == b_name), None)
+        if not b:
+            continue
+        impls = b.get("implementations", {})
+        if any(k.startswith("zig ") for k in impls):
+            return True
+        if comparable_metric(b.get("zig_wall_ms")) or comparable_metric(b.get("ratio_vs_zig")):
+            return True
+    return False
+
+
 def active_langs_config(platforms: dict) -> list[dict]:
     if dataset_has_zig(platforms):
         return BENCH_LANGS_CONFIG
@@ -526,13 +542,15 @@ BENCH_METRICS_CONFIG = [
     {
         "key": "cpu_ms",
         "unit": "ms",
-        "title_zh": "CPU 计算耗时 (CPU Time)",
-        "title_en": "CPU Time",
+        "title_zh": "进程 CPU 总核时 (User+Sys)",
+        "title_en": "Total CPU Time (User+Sys)",
         "badge_zh": "ms · 越低越好",
         "badge_en": "ms · Lower is better",
         "icon": SVG_CLOCK,
     },
 ]
+
+BENCH_BAR_METRICS_CONFIG = [m for m in BENCH_METRICS_CONFIG if m["key"] != "cpu_ms"]
 
 
 def comparable_metric(value: float | None) -> bool:
@@ -598,10 +616,9 @@ def cross_platform_metric(values: dict) -> tuple[float | None, int, int]:
 
 
 def incomplete_metric_text(covered: int, total: int, en: bool) -> str:
-    label = "comparable" if en else "可比数据"
-    title = ("No comparable measurements available on target platforms."
-             if en else "未获取到目标平台有效可比实测数据。")
-    return f'— <small title="{title}">{label} {covered}/{total}</small>'
+    title = (f"Comparable measurements on {covered}/{total} target platforms."
+             if en else f"目标平台可比实测数据：{covered}/{total}。")
+    return f'— <small title="{title}">({covered}/{total})</small>'
 
 
 def zero_timing_text(unit: str, en: bool) -> str:
@@ -625,7 +642,7 @@ def render_workload_metric_table(b_name: str, platforms: dict, m_cfg: dict, en: 
         ("swift", "Swift <small>-O</small>", "swift", False),
         ("go", "Go <small>native</small>", "go", False),
     ]
-    if dataset_has_zig(platforms):
+    if workload_has_zig(b_name, platforms):
         langs_def.append(("zig", "Zig <small>best Release</small>", "zig", False))
 
     table_data = workload_metric_values(b_name, platforms, mk)
@@ -907,7 +924,7 @@ def render_workload_block(b_name: str, ref_bench: dict, platforms: dict, cat_cfg
             f'</button>'
         )
 
-    table_heading = "6-Platform Raw Measurements & All Metrics Table" if en else "展开 6 平台完整原始数据表 (耗时 / CPU / 内存 / 体积)"
+    table_heading = "6-Platform Raw Measurements & CPU/Memory/Size Table" if en else "展开 6 平台完整原始数据表 (耗时 / 内存 / 体积 / CPU 核时)"
     failure_rows = []
     for c in active_configs:
         item = p_map.get(c['id'])
@@ -958,7 +975,7 @@ def render_workload_block(b_name: str, ref_bench: dict, platforms: dict, cat_cfg
   <details class="bench-table-disclosure">
     <summary class="bench-table-disclosure-summary">
       <span class="bench-table-disclosure-title"><i class="xi xi-table xi-brand"></i> <span>{table_heading}</span></span>
-      <span class="bench-table-disclosure-hint">{'6 platforms × 4 metrics' if en else '6 平台 × 4 维度'}</span>
+      <span class="bench-table-disclosure-hint">{'6 platforms × 4 metrics · incl. User+Sys CPU' if en else '6 平台 × 4 维度 · 含多核 CPU 总核时'}</span>
     </summary>
     <div class="bench-workload-table-toolbar">
       <div class="bench-table-metric-tabs">
@@ -1040,7 +1057,16 @@ def _ratio_chip_cls(ratio: float | None) -> str:
 
 def render_platform_scorecard(platforms: dict, en: bool, fairness_version: int | None = None) -> str:
     """Render an interactive 6-platform executive summary grid directly below the hero."""
-    active_configs = [c for c in PLATFORMS_CONFIG if c["id"] in platforms]
+    preferred_order = (
+        "macos-arm64", "macos-x64",
+        "linux-arm64", "linux-x64",
+        "windows-arm64", "windows-x64",
+    )
+    order_rank = {pid: idx for idx, pid in enumerate(preferred_order)}
+    active_configs = sorted(
+        [c for c in PLATFORMS_CONFIG if c["id"] in platforms],
+        key=lambda c: order_rank.get(c["id"], len(preferred_order)),
+    )
     if not active_configs:
         return ""
     fv = fairness_version if fairness_version is not None else dataset_fairness_version({"platforms": platforms})
@@ -1051,6 +1077,8 @@ def render_platform_scorecard(platforms: dict, en: bool, fairness_version: int |
     all_sample = compute_scope_metrics(first_ws, "all", fv)
     core_n = core_sample["count"]
     all_n = all_sample["count"]
+    zig_core_compared = core_sample["peers"]["zig"]["compared"]
+    zig_all_compared = all_sample["peers"]["zig"]["compared"]
 
     title = "Six-Platform Executive Scorecard" if en else "六大原生平台实测总览计分板"
     sub_core = (
@@ -1073,18 +1101,37 @@ def render_platform_scorecard(platforms: dict, en: bool, fairness_version: int |
 
     def _scope_payload(scope_stats: dict) -> dict:
         peers_out = {}
+        total = scope_stats["count"]
         for pkey in ("c", "rust", "go", "swift", "zig"):
             st = scope_stats["peers"][pkey]
             geo = st["geo"]
-            peers_out[pkey] = {
-                "val": f"{geo:.3f}×" if geo is not None else "—",
-                "cls": _ratio_chip_cls(geo),
-                "sub": (
-                    f"{st['wins']}/{st['compared']}"
-                    if st["compared"] > 0 and pkey in ("c", "rust", "zig")
-                    else ("geo" if en else "均值")
-                ),
-            }
+            compared = st["compared"]
+            is_partial = (compared > 0 and compared < total * 0.5)
+            if compared == 0 or geo is None:
+                peers_out[pkey] = {
+                    "val": "—",
+                    "cls": "",
+                    "sub": "N/A" if en else "未测",
+                    "partial": False,
+                    "unavailable": True,
+                    "title": "Not measured on this platform" if en else "该平台暂未提供实测",
+                }
+            else:
+                cell_title = (
+                    f"Xu faster/equal on {st['wins']}/{compared} compared workloads"
+                    + (f" (partial subset of {total})" if is_partial else "")
+                    if en else
+                    f"Xu 在 {compared} 项可比负载中领先或持平 {st['wins']} 项"
+                    + (f"（当前仅覆盖 {compared}/{total} 项子集）" if is_partial else "")
+                )
+                peers_out[pkey] = {
+                    "val": f"{geo:.3f}×",
+                    "cls": _ratio_chip_cls(geo),
+                    "sub": f"{st['wins']}/{compared}",
+                    "partial": is_partial,
+                    "unavailable": False,
+                    "title": cell_title,
+                }
         return {
             "pass": f"{scope_stats['ok_count']}/{scope_stats['count']}",
             "peers": peers_out,
@@ -1093,6 +1140,15 @@ def render_platform_scorecard(platforms: dict, en: bool, fairness_version: int |
     cards = []
     conc_go_geos = []
     conc_rust_geos = []
+    peer_defs = [
+        ("c", "vs Clang"),
+        ("rust", "vs rustc"),
+        ("go", "vs Go"),
+        ("swift", "vs Swift"),
+    ]
+    if has_zig:
+        peer_defs.append(("zig", "vs Zig"))
+
     for cfg in active_configs:
         pid = cfg["id"]
         pdata = platforms[pid]
@@ -1112,48 +1168,68 @@ def render_platform_scorecard(platforms: dict, en: bool, fairness_version: int |
         cur = scopes_payload["core"]
         p_name = cfg["name_en"] if en else cfg["name_zh"]
         arch = cfg["arch_tag"]
-        z_cell = ""
-        if has_zig:
-            zp = cur["peers"]["zig"]
-            z_cell = f'    <div class="bench-sc-cell" data-sc-peer="zig"><span class="bench-sc-lbl">vs Zig</span><strong class="bench-sc-val {zp["cls"]}">{zp["val"]}</strong><small>{zp["sub"]}</small></div>'
         scopes_attr = html.escape(json.dumps(scopes_payload, ensure_ascii=False), quote=True)
-        cp = cur["peers"]["c"]
-        rp = cur["peers"]["rust"]
-        gp = cur["peers"]["go"]
-        sp = cur["peers"]["swift"]
+        peer_cells = []
+        for pkey, plbl in peer_defs:
+            pinfo = cur["peers"][pkey]
+            extra_cls = ""
+            if pinfo["partial"]:
+                extra_cls += " is-partial"
+            if pinfo["unavailable"]:
+                extra_cls += " is-unavailable"
+            tag_html = ""
+            if pkey == "zig" and pinfo["partial"]:
+                tag_txt = "sub" if en else "子集"
+                tag_html = f' <em class="bench-sc-tag">{tag_txt}</em>'
+            p_title = html.escape(pinfo["title"], quote=True)
+            peer_cells.append(
+                f'    <div class="bench-sc-cell{extra_cls}" data-sc-peer="{pkey}" title="{p_title}">'
+                f'<span class="bench-sc-lbl">{plbl}{tag_html}</span>'
+                f'<strong class="bench-sc-val {pinfo["cls"]}">{pinfo["val"]}</strong>'
+                f'<small>{pinfo["sub"]}</small>'
+                f'</div>'
+            )
+        metrics_cls = "bench-scorecard-metrics has-5-peers" if has_zig else "bench-scorecard-metrics has-4-peers"
         cards.append(
             f'<button type="button" class="bench-scorecard-card" data-pid="{pid}" data-scopes="{scopes_attr}" onclick="selectBenchPlatform(\'{pid}\')">'
             f'  <div class="bench-scorecard-head">'
             f'    <span class="bench-scorecard-plat"><i class="xi {cfg["icon"]}"></i> <span>{p_name}</span> <span class="bench-scorecard-arch">{arch}</span></span>'
             f'    <span class="bench-scorecard-pass">{cur["pass"]}</span>'
             f'  </div>'
-            f'  <div class="bench-scorecard-metrics">'
-            f'    <div class="bench-sc-cell" data-sc-peer="c"><span class="bench-sc-lbl">vs Clang</span><strong class="bench-sc-val {cp["cls"]}">{cp["val"]}</strong><small>{cp["sub"]}</small></div>'
-            f'    <div class="bench-sc-cell" data-sc-peer="rust"><span class="bench-sc-lbl">vs rustc</span><strong class="bench-sc-val {rp["cls"]}">{rp["val"]}</strong><small>{rp["sub"]}</small></div>'
-            f'    <div class="bench-sc-cell" data-sc-peer="go"><span class="bench-sc-lbl">vs Go</span><strong class="bench-sc-val {gp["cls"]}">{gp["val"]}</strong><small>{gp["sub"]}</small></div>'
-            f'    <div class="bench-sc-cell" data-sc-peer="swift"><span class="bench-sc-lbl">vs Swift</span><strong class="bench-sc-val {sp["cls"]}">{sp["val"]}</strong><small>{sp["sub"]}</small></div>'
-            f'{z_cell}'
+            f'  <div class="{metrics_cls}">'
+            f'{"".join(peer_cells)}'
             f'  </div>'
             f'</button>'
         )
 
     conc_go_str = f"{_geomean(conc_go_geos):.3f}×" if conc_go_geos else "—"
     conc_rust_str = f"{_geomean(conc_rust_geos):.3f}×" if conc_rust_geos else "—"
+    zig_note = ""
+    if has_zig and zig_core_compared < core_n:
+        zig_note = (
+            f' Zig currently covers a {zig_core_compared}/{core_n}-workload Core subset ({zig_all_compared}/{all_n} total: 10 classic + 8 Batch L workloads); individual cards without Zig ports omit the empty Zig row.'
+            if en else
+            f' Zig 当前覆盖 {zig_core_compared}/{core_n} 项同构核心子集（全量 {zig_all_compared}/{all_n} 项：10 项经典 + 8 项 Batch L 负载）；未提供 Zig 实现的单项卡片已隐藏空 Zig 行。'
+        )
     if fv >= 2:
         conc_note = (
             f'<strong>Scope &amp; Concurrency Disclosure (fairness v2):</strong> Default <em>Core ({core_n})</em> excludes 7 concurrency workloads, 2 stdlib hash chains (<code>sha256_chain</code>, <code>md5_chain</code>), and 4 microbenchmarks (<code>startup</code>, <code>fib</code>, <code>loop_sum</code>, <code>method_sum</code>), while the 9 symmetric pure-software AES workloads are included in Core. '
             f'Across the 7 concurrency workloads, Xu M:N coroutines average <strong>{conc_go_str} vs Go goroutines</strong> (same scheduler model) and <strong>{conc_rust_str} vs Rust <code>std::thread</code></strong> (OS-thread cross-model reference; C pthreads/Win32 threads are also measured on 3/7 workloads).'
+            f'{zig_note}'
             if en else
             f'<strong>口径与并发说明（fairness v2）：</strong>默认「单线程同构核心（{core_n} 项）」已纳入 9 项对称纯软件 AES，并剔除 7 项并发、2 项标准库哈希链（<code>sha256_chain</code>、<code>md5_chain</code>）与 4 项微基准（<code>startup</code>、<code>fib</code>、<code>loop_sum</code>、<code>method_sum</code>）。'
             f'7 项并发负载中，Xu M:N 协程相对 <strong>Go goroutine（同模型）6 平台均值 {conc_go_str}</strong>，相对 <strong>Rust <code>std::thread</code>（OS 线程跨模型参照）均值 {conc_rust_str}</strong>（其中 3/7 负载同时实测了 C pthreads/Win32 线程）。'
+            f'{zig_note}'
         )
     else:
         conc_note = (
             f'<strong>Scope &amp; Concurrency Disclosure:</strong> Default <em>Core ({core_n})</em> excludes 7 concurrency workloads, 9 AES workloads (HW vs SW in 0.18.2), 2 stdlib hash chains (<code>sha256_chain</code>, <code>md5_chain</code>), and 4 microbenchmarks (<code>startup</code>, <code>fib</code>, <code>loop_sum</code>, <code>method_sum</code>). '
             f'Across the 7 concurrency workloads, Xu M:N coroutines average <strong>{conc_go_str} vs Go goroutines</strong> (same scheduler model) and <strong>{conc_rust_str} vs Rust <code>std::thread</code></strong> (OS-thread cross-model reference; 0.18.2 has no C/Swift concurrency data).'
+            f'{zig_note}'
             if en else
             f'<strong>口径与并发说明：</strong>默认「单线程同构核心（{core_n} 项）」已剔除 7 项并发、9 项 AES（0.18.2 软硬件非对称）、2 项标准库哈希链（<code>sha256_chain</code>、<code>md5_chain</code>）与 4 项微基准（<code>startup</code>、<code>fib</code>、<code>loop_sum</code>、<code>method_sum</code>）。'
             f'7 项并发负载中，Xu M:N 协程相对 <strong>Go goroutine（同模型）6 平台均值 {conc_go_str}</strong>，相对 <strong>Rust <code>std::thread</code>（OS 线程跨模型参照）均值 {conc_rust_str}</strong>（0.18.2 暂无 C/Swift 并发数据）。'
+            f'{zig_note}'
         )
     return f"""
 <section class="bench-scorecard-section" aria-label="{title}">
@@ -1405,10 +1481,11 @@ def render_category_directory(populated_cats: list[dict], groups: list[dict], en
 def render_workload_bars_matrix(b_name: str, platforms: dict, en: bool) -> str:
     active_configs = [c for c in PLATFORMS_CONFIG if c["id"] in platforms]
     p_keys = ["all"] + [c["id"] for c in active_configs]
-    langs_cfg = active_langs_config(platforms)
+    has_zig = workload_has_zig(b_name, platforms)
+    langs_cfg = [c for c in active_langs_config(platforms) if c["key"] != "zig" or has_zig]
 
     panels = []
-    for m_cfg in BENCH_METRICS_CONFIG:
+    for m_cfg in BENCH_BAR_METRICS_CONFIG:
         mk = m_cfg["key"]
         unit = m_cfg["unit"]
         title = m_cfg["title_en"] if en else m_cfg["title_zh"]
@@ -1504,7 +1581,7 @@ def render_workload_bars_matrix(b_name: str, platforms: dict, en: bool) -> str:
 
         card_title_hint = f'Click to inspect {title} multi-platform table' if en else f'点击联动在下方切换查看 {title} 详细数据表'
         panels.append(
-            f'<div class="bench-bar-panel" onclick="switchWorkloadTableMetric(\'{b_name}\', \'{mk}\')" title="{card_title_hint}">'
+            f'<div class="bench-bar-panel" data-metric="{mk}" onclick="switchWorkloadTableMetric(\'{b_name}\', \'{mk}\')" title="{card_title_hint}">'
             f'  <div class="bench-bar-panel-header">'
             f'    <div class="bench-bar-panel-title">{icon} <span>{title}</span></div>'
             f'    <span class="bench-bar-panel-unit">{badge}</span>'
@@ -1515,7 +1592,7 @@ def render_workload_bars_matrix(b_name: str, platforms: dict, en: bool) -> str:
             f'</div>'
         )
 
-    bars_title = "4-Dimension Real Measurements" if en else "4 核心维度横向条形对比 (各平台即时联动)"
+    bars_title = "3-Dimension Real Measurements (Time · Memory · Size)" if en else "3 核心维度横向条形对比 (耗时 · 内存 · 体积)"
     bars_hint = (
         "Cross-platform aggregate (6/6 required for Best) · * Below timer resolution"
         if en
@@ -2451,7 +2528,7 @@ function selectBenchPlatform(pid) {
     var valWrap = row.querySelector('.bench-bar-val');
     if (fill && valWrap) {
       var t = fill.getAttribute('data-txt-' + pid) || fill.getAttribute('data-txt-all');
-      if (t !== null) valWrap.innerHTML = t;
+      if (t !== null) valWrap.innerHTML = '<span>' + t + '</span>';
     }
   });
   if (typeof refreshBenchMatrixPlatform === 'function') {
