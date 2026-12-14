@@ -6,10 +6,17 @@
   var base = script ? new URL(script.src, window.location.href).pathname.replace(/\/theme\.js$/, '') : '';
   var supportedLangs = ['en', 'zh', 'zh-tw', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'pt-br'];
   function validLanguage(value) { return supportedLangs.indexOf(value) !== -1; }
+  function cookieDomainAttr() {
+    var host = (window.location && window.location.hostname) || '';
+    if (host === 'xulang.org' || host.endsWith('.xulang.org')) {
+      return '; Domain=.xulang.org; Secure';
+    }
+    return '';
+  }
   function saveLanguage(value) {
     try { localStorage.setItem(languageKey, value); } catch (e) {}
     try {
-      document.cookie = languageKey + '=' + value + '; Max-Age=31536000; Path=' + (base || '/') + '; SameSite=Lax';
+      document.cookie = languageKey + '=' + value + '; Max-Age=31536000; Path=' + (base || '/') + '; SameSite=Lax' + cookieDomainAttr();
     } catch (e) {}
   }
   var preference = '';
@@ -41,9 +48,21 @@
   try {
     savedTheme = localStorage.getItem(key) || '';
   } catch (e) {}
+  if (savedTheme !== 'light' && savedTheme !== 'dark') {
+    try {
+      var themeCookie = (document.cookie || '').match(/(?:^|;\s*)xu-theme=(light|dark)(?:;|$)/);
+      if (themeCookie) savedTheme = themeCookie[1];
+    } catch (e) {}
+  }
   var hasSavedTheme = savedTheme === 'light' || savedTheme === 'dark';
   var initialTheme = hasSavedTheme ? savedTheme : 'light';
   var syncThemeBtn = null;
+
+  function saveThemeCookie(next) {
+    try {
+      document.cookie = key + '=' + next + '; Max-Age=31536000; Path=/; SameSite=Lax' + cookieDomainAttr();
+    } catch (e) {}
+  }
 
   function applyTheme(next) {
     if (document.documentElement && typeof document.documentElement.setAttribute === 'function') {
@@ -94,6 +113,7 @@
         var next = current === 'light' ? 'dark' : 'light';
         manualThemeOverride = true;
         try { localStorage.setItem(key, next); } catch (e) {}
+        saveThemeCookie(next);
         applyTheme(next);
       });
       syncThemeBtn();
@@ -175,6 +195,9 @@
 
     // Initialize global search command palette
     initGlobalSearch();
+
+    // Initialize ecosystem switcher dropdown
+    initEcosystemSwitcher();
 
     // Initialize scroll reveal for [data-reveal] elements
     initScrollReveal();
@@ -1500,6 +1523,7 @@
       '<button type="button" data-scope="doc">' + (isEn ? 'Docs' : '文档') + '</button>' +
       '<button type="button" data-scope="tutorial">' + (isEn ? 'Tutorials' : '教程') + '</button>' +
       '<button type="button" data-scope="pkg">' + (isEn ? 'API Packages' : 'API 包') + '</button>' +
+      '<button type="button" data-scope="ecosystem">' + (isEn ? 'Ecosystem' : '生态') + '</button>' +
       '<button type="button" data-scope="tool">' + (isEn ? 'Tools' : '工具') + '</button>' +
       '</div>' +
       '<p class="global-search-count" role="status" aria-live="polite"></p>' +
@@ -1548,6 +1572,7 @@
             return {
               title: row.title,
               category: row.category,
+              site: row.site || '',
               desc: row.desc,
               href: localizeIndexHref(row.href)
             };
@@ -1569,10 +1594,11 @@
           if (activeScope === 'doc' && entry.category !== 'doc') return false;
           if (activeScope === 'tutorial' && entry.category !== 'tutorial') return false;
           if (activeScope === 'pkg' && entry.category !== 'pkg' && entry.category !== 'sym') return false;
+          if (activeScope === 'ecosystem' && entry.category !== 'ecosystem') return false;
           if (activeScope === 'tool' && entry.category !== 'tool') return false;
         }
         if (!terms.length) return true;
-        var searchable = normalizeText(entry.title + ' ' + entry.desc + ' ' + entry.href + ' ' + entry.category);
+        var searchable = normalizeText(entry.title + ' ' + entry.desc + ' ' + (entry.site || '') + ' ' + entry.href + ' ' + entry.category);
         return terms.every(function (t) { return searchable.indexOf(t) !== -1; });
       });
 
@@ -1602,6 +1628,7 @@
         var badgeText = isEn ? 'Doc' : '文档';
         if (entry.category === 'tutorial') { badgeClass = 'badge-doc'; badgeText = isEn ? 'Tutorial' : '教程'; }
         else if (entry.category === 'pkg') { badgeClass = 'badge-pkg'; badgeText = isEn ? 'Package' : '包'; }
+        else if (entry.category === 'ecosystem') { badgeClass = 'badge-tool'; badgeText = entry.site || (isEn ? 'Ecosystem' : '生态'); }
         else if (entry.category === 'tool') { badgeClass = 'badge-tool'; badgeText = isEn ? 'Tool' : '工具'; }
         else if (entry.category === 'sym') { badgeClass = 'badge-sym'; badgeText = isEn ? 'Symbol' : '声明'; }
 
@@ -1714,6 +1741,32 @@
       if ((isCmdK || isSlash) && !dialog.open) {
         e.preventDefault();
         openDialog(isSlash && localSymbols.length ? { scope: 'sym' } : undefined);
+      }
+    });
+  }
+
+  function initEcosystemSwitcher() {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    var btn = document.getElementById('xu-eco-btn');
+    var menu = document.getElementById('xu-eco-menu');
+    if (!btn || !menu) return;
+    function setOpen(open) {
+      menu.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+    }
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      setOpen(menu.hidden);
+    });
+    document.addEventListener('click', function (e) {
+      if (!menu.hidden && !menu.contains(e.target) && !btn.contains(e.target)) {
+        setOpen(false);
+      }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !menu.hidden) {
+        setOpen(false);
+        btn.focus();
       }
     });
   }

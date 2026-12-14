@@ -1,16 +1,20 @@
-name: GitHub Pages
+name: Cloudflare Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
+  repository_dispatch:
+    types: [subsite-deployed]
+  schedule:
+    - cron: '0 6 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pages-${{ github.ref }}
+  group: cf-pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -18,12 +22,13 @@ jobs:
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
-      pages: read
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
+      - name: Sync live ecosystem manifests and federated search
+        run: python3 scripts/sync-ecosystem.py --fetch-live --write-snapshot
       - name: Test static site
         run: make check
       - name: Resolve the selected official SDK
@@ -58,31 +63,31 @@ jobs:
         run: ./scripts/build-playground.sh
       - name: Test Xu playground execution
         run: make check-playground
-      - name: Read Pages configuration
-        if: github.event_name != 'pull_request'
-        id: pages
-        uses: actions/configure-pages@v5
       - name: Build static site
-        env:
-          BASE_PATH: ${{ steps.pages.outputs.base_path }}
-        run: python3 scripts/build-static.py --base-path "$BASE_PATH" --xu-version "$XU_RELEASE_VERSION" --require-playground
-      - name: Upload Pages artifact
-        if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v4
+        run: python3 scripts/build-static.py --base-path "" --xu-version "$XU_RELEASE_VERSION" --require-playground
+      - name: Upload built site artifact
+        uses: actions/upload-artifact@v4
         with:
+          name: xulang-org-dist
           path: dist
+          retention-days: 7
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')
     needs: build
     runs-on: ubuntu-latest
     permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      contents: read
     steps:
-      - name: Deploy GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Download built site artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: xulang-org-dist
+          path: dist
+      - name: Deploy to Cloudflare Pages
+        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=xulang-org --branch=${{ github.ref_name }}

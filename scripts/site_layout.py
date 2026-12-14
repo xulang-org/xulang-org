@@ -1053,6 +1053,18 @@ def get_seo_meta(route: str, title: str, en: bool | str, xu_version: str, body: 
             'ru': f"{title} — Официальная спецификация языка Xu: синтаксис, модель памяти, конкурентность и грамматика EBNF.",
             'pt-br': f"{title} — Especificação oficial da linguagem Xu: sintaxe, modelo de memória, concorrência e gramática EBNF.",
         }[lang]
+    elif bare_path == 'ecosystem':
+        desc = (
+            'Xu Ecosystem Directory: XUOS microkernel OS, xum media/AI engine, Nexus 2D/3D game engine, Horizon browser & WebView, XUN notation, XUUI design system, and 55 official packages.'
+            if lang != 'zh' else
+            'Xu 全生态矩阵总览：XUOS 微内核操作系统、xum 音视频与 AI 引擎、Nexus 2D/3D 游戏引擎、Horizon 浏览器与 WebView、XUN 配置记法、XUUI 设计系统与 55 个官方扩展包。'
+        )
+    elif bare_path == 'brand':
+        desc = (
+            'Official Xu Visual Identity (VI v2.6.0) brand kit: Obsidian & Paper color system, #import syntax palette, Oracle Totem SVG lockups, and sub-brand marks.'
+            if lang != 'zh' else
+            'Xu 官方视觉识别系统 (VI v2.6.0) 品牌规范与下载中心：曜石黑与宣纸白双模色板、#import 语法高亮专色、甲骨图腾 SVG 组合与子品牌标识。'
+        )
     elif bare_path.startswith('docs'):
         desc = {
             'en': f"{title} — Official Xu v{xu_version} engineering documentation, tooling reference, and runtime guarantees.",
@@ -1103,7 +1115,7 @@ def get_seo_meta(route: str, title: str, en: bool | str, xu_version: str, body: 
 
     keywords = META_KEYWORDS.get(lang, META_KEYWORDS['en'])
     og_image_alt = OG_IMAGE_ALT.get(lang, OG_IMAGE_ALT['en'])
-    og_type = "website" if bare_path in ('', 'playground', 'benchmarks', 'mascot', 'download', 'releases', '404') else "article"
+    og_type = "website" if bare_path in ('', 'playground', 'benchmarks', 'mascot', 'download', 'releases', 'ecosystem', 'brand', '404') else "article"
     og_locale = OG_LOCALES.get(lang, 'en_US')
     og_image = f"{origin}/img/og-card.png"
     publisher_obj = {
@@ -1534,6 +1546,79 @@ def _build_doc_toc(body: str, lang: str) -> tuple[str, str]:
     return updated_body, toc_html
 
 
+def build_ecosystem_switcher(lang: str, root: Path | None = None) -> str:
+    """Render the unified header Ecosystem Switcher dropdown from templates/ecosystem.json."""
+    resolved = root or Path(__file__).resolve().parents[1]
+    eco_file = resolved / 'templates/ecosystem.json'
+    is_zh = lang in ('zh', 'zh-tw')
+    if eco_file.is_file():
+        ecosystem = json.loads(eco_file.read_text(encoding='utf-8'))
+        sites = ecosystem.get('sites', [])
+    else:
+        sites = [
+            {'id': 'xu', 'name': 'XU', 'domain': 'https://xulang.org', 'version': '', 'locales': ['en', 'zh'], 'label': {'en': 'XU Language', 'zh': 'XU 语言'}, 'tagline': {'en': 'Systems language & WASM playground', 'zh': '系统编程语言与 WASM 演练场'}},
+            {'id': 'os', 'name': 'XUOS', 'domain': 'https://os.xulang.org', 'version': '', 'locales': ['en', 'zh'], 'label': {'en': 'XUOS', 'zh': 'XUOS 操作系统'}, 'tagline': {'en': 'Capability microkernel OS', 'zh': '能力微内核操作系统'}},
+            {'id': 'xum', 'name': 'xum', 'domain': 'https://xum.xulang.org', 'version': '', 'locales': ['en', 'zh'], 'label': {'en': 'xum', 'zh': 'xum 媒体引擎'}, 'tagline': {'en': 'GPU media & AI engine', 'zh': 'GPU 音视频与 AI 引擎'}},
+            {'id': 'nexus', 'name': 'Nexus Engine', 'domain': 'https://nexus.xulang.org', 'version': '', 'locales': ['en', 'zh'], 'label': {'en': 'Nexus Engine', 'zh': 'Nexus 游戏引擎'}, 'tagline': {'en': '2D/3D game engine in Xu', 'zh': '纯 Xu 2D/3D 游戏引擎'}},
+            {'id': 'horizon', 'name': 'Horizon', 'domain': 'https://horizon.xulang.org', 'version': '', 'locales': ['en', 'zh'], 'label': {'en': 'Horizon Browser', 'zh': 'Horizon 浏览器'}, 'tagline': {'en': 'Pure-Xu browser & WebView', 'zh': '纯 Xu 浏览器与 WebView'}},
+            {'id': 'xun', 'name': 'XUN', 'domain': 'https://xun.xulang.org', 'version': '', 'locales': ['en', 'zh'], 'label': {'en': 'XUN Notation', 'zh': 'XUN 配置记法'}, 'tagline': {'en': 'Unquoted config notation', 'zh': '无引号现代配置记法'}},
+            {'id': 'ui', 'name': 'XUUI', 'domain': 'https://ui.xulang.org', 'version': '', 'locales': ['en', 'zh'], 'label': {'en': 'XUUI Design', 'zh': 'XUUI 设计系统'}, 'tagline': {'en': 'Design tokens & components', 'zh': '设计规范与组件展厅'}},
+        ]
+
+    by_id = {s['id']: s for s in sites}
+    groups = [
+        ('核心与语言' if is_zh else 'Core & Language', ['xu']),
+        ('系统与引擎' if is_zh else 'Systems & Engines', ['os', 'xum', 'nexus', 'horizon']),
+        ('规范与设计' if is_zh else 'Standards & UI', ['xun', 'ui']),
+    ]
+    cols: list[str] = []
+    for g_title, ids in groups:
+        items: list[str] = []
+        for sid in ids:
+            s = by_id.get(sid)
+            if not s:
+                continue
+            if sid == 'xu':
+                href = f'/{lang}/' if lang != 'en' else '/'
+            else:
+                href = s['domain'].rstrip('/') + ('/zh/' if (lang == 'zh' and 'zh' in s.get('locales', [])) else '/')
+            cur = ' aria-current="true"' if sid == 'xu' else ''
+            ver = f"v{escape(str(s['version']))}" if s.get('version') else ''
+            lbl_obj = s.get('label', s['name'])
+            lbl = lbl_obj.get('zh' if is_zh else 'en', s['name']) if isinstance(lbl_obj, dict) else str(lbl_obj)
+            tag_obj = s.get('tagline', '')
+            tag = tag_obj.get('zh' if is_zh else 'en', '') if isinstance(tag_obj, dict) else str(tag_obj)
+            items.append(
+                f'<a class="xu-eco-item" href="{escape(href)}"{cur}>'
+                '<span class="xu-eco-item-main">'
+                f'<span class="xu-eco-item-name">{escape(lbl)}</span>'
+                f'<span class="xu-eco-item-desc">{escape(tag)}</span>'
+                '</span>'
+                f'<span class="xu-eco-item-ver" data-eco-ver="{escape(sid)}">{ver}</span>'
+                '</a>'
+            )
+        cols.append(f'<div><p class="xu-eco-group-title">{escape(g_title)}</p>{"".join(items)}</div>')
+
+    trigger_lbl = '生态' if is_zh else 'Ecosystem'
+    all_href = '/zh/ecosystem/' if lang == 'zh' else '/ecosystem/'
+    all_lbl = '探索完整生态 →' if is_zh else 'Explore full ecosystem →'
+    brand_href = '/zh/brand/' if lang == 'zh' else '/brand/'
+    brand_lbl = '品牌规范 & VI' if is_zh else 'Brand & VI Kit'
+    return (
+        '<div class="xu-eco-switcher">'
+        '<button type="button" class="xu-eco-trigger" id="xu-eco-btn" aria-expanded="false" aria-controls="xu-eco-menu">'
+        f'<span class="xu-eco-dot" aria-hidden="true"></span><span>{trigger_lbl}</span><span class="xu-eco-caret" aria-hidden="true">▾</span>'
+        '</button>'
+        '<div class="xu-eco-menu" id="xu-eco-menu" hidden>'
+        f'<div class="xu-eco-groups">{"".join(cols)}</div>'
+        '<div class="xu-eco-footer">'
+        f'<a href="{all_href}">{all_lbl}</a>'
+        f'<a href="{brand_href}">{brand_lbl}</a>'
+        '<a href="https://fatext.com/" target="_blank" rel="noopener noreferrer">Fatext ↗</a>'
+        '</div></div></div>'
+    )
+
+
 def render(root: Path, title: str, route: str, body: str, xu_version: str) -> str:
     lang = detect_lang(route)
     en = lang == 'en'
@@ -1599,6 +1684,8 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
     is_play = any(route == f'/{l}/playground' for l in ALL_LANGS if l != 'en') or route == '/playground'
     is_bench = any(route == f'/{l}/benchmarks' for l in ALL_LANGS if l != 'en') or route == '/benchmarks'
     is_mascot = any(route == f'/{l}/mascot' for l in ALL_LANGS if l != 'en') or route == '/mascot'
+    is_ecosystem = any(route == f'/{l}/ecosystem' for l in ALL_LANGS if l != 'en') or route == '/ecosystem'
+    is_brand = any(route == f'/{l}/brand' for l in ALL_LANGS if l != 'en') or route == '/brand'
     is_download = route == prefix + '/download'
     is_blog_index = route == prefix + '/blog'
     is_docs_hub = route == prefix + '/docs'
@@ -1611,6 +1698,10 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
         main = '<main class="home bench-page">' + body + '</main>'
     elif is_mascot:
         main = '<main class="home mascot-page">' + body + '</main>'
+    elif is_ecosystem:
+        main = '<main class="home ecosystem-page">' + body + '</main>'
+    elif is_brand:
+        main = '<main class="home brand-page">' + body + '</main>'
     else:
         cls = (
             'doc download' if is_download
@@ -1721,6 +1812,7 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
         ('XUUI', 'https://ui.xulang.org'),
         ('XUOS', 'https://os.xulang.org'),
         ('Nexus', 'https://nexus.xulang.org'),
+        ('Horizon', 'https://horizon.xulang.org'),
         ('xum', 'https://xum.xulang.org'),
         ('XUN', 'https://xun.xulang.org'),
         ('Fatext', 'https://fatext.com'),
@@ -1728,10 +1820,13 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
     footer_ecosystem = (
         f'<span class="footer-ecosystem-label">{escape(ecosystem_label)}</span>'
         + ''.join(
-            f'<a href="{escape(href)}" target="_blank" rel="noopener noreferrer">{escape(label)}</a>'
+            f'<a href="{escape(href)}"'
+            + (' target="_blank" rel="noopener noreferrer"' if href == 'https://fatext.com' else '')
+            + f'>{escape(label)}</a>'
             for label, href in ecosystem_sites
         )
     )
+    eco_switcher_html = build_ecosystem_switcher(lang, root)
     footer_text = (
         '<a href="/LICENSE">MIT License</a> · Zero GC · Inferred Ownership · Custom AOT'
         if lang not in ('zh', 'zh-tw') else
@@ -1743,14 +1838,17 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
         footer_nav_items = [
             (docs_footer_href, '文档'), (prefix + '/api', '标准库 API'),
             (prefix + '/playground', '演练场'), (prefix + '/benchmarks', '性能横测'),
+            (prefix + '/ecosystem', '全生态'), (prefix + '/brand', '品牌 VI'),
             (prefix + '/download', '下载'), (prefix + '/releases', '版本记录'),
             (prefix + '/blog', '博客'),
         ]
     else:
         api_blog_prefix = ''
+        eco_prefix = '' if lang != 'zh' else '/zh'
         footer_nav_items = [
             (docs_footer_href, 'Docs'), (api_blog_prefix + '/api', 'API'),
             (prefix + '/playground', 'Playground'), (prefix + '/benchmarks', 'Benchmarks'),
+            (eco_prefix + '/ecosystem', 'Ecosystem'), (eco_prefix + '/brand', 'Brand'),
             (prefix + '/download', 'Download'), (prefix + '/releases', 'Releases'),
             (api_blog_prefix + '/blog', 'Blog'),
         ]
@@ -1762,6 +1860,7 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
         home_title=home_title,
         version_badge=('' if is_home else f'<span class="badge">v{escape(xu_version)}</span>'),
         footer_identity='XU' if is_home else 'XU v' + escape(xu_version),
+        ecosystem_switcher=eco_switcher_html,
         nav=''.join(nav), main=main,
         alternate_links='\n  '.join(alternate_links),
         og_locale_alternates='\n  '.join(og_locale_alternates),

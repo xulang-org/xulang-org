@@ -67,17 +67,23 @@ class StaticSiteTests(unittest.TestCase):
         llms = (output / 'llms.txt').read_text()
         self.assertIn('# Xu Programming Language', llms)
         for eco_url in ('https://ui.xulang.org/', 'https://os.xulang.org/',
-                        'https://nexus.xulang.org/', 'https://xum.xulang.org/',
-                        'https://xun.xulang.org/', 'https://xu.xulang.org/',
+                        'https://nexus.xulang.org/', 'https://horizon.xulang.org/',
+                        'https://xum.xulang.org/', 'https://xun.xulang.org/',
                         'https://fatext.com/'):
             self.assertIn(eco_url, llms)
         chinese = (output / 'zh/index.html').read_text()
         for page_html in (home, chinese):
             self.assertIn('class="footer-ecosystem"', page_html)
+            self.assertIn('id="xu-eco-btn"', page_html)
             for eco_url in ('https://ui.xulang.org', 'https://os.xulang.org',
-                            'https://nexus.xulang.org', 'https://xum.xulang.org',
-                            'https://xun.xulang.org', 'https://fatext.com'):
+                            'https://nexus.xulang.org', 'https://horizon.xulang.org',
+                            'https://xum.xulang.org', 'https://xun.xulang.org',
+                            'https://fatext.com'):
                 self.assertIn(f'href="{eco_url}"', page_html)
+        for hub_file in ('ecosystem/index.html', 'zh/ecosystem/index.html',
+                         'brand/index.html', 'zh/brand/index.html',
+                         'ecosystem.json', 'manifest.json', '_headers', '_redirects'):
+            self.assertTrue((output / hub_file).is_file(), hub_file)
         benchmarks_data = json.loads((self.source / 'www/benchmarks.json').read_text())
         benchmark_count = benchmarks_data['metadata']['total_benches']
         from benchmark_groups import platform_groups

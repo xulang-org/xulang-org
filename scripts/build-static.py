@@ -598,8 +598,80 @@ def build(root: Path, output: Path, base: str = '', require_playground: bool = F
     generate_sitemap(output, pages, base)
     generate_search_indexes(root, output)
     (output / '.nojekyll').touch()
+    emit_ecosystem_and_cf_artifacts(root, output, xu_version)
     check_links(output, base)
     return len(pages)
+
+
+def emit_ecosystem_and_cf_artifacts(root: Path, output: Path, xu_version: str) -> None:
+    """Write ecosystem.json, hub manifest.json, and Cloudflare Pages _headers/_redirects."""
+    eco_src = root / 'templates/ecosystem.json'
+    if eco_src.is_file():
+        eco_data = json.loads(eco_src.read_text(encoding='utf-8'))
+        for site in eco_data.get('sites', []):
+            if site.get('id') == 'xu':
+                site['version'] = xu_version
+                site['xu_sdk'] = xu_version
+        (output / 'ecosystem.json').write_text(
+            json.dumps(eco_data, ensure_ascii=False, indent=2) + '\n',
+            encoding='utf-8',
+        )
+
+    manifest = {
+        'schema': 'xulang.site-manifest/v1',
+        'id': 'xu',
+        'name': 'XU',
+        'domain': 'https://xulang.org',
+        'repo': 'https://github.com/xulang-org/xu',
+        'site_repo': 'https://github.com/xulang-org/xulang-org',
+        'version': xu_version,
+        'xu_sdk': xu_version,
+        'status': 'active',
+        'category': 'core',
+        'locales': ['en', 'zh', 'zh-tw', 'ja', 'ko', 'es', 'fr', 'de', 'ru', 'pt-br'],
+        'tagline': {
+            'en': 'Compile-time memory-safe systems language, stdlib & WASM playground',
+            'zh': '编译期内存安全的系统编程语言、标准库与 WASM 演练场',
+        },
+        'sitemap': 'https://xulang.org/sitemap.xml',
+        'llms_txt': 'https://xulang.org/llms.txt',
+        'search_index': {
+            'en': 'https://xulang.org/search-index-en.json',
+            'zh': 'https://xulang.org/search-index-zh.json',
+        },
+    }
+    (output / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+
+    (output / '_headers').write_text(
+        '/*\n'
+        '  X-Content-Type-Options: nosniff\n'
+        '  Referrer-Policy: strict-origin-when-cross-origin\n'
+        '  X-Frame-Options: SAMEORIGIN\n\n'
+        '/shell/*\n'
+        '  Access-Control-Allow-Origin: *\n'
+        '  Cache-Control: public, max-age=3600\n\n'
+        '/ecosystem.json\n'
+        '  Access-Control-Allow-Origin: *\n'
+        '  Cache-Control: public, max-age=300\n\n'
+        '/manifest.json\n'
+        '  Access-Control-Allow-Origin: *\n'
+        '  Cache-Control: public, max-age=300\n\n'
+        '/search-index-*.json\n'
+        '  Access-Control-Allow-Origin: *\n'
+        '  Cache-Control: public, max-age=300\n',
+        encoding='utf-8',
+    )
+    (output / '_redirects').write_text(
+        '/en / 301\n'
+        '/en/* /:splat 301\n'
+        '/api/preview /api/ 301\n'
+        '/api/preview/* /api/:splat 301\n'
+        '/zh/api/preview /zh/api/ 301\n'
+        '/zh/api/preview/* /zh/api/:splat 301\n'
+        '/docs/hello /docs/tutorial/01/ 301\n'
+        '/zh/docs/hello /zh/docs/tutorial/01/ 301\n',
+        encoding='utf-8',
+    )
 
 
 def generate_search_indexes(root: Path, output: Path) -> None:
@@ -615,6 +687,8 @@ def generate_search_indexes(root: Path, output: Path) -> None:
             ('Benchmarks', 'Six-platform cross-language verified benchmarks', '/benchmarks/'),
             ('Download SDK', 'Official toolchain archives and install commands', '/download/'),
             ('API Catalog', 'Standard library, UI and extension packages directory', '/api/'),
+            ('Ecosystem Directory', 'XUOS, xum, Nexus, Horizon, XUN, XUUI and packages', '/ecosystem/'),
+            ('Brand & VI Kit', 'Official logos, color system, and syntax palette', '/brand/'),
             ('Blog', 'Release notes and engineering deep dives', '/blog/'),
         ],
         'zh': [
@@ -622,6 +696,8 @@ def generate_search_indexes(root: Path, output: Path) -> None:
             ('性能实测横测', '六大操作系统与架构跨语言实测性能对比图表', '/zh/benchmarks/'),
             ('下载编译器 SDK', '官方 Xu 编译器 SDK 与跨平台二进制压缩包', '/zh/download/'),
             ('API 索引总览', '标准库、UI 与扩展包完整目录与主题索引', '/zh/api/'),
+            ('全生态目录', 'XUOS、xum、Nexus、Horizon、XUN、XUUI 与扩展生态', '/zh/ecosystem/'),
+            ('品牌规范与 VI', '官方矢量 Logo、双模色板与语法高亮专色', '/zh/brand/'),
             ('技术博客与发布动态', '版本发布说明与核心架构演进技术文章', '/zh/blog/'),
         ],
     }
@@ -677,6 +753,13 @@ def generate_search_indexes(root: Path, output: Path) -> None:
             if href not in seen:
                 seen.add(href)
                 entries.append({'title': title, 'category': 'tool', 'desc': desc, 'href': href})
+        eco_search_file = root / f'templates/ecosystem-search-{lang}.json'
+        if eco_search_file.is_file():
+            for row in json.loads(eco_search_file.read_text(encoding='utf-8')):
+                href = row.get('href', '')
+                if href and href not in seen:
+                    seen.add(href)
+                    entries.append(row)
         (output / f'search-index-{lang}.json').write_text(
             json.dumps(entries, ensure_ascii=False, separators=(',', ':')),
             encoding='utf-8',
