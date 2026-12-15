@@ -55,13 +55,13 @@ def load(artifacts, version, commit, run_id, measured_date, bench_root=None):
         toolchains = meta.get('toolchains')
         if not isinstance(toolchains, dict):
             raise ValueError(f'{target}: missing measured toolchain versions')
-        for name in ('clang', 'rustc', 'go', 'swiftc'):
+        for name in ('clang', 'rustc', 'go'):
             match = re.search(r'^# ' + name + r': (.+)$', raw, re.M)
             actual = match.group(1).strip() if match else None
             if toolchains.get(name) != actual:
                 raise ValueError(f'{target}: {name} version differs from measurement log')
             if actual is None:
-                labels = {'clang': 'clang ', 'rustc': 'rustc ', 'go': 'go build', 'swiftc': 'swiftc '}
+                labels = {'clang': 'clang ', 'rustc': 'rustc ', 'go': 'go build'}
                 if any(any(impl.startswith(labels[name]) for impl in item['implementations'])
                        for item in data['benches']):
                     raise ValueError(f'{target}: measured {name} without a version')
@@ -108,15 +108,15 @@ def load(artifacts, version, commit, run_id, measured_date, bench_root=None):
                            if name in impls and positive(impls[name].get('wall_ms'))]
                 chosen = min(choices, key=lambda pair: pair[1]) if choices else (None, None)
                 item[key + '_implementation'], item[key + '_wall_ms'] = chosen
-            for name, key in [('go build', 'go'), ('swiftc -O', 'swift')]:
+            for name, key in [('go build', 'go')]:
                 item[key + '_wall_ms'] = impls.get(name, {}).get('wall_ms')
-            for key in ('c', 'rust', 'go', 'swift'):
+            for key in ('c', 'rust', 'go'):
                 peer = item[key + '_wall_ms']
                 item['ratio_vs_' + key] = item['xu_wall_ms'] / peer if positive(item['xu_wall_ms']) and positive(peer) else None
         rss_validated = not target.startswith('linux-') or meta.get('rss_method') == 'linux-post-exec-vmhwm-v1'
         footprint = []
         for impl, label in [('Xu', 'Xu'), ('clang -O3', 'Clang -O3'),
-                            ('rustc -O3', 'rustc -O3'), ('swiftc -O', 'Swift -O'),
+                            ('rustc -O3', 'rustc -O3'),
                             ('go build', 'Go build')]:
             samples = [b['implementations'][impl] for b in data['benches'] if impl in b['implementations']]
             if not samples:

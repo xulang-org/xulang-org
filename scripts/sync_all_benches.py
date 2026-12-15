@@ -86,7 +86,7 @@ def sync_sources(bench_root=None, sources_file=None, data_file=None, check=False
         if not xu.is_file():
             raise ValueError(f'{name}: registered Xu workload source is missing')
         ports = {'xu': xu.read_text(encoding='utf-8')}
-        for language, extension in [('c', 'c'), ('rust', 'rs'), ('go', 'go'), ('swift', 'swift')]:
+        for language, extension in [('c', 'c'), ('rust', 'rs'), ('go', 'go')]:
             path = base / 'cross' / (name + '.' + extension)
             if path.is_file():
                 ports[language] = path.read_text(encoding='utf-8')

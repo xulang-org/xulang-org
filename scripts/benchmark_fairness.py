@@ -160,7 +160,7 @@ def compute_scope_metrics(benches: list[dict], scope: str, fairness_version: int
         if isinstance(b, dict) and b.get("xu_status", "ok") == "ok" and _positive(b.get("xu_wall_ms"))
     )
     peers: dict[str, dict] = {}
-    for peer in ("c", "rust", "go", "swift"):
+    for peer in ("c", "rust", "go"):
         key = f"ratio_vs_{peer}"
         ratios = [float(b[key]) for b in selected if isinstance(b, dict) and _positive(b.get(key))]
         peers[peer] = {
@@ -267,28 +267,28 @@ def workload_disclosure(bench: dict, fairness_version: int, en: bool) -> dict | 
         if not has_c and c_desc is None:
             if fairness_version >= 2:
                 c_note = (
-                    "No C or Swift measurements for this workload."
+                    "No C measurements for this workload."
                     if en else
-                    "本项暂无 C / Swift 实测数据。"
+                    "本项暂无 C 实测数据。"
                 )
             else:
                 c_note = (
-                    "No C or Swift measurements in 0.18.2."
+                    "No C measurements in 0.18.2."
                     if en else
-                    "0.18.2 暂无 C / Swift 实测数据。"
+                    "0.18.2 暂无 C 实测数据。"
                 )
         elif not has_c:
             if fairness_version >= 2:
                 c_note = (
-                    "No C or Swift measurements for this workload."
+                    "No C measurements for this workload."
                     if en else
-                    "本项暂无 C / Swift 实测数据。"
+                    "本项暂无 C 实测数据。"
                 )
             else:
                 c_note = (
-                    "0.18.2 published snapshot has no C or Swift measurements."
+                    "0.18.2 published snapshot has no C measurements."
                     if en else
-                    "0.18.2 已发布快照暂无 C / Swift 实测数据。"
+                    "0.18.2 已发布快照暂无 C 实测数据。"
                 )
         else:
             c_note = ""

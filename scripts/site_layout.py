@@ -1587,7 +1587,7 @@ def build_ecosystem_switcher(lang: str, root: Path | None = None) -> str:
                 if sid == 'xu':
                     href = f'/{lang}/' if lang != 'en' else '/'
                 else:
-                    href = s['domain'].rstrip('/') + ('/zh/' if (lang == 'zh' and 'zh' in s.get('locales', [])) else '/')
+                    href = s['domain'].rstrip('/') + ('/zh/' if (is_zh and 'zh' in s.get('locales', [])) else '/')
                 cur = ' aria-current="true"' if sid == 'xu' else ''
                 ver = f"v{escape(str(s['version']))}" if s.get('version') else ''
                 lbl_obj = s.get('label', s['name'])
@@ -1827,7 +1827,7 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
     footer_ecosystem = (
         f'<span class="footer-ecosystem-label">{escape(ecosystem_label)}</span>'
         + ''.join(
-            f'<a href="{escape(href)}"'
+            f'<a href="{escape(href + ("/zh/" if (lang in ("zh", "zh-tw") and href != "https://fatext.com") else ""))}"'
             + (' target="_blank" rel="noopener noreferrer"' if href == 'https://fatext.com' else '')
             + f'>{escape(label)}</a>'
             for label, href in ecosystem_sites

@@ -445,15 +445,6 @@ BENCH_LANGS_CONFIG = [
         "is_main": False,
     },
     {
-        "key": "swift",
-        "name": "Swift (-O)",
-        "short_name": "Swift",
-        "cls": "fill-swift",
-        "row_cls": "row-swift",
-        "color": "#ec4899",
-        "is_main": False,
-    },
-    {
         "key": "go",
         "name": "Go",
         "short_name": "Go",
@@ -529,8 +520,6 @@ def get_bench_impl_metric(b: dict | None, lang_key: str, metric_key: str) -> flo
         # Keep RSS, CPU and size attached to the same fastest-wall-time
         # artifact selected by the importer, rather than mixing opt levels.
         target = min(choices, key=lambda impl: impl["wall_ms"]) if choices else None
-    elif lang_key == "swift":
-        target = impls.get("swiftc -O")
     elif lang_key == "go":
         target = impls.get("go build")
 
@@ -592,7 +581,6 @@ def render_workload_metric_table(b_name: str, platforms: dict, m_cfg: dict, en: 
         ("xu", "Xu", "Xu", True),
         ("c", "C <small>best O1–O3</small>", "c", False),
         ("rs", "Rust <small>best O1–O3</small>", "rust", False),
-        ("swift", "Swift <small>-O</small>", "swift", False),
         ("go", "Go <small>native</small>", "go", False),
     ]
 
@@ -789,7 +777,6 @@ def render_workload_block(b_name: str, ref_bench: dict, platforms: dict, cat_cfg
                 item.get("xu_wall_ms"),
                 item.get("c_wall_ms"),
                 item.get("rust_wall_ms"),
-                item.get("swift_wall_ms"),
                 item.get("go_wall_ms"),
             ]
             if v is not None and v > 0
@@ -1049,7 +1036,7 @@ def render_platform_scorecard(platforms: dict, en: bool, fairness_version: int |
     def _scope_payload(scope_stats: dict) -> dict:
         peers_out = {}
         total = scope_stats["count"]
-        for pkey in ("c", "rust", "go", "swift"):
+        for pkey in ("c", "rust", "go"):
             st = scope_stats["peers"][pkey]
             geo = st["geo"]
             compared = st["compared"]
@@ -1091,7 +1078,6 @@ def render_platform_scorecard(platforms: dict, en: bool, fairness_version: int |
         ("c", "vs Clang"),
         ("rust", "vs rustc"),
         ("go", "vs Go"),
-        ("swift", "vs Swift"),
     ]
 
     for cfg in active_configs:
@@ -1131,7 +1117,7 @@ def render_platform_scorecard(platforms: dict, en: bool, fairness_version: int |
                 f'<small>{pinfo["sub"]}</small>'
                 f'</div>'
             )
-        metrics_cls = "bench-scorecard-metrics has-4-peers"
+        metrics_cls = "bench-scorecard-metrics has-3-peers"
         cards.append(
             f'<button type="button" class="bench-scorecard-card" data-pid="{pid}" data-scopes="{scopes_attr}" onclick="selectBenchPlatform(\'{pid}\')">'
             f'  <div class="bench-scorecard-head">'
@@ -1157,10 +1143,10 @@ def render_platform_scorecard(platforms: dict, en: bool, fairness_version: int |
     else:
         conc_note = (
             f'<strong>Scope &amp; Concurrency Disclosure:</strong> Default <em>Core ({core_n})</em> excludes 7 concurrency workloads, 9 AES workloads (HW vs SW in 0.18.2), 2 stdlib hash chains (<code>sha256_chain</code>, <code>md5_chain</code>), and 4 microbenchmarks (<code>startup</code>, <code>fib</code>, <code>loop_sum</code>, <code>method_sum</code>). '
-            f'Across the 7 concurrency workloads, Xu M:N coroutines average <strong>{conc_go_str} vs Go goroutines</strong> (same scheduler model) and <strong>{conc_rust_str} vs Rust <code>std::thread</code></strong> (OS-thread cross-model reference; 0.18.2 has no C/Swift concurrency data).'
+            f'Across the 7 concurrency workloads, Xu M:N coroutines average <strong>{conc_go_str} vs Go goroutines</strong> (same scheduler model) and <strong>{conc_rust_str} vs Rust <code>std::thread</code></strong> (OS-thread cross-model reference; 0.18.2 has no C concurrency data).'
             if en else
             f'<strong>口径与并发说明：</strong>默认「单线程同构核心（{core_n} 项）」已剔除 7 项并发、9 项 AES（0.18.2 软硬件非对称）、2 项标准库哈希链（<code>sha256_chain</code>、<code>md5_chain</code>）与 4 项微基准（<code>startup</code>、<code>fib</code>、<code>loop_sum</code>、<code>method_sum</code>）。'
-            f'7 项并发负载中，Xu M:N 协程相对 <strong>Go goroutine（同模型）6 平台均值 {conc_go_str}</strong>，相对 <strong>Rust <code>std::thread</code>（OS 线程跨模型参照）均值 {conc_rust_str}</strong>（0.18.2 暂无 C/Swift 并发数据）。'
+            f'7 项并发负载中，Xu M:N 协程相对 <strong>Go goroutine（同模型）6 平台均值 {conc_go_str}</strong>，相对 <strong>Rust <code>std::thread</code>（OS 线程跨模型参照）均值 {conc_rust_str}</strong>（0.18.2 暂无 C 并发数据）。'
         )
     return f"""
 <section class="bench-scorecard-section" aria-label="{title}">
@@ -1613,7 +1599,6 @@ def render_footprint_integrated_section(platforms: dict, en: bool) -> str:
         ("xu", "Xu", "Xu", "零 GC · 编译期借用与 RAII 确定性析构", "Zero GC / RAII Scope Drop", True),
         ("c", "C <small>-O3</small>", "Clang", "手动 free / 无运行时开销", "Manual free / Zero runtime", False),
         ("rs", "Rust <small>-O3</small>", "rustc", "零 GC · 所有权生命周期与 Drop", "Zero GC / Ownership Drop", False),
-        ("swift", "Swift <small>-O</small>", "Swift", "ARC 自动引用计数运行时", "ARC (Automatic Reference Counting)", False),
         ("go", "Go <small>native</small>", "Go", "并发三色标记清除 GC 运行时", "Concurrent Tracing GC Runtime", False),
     ]
 
@@ -1730,9 +1715,9 @@ def render_transparency_charter_section(meta: dict, en: bool) -> str:
     p1_title = "100% Open-Source Implementations" if en else "100% 评测源码透明开放"
     workload_count = meta["total_benches"]
     p1_desc = (
-        f"Implementations for all {workload_count} workloads are publicly accessible, with Xu, C, Rust, Go, and Swift references where available. Inspect algorithm structure with the in-page 'View Source' modal or browse on GitHub."
+        f"Implementations for all {workload_count} workloads are publicly accessible, with Xu, C, Rust, and Go references where available. Inspect algorithm structure with the in-page 'View Source' modal or browse on GitHub."
         if en else
-        f"全部 {workload_count} 项负载的实现源码公开，按适用范围提供 Xu、C、Rust、Go、Swift 对照。可在页面卡片点击【查看源码】对比算法结构，或直接查看 GitHub 仓库。"
+        f"全部 {workload_count} 项负载的实现源码公开，按适用范围提供 Xu、C、Rust、Go 对照。可在页面卡片点击【查看源码】对比算法结构，或直接查看 GitHub 仓库。"
     )
 
     p2_title = "Same-Algorithm Ports & Fairness Disclosures" if en else "同构算法与差异显式披露"
@@ -1741,13 +1726,13 @@ def render_transparency_charter_section(meta: dict, en: bool) -> str:
         p2_desc = (
             "Workloads use matched algorithmic logic across languages, with C and Rust selecting the lowest measured median among O1–O3. Under fairness v2, symmetric pure-software AES runs inside the Core cohort, while stdlib/HW crypto, microbenchmarks with anti-folding runtime bounds, and M:N coroutines vs OS threads are disclosed explicitly and excluded from the Core Single-Threaded cohort."
             if en else
-            "各语言遵循相同算法结构，C 与 Rust 自动选取 O1~O3 最优实测中位数，Go 与 Swift 采用官方标准编译参数。fairness v2 口径下纯软件 AES 计入核心队列，标准库/硬件密码、带防折叠运行时上界微基准及并发模型差异均已显式披露，并从单线程同构核心均值单列拆分。"
+            "各语言遵循相同算法结构，C 与 Rust 自动选取 O1~O3 最优实测中位数，Go 采用官方标准编译参数。fairness v2 口径下纯软件 AES 计入核心队列，标准库/硬件密码、带防折叠运行时上界微基准及并发模型差异均已显式披露，并从单线程同构核心均值单列拆分。"
         )
     else:
         p2_desc = (
             "Workloads use matched algorithmic logic across languages, with C and Rust selecting the lowest measured median among O1–O3. Known differences in 0.18.2 (HW AES vs SW lookup, recurrence/periodic folding on fib/loop_sum, and M:N coroutines vs OS threads) are disclosed explicitly and excluded from the Core Single-Threaded cohort."
             if en else
-            "各语言遵循相同算法结构，C 与 Rust 自动选取 O1~O3 最优实测中位数，Go 与 Swift 采用官方标准编译参数。0.18.2 快照中存在的 AES 软硬件路径差异、fib/loop_sum 折叠及并发模型差异均已显式披露，并从单线程同构核心口径中拆分。"
+            "各语言遵循相同算法结构，C 与 Rust 自动选取 O1~O3 最优实测中位数，Go 采用官方标准编译参数。0.18.2 快照中存在的 AES 软硬件路径差异、fib/loop_sum 折叠及并发模型差异均已显式披露，并从单线程同构核心口径中拆分。"
         )
 
     p3_title = "Automated Dual-Arch 6-Platform CI" if en else "双架构 6 平台自动化 CI 并行"
@@ -1861,7 +1846,7 @@ def render_methodology_audit_section(platforms: dict, meta: dict, en: bool) -> s
             f'<tr><td><strong>{pname}</strong></td><td><code>{parch}</code></td><td><small>{ptelemetry}</small></td></tr>'
         )
 
-    t2_title = "Compiler Toolchains & Optimization Flags" if en else "5 大语言体系编译器基准与参数"
+    t2_title = "Compiler Toolchains & Optimization Flags" if en else "4 大语言体系编译器基准与参数"
     th_lang = "Language / Toolchain" if en else "语言体系 / 编译器"
     th_flag = "Build Flags" if en else "构建参数 / 优化级别"
     th_rt = "Runtime & Memory Model" if en else "运行时与内存机制"
@@ -1870,13 +1855,11 @@ def render_methodology_audit_section(platforms: dict, meta: dict, en: bool) -> s
         ("Xu", "xu build（版本默认优化参数）", "零 GC · 编译期借用生命周期与 RAII 确定性析构"),
         ("C (Clang)", "clang -O1 / -O2 / -O3 (取最优，Unix 附加 -lm)", "手动 free · 零运行时开销 (性能标尺)"),
         ("Rust (rustc)", "rustc -C opt-level=1 / 2 / 3 (取最优)", "零 GC · 所有权生命周期与 Scope Drop"),
-        ("Swift", "swiftc -O", "ARC 自动引用计数运行时 (含 Swift 标准库)"),
         ("Go", "go build (native)", "并发三色标记清除 GC 运行时 (含并发调度器)"),
     ] if not en else [
         ("Xu", "xu build (versioned defaults)", "Zero GC / RAII Scope Drop / Native machine-code backend"),
         ("C (Clang)", "clang -O1 / -O2 / -O3 (lowest median, -lm on Unix)", "Manual memory management / Zero runtime"),
         ("Rust (rustc)", "rustc -C opt-level=1 / 2 / 3 (lowest median)", "Zero GC / Ownership Drop / LLVM Backend"),
-        ("Swift", "swiftc -O", "ARC (Automatic Reference Counting) runtime"),
         ("Go", "go build (native)", "Concurrent Tracing GC runtime & Scheduler"),
     ]
 
@@ -1963,14 +1946,14 @@ def rss_method_note(platforms: dict, en: bool) -> str:
 def render_toolchain_versions(platforms: dict, version: str, en: bool) -> str:
     title = "Toolchain versions from this run" if en else "本轮实测工具链版本"
     absent = "Unavailable" if en else "本轮未提供"
-    tool_keys = ("clang", "rustc", "go", "swiftc")
+    tool_keys = ("clang", "rustc", "go")
     rows = []
     for target, data in platforms.items():
         versions = data.get("toolchains", {})
         values = [target, "Xu " + version] + [versions.get(key) or absent for key in tool_keys]
         rows.append("<tr>" + "".join("<td><code>" + html.escape(value) + "</code></td>" for value in values) + "</tr>")
     return (f'<h2>{title}</h2><div class="doc-table-wrap"><table class="bench-toolchains">'
-            f'<thead><tr><th>Platform</th><th>Xu</th><th>Clang</th><th>Rust</th><th>Go</th><th>Swift</th></tr></thead>'
+            f'<thead><tr><th>Platform</th><th>Xu</th><th>Clang</th><th>Rust</th><th>Go</th></tr></thead>'
             '<tbody>' + "".join(rows) + '</tbody></table></div>')
 
 
@@ -2071,8 +2054,8 @@ def render_page(data: dict, lang: str) -> str:
         else "全量跨语言与双架构性能基准评测"
     )
 
-    peers_en = "C (best Clang O1–O3), Rust (best rustc O1–O3), Swift (swiftc -O), and Go (go build)"
-    peers_zh = "C（Clang O1–O3 最佳）、Rust（rustc O1–O3 最佳）、Swift（swiftc -O）及 Go（go build）"
+    peers_en = "C (best Clang O1–O3), Rust (best rustc O1–O3), and Go (go build)"
+    peers_zh = "C（Clang O1–O3 最佳）、Rust（rustc O1–O3 最佳）及 Go（go build）"
     lead_text = (
         f"Rigorous, reproducible cross-language benchmarks comparing Xu v{meta['xu_version']} "
         f"against {peers_en} across {group_count} groups and {workload_count} measured workload variants. "
@@ -2259,7 +2242,6 @@ var BENCH_MODAL_LANGS = [
   { key: 'xu', name: 'Xu', pathTpl: 'tests/bench/{w}.xu' },
   { key: 'c', name: 'C (-O3)', pathTpl: 'tests/bench/cross/{w}.c' },
   { key: 'rust', name: 'Rust (-O3)', pathTpl: 'tests/bench/cross/{w}.rs' },
-  { key: 'swift', name: 'Swift (-O)', pathTpl: 'tests/bench/cross/{w}.swift' },
   { key: 'go', name: 'Go', pathTpl: 'tests/bench/cross/{w}.go' }
 ];
 
