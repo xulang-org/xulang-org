@@ -227,10 +227,11 @@ def _render_shell(
         'var nl=normL(ql)||normL(cl)||normL(ll);'
         'if(normL(ql)){try{localStorage.setItem("xu-lang",normL(ql));}catch(_){}setC("xu-lang",normL(ql));}'
         'else if(normL(cl)){try{localStorage.setItem("xu-lang",normL(cl));}catch(_){}}'
-        f'var cur={cur_lang_js},other={other_route_js};'
-        'if(nl&&nl!==cur){location.replace(other+location.search+location.hash);return;}'
-        'if(!nl&&cur==="en"&&(location.pathname==="/"||location.pathname==="/index.html")&&/^zh(?:-cn|-hans)?$/i.test(navigator.language||"")){'
-        'location.replace(other+location.search+location.hash);return;}'
+        f'var cur={cur_lang_js},other={other_route_js},eq=normL(ql);'
+        'if(eq){if(eq!==cur){location.replace(other+location.search+location.hash);return;}}'
+        'else if((location.pathname==="/"||location.pathname==="/index.html")&&cur==="en"){'
+        'if(nl==="zh"||(!nl&&/^zh(?:-cn|-hans|-tw|-hant)?$/i.test(navigator.language||""))){'
+        'location.replace(other+location.search+location.hash);return;}}'
         '}catch(_){}})();</script>'
     )
 
@@ -299,7 +300,7 @@ def _render_shell(
         <button type="button" class="xu-ctl-btn" id="xu-search-btn" aria-label="{search_lbl}">
           <span>⌕</span><span class="xu-ctl-label">{search_lbl}</span><kbd>⌘K</kbd>
         </button>
-        <a class="xu-ctl-btn" id="xu-lang-toggle" href="{escape(other_route)}" data-lang="{other_lang}" hreflang="{"en" if other_lang == "en" else "zh-CN"}">{other_label}</a>
+        <a class="xu-ctl-btn" id="xu-lang-toggle" href="{escape(other_route)}?lang={other_lang}" data-lang="{other_lang}" hreflang="{"en" if other_lang == "en" else "zh-CN"}">{other_label}</a>
         <button type="button" class="xu-ctl-btn" id="xu-theme-toggle" aria-pressed="false">
           <span class="xu-theme-icon" aria-hidden="true">☾</span><span class="xu-ctl-label">{"深色" if is_zh else "Dark"}</span>
         </button>
@@ -854,10 +855,30 @@ def build_site(
     link_map_zh: dict[str, str] = {}
     for d in doc_entries:
         src = d['source']
+        src_zh = d.get('source_zh')
         link_map_en[src] = f'/docs/{d["slug"]}/'
         link_map_en[Path(src).name] = f'/docs/{d["slug"]}/'
         link_map_zh[src] = f'/zh/docs/{d["slug"]}/'
         link_map_zh[Path(src).name] = f'/zh/docs/{d["slug"]}/'
+        if src_zh:
+            link_map_en[src_zh] = f'/docs/{d["slug"]}/'
+            link_map_en[Path(src_zh).name] = f'/docs/{d["slug"]}/'
+            link_map_zh[src_zh] = f'/zh/docs/{d["slug"]}/'
+            link_map_zh[Path(src_zh).name] = f'/zh/docs/{d["slug"]}/'
+    for pg in cfg.get('pages', []):
+        pg_src = pg.get('source')
+        pg_zh = pg.get('source_zh')
+        pg_slug = str(pg.get('slug', '')).strip('/')
+        if pg_src and pg_slug:
+            link_map_en[pg_src] = f'/{pg_slug}/'
+            link_map_en[Path(pg_src).name] = f'/{pg_slug}/'
+            link_map_zh[pg_src] = f'/zh/{pg_slug}/'
+            link_map_zh[Path(pg_src).name] = f'/zh/{pg_slug}/'
+        if pg_zh and pg_slug:
+            link_map_en[pg_zh] = f'/{pg_slug}/'
+            link_map_en[Path(pg_zh).name] = f'/{pg_slug}/'
+            link_map_zh[pg_zh] = f'/zh/{pg_slug}/'
+            link_map_zh[Path(pg_zh).name] = f'/zh/{pg_slug}/'
 
     routes: list[str] = []
     search_entries: dict[str, list[dict[str, str]]] = {'en': [], 'zh': []}
@@ -966,8 +987,8 @@ def build_site(
         '<h1>404 · Page Not Found</h1>'
         '<p class="xu-hero-lead">The page you requested does not exist on this site.</p>'
         '<div class="xu-cta-row">'
-        '<a class="xu-btn primary" href="/">English Home</a>'
-        '<a class="xu-btn" href="/zh/">中文首页</a>'
+        '<a class="xu-btn primary" href="/?lang=en">English Home</a>'
+        '<a class="xu-btn" href="/zh/?lang=zh">中文首页</a>'
         '<a class="xu-btn" href="https://xulang.org/">xulang.org</a>'
         '</div></div>'
     )

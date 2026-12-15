@@ -35,7 +35,7 @@ class BenchmarkCoverageTests(unittest.TestCase):
         self.source = '// Osprey original workload; see tests/bench/osprey/README.md.\n@main\n'
         for name in self.names:
             (self.repo / f'tests/bench/{name}.xu').write_text(self.source + '// ' + name + '\n')
-            for ext in ('go', 'c', 'rs', 'swift'):
+            for ext in ('go', 'c', 'rs'):
                 (self.repo / f'tests/bench/cross/{name}.{ext}').write_text('// ' + name + '\n')
         self.data = {
             'metadata': {'total_benches': len(self.names)},
@@ -106,7 +106,7 @@ class BenchmarkCoverageTests(unittest.TestCase):
                         'source_closure_sha256': 'c' * 64, 'compiler_sha256': 'd' * 64}
             (folder / 'compiler-identity.json').write_text(json.dumps(identity))
             metadata = {'platform_id': target, 'xu_version': '0.11.2', 'total_benches': len(names),
-                        'toolchains': {name: None for name in ('clang', 'rustc', 'go', 'swiftc')}}
+                        'toolchains': {name: None for name in ('clang', 'rustc', 'go')}}
             rows = [{'name': name, 'xu_wall_ms': 1,
                      'implementations': {'Xu': {'wall_ms': 1, 'rss_mib': 1, 'bytes': 100}}}
                     for name in names]

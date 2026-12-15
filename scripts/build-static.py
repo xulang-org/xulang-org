@@ -238,13 +238,13 @@ def _platform_proof_metrics(platform: dict, fallback_date: str, fairness_version
     core_scope = compute_scope_metrics(benches, 'core', fairness_version=fairness_version)
     all_scope = compute_scope_metrics(benches, 'all', fairness_version=fairness_version)
     active_scope = core_scope if core_scope['count'] > 0 and any(
-        core_scope['peers'][p]['geo'] is not None for p in ('c', 'rust', 'go', 'swift')
+        core_scope['peers'][p]['geo'] is not None for p in ('c', 'rust', 'go')
     ) else all_scope
 
     geos: dict[str, float] = {}
     peer_stats: dict[str, dict] = {}
     all_speed: dict[str, dict] = {}
-    for peer in ('c', 'rust', 'go', 'swift'):
+    for peer in ('c', 'rust', 'go'):
         c_stat = active_scope['peers'][peer]
         geo = c_stat['geo']
         if geo is not None:
@@ -289,7 +289,6 @@ def _platform_proof_metrics(platform: dict, fallback_date: str, fairness_version
         'Xu': 'xu',
         'Clang -O3': 'c',
         'rustc -O3': 'rust',
-        'Swift -O': 'swift',
         'Go build': 'go',
     }
     raw_footprint = platform.get('footprint')
@@ -326,7 +325,7 @@ def _platform_proof_metrics(platform: dict, fallback_date: str, fairness_version
         raise ValueError('Footprint max_hi must be greater than 1')
     log_max = math.log10(max_hi)
     size_stats: dict[str, dict] = {}
-    for key in ('xu', 'c', 'rust', 'swift', 'go'):
+    for key in ('xu', 'c', 'rust', 'go'):
         if key in parsed_sizes:
             lo, hi = parsed_sizes[key]
             size_stats[key] = {
@@ -374,7 +373,6 @@ def home_benchmark_values(benchmark: dict) -> dict[str, str]:
         if metrics['size'][key]['label'] == '—':
             raise ValueError(f'Missing footprint size entry for {key} on {default_platform}')
 
-    has_swift = metrics['speed']['swift']['ratio'] is not None
     values: dict[str, str] = {
         'bench_parity_pct': f"{metrics['parityPct']:.1f}",
         'bench_platform_name': metrics['platformName'],
@@ -389,8 +387,8 @@ def home_benchmark_values(benchmark: dict) -> dict[str, str]:
     for key, stats in metrics['size'].items():
         values[f'bench_size_{key}'] = stats['label']
         values[f'bench_size_{key}_pct'] = f"{stats['pct']:.1f}"
-    values['bench_peers_en'] = 'C, Rust, Go and Swift' if has_swift else 'C, Rust and Go'
-    values['bench_peers_zh'] = 'C、Rust、Go、Swift' if has_swift else 'C、Rust、Go'
+    values['bench_peers_en'] = 'C, Rust and Go'
+    values['bench_peers_zh'] = 'C、Rust、Go'
     return values
 
 

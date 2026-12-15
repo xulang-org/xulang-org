@@ -30,7 +30,7 @@ class BarAttributes(HTMLParser):
             self.rows.append(attrs)
 
 
-def bars(platforms, metric='wall_ms', language='swift', en=False, workload='startup'):
+def bars(platforms, metric='wall_ms', language='go', en=False, workload='startup'):
     source = benchmarks.render_workload_bars_matrix(workload, platforms, en)
     rows = BarAttributes(source).rows
     n_langs = len(rows) // len(benchmarks.BENCH_BAR_METRICS_CONFIG)
@@ -39,7 +39,7 @@ def bars(platforms, metric='wall_ms', language='swift', en=False, workload='star
     return next(row for row in selected if 'fill-' + language in row['class'].split())
 
 
-def median_cell(platforms, metric='wall_ms', language='swift', en=False, workload='startup'):
+def median_cell(platforms, metric='wall_ms', language='go', en=False, workload='startup'):
     cfg = next(cfg for cfg in benchmarks.BENCH_METRICS_CONFIG if cfg['key'] == metric)
     source = benchmarks.render_workload_metric_table(workload, platforms, cfg, en)
     row = next(row for row in re.findall(r'<tr[^>]*>.*?</tr>', source, re.S)
@@ -82,19 +82,19 @@ class BenchmarkRankingTests(unittest.TestCase):
         for cfg in benchmarks.PLATFORMS_CONFIG:
             impls = {name: {'wall_ms': val, 'cpu_ms': val, 'rss_mib': val, 'bytes': val * 1024}
                      for name, val in [('Xu', 5), ('clang -O3', 7), ('rustc -O3', 8),
-                                       ('swiftc -O', 1), ('go build', 9)]}
+                                       ('go build', 1)]}
             platforms[cfg['id']] = {'benches': [{'name': 'startup', 'implementations': impls}]}
         return platforms
 
-    def test_reported_swift_bug_cannot_win_all_architectures(self):
+    def test_reported_partial_peer_cannot_win_all_architectures(self):
         # Even when averaged over passed platforms, incomplete coverage (4/6)
         # must never claim the "best" badge across all architectures.
         data = self.fixture()
         for pid, wall in [('macos-arm64', 2.9), ('linux-arm64', 2.3),
                           ('macos-x64', 3.1), ('linux-x64', 2.5)]:
-            data[pid]['benches'][0]['implementations']['swiftc -O']['wall_ms'] = wall
+            data[pid]['benches'][0]['implementations']['go build']['wall_ms'] = wall
         for pid in ('windows-arm64', 'windows-x64'):
-            data[pid]['benches'][0]['implementations'].pop('swiftc -O')
+            data[pid]['benches'][0]['implementations'].pop('go build')
         row = bars(data)
         self.assertNotEqual(row['data-pct-all'], '0.0')
         self.assertIn('4/6', row['data-txt-all'])
@@ -115,7 +115,7 @@ class BenchmarkRankingTests(unittest.TestCase):
     def test_all_missing_results_have_no_bar_or_winner(self):
         data = self.fixture()
         for p in data.values():
-            p['benches'][0]['implementations'].pop('swiftc -O')
+            p['benches'][0]['implementations'].pop('go build')
         row = bars(data)
         self.assertEqual(row['data-pct-all'], '0.0')
         self.assertIn('0/6', row['data-txt-all'])
@@ -165,7 +165,7 @@ class BenchmarkRankingTests(unittest.TestCase):
 
     def test_incomplete_results_are_excluded_for_each_metric_and_locale(self):
         data = self.fixture()
-        del data['windows-x64']['benches'][0]['implementations']['swiftc -O']
+        del data['windows-x64']['benches'][0]['implementations']['go build']
         for cfg in benchmarks.BENCH_BAR_METRICS_CONFIG:
             for en in (False, True):
                 with self.subTest(bar_metric=cfg['key'], en=en):
@@ -292,14 +292,23 @@ class BenchmarkRankingTests(unittest.TestCase):
         real_data = json.loads((ROOT / 'www/benchmarks.json').read_text(encoding='utf-8'))
         zh_sc = benchmarks.render_platform_scorecard(real_data['platforms'], False, fairness_version=2)
         en_sc = benchmarks.render_platform_scorecard(real_data['platforms'], True, fairness_version=2)
-        for html_out, unavail in ((zh_sc, '未测'), (en_sc, 'N/A')):
-            self.assertIn('bench-scorecard-metrics has-4-peers', html_out)
+        for html_out in (zh_sc, en_sc):
+            self.assertIn('bench-scorecard-metrics has-3-peers', html_out)
             self.assertNotIn('data-sc-peer="zig"', html_out)
-            self.assertIn('bench-sc-cell is-unavailable', html_out)
-            self.assertIn(f'<small>{unavail}</small>', html_out)
+            self.assertNotIn('data-sc-peer="swift"', html_out)
         # Paired OS ordering: macOS ARM64 followed by macOS x86_64
         self.assertLess(zh_sc.index('data-pid="macos-arm64"'), zh_sc.index('data-pid="macos-x64"'))
         self.assertLess(zh_sc.index('data-pid="macos-x64"'), zh_sc.index('data-pid="linux-arm64"'))
+
+        missing_peer = deepcopy(real_data['platforms'])
+        for row in missing_peer['windows-x64']['benches']:
+            row['ratio_vs_go'] = None
+        for html_out, unavail in (
+            (benchmarks.render_platform_scorecard(missing_peer, False, fairness_version=2), '未测'),
+            (benchmarks.render_platform_scorecard(missing_peer, True, fairness_version=2), 'N/A'),
+        ):
+            self.assertIn('bench-sc-cell is-unavailable', html_out)
+            self.assertIn(f'<small>{unavail}</small>', html_out)
 
 
 if __name__ == '__main__':
