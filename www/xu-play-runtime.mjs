@@ -487,7 +487,7 @@ export async function createRuntime(bytesOrModule, {cache = true, checkpoints = 
           exit = Number(exp.playground_execute(MIR_ADDRESS));
         }
         timings.executeMs = performance.now() - executeStart;
-        if (prepared && exit !== 0) prepared.checkpoint = undefined;
+        if (prepared && exit !== 0) prepared = undefined;
         if (prepared && memory.buffer.byteLength > prepared.bytes + MAX_CACHED_GROWTH) prepared = undefined;
       } catch (error) {
         prepared = undefined;

@@ -32,11 +32,13 @@ UI_SOURCES = (
 
 OMIT_CORE_FILES = frozenset({
     "base64.xu", "md5.xu", "host_iface.xu", "host_fs.xu", "host_ui.xu",
-    "host_net.xu", "host_wasi.xu", "host_win.xu", "host_xuos.xu",
-    "host_xuos_fs.xu", "host_xuos_crypto.xu", "host_xuos_net.xu",
-    "host_xuos_ipc.xu", "host_xuos_naked_x64.xu",
+    "host_net.xu", "host_wasi.xu", "host_wasi_stub.xu",
+    "host_win.xu", "host_win_shared.xu", "host_win_stub.xu",
+    "host_xuos.xu", "host_xuos_shared.xu", "host_xuos_os_stub.xu",
+    "host_xuos_fs.xu", "host_xuos_crypto.xu", "host_xuos_crypto_consts.xu",
+    "host_xuos_net.xu", "host_xuos_ipc.xu", "host_xuos_naked_x64.xu",
     "host_xuos_naked_stub.xu", "host_xuos_naked_stub_xuos.xu",
-    "intrin_event_win.xu",
+    "host_crypto_sw.xu", "intrin_event_win.xu", "intrin_event_win_stub.xu",
     "sched_netpoll.xu", "sched_netpoll_ops.xu",
     "intrin_event.xu", "ffi.xu", "host_xacp.xu",
 })
