@@ -919,16 +919,16 @@ def get_seo_meta(route: str, title: str, en: bool | str, xu_version: str, body: 
         }[lang]
     elif bare_path == 'benchmarks':
         desc = {
-            'en': 'Cross-language runtime, CPU time, peak memory, and binary-size measurements for Xu vs Clang, rustc, Go, and Swift across 6 native ARM64 and x86_64 platforms.',
-            'zh': 'Xu 跨语言性能横测：对比 Clang、rustc、Go 与 Swift 在 Linux、macOS 与 Windows 六大 ARM64/x86_64 平台上的运行耗时、峰值内存与二进制体积。',
-            'zh-tw': 'Xu 跨語言效能評測：對比 Clang、rustc、Go 與 Swift 在 Linux、macOS 與 Windows 六大 ARM64/x86_64 平台的執行耗時、峰值記憶體與二進位體積。',
-            'ja': 'Linux・macOS・Windows の ARM64/x86_64 計 6 環境における Xu と Clang・rustc・Go・Swift の実行時間・メモリ使用量・バイナリサイズ比較。',
-            'ko': 'Linux·macOS·Windows ARM64 및 x86_64 6개 플랫폼에서 Clang·rustc·Go·Swift와 비교한 Xu 실행 시간·메모리·바이너리 크기 벤치마크.',
-            'es': 'Comparativa de rendimiento entre Xu, Clang, rustc, Go y Swift en 6 plataformas nativas ARM64 y x86_64 de Linux, macOS y Windows.',
-            'fr': 'Mesures de performance de Xu face à Clang, rustc, Go et Swift sur 6 plateformes natives ARM64 et x86_64 (Linux, macOS et Windows).',
-            'de': 'Sprachübergreifende Laufzeit-, Speicher- und Binärgrößen-Benchmarks für Xu gegen Clang, rustc, Go und Swift auf 6 ARM64- und x86_64-Plattformen.',
-            'ru': 'Сравнение производительности Xu с Clang, rustc, Go и Swift на 6 платформах ARM64 и x86_64 (Linux, macOS, Windows): время, память и размер бинарников.',
-            'pt-br': 'Medições de desempenho de Xu contra Clang, rustc, Go e Swift em 6 plataformas nativas ARM64 e x86_64 de Linux, macOS e Windows.',
+            'en': 'Cross-language runtime, CPU time, peak memory, and binary-size measurements for Xu vs Clang, rustc, and Go across 6 native ARM64 and x86_64 platforms.',
+            'zh': 'Xu 跨语言性能横测：对比 Clang、rustc 与 Go 在 Linux、macOS 与 Windows 六大 ARM64/x86_64 平台上的运行耗时、峰值内存与二进制体积。',
+            'zh-tw': 'Xu 跨語言效能評測：對比 Clang、rustc 與 Go 在 Linux、macOS 與 Windows 六大 ARM64/x86_64 平台的執行耗時、峰值記憶體與二進位體積。',
+            'ja': 'Linux・macOS・Windows の ARM64/x86_64 計 6 環境における Xu と Clang・rustc・Go の実行時間・メモリ使用量・バイナリサイズ比較。',
+            'ko': 'Linux·macOS·Windows ARM64 및 x86_64 6개 플랫폼에서 Clang·rustc·Go와 비교한 Xu 실행 시간·메모리·바이너리 크기 벤치마크.',
+            'es': 'Comparativa de rendimiento entre Xu, Clang, rustc y Go en 6 plataformas nativas ARM64 y x86_64 de Linux, macOS y Windows.',
+            'fr': 'Mesures de performance de Xu face à Clang, rustc et Go sur 6 plateformes natives ARM64 et x86_64 (Linux, macOS et Windows).',
+            'de': 'Sprachübergreifende Laufzeit-, Speicher- und Binärgrößen-Benchmarks für Xu gegen Clang, rustc und Go auf 6 ARM64- und x86_64-Plattformen.',
+            'ru': 'Сравнение производительности Xu с Clang, rustc и Go на 6 платформах ARM64 и x86_64 (Linux, macOS, Windows): время, память и размер бинарников.',
+            'pt-br': 'Medições de desempenho de Xu contra Clang, rustc e Go em 6 plataformas nativas ARM64 e x86_64 de Linux, macOS e Windows.',
         }[lang]
     elif bare_path == 'playground':
         desc = {
