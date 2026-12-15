@@ -160,7 +160,7 @@ def compute_scope_metrics(benches: list[dict], scope: str, fairness_version: int
         if isinstance(b, dict) and b.get("xu_status", "ok") == "ok" and _positive(b.get("xu_wall_ms"))
     )
     peers: dict[str, dict] = {}
-    for peer in ("c", "rust", "go", "swift", "zig"):
+    for peer in ("c", "rust", "go", "swift"):
         key = f"ratio_vs_{peer}"
         ratios = [float(b[key]) for b in selected if isinstance(b, dict) and _positive(b.get(key))]
         peers[peer] = {

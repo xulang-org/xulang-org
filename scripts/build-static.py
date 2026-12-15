@@ -238,13 +238,13 @@ def _platform_proof_metrics(platform: dict, fallback_date: str, fairness_version
     core_scope = compute_scope_metrics(benches, 'core', fairness_version=fairness_version)
     all_scope = compute_scope_metrics(benches, 'all', fairness_version=fairness_version)
     active_scope = core_scope if core_scope['count'] > 0 and any(
-        core_scope['peers'][p]['geo'] is not None for p in ('c', 'rust', 'go', 'swift', 'zig')
+        core_scope['peers'][p]['geo'] is not None for p in ('c', 'rust', 'go', 'swift')
     ) else all_scope
 
     geos: dict[str, float] = {}
     peer_stats: dict[str, dict] = {}
     all_speed: dict[str, dict] = {}
-    for peer in ('c', 'rust', 'go', 'swift', 'zig'):
+    for peer in ('c', 'rust', 'go', 'swift'):
         c_stat = active_scope['peers'][peer]
         geo = c_stat['geo']
         if geo is not None:
@@ -291,8 +291,6 @@ def _platform_proof_metrics(platform: dict, fallback_date: str, fairness_version
         'rustc -O3': 'rust',
         'Swift -O': 'swift',
         'Go build': 'go',
-        'Zig -OReleaseFast': 'zig',
-        'Zig -OReleaseSafe': 'zig',
     }
     raw_footprint = platform.get('footprint')
     if not isinstance(raw_footprint, list):
@@ -328,7 +326,7 @@ def _platform_proof_metrics(platform: dict, fallback_date: str, fairness_version
         raise ValueError('Footprint max_hi must be greater than 1')
     log_max = math.log10(max_hi)
     size_stats: dict[str, dict] = {}
-    for key in ('xu', 'c', 'rust', 'swift', 'go', 'zig'):
+    for key in ('xu', 'c', 'rust', 'swift', 'go'):
         if key in parsed_sizes:
             lo, hi = parsed_sizes[key]
             size_stats[key] = {
@@ -390,31 +388,8 @@ def home_benchmark_values(benchmark: dict) -> dict[str, str]:
     for key, stats in metrics['size'].items():
         values[f'bench_size_{key}'] = stats['label']
         values[f'bench_size_{key}_pct'] = f"{stats['pct']:.1f}"
-    has_zig = metrics['speed'].get('zig', {}).get('ratio') is not None
-    values['bench_peers_en'] = 'C, Rust, Go, Swift and Zig' if has_zig else 'C, Rust, Go and Swift'
-    values['bench_peers_zh'] = 'C、Rust、Go、Swift、Zig' if has_zig else 'C、Rust、Go、Swift'
-    if has_zig:
-        z_spd = metrics['speed']['zig']
-        values['bench_zig_speed_row'] = (
-            '        <div class="proof-row" data-peer="zig">\n'
-            '          <span class="proof-label">vs Zig</span>\n'
-            f'          <span class="proof-bar" style="--w:{z_spd["pct"]:.1f}%;--parity:{metrics["parityPct"]:.1f}%"><span class="proof-fill"></span></span>\n'
-            f'          <strong class="proof-value">{z_spd["ratio"]:.2f}×</strong>\n'
-            '        </div>\n'
-        )
-    else:
-        values['bench_zig_speed_row'] = ''
-    z_sz = metrics['size'].get('zig', {})
-    if has_zig and z_sz.get('label') and z_sz['label'] != '—':
-        values['bench_zig_size_row'] = (
-            '        <div class="proof-row" data-peer="zig">\n'
-            '          <span class="proof-label">Zig</span>\n'
-            f'          <span class="proof-bar" style="--w:{z_sz["pct"]:.1f}%"><span class="proof-fill"></span></span>\n'
-            f'          <strong class="proof-value">{z_sz["label"]}</strong>\n'
-            '        </div>\n'
-        )
-    else:
-        values['bench_zig_size_row'] = ''
+    values['bench_peers_en'] = 'C, Rust, Go and Swift'
+    values['bench_peers_zh'] = 'C、Rust、Go、Swift'
     return values
 
 

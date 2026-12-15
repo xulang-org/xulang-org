@@ -2072,8 +2072,8 @@
 
     var speedRows = Array.from(proofEl.querySelectorAll('.proof-speed .proof-row'));
     var sizeRows = Array.from(proofEl.querySelectorAll('.proof-size .proof-row'));
-    var speedPeers = ['c', 'rust', 'go', 'swift', 'zig'];
-    var sizePeers = ['xu', 'c', 'rust', 'swift', 'go', 'zig'];
+    var speedPeers = ['c', 'rust', 'go', 'swift'];
+    var sizePeers = ['xu', 'c', 'rust', 'swift', 'go'];
     var subtitleEl = proofEl.querySelector('.home-section-head p:not(.home-kicker)');
     var displayedPlatName = (byId[payload.defaultPlatform] || platforms[0]).platformName;
 

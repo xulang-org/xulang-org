@@ -275,40 +275,6 @@ class BenchmarkRankingTests(unittest.TestCase):
                 block = benchmarks.render_workload_block(name, w_bench, platforms, cats[w_cat], en)
                 self.assertIn(expected_lbl, block)
 
-    def test_native_zig_activates_automatically_when_measured(self):
-        data = self.fixture()
-        # Without Zig measurements, bars stay 5-language and omit empty Zig rows
-        self.assertFalse(benchmarks.dataset_has_zig(data))
-        self.assertNotIn('fill-zig', benchmarks.render_workload_bars_matrix('startup', data, True))
-
-        # Selecting fastest Release mode keeps RSS/size attached to that artifact
-        sample = {'implementations': {
-            'zig -OReleaseSafe': {'wall_ms': 4.0, 'rss_mib': 2.1, 'bytes': 512 * 1024},
-            'zig -OReleaseFast': {'wall_ms': 2.5, 'rss_mib': 1.9, 'bytes': 384 * 1024},
-        }}
-        self.assertEqual(benchmarks.get_bench_impl_metric(sample, 'zig', 'wall_ms'), 2.5)
-        self.assertEqual(benchmarks.get_bench_impl_metric(sample, 'zig', 'rss_mib'), 1.9)
-        self.assertEqual(benchmarks.get_bench_impl_metric(sample, 'zig', 'bytes'), 384.0)
-
-        # Adding Zig measurements activates 6th bar row, table row, coverage row, and toolchain column
-        for pid, plat in data.items():
-            plat['toolchains'] = {'clang': '19', 'rustc': '1.86', 'go': '1.24', 'swiftc': '6.0', 'zig': '0.17.1'}
-            plat['benches'][0]['implementations']['zig -OReleaseFast'] = {
-                'wall_ms': 0.8, 'cpu_ms': 0.7, 'rss_mib': 1.8, 'bytes': 384 * 1024,
-            }
-            plat['benches'][0]['zig_wall_ms'] = 0.8
-            plat['benches'][0]['ratio_vs_zig'] = 5.0 / 0.8
-        self.assertTrue(benchmarks.dataset_has_zig(data))
-        zig_bar = bars(data, 'wall_ms', 'zig', en=True)
-        self.assertIn('bench-bar-badge-best', zig_bar['data-txt-all'])
-        self.assertIn('0.80 ms', zig_bar['data-txt-all'])
-        self.assertIn('bench-cell-best', median_cell(data, 'wall_ms', 'zig', en=True))
-        cov = benchmarks.render_coverage_overview_section(data, True)
-        self.assertIn('data-language="zig" data-metric="wall_ms">6/6', cov)
-        tc = benchmarks.render_toolchain_versions(data, '0.18.2', True)
-        self.assertIn('<th>Zig</th>', tc)
-        self.assertIn('0.17.1', tc)
-
     def test_bars_matrix_uses_three_distinct_dimensions_and_raw_table_keeps_cpu_time(self):
         data = self.fixture()
         bars_html = benchmarks.render_workload_bars_matrix('startup', data, False)
@@ -322,48 +288,13 @@ class BenchmarkRankingTests(unittest.TestCase):
         self.assertIn('data-metric="cpu_ms"', block)
         self.assertIn('进程 CPU 总核时 (User+Sys)', block)
 
-    def test_non_zig_workload_omits_empty_zig_row_even_when_dataset_has_zig(self):
-        data = self.fixture()
-        for pid, plat in data.items():
-            plat['toolchains'] = {'clang': '19', 'rustc': '1.86', 'go': '1.24', 'swiftc': '6.0', 'zig': '0.17.1'}
-            plat['benches'][0]['implementations']['zig -OReleaseFast'] = {
-                'wall_ms': 0.8, 'cpu_ms': 0.7, 'rss_mib': 1.8, 'bytes': 384 * 1024,
-            }
-            plat['benches'][0]['zig_wall_ms'] = 0.8
-            plat['benches'][0]['ratio_vs_zig'] = 5.0 / 0.8
-            plat['benches'].append({
-                'name': 'nested_loop',
-                'implementations': {
-                    'Xu': {'wall_ms': 4.0, 'cpu_ms': 3.9, 'rss_mib': 1.2, 'bytes': 32 * 1024},
-                    'clang -O3': {'wall_ms': 4.2, 'cpu_ms': 4.1, 'rss_mib': 1.2, 'bytes': 32 * 1024},
-                    'rustc -O3': {'wall_ms': 4.5, 'cpu_ms': 4.4, 'rss_mib': 1.3, 'bytes': 400 * 1024},
-                    'swiftc -O': {'wall_ms': 5.0, 'cpu_ms': 4.9, 'rss_mib': 1.5, 'bytes': 50 * 1024},
-                    'go build': {'wall_ms': 8.0, 'cpu_ms': 7.9, 'rss_mib': 3.0, 'bytes': 2000 * 1024},
-                },
-            })
-        self.assertTrue(benchmarks.dataset_has_zig(data))
-        self.assertTrue(benchmarks.workload_has_zig('startup', data))
-        self.assertFalse(benchmarks.workload_has_zig('nested_loop', data))
-
-        startup_bars = benchmarks.render_workload_bars_matrix('startup', data, False)
-        nested_bars = benchmarks.render_workload_bars_matrix('nested_loop', data, False)
-        self.assertIn('fill-zig', startup_bars)
-        self.assertNotIn('fill-zig', nested_bars)
-
-        wall_cfg = benchmarks.BENCH_METRICS_CONFIG[0]
-        startup_tbl = benchmarks.render_workload_metric_table('startup', data, wall_cfg, False)
-        nested_tbl = benchmarks.render_workload_metric_table('nested_loop', data, wall_cfg, False)
-        self.assertIn('bench-bar-lang zig', startup_tbl)
-        self.assertNotIn('bench-bar-lang zig', nested_tbl)
-
-    def test_scorecard_marks_partial_zig_subset_and_unavailable_platform_peers(self):
+    def test_scorecard_marks_unavailable_platform_peers_and_paired_os_order(self):
         real_data = json.loads((ROOT / 'www/benchmarks.json').read_text(encoding='utf-8'))
         zh_sc = benchmarks.render_platform_scorecard(real_data['platforms'], False, fairness_version=2)
         en_sc = benchmarks.render_platform_scorecard(real_data['platforms'], True, fairness_version=2)
-        for html_out, tag, unavail in ((zh_sc, '子集', '未测'), (en_sc, 'sub', 'N/A')):
-            self.assertIn('bench-scorecard-metrics has-5-peers', html_out)
-            self.assertIn('bench-sc-cell is-partial', html_out)
-            self.assertIn(f'<em class="bench-sc-tag">{tag}</em>', html_out)
+        for html_out, unavail in ((zh_sc, '未测'), (en_sc, 'N/A')):
+            self.assertIn('bench-scorecard-metrics has-4-peers', html_out)
+            self.assertNotIn('data-sc-peer="zig"', html_out)
             self.assertIn('bench-sc-cell is-unavailable', html_out)
             self.assertIn(f'<small>{unavail}</small>', html_out)
         # Paired OS ordering: macOS ARM64 followed by macOS x86_64
