@@ -73,12 +73,16 @@ class BenchmarkFairnessTests(unittest.TestCase):
         )
 
     def test_dashboard_scorecard_defaults_to_core_and_includes_disclosures(self):
+        benches = self.data["platforms"]["macos-arm64"]["benches"]
+        fairness_version = bf.dataset_fairness_version(self.data)
+        core = bf.compute_scope_metrics(benches, "core", fairness_version=fairness_version)
+        all_suite = bf.compute_scope_metrics(benches, "all", fairness_version=fairness_version)
         for lang in ("en", "zh"):
             page = gen_benchmarks.render_page(self.data, lang)
-            self.assertIn("1.003×", page)
-            self.assertIn("0.921×", page)
-            self.assertIn("0.982×", page)
-            self.assertIn("0.903×", page)
+            self.assertIn(f'{core["peers"]["c"]["geo"]:.3f}×', page)
+            self.assertIn(f'{core["peers"]["rust"]["geo"]:.3f}×', page)
+            self.assertIn(f'{all_suite["peers"]["c"]["geo"]:.3f}×', page)
+            self.assertIn(f'{all_suite["peers"]["rust"]["geo"]:.3f}×', page)
             self.assertIn("selectBenchScorecardScope", page)
             self.assertIn('data-scope="core"', page)
             self.assertIn('data-scope="all"', page)
@@ -98,16 +102,24 @@ class BenchmarkFairnessTests(unittest.TestCase):
             self.assertIn("md5_chain", page)
 
     def test_home_proof_metrics_use_core_cohort(self):
+        benches = self.data["platforms"]["macos-arm64"]["benches"]
+        core = bf.compute_scope_metrics(
+            benches, "core", fairness_version=bf.dataset_fairness_version(self.data)
+        )
         values = build_static.home_benchmark_values(self.data)
-        self.assertEqual(values["bench_core_count"], "148")
-        self.assertEqual(values["bench_geo_c"], "1.00")
-        self.assertEqual(values["bench_geo_rust"], "0.92")
+        self.assertEqual(values["bench_core_count"], str(core["count"]))
+        self.assertEqual(values["bench_geo_c"], f'{core["peers"]["c"]["geo"]:.2f}')
+        self.assertEqual(values["bench_geo_rust"], f'{core["peers"]["rust"]["geo"]:.2f}')
 
     def test_blog_section_separates_core_and_full_suite(self):
+        benches = self.data["platforms"]["macos-arm64"]["benches"]
+        fairness_version = bf.dataset_fairness_version(self.data)
+        core = bf.compute_scope_metrics(benches, "core", fairness_version=fairness_version)
+        all_suite = bf.compute_scope_metrics(benches, "all", fairness_version=fairness_version)
         for en in (True, False):
             html = gen_blog_benchmark_section.build_section(self.data, en)
-            self.assertIn("1.003×", html)
-            self.assertIn("0.982×", html)
+            self.assertIn(f'{core["peers"]["c"]["geo"]:.3f}×', html)
+            self.assertIn(f'{all_suite["peers"]["c"]["geo"]:.3f}×', html)
             self.assertIn("fairness v2", html)
             self.assertIn("std::thread", html)
 

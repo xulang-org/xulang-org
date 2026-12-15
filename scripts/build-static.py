@@ -367,13 +367,14 @@ def home_benchmark_values(benchmark: dict) -> dict[str, str]:
         str(benchmark['metadata']['date']),
         fairness_version=fairness_version,
     )
-    for peer in ('c', 'rust', 'go', 'swift'):
+    for peer in ('c', 'rust', 'go'):
         if metrics['speed'][peer]['ratio'] is None:
             raise ValueError(f'Missing positive ratio_vs_{peer} values for {default_platform}')
-    for key in ('xu', 'c', 'rust', 'swift', 'go'):
+    for key in ('xu', 'c', 'rust', 'go'):
         if metrics['size'][key]['label'] == '—':
             raise ValueError(f'Missing footprint size entry for {key} on {default_platform}')
 
+    has_swift = metrics['speed']['swift']['ratio'] is not None
     values: dict[str, str] = {
         'bench_parity_pct': f"{metrics['parityPct']:.1f}",
         'bench_platform_name': metrics['platformName'],
@@ -388,8 +389,8 @@ def home_benchmark_values(benchmark: dict) -> dict[str, str]:
     for key, stats in metrics['size'].items():
         values[f'bench_size_{key}'] = stats['label']
         values[f'bench_size_{key}_pct'] = f"{stats['pct']:.1f}"
-    values['bench_peers_en'] = 'C, Rust, Go and Swift'
-    values['bench_peers_zh'] = 'C、Rust、Go、Swift'
+    values['bench_peers_en'] = 'C, Rust, Go and Swift' if has_swift else 'C, Rust and Go'
+    values['bench_peers_zh'] = 'C、Rust、Go、Swift' if has_swift else 'C、Rust、Go'
     return values
 
 

@@ -1,0 +1,93 @@
+<!--title: Xu 0.18.7 Released: Lazy Stdlib Compilation, Prebuilt Caches, Pure-Xu Native Backends & 161×6 Benchmarks-->
+<!--summary: Xu 0.18.7 consolidates the 0.18.6 soundness, NLL borrow, and ARM64 codegen upgrades alongside lazy stdlib AST/body loading, compile-tag platform isolation, prebuilt compiler caches, and pure-Xu native gpu/window/audio backends replacing SDL3, paired with 161×6 benchmarks.-->
+<p class="crumb"><a href="/blog">Blog</a></p>
+<h1>Xu 0.18.7 Released: Compiler Speed Overhaul, Pure-Xu Native Backends &amp; Six-Platform Benchmarks</h1>
+<p class="meta"><time datetime="2026-12-15">2026-12-15</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.7">Xu v0.18.7</a></p>
+
+<p>Xu 0.18.7 pairs the soundness, borrow-checker, and ARM64 code generation hardening from <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.6">Xu 0.18.6</a> with a major compiler frontend/caching speedup and pure-Xu native <code>gpu</code>, <code>window</code>, and <code>audio</code> backends replacing SDL3 across desktop and XuOS targets, validated against the full 161-workload six-platform cross-language benchmark suite.</p>
+
+<p>Explore the updated <a href="/docs/start">documentation</a>, <a href="/api">API reference</a>, and <a href="/benchmarks">six-platform benchmark explorer</a>, or review the <a href="/blog/xu-0-18-5">Xu 0.18.5 release notes</a>.</p>
+
+<h2>1. Compiler Speed, Pure-Xu Backends &amp; Soundness Highlights (0.18.6–0.18.7)</h2>
+<ul>
+  <li><strong>Lazy Stdlib Loading &amp; Prebuilt Compiler Caches (<code>0.18.7</code>)</strong>: Introduces <code>.xuast</code> v3 plus the <code>.xub</code> lazy function-body container so unused stdlib function bodies stay deferred until actually needed, pairs them with a worklist-driven lazy checker and sparse typed export / lowering, ships read-only prebuilt AST and function caches (<code>warm-prebuilt-cache</code>), shards <code>runtime/core_crypto</code> and <code>runtime/core_doc</code> on demand, and avoids eagerly loading <code>runtime</code> for pure programs while still eagerly loading it for <code>xu test</code> and <code>--wasm-export</code>.</li>
+  <li><strong>Compile-Tag Platform Isolation &amp; Target Folding (<code>0.18.7</code>)</strong>: Isolates WASI (<code>$wasi</code>/<code>$!wasi</code>), XuOS (<code>$xuos</code>/<code>$!xuos</code>), Windows (<code>$windows</code>/<code>$!windows</code>), and 32-bit softfloat kernels behind compile-time platform tags and stub modules, and folds statically false target branches during checking, borrow analysis, and lowering.</li>
+  <li><strong>Pure-Xu Native Desktop &amp; XuOS Backends Replacing SDL3 (<code>0.18.7</code>)</strong>: Replaces external SDL3 dependencies in <code>internal/platform</code> with pure-Xu native <code>gpu</code>, <code>window</code>, and <code>audio</code> implementations targeting macOS (Metal/Cocoa), Linux (Vulkan/Wayland), Windows (D3D12/DXGI/Win32), and XuOS without C glue stubs.</li>
+  <li><strong>0.18.6 Soundness, NLL Borrow Precision &amp; ARM64 Codegen</strong>: Hardens M1–M4 runtime/stdlib overflows, atomic heap reference counting, MIR lowering (closures, conditional moves, task drops), and optimizer soundness, adds NLL exiting-arm borrow liveness and compact hash-table <code>bstmt</code> tracking in <code>borrow</code> plus <code>runtime/pprof</code> rehash safety, pairs ARM64 32-bit <code>ldp</code>/<code>stp</code> loads/stores with Z-flag countdown branch fusion, and preserves 4 KiB file offsets for 64 KiB-page static executables.</li>
+</ul>
+
+<h2>2. Six-Platform Cross-Language Benchmarks</h2>
+<p>Measured across 161 canonical workloads on 6 platforms in <a href="https://github.com/xulang-org/bench/actions/runs/49555861746">xulang-org/bench Actions Run #49555861746</a> (Xu commit <code>cb41592d</code>, 2026-12-15), with <strong>0 Xu failures and 0 peer failures across <code>161 × 6 = 966</code> runs</strong> (<code>xu_failed_cases = 0</code>). Ratios represent <code>Xu / best peer median</code> (minimum across <code>O1</code>/<code>O2</code>/<code>O3</code> for Clang and <code>rustc</code>); lower is faster. To avoid mixing heterogeneous cohorts, the primary summary reports the <strong>Core Single-Threaded Isomorphic</strong> cohort separately from the full-suite total:</p>
+<h3>Core Single-Threaded Isomorphic Cohort (Primary)</h3>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Platform</th>
+      <th>Coverage</th>
+      <th>vs Clang Geomean / Median (Wins)</th>
+      <th>vs rustc Geomean / Median (Wins)</th>
+      <th>vs Go Geomean / Median (Wins)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>148 / 161</td><td>1.019× / 1.065× (56/148)</td><td>0.942× / 0.989× (79/148)</td><td>0.580× / 0.650× (133/148)</td></tr>
+    <tr><td>Linux ARM64</td><td>148 / 161</td><td>0.900× / 0.988× (79/148)</td><td>0.831× / 0.918× (103/148)</td><td>0.537× / 0.634× (144/148)</td></tr>
+    <tr><td>Windows ARM64</td><td>148 / 161</td><td>0.927× / 0.971× (95/148)</td><td>0.856× / 0.910× (127/148)</td><td>0.665× / 0.739× (147/148)</td></tr>
+    <tr><td>macOS x86_64</td><td>148 / 161</td><td>0.905× / 1.006× (72/148)</td><td>0.822× / 0.892× (104/148)</td><td>0.610× / 0.708× (135/148)</td></tr>
+    <tr><td>Linux x86_64</td><td>148 / 161</td><td>0.929× / 0.997× (77/148)</td><td>0.873× / 0.958× (91/148)</td><td>0.546× / 0.689× (134/148)</td></tr>
+    <tr><td>Windows x86_64</td><td>148 / 161</td><td>0.949× / 1.005× (71/148)</td><td>0.871× / 0.939× (98/148)</td><td>0.628× / 0.698× (140/148)</td></tr>
+  </tbody>
+</table></div>
+<h3>Full Suite Reference (All Measured Workloads)</h3>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Platform</th>
+      <th>Coverage</th>
+      <th>vs Clang Geomean / Median (Wins)</th>
+      <th>vs rustc Geomean / Median (Wins)</th>
+      <th>vs Go Geomean / Median (Wins)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>161 / 161</td><td>1.003× / 1.079× (59/157)</td><td>0.924× / 0.996× (84/161)</td><td>0.591× / 0.655× (142/161)</td></tr>
+    <tr><td>Linux ARM64</td><td>161 / 161</td><td>0.873× / 0.984× (88/157)</td><td>0.814× / 0.918× (112/161)</td><td>0.544× / 0.634× (154/161)</td></tr>
+    <tr><td>Windows ARM64</td><td>161 / 161</td><td>0.911× / 0.970× (101/157)</td><td>0.845× / 0.905× (137/161)</td><td>0.667× / 0.742× (160/161)</td></tr>
+    <tr><td>macOS x86_64</td><td>161 / 161</td><td>0.885× / 1.005× (77/157)</td><td>0.789× / 0.892× (115/161)</td><td>0.614× / 0.709× (146/161)</td></tr>
+    <tr><td>Linux x86_64</td><td>161 / 161</td><td>0.899× / 0.996× (83/157)</td><td>0.855× / 0.957× (98/161)</td><td>0.548× / 0.690× (144/161)</td></tr>
+    <tr><td>Windows x86_64</td><td>161 / 161</td><td>0.929× / 1.004× (76/157)</td><td>0.855× / 0.937× (106/161)</td><td>0.630× / 0.695× (151/161)</td></tr>
+  </tbody>
+</table></div>
+<p>Note on cohorts separated from Core Single-Threaded (fairness v2): the 9 AES benchmarks now run symmetric pure-software byte algebra inside the Core cohort; stdlib crypto (<code>sha256_chain</code>/<code>md5_chain</code>, using ARM64 hardware SHA-256), microbenchmarks (<code>startup</code>, <code>fib</code>, <code>loop_sum</code>, <code>method_sum</code> with anti-folding runtime bounds), and concurrency benchmarks (Xu M:N cooperative coroutines vs Go goroutines, Rust OS <code>std::thread</code>/thread pools, and C pthreads/Win32 threads) are reported separately so Core geometric means reflect pure single-threaded isomorphic code.</p>
+
+<p>Representative cross-domain workload medians (the parenthesis is the ratio against the best Clang <code>O1</code>/<code>O2</code>/<code>O3</code> on the same platform; the full matrix is on the <a href="/benchmarks">multi-architecture benchmark dashboard</a>):</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Workload</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>2.96 ms (0.99×)</td><td>0.19 ms (0.52×)</td><td>15.28 ms (0.94×)</td><td>4.24 ms (0.97×)</td><td>0.27 ms (0.44×)</td><td>6.27 ms (0.88×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>13.38 ms (1.33×)</td><td>11.95 ms (0.98×)</td><td>26.14 ms (0.93×)</td><td>10.05 ms (0.79×)</td><td>8.68 ms (0.76×)</td><td>31.46 ms (1.86×)</td></tr>
+    <tr><td><code>fib</code></td><td>26.48 ms (1.17×)</td><td>12.92 ms (1.00×)</td><td>28.52 ms (1.03×)</td><td>30.04 ms (1.28×)</td><td>20.74 ms (1.58×)</td><td>33.16 ms (1.30×)</td></tr>
+    <tr><td><code>matmul</code></td><td>5.93 ms (0.64×)</td><td>4.77 ms (0.55×)</td><td>19.49 ms (0.90×)</td><td>11.18 ms (0.79×)</td><td>3.69 ms (0.59×)</td><td>11.17 ms (0.83×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>7.17 ms (0.56×)</td><td>3.09 ms (0.30×)</td><td>20.68 ms (0.77×)</td><td>9.53 ms (0.36×)</td><td>6.24 ms (0.32×)</td><td>8.89 ms (0.67×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>6.90 ms (0.99×)</td><td>0.38 ms (0.27×)</td><td>15.75 ms (0.92×)</td><td>6.73 ms (1.12×)</td><td>0.48 ms (0.31×)</td><td>7.67 ms (0.70×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>35.13 ms (0.90×)</td><td>23.94 ms (1.35×)</td><td>46.64 ms (0.99×)</td><td>51.01 ms (1.05×)</td><td>37.36 ms (1.50×)</td><td>58.50 ms (1.21×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>16.72 ms (2.21×)</td><td>5.09 ms (1.06×)</td><td>21.23 ms (1.00×)</td><td>13.90 ms (1.09×)</td><td>4.29 ms (1.16×)</td><td>12.63 ms (1.09×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>39.31 ms (1.70×)</td><td>19.94 ms (1.05×)</td><td>36.08 ms (1.01×)</td><td>35.80 ms (1.08×)</td><td>19.63 ms (0.76×)</td><td>31.21 ms (0.88×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>34.58 ms (0.84×)</td><td>26.04 ms (0.97×)</td><td>42.17 ms (0.98×)</td><td>52.45 ms (0.95×)</td><td>38.65 ms (1.00×)</td><td>41.01 ms (1.08×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>12.35 ms (0.98×)</td><td>10.39 ms (1.07×)</td><td>25.45 ms (1.01×)</td><td>48.37 ms (0.91×)</td><td>10.37 ms (0.86×)</td><td>22.06 ms (1.02×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>13.90 ms</td><td>68.89 ms</td><td>57.63 ms</td><td>18.40 ms</td><td>15.08 ms</td><td>16.86 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>3. Upgrade &amp; Downloads</h2>
+<p><code>Xu 0.18.7</code> is backward-compatible with the <code>Xu 0.18.x</code> language and standard library APIs. Upgrade compiler, standard library, and SDK tools together from the <a href="/download">Download center</a> or <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.7">GitHub Releases v0.18.7</a>, and verify <a href="https://github.com/xulang-org/xu/releases/download/v0.18.7/SHA256SUMS">SHA256SUMS</a>.</p>

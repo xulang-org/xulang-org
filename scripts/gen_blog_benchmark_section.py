@@ -59,17 +59,21 @@ def build_section(data, en: bool):
     platforms = data['platforms']
     metadata = data['metadata']
     fairness_version = dataset_fairness_version(data)
-    peer_cols = [
-        ('ratio_vs_c', 'Clang'),
-        ('ratio_vs_rust', 'rustc'),
-        ('ratio_vs_go', 'Go'),
-        ('ratio_vs_swift', 'Swift'),
+    has_swift = any(
+        b.get('ratio_vs_swift') is not None and b['ratio_vs_swift'] > 0
+        for entry in platforms.values()
+        for b in entry.get('benches', [])
+    )
+    all_peer_cols = [
+        ('ratio_vs_c', 'Clang', 'vs Clang Geomean / Median (Wins)', 'vs Clang 几何均值 / 中位数（胜出）'),
+        ('ratio_vs_rust', 'rustc', 'vs rustc Geomean / Median (Wins)', 'vs rustc 几何均值 / 中位数（胜出）'),
+        ('ratio_vs_go', 'Go', 'vs Go Geomean / Median (Wins)', 'vs Go 几何均值 / 中位数（胜出）'),
+        ('ratio_vs_swift', 'Swift', 'vs Swift Geomean / Median (Wins)', 'vs Swift 几何均值 / 中位数（胜出）'),
     ]
-
-    en_peer_headers = ['vs Clang Geomean / Median (Wins)', 'vs rustc Geomean / Median (Wins)',
-                       'vs Go Geomean / Median (Wins)', 'vs Swift Geomean / Median (Wins)']
-    zh_peer_headers = ['vs Clang 几何均值 / 中位数（胜出）', 'vs rustc 几何均值 / 中位数（胜出）',
-                       'vs Go 几何均值 / 中位数（胜出）', 'vs Swift 几何均值 / 中位数（胜出）']
+    active_peers = [p for p in all_peer_cols if p[0] != 'ratio_vs_swift' or has_swift]
+    peer_cols = [(key, label) for key, label, _, _ in active_peers]
+    en_peer_headers = [en_hdr for _, _, en_hdr, _ in active_peers]
+    zh_peer_headers = [zh_hdr for _, _, _, zh_hdr in active_peers]
     header_cells = '\n'.join(
         f'      <th>{label}</th>' for label in
         (['Platform', 'Coverage'] if en else ['平台', '覆盖']) +
