@@ -92,11 +92,23 @@ class StaticSiteTests(unittest.TestCase):
         self.assertIn(f'{group_count} groups', home)
         self.assertIn(f'{benchmark_count} 个负载变体', chinese)
         self.assertIn(f'{group_count} 个项目组', chinese)
-        bench_c = site.home_benchmark_values(benchmarks_data)['bench_geo_c'] + '×'
+        home_values = site.home_benchmark_values(benchmarks_data)
+        bench_c = home_values['bench_geo_c'] + '×'
+        bench_cpp = home_values['bench_geo_cpp'] + '×'
+        bench_size_cpp = home_values['bench_size_cpp']
         self.assertNotIn('{{bench_', home)
         self.assertNotIn('{{bench_', chinese)
         self.assertIn(bench_c, home)
         self.assertIn(bench_c, chinese)
+        self.assertIn(bench_cpp, home)
+        self.assertIn(bench_cpp, chinese)
+        self.assertIn(bench_size_cpp, home)
+        self.assertIn(bench_size_cpp, chinese)
+        for lang_dir in ('', 'zh', 'zh-tw', 'ja', 'ko', 'de', 'es', 'fr', 'pt-br', 'ru'):
+            built_home = (output / lang_dir / 'index.html' if lang_dir else output / 'index.html').read_text()
+            self.assertNotIn('{{bench_', built_home, lang_dir or 'en')
+            self.assertIn('data-peer="cpp"', built_home, lang_dir or 'en')
+            self.assertIn('C++', built_home, lang_dir or 'en')
         self.assertIn('<html lang="zh-CN"', chinese)
         self.assertIn('href="/zh/docs/start/"', chinese)
         self.assertIn('href="/" hreflang="en"', chinese)

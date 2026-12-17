@@ -2072,8 +2072,8 @@
 
     var speedRows = Array.from(proofEl.querySelectorAll('.proof-speed .proof-row'));
     var sizeRows = Array.from(proofEl.querySelectorAll('.proof-size .proof-row'));
-    var speedPeers = ['c', 'rust', 'go'];
-    var sizePeers = ['xu', 'c', 'rust', 'go'];
+    var speedPeers = ['c', 'cpp', 'rust', 'go'];
+    var sizePeers = ['xu', 'c', 'cpp', 'rust', 'go'];
     var subtitleEl = proofEl.querySelector('.home-section-head p:not(.home-kicker)');
     var displayedPlatName = (byId[payload.defaultPlatform] || platforms[0]).platformName;
 
@@ -2100,7 +2100,12 @@
         var stat = plat.speed && plat.speed[peer];
         var bar = row.querySelector('.proof-bar');
         var val = row.querySelector('.proof-value');
-        if (!stat || !bar || !val) return;
+        if (!stat) {
+          row.hidden = true;
+          return;
+        }
+        row.hidden = false;
+        if (!bar || !val) return;
         bar.style.setProperty('--w', stat.pct + '%');
         bar.style.setProperty('--parity', plat.parityPct + '%');
         var available = stat.ratio !== null && stat.ratio !== undefined;
@@ -2121,7 +2126,12 @@
         var stat = plat.size && plat.size[peer];
         var bar = row.querySelector('.proof-bar');
         var val = row.querySelector('.proof-value');
-        if (!stat || !bar || !val) return;
+        if (!stat) {
+          row.hidden = true;
+          return;
+        }
+        row.hidden = false;
+        if (!bar || !val) return;
         bar.style.setProperty('--w', stat.pct + '%');
         var available = stat.label && stat.label !== '—';
         row.classList.toggle('is-na', !available);
