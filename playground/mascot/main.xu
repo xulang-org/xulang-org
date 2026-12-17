@@ -1,508 +1,125 @@
 @main
 
+fm #"github.com/xulang-org/nexus/foundation/math"
+meshes #"github.com/xulang-org/nexus/resources/mesh"
+scene #"github.com/xulang-org/nexus/scene"
 #errors
 #math
 #os
 
-const MAGIC_GLTF = 1179937895
-const CHUNK_JSON = 1313821514
-const CHUNK_BIN = 5130562
-const MAGIC_XUM1 = 827151704
-const MAGIC_XUS1 = 827544920
-const MAGIC_XUF1 = 826692952
+const MAGIC_XUN1 = 0x314e5558
+const MAGIC_XUS1 = 0x31535558
+const MAGIC_XUG1 = 0x31475558
+const MAGIC_XUF1 = 0x31465558
 
-const MAX_GLB_BYTES = 16777216
-const MAX_JSON_BYTES = 524288
 const MAX_PARTS = 64
+const MAX_STDIN_BYTES = 65536
 
-const SIM_HEADER_BYTES = 96
-const SIM_PART_BYTES = 128
-const STEP_CMD_BYTES = 64
-const PICK_CMD_BYTES = 24
+const META_HEADER_BYTES = 60
+const META_PART_BYTES = 40
+const SIM_HEADER_BYTES = 104
+const SIM_PART_BYTES = 144
+const STEP_CMD_BYTES = 72
+const PICK_CMD_BYTES = 32
 const FRAME_HEADER_BYTES = 176
 const FRAME_PART_BYTES = 112
+const JOINT_COUNT = 29
+const VERTEX_STRIDE = 44
+const FRAME_JOINTS_BYTES = 1856
 
 const DEFAULT_FOV = 0.68
+const PRESET_TBL = "@4@>E%@4E[@@E*@4AA@PE4@4@<@:BZ@J?K?QD/?R"
 
-struct Vec3 {
-    x f64
-    y f64
-    z f64
-}
-
-struct Vec4 {
-    x f64
-    y f64
-    z f64
-    w f64
-}
-
-struct Mat4 {
-    c0 Vec4
-    c1 Vec4
-    c2 Vec4
-    c3 Vec4
-}
-
-struct Mat3 {
-    c0 Vec3
-    c1 Vec3
-    c2 Vec3
-}
-
-struct CameraBasis {
-    back Vec3
-    right Vec3
-    up Vec3
-}
-
-struct BufferViewInfo {
-    byte_offset int
-    byte_length int
-    byte_stride int
-}
-
-struct AccessorInfo {
-    buffer_view int
-    byte_offset int
-    component_type int
-    count int
-    dim int
-}
-
-struct ImageInfo {
-    buffer_view int
-    abs_offset int
-    byte_length int
-    width int
-    height int
-    mime string
-    name string
-}
-
-struct MaterialInfo {
-    name string
-    base_r f64
-    base_g f64
-    base_b f64
-    base_a f64
-    metallic f64
-    roughness f64
-    base_tex int
-    normal_tex int
-    normal_scale f64
-    emissive_r f64
-    emissive_g f64
-    emissive_b f64
-    emissive_tex int
-    emissive_strength f64
-    clearcoat f64
-    clearcoat_roughness f64
-    specular f64
-    double_sided bool
-}
-
-struct PrimInfo {
-    mesh_index int
-    mesh_name string
-    material int
-    vertex_count int
-    index_count int
-    index_type int
-    idx_off int
-    pos_off int
-    pos_stride int
-    norm_off int
-    norm_stride int
-    uv_off int
-    uv_stride int
-    tan_off int
-    tan_stride int
-    col_off int
-    col_stride int
-    col_dim int
-}
-
-struct NodeInfo {
-    name string
-    mesh int
-    children []int
-    local Mat4
-}
-
-struct PartRecord {
-    node_index int
-    mesh_index int
-    name string
-    category int
-    material int
-    vertex_count int
-    index_count int
-    index_type int
-    idx_off int
-    pos_off int
-    pos_stride int
-    norm_off int
-    norm_stride int
-    uv_off int
-    uv_stride int
-    tan_off int
-    tan_stride int
-    col_off int
-    col_stride int
-    col_dim int
-    world_mat Mat4
-    local_min Vec3
-    local_max Vec3
-    world_min Vec3
-    world_max Vec3
-    world_center Vec3
-    explode_vec Vec3
-    volume f64
-}
-
-fn vec3(x f64, y f64, z f64) Vec3 {
-    << Vec3{x: x, y: y, z: z}
-}
-
-fn vec3_add(a Vec3, b Vec3) Vec3 {
-    << Vec3{x: a.x + b.x, y: a.y + b.y, z: a.z + b.z}
-}
-
-fn vec3_sub(a Vec3, b Vec3) Vec3 {
-    << Vec3{x: a.x - b.x, y: a.y - b.y, z: a.z - b.z}
-}
-
-fn vec3_scale(a Vec3, s f64) Vec3 {
-    << Vec3{x: a.x * s, y: a.y * s, z: a.z * s}
-}
-
-fn vec3_dot(a Vec3, b Vec3) f64 {
-    << a.x * b.x + a.y * b.y + a.z * b.z
-}
-
-fn vec3_cross(a Vec3, b Vec3) Vec3 {
-    << Vec3{
-        x: a.y * b.z - a.z * b.y,
-        y: a.z * b.x - a.x * b.z,
-        z: a.x * b.y - a.y * b.x
-    }
-}
-
-fn vec3_len(a Vec3) f64 {
-    << math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z)
-}
-
-fn vec3_norm(a Vec3) Vec3 {
-    l := vec3_len(a)
-    if l <= 1.0e-12 {
-        << Vec3{x: 0.0, y: 0.0, z: 1.0}
-    }
-    << Vec3{x: a.x / l, y: a.y / l, z: a.z / l}
-}
-
-fn vec4(x f64, y f64, z f64, w f64) Vec4 {
-    << Vec4{x: x, y: y, z: z, w: w}
-}
-
-fn mat4_identity() Mat4 {
-    << Mat4{
-        c0: vec4(1.0, 0.0, 0.0, 0.0),
-        c1: vec4(0.0, 1.0, 0.0, 0.0),
-        c2: vec4(0.0, 0.0, 1.0, 0.0),
-        c3: vec4(0.0, 0.0, 0.0, 1.0)
-    }
-}
-
-fn mat4_mul_col(a Mat4, b Vec4) Vec4 {
-    << Vec4{
-        x: a.c0.x * b.x + a.c1.x * b.y + a.c2.x * b.z + a.c3.x * b.w,
-        y: a.c0.y * b.x + a.c1.y * b.y + a.c2.y * b.z + a.c3.y * b.w,
-        z: a.c0.z * b.x + a.c1.z * b.y + a.c2.z * b.z + a.c3.z * b.w,
-        w: a.c0.w * b.x + a.c1.w * b.y + a.c2.w * b.z + a.c3.w * b.w
-    }
-}
-
-fn mat4_mul(a Mat4, b Mat4) Mat4 {
-    << Mat4{
-        c0: mat4_mul_col(a, b.c0),
-        c1: mat4_mul_col(a, b.c1),
-        c2: mat4_mul_col(a, b.c2),
-        c3: mat4_mul_col(a, b.c3)
-    }
-}
-
-fn mat4_trs(t Vec3, q Vec4, s Vec3) Mat4 {
-    x := q.x
-    y := q.y
-    z := q.z
-    w := q.w
-    x2 := x + x
-    y2 := y + y
-    z2 := z + z
-    xx := x * x2
-    xy := x * y2
-    xz := x * z2
-    yy := y * y2
-    yz := y * z2
-    zz := z * z2
-    wx := w * x2
-    wy := w * y2
-    wz := w * z2
-    << Mat4{
-        c0: vec4((1.0 - (yy + zz)) * s.x, (xy + wz) * s.x, (xz - wy) * s.x, 0.0),
-        c1: vec4((xy - wz) * s.y, (1.0 - (xx + zz)) * s.y, (yz + wx) * s.y, 0.0),
-        c2: vec4((xz + wy) * s.z, (yz - wx) * s.z, (1.0 - (xx + yy)) * s.z, 0.0),
-        c3: vec4(t.x, t.y, t.z, 1.0)
-    }
-}
-
-fn mat4_translate(tx f64, ty f64, tz f64) Mat4 {
-    << Mat4{
-        c0: vec4(1.0, 0.0, 0.0, 0.0),
-        c1: vec4(0.0, 1.0, 0.0, 0.0),
-        c2: vec4(0.0, 0.0, 1.0, 0.0),
-        c3: vec4(tx, ty, tz, 1.0)
-    }
-}
-
-fn mat4_rot_z(angle f64) Mat4 {
-    c := math.cos(angle)
-    s := math.sin(angle)
-    << Mat4{
-        c0: vec4(c, s, 0.0, 0.0),
-        c1: vec4(0.0 - s, c, 0.0, 0.0),
-        c2: vec4(0.0, 0.0, 1.0, 0.0),
-        c3: vec4(0.0, 0.0, 0.0, 1.0)
-    }
-}
-
-fn mat4_rot_y(angle f64) Mat4 {
-    c := math.cos(angle)
-    s := math.sin(angle)
-    << Mat4{
-        c0: vec4(c, 0.0, 0.0 - s, 0.0),
-        c1: vec4(0.0, 1.0, 0.0, 0.0),
-        c2: vec4(s, 0.0, c, 0.0),
-        c3: vec4(0.0, 0.0, 0.0, 1.0)
-    }
-}
-
-fn mat4_scale_uniform(k f64) Mat4 {
-    << Mat4{
-        c0: vec4(k, 0.0, 0.0, 0.0),
-        c1: vec4(0.0, k, 0.0, 0.0),
-        c2: vec4(0.0, 0.0, k, 0.0),
-        c3: vec4(0.0, 0.0, 0.0, 1.0)
-    }
-}
-
-fn mat4_transform_point(m Mat4, p Vec3) Vec3 {
-    << Vec3{
-        x: m.c0.x * p.x + m.c1.x * p.y + m.c2.x * p.z + m.c3.x,
-        y: m.c0.y * p.x + m.c1.y * p.y + m.c2.y * p.z + m.c3.y,
-        z: m.c0.z * p.x + m.c1.z * p.y + m.c2.z * p.z + m.c3.z
-    }
-}
-
-fn mat4_transform_dir(m Mat4, d Vec3) Vec3 {
-    << Vec3{
-        x: m.c0.x * d.x + m.c1.x * d.y + m.c2.x * d.z,
-        y: m.c0.y * d.x + m.c1.y * d.y + m.c2.y * d.z,
-        z: m.c0.z * d.x + m.c1.z * d.y + m.c2.z * d.z
-    }
-}
-
-fn mat4_normal_mat3(m Mat4) Mat3 {
-    a00 := m.c0.x
-    a10 := m.c0.y
-    a20 := m.c0.z
-    a01 := m.c1.x
-    a11 := m.c1.y
-    a21 := m.c1.z
-    a02 := m.c2.x
-    a12 := m.c2.y
-    a22 := m.c2.z
-
-    c00 := a11 * a22 - a21 * a12
-    c01 := a21 * a02 - a01 * a22
-    c02 := a01 * a12 - a11 * a02
-    det := a00 * c00 + a10 * c01 + a20 * c02
-    if math.abs(det) <= 1.0e-18 {
-        << Mat3{
-            c0: vec3(1.0, 0.0, 0.0),
-            c1: vec3(0.0, 1.0, 0.0),
-            c2: vec3(0.0, 0.0, 1.0)
-        }
-    }
-    inv := 1.0 / det
-    c10 := a20 * a12 - a10 * a22
-    c11 := a00 * a22 - a20 * a02
-    c12 := a10 * a02 - a00 * a12
-    c20 := a10 * a21 - a20 * a11
-    c21 := a20 * a01 - a00 * a21
-    c22 := a00 * a11 - a10 * a01
-    << Mat3{
-        c0: vec3(c00 * inv, c01 * inv, c02 * inv),
-        c1: vec3(c10 * inv, c11 * inv, c12 * inv),
-        c2: vec3(c20 * inv, c21 * inv, c22 * inv)
-    }
-}
-
-fn mat4_invert_affine(m Mat4) Mat4 {
-    a00 := m.c0.x
-    a10 := m.c0.y
-    a20 := m.c0.z
-    a01 := m.c1.x
-    a11 := m.c1.y
-    a21 := m.c1.z
-    a02 := m.c2.x
-    a12 := m.c2.y
-    a22 := m.c2.z
-    tx := m.c3.x
-    ty := m.c3.y
-    tz := m.c3.z
-
-    c00 := a11 * a22 - a21 * a12
-    c01 := a21 * a02 - a01 * a22
-    c02 := a01 * a12 - a11 * a02
-    det := a00 * c00 + a10 * c01 + a20 * c02
-    if math.abs(det) <= 1.0e-18 {
-        << mat4_identity()
-    }
-    inv := 1.0 / det
-    i00 := c00 * inv
-    i10 := (a20 * a12 - a10 * a22) * inv
-    i20 := (a10 * a21 - a20 * a11) * inv
-    i01 := c01 * inv
-    i11 := (a00 * a22 - a20 * a02) * inv
-    i21 := (a20 * a01 - a00 * a21) * inv
-    i02 := c02 * inv
-    i12 := (a10 * a02 - a00 * a12) * inv
-    i22 := (a00 * a11 - a10 * a01) * inv
-
-    itx := 0.0 - (i00 * tx + i01 * ty + i02 * tz)
-    ity := 0.0 - (i10 * tx + i11 * ty + i12 * tz)
-    itz := 0.0 - (i20 * tx + i21 * ty + i22 * tz)
-    << Mat4{
-        c0: vec4(i00, i10, i20, 0.0),
-        c1: vec4(i01, i11, i21, 0.0),
-        c2: vec4(i02, i12, i22, 0.0),
-        c3: vec4(itx, ity, itz, 1.0)
-    }
-}
-
-fn mat4_perspective_webgl(fov f64, aspect f64, near f64, far f64) Mat4 {
-    f := 1.0 / math.tan(fov * 0.5)
-    nf := 1.0 / (near - far)
-    << Mat4{
-        c0: vec4(f / aspect, 0.0, 0.0, 0.0),
-        c1: vec4(0.0, f, 0.0, 0.0),
-        c2: vec4(0.0, 0.0, (far + near) * nf, -1.0),
-        c3: vec4(0.0, 0.0, 2.0 * far * near * nf, 0.0)
-    }
-}
-
-fn read_u32_le(raw &string, off int) int {
-    if off < 0 || off > raw.len - 4 {
-        >> errors.new("mascot wasm: truncated u32 read")
-    }
+fn rd_u32(raw &string, off int) int {
     << (raw[off] & 255) | ((raw[off + 1] & 255) << 8) | ((raw[off + 2] & 255) << 16) | ((raw[off + 3] & 255) << 24)
 }
 
-fn read_i32_le(raw &string, off int) int {
-    u := read_u32_le(raw, off) >>>
-    if u >= 2147483648 {
-        << u - 4294967296
-    }
+fn rd_i32(raw &string, off int) int {
+    u := rd_u32(raw, off)
+    if u >= 2147483648 { << u - 4294967296 }
     << u
 }
 
-fn read_u32_be(raw &string, off int) int {
-    if off < 0 || off > raw.len - 4 {
-        >> errors.new("mascot wasm: truncated u32be read")
-    }
-    << ((raw[off] & 255) << 24) | ((raw[off + 1] & 255) << 16) | ((raw[off + 2] & 255) << 8) | (raw[off + 3] & 255)
+fn rd_f32(raw &string, off int) f64 {
+    << math.float32_from_bits(rd_u32(raw, off))
 }
 
-fn read_f32_le(raw &string, off int) f64 {
-    bits := read_u32_le(raw, off) >>>
-    << math.float32_from_bits(bits)
+fn rd_vec3(raw &string, off int) fm.Vec3 {
+    << fm.vec3(rd_f32(raw, off), rd_f32(raw, off + 4), rd_f32(raw, off + 8))
+}
+
+fn rd_vec4(raw &string, off int) fm.Vec4 {
+    << fm.vec4(rd_f32(raw, off), rd_f32(raw, off + 4), rd_f32(raw, off + 8), rd_f32(raw, off + 12))
+}
+
+fn rd_mat4(raw &string, off int) fm.Mat4 {
+    << fm.Mat4{
+        c0: rd_vec4(raw, off),
+        c1: rd_vec4(raw, off + 16),
+        c2: rd_vec4(raw, off + 32),
+        c3: rd_vec4(raw, off + 48)
+    }
 }
 
 fn make_bytes(n int) []int {
     $b := []int{}
-    for _ in 0:n {
-        b.push(0)
-    }
+    b.reserve(n)
+    for _ in 0:n { b.push(0) }
     << b
 }
 
 fn bytes_to_string(b &[]int) string {
     $out := make_string(b.len)
-    for i in 0:b.len {
-        out[i] = b[i] & 255
-    }
+    for i in 0:b.len { out[i] = b[i] & 255 }
     << out
 }
 
-fn put_u32_le(buf $&[]int, off int, val int) {
-    buf[off] = val & 255
-    buf[off + 1] = (val >> 8) & 255
-    buf[off + 2] = (val >> 16) & 255
-    buf[off + 3] = (val >> 24) & 255
+fn put_u16_le(b $&[]int, off int, val int) {
+    b[off] = val & 255
+    b[off + 1] = (val >> 8) & 255
 }
 
-fn put_f32_le(buf $&[]int, off int, val f64) {
+fn put_u32_le(b $&[]int, off int, val int) {
+    b[off] = val & 255
+    b[off + 1] = (val >> 8) & 255
+    b[off + 2] = (val >> 16) & 255
+    b[off + 3] = (val >> 24) & 255
+}
+
+fn put_f32_le(b $&[]int, off int, val f64) {
     $safe := val
-    if math.is_nan(safe) || math.is_inf(safe) {
-        safe = 0.0
-    }
-    bits := math.float32_bits(safe)
-    put_u32_le(buf, off, bits)
+    if safe != safe || safe > 1.0e30 || safe < -1.0e30 { safe = 0.0 }
+    put_u32_le(b, off, math.float32_bits(safe))
 }
 
-fn put_mat4_le(buf $&[]int, off int, m Mat4) {
-    put_f32_le(buf, off, m.c0.x)
-    put_f32_le(buf, off + 4, m.c0.y)
-    put_f32_le(buf, off + 8, m.c0.z)
-    put_f32_le(buf, off + 12, m.c0.w)
-    put_f32_le(buf, off + 16, m.c1.x)
-    put_f32_le(buf, off + 20, m.c1.y)
-    put_f32_le(buf, off + 24, m.c1.z)
-    put_f32_le(buf, off + 28, m.c1.w)
-    put_f32_le(buf, off + 32, m.c2.x)
-    put_f32_le(buf, off + 36, m.c2.y)
-    put_f32_le(buf, off + 40, m.c2.z)
-    put_f32_le(buf, off + 44, m.c2.w)
-    put_f32_le(buf, off + 48, m.c3.x)
-    put_f32_le(buf, off + 52, m.c3.y)
-    put_f32_le(buf, off + 56, m.c3.z)
-    put_f32_le(buf, off + 60, m.c3.w)
+fn revz_col(v fm.Vec4) fm.Vec4 {
+    << fm.vec4(v.x, v.y, v.w - 2.0 * v.z, v.w)
 }
 
-fn put_mat3_le(buf $&[]int, off int, m Mat3) {
-    put_f32_le(buf, off, m.c0.x)
-    put_f32_le(buf, off + 4, m.c0.y)
-    put_f32_le(buf, off + 8, m.c0.z)
-    put_f32_le(buf, off + 12, m.c1.x)
-    put_f32_le(buf, off + 16, m.c1.y)
-    put_f32_le(buf, off + 20, m.c1.z)
-    put_f32_le(buf, off + 24, m.c2.x)
-    put_f32_le(buf, off + 28, m.c2.y)
-    put_f32_le(buf, off + 32, m.c2.z)
+fn put_vec3_le(b $&[]int, off int, v fm.Vec3) {
+    put_f32_le(b, off, v.x)
+    put_f32_le(b, off + 4, v.y)
+    put_f32_le(b, off + 8, v.z)
 }
 
-fn get_mat4_le(raw &string, off int) Mat4 {
-    if off < 0 || off + 64 > raw.len {
-        >> errors.new("mascot wasm: truncated mat4 read")
-    }
-    << Mat4{
-        c0: vec4(read_f32_le(raw, off) >>>, read_f32_le(raw, off + 4) >>>, read_f32_le(raw, off + 8) >>>, read_f32_le(raw, off + 12) >>>),
-        c1: vec4(read_f32_le(raw, off + 16) >>>, read_f32_le(raw, off + 20) >>>, read_f32_le(raw, off + 24) >>>, read_f32_le(raw, off + 28) >>>),
-        c2: vec4(read_f32_le(raw, off + 32) >>>, read_f32_le(raw, off + 36) >>>, read_f32_le(raw, off + 40) >>>, read_f32_le(raw, off + 44) >>>),
-        c3: vec4(read_f32_le(raw, off + 48) >>>, read_f32_le(raw, off + 52) >>>, read_f32_le(raw, off + 56) >>>, read_f32_le(raw, off + 60) >>>)
-    }
+fn put_mat4_le(b $&[]int, off int, m fm.Mat4) {
+    put_m4_raw(b, off, m.c0.x, m.c0.y, m.c0.z, m.c1.x, m.c1.y, m.c1.z, m.c2.x, m.c2.y, m.c2.z, m.c3.x, m.c3.y, m.c3.z)
+    put_f32_le(b, off + 12, m.c0.w)
+    put_f32_le(b, off + 28, m.c1.w)
+    put_f32_le(b, off + 44, m.c2.w)
+    put_f32_le(b, off + 60, m.c3.w)
+}
+
+fn put_normal_mat3_le(b $&[]int, off int, m fm.Mat4) {
+    put_f32_le(b, off, m.c0.x)
+    put_f32_le(b, off + 4, m.c0.y)
+    put_f32_le(b, off + 8, m.c0.z)
+    put_f32_le(b, off + 12, m.c1.x)
+    put_f32_le(b, off + 16, m.c1.y)
+    put_f32_le(b, off + 20, m.c1.z)
+    put_f32_le(b, off + 24, m.c2.x)
+    put_f32_le(b, off + 28, m.c2.y)
+    put_f32_le(b, off + 32, m.c2.z)
 }
 
 fn clamp_f64(v f64, lo f64, hi f64) f64 {
@@ -519,227 +136,19 @@ fn wrap_angle_diff(target f64, current f64) f64 {
     << diff
 }
 
-fn j_int(doc &JsonDoc, obj int, key string, fallback int) int {
-    n := jdoc_get(doc, obj, key)
-    if n < 0 { << fallback }
-    << jdoc_as_int(doc, n) >>> (err) { << fallback }
-}
-
-fn j_f64(doc &JsonDoc, obj int, key string, fallback f64) f64 {
-    n := jdoc_get(doc, obj, key)
-    if n < 0 { << fallback }
-    << jdoc_as_f64(doc, n) >>> (err) { << fallback }
-}
-
-fn j_bool(doc &JsonDoc, obj int, key string, fallback bool) bool {
-    n := jdoc_get(doc, obj, key)
-    if n < 0 { << fallback }
-    << jdoc_as_bool(doc, n) >>> (err) { << fallback }
-}
-
-fn j_str(doc &JsonDoc, obj int, key string, fallback string) string {
-    n := jdoc_get(doc, obj, key)
-    if n < 0 { << fallback }
-    << jdoc_as_string(doc, n) >>> (err) { << fallback }
-}
-
-fn j_list(doc &JsonDoc, arr int) []int {
-    $out := []int{}
-    if arr < 0 || !jdoc_is_list(doc, arr) { << out }
-    $cur := doc.firsts[arr]
-    while cur >= 0 {
-        out.push(cur)
-        cur = doc.nexts[cur]
-    }
-    << out
-}
-
-fn j_f64_list(doc &JsonDoc, arr int) []f64 {
-    $out := []f64{}
-    if arr < 0 || !jdoc_is_list(doc, arr) { << out }
-    $cur := doc.firsts[arr]
-    while cur >= 0 {
-        v := jdoc_as_f64(doc, cur) >>> (err) { << out }
-        out.push(v)
-        cur = doc.nexts[cur]
-    }
-    << out
-}
-
-fn accessor_dim(kind string) int {
-    if kind == "SCALAR" { << 1 }
-    if kind == "VEC2" { << 2 }
-    if kind == "VEC3" { << 3 }
-    if kind == "VEC4" { << 4 }
-    if kind == "MAT4" { << 16 }
-    << 0
-}
-
-fn component_bytes(ct int) int {
-    if ct == 5120 || ct == 5121 { << 1 }
-    if ct == 5122 || ct == 5123 { << 2 }
-    if ct == 5125 || ct == 5126 { << 4 }
-    << 0
-}
-
-fn classify_part_category(name &string) int {
-    low := ascii_to_lower(name)
-    if str_contains(&low, "cradle") || str_contains(&low, "frame") {
-        << 0
-    }
-    if str_contains(&low, "chevron") || str_contains(&low, "eye") || str_contains(&low, "led") {
-        << 2
-    }
-    if str_contains(&low, "paw") || str_contains(&low, "palm") || str_contains(&low, "sole") || str_contains(&low, "pad") {
-        << 3
-    }
-    if str_contains(&low, "head") || str_contains(&low, "torso") || str_contains(&low, "tuft") {
-        << 1
-    }
-    << 4
-}
-
-fn compute_explode_offset(name &string, cat int, part_c Vec3, scene_c Vec3, radius f64) Vec3 {
-    low := ascii_to_lower(name)
-    rel := vec3_sub(part_c, scene_c)
-    $sx := 0.0
-    if rel.x > 0.002 * radius { sx = 1.0 }
-    if rel.x < -0.002 * radius { sx = -1.0 }
-
-    if cat == 0 {
-        // Glossy U cradle frame slides forward & slightly down
-        << vec3(0.0, -0.28 * radius, 0.62 * radius)
-    }
-    if cat == 1 {
-        if str_contains(&low, "head") {
-            << vec3(0.0, 0.34 * radius, 0.0)
-        }
-        << vec3(0.0, -0.10 * radius, -0.06 * radius)
-    }
-    if cat == 2 {
-        if str_contains(&low, "chevron") {
-            << vec3(sx * 0.24 * radius, 0.34 * radius, 0.82 * radius)
-        }
-        << vec3(sx * 0.20 * radius, 0.34 * radius, 0.46 * radius)
-    }
-    if cat == 3 {
-        if str_contains(&low, "pad") {
-            << vec3(sx * 0.54 * radius, -0.20 * radius, 0.86 * radius)
-        }
-        if str_contains(&low, "palm") || str_contains(&low, "forepaw") {
-            << vec3(sx * 0.56 * radius, 0.06 * radius, 0.44 * radius)
-        }
-        << vec3(sx * 0.46 * radius, -0.22 * radius, 0.42 * radius)
-    }
-    // Category 4: ears, nose, smile, lip, tongue, tail
-    if str_contains(&low, "ear") {
-        << vec3(sx * 0.54 * radius, 0.68 * radius, -0.18 * radius)
-    }
-    if str_contains(&low, "tail") || str_contains(&low, "sphere") {
-        << vec3(0.0, -0.06 * radius, -0.78 * radius)
-    }
-    if str_contains(&low, "nose") {
-        << vec3(0.0, 0.34 * radius, 0.78 * radius)
-    }
-    if str_contains(&low, "tongue") {
-        << vec3(0.0, 0.24 * radius, 0.70 * radius)
-    }
-    << vec3(0.0, 0.28 * radius, 0.54 * radius)
-}
-
-fn escape_json_str(s &string) string {
-    $out := "\""
-    for i in 0:s.len {
-        c := s[i] & 255
-        if c == 34 {
-            out = out + "\\\""
-        } else if c == 92 {
-            out = out + "\\\\"
-        } else if c >= 32 {
-            $ch := make_string(1)
-            ch[0] = c
-            out = out + ch
-        }
-    }
-    << out + "\""
-}
-
-fn fmt_uint(n int) string {
-    if n <= 0 {
-        << "0"
-    }
-    $digits := []int{}
-    $x := n
-    while x > 0 {
-        digits.push(48 + (x % 10))
-        x = x / 10
-    }
-    $out := make_string(digits.len)
-    for i in 0:digits.len {
-        out[i] = digits[digits.len - 1 - i]
-    }
-    << out
-}
-
-fn fmt_int(n int) string {
-    if n < 0 {
-        << "-" + fmt_uint(0 - n)
-    }
-    << fmt_uint(n)
-}
-
-fn fmt_f32_json(v f64) string {
-    if math.is_nan(v) || math.is_inf(v) {
-        << "0"
-    }
-    $neg := false
-    $a := v
-    if a < 0.0 {
-        neg = true
-        a = 0.0 - a
-    }
-    if a > 1.0e11 {
-        a = 1.0e11
-    }
-    scaled := int(math.floor(a * 1000000.0 + 0.5))
-    if scaled == 0 {
-        << "0"
-    }
-    whole := scaled / 1000000
-    frac := scaled % 1000000
-    $prefix := ""
-    if neg {
-        prefix = "-"
-    }
-    if frac == 0 {
-        << prefix + fmt_uint(whole)
-    }
-    $fstr := fmt_uint(frac)
-    while fstr.len < 6 {
-        fstr = "0" + fstr
-    }
-    $end := fstr.len
-    while end > 1 && (fstr[end - 1] & 255) == 48 {
-        end = end - 1
-    }
-    << prefix + fmt_uint(whole) + "." + fstr[0:end]
-}
-
 fn write_all_stdout(packet &string) int {
     $written := 0
     while written < packet.len {
         chunk := (*packet)[written:packet.len]
         n := os.fd_write(1, chunk) >>>
-        if n <= 0 {
-            >> errors.new("mascot wasm: short stdout write")
-        }
+        if n <= 0 { >> errors.new("mascot wasm: short stdout write") }
         written = written + n
     }
     << 0
 }
 
 fn read_all_stdin(expected int) string {
-    if expected < 1 || expected > MAX_GLB_BYTES {
+    if expected < 1 || expected > MAX_STDIN_BYTES {
         >> errors.new("mascot wasm: invalid stdin byte count")
     }
     $out := make_string(expected)
@@ -747,751 +156,605 @@ fn read_all_stdin(expected int) string {
     while got < expected {
         rem := expected - got
         chunk := os.fd_read(0, rem) >>>
-        if chunk.len <= 0 {
-            >> errors.new("mascot wasm: unexpected EOF on stdin")
-        }
-        for i in 0:chunk.len {
-            out[got + i] = chunk[i]
-        }
+        if chunk.len <= 0 { >> errors.new("mascot wasm: unexpected EOF on stdin") }
+        for i in 0:chunk.len { out[got + i] = chunk[i] }
         got = got + chunk.len
     }
     << out
 }
 
-fn compute_camera_basis(yaw f64, pitch f64) CameraBasis {
-    cp := math.cos(pitch)
-    sp := math.sin(pitch)
-    sy := math.sin(yaw)
-    cy := math.cos(yaw)
-    back := vec3(cp * sy, sp, cp * cy)
-    right := vec3_norm(vec3(back.z, 0.0, 0.0 - back.x))
-    up := vec3_cross(back, right)
-    << CameraBasis{back: back, right: right, up: up}
+fn put_m4_raw(
+    b $&[]int,
+    off int,
+    r00 f64,
+    r10 f64,
+    r20 f64,
+    r01 f64,
+    r11 f64,
+    r21 f64,
+    r02 f64,
+    r12 f64,
+    r22 f64,
+    tx f64,
+    ty f64,
+    tz f64
+) {
+    put_f32_le(b, off, r00)
+    put_f32_le(b, off + 4, r10)
+    put_f32_le(b, off + 8, r20)
+    put_f32_le(b, off + 16, r01)
+    put_f32_le(b, off + 20, r11)
+    put_f32_le(b, off + 24, r21)
+    put_f32_le(b, off + 32, r02)
+    put_f32_le(b, off + 36, r12)
+    put_f32_le(b, off + 40, r22)
+    put_f32_le(b, off + 48, tx)
+    put_f32_le(b, off + 52, ty)
+    put_f32_le(b, off + 56, tz)
+    put_f32_le(b, off + 60, 1.0)
 }
 
-fn build_view_matrix(eye Vec3, back Vec3, right Vec3, up Vec3) Mat4 {
-    tx := 0.0 - vec3_dot(right, eye)
-    ty := 0.0 - vec3_dot(up, eye)
-    tz := 0.0 - vec3_dot(back, eye)
-    << Mat4{
-        c0: vec4(right.x, up.x, back.x, 0.0),
-        c1: vec4(right.y, up.y, back.y, 0.0),
-        c2: vec4(right.z, up.z, back.z, 0.0),
-        c3: vec4(tx, ty, tz, 1.0)
+fn put_rot_piv(
+    b $&[]int, off int,
+    r00 f64, r10 f64, r20 f64,
+    r01 f64, r11 f64, r21 f64,
+    r02 f64, r12 f64, r22 f64,
+    px f64, py f64, pz f64,
+    bx f64, by f64, bz f64
+) {
+    put_m4_raw(
+        b, off,
+        r00, r10, r20, r01, r11, r21, r02, r12, r22,
+        px - (r00 * bx + r01 * by + r02 * bz),
+        py - (r10 * bx + r11 * by + r12 * bz),
+        pz - (r20 * bx + r21 * by + r22 * bz)
+    )
+}
+
+fn put_joint_zyx(
+    b $&[]int,
+    jfo int,
+    j int,
+    px f64,
+    py f64,
+    pz f64,
+    rx_in f64,
+    ry_in f64,
+    rz_in f64,
+    sc_in f64,
+    fade f64,
+    bx f64,
+    by f64,
+    bz f64
+) {
+    rx := rx_in * fade
+    ry := ry_in * fade
+    rz := rz_in * fade
+    sc := 1.0 + (sc_in - 1.0) * fade
+    ca := math.cos(rx)
+    sa := math.sin(rx)
+    cb := math.cos(ry)
+    sb := math.sin(ry)
+    cg := math.cos(rz)
+    sg := math.sin(rz)
+    put_rot_piv(
+        b, jfo + j * 64,
+        (cg * cb) * sc, (sg * cb) * sc, (0.0 - sb) * sc,
+        (cg * sb * sa - sg * ca) * sc, (sg * sb * sa + cg * ca) * sc, (cb * sa) * sc,
+        (cg * sb * ca + sg * sa) * sc, (sg * sb * ca - cg * sa) * sc, (cb * ca) * sc,
+        bx + (px - bx) * fade, by + (py - by) * fade, bz + (pz - bz) * fade,
+        bx, by, bz
+    )
+}
+
+fn put_joint_leg_3d(
+    b $&[]int,
+    jfo int,
+    j int,
+    px f64,
+    py f64,
+    pz f64,
+    cx_in f64,
+    sx_in f64,
+    cg_in f64,
+    sg_in f64,
+    fade f64,
+    bx f64,
+    by f64,
+    bz f64
+) {
+    $cx := 1.0 + (cx_in - 1.0) * fade
+    $sx := sx_in * fade
+    inv_x := 1.0 / math.max(1.0e-6, math.sqrt(cx * cx + sx * sx))
+    cx = cx * inv_x
+    sx = sx * inv_x
+
+    $cg := 1.0 + (cg_in - 1.0) * fade
+    $sg := sg_in * fade
+    inv_g := 1.0 / math.max(1.0e-6, math.sqrt(cg * cg + sg * sg))
+    cg = cg * inv_g
+    sg = sg * inv_g
+
+    put_rot_piv(
+        b, jfo + j * 64,
+        cg, sg, 0.0,
+        (0.0 - sg) * cx, cg * cx, sx,
+        sg * sx, (0.0 - cg) * sx, cx,
+        bx + (px - bx) * fade, by + (py - by) * fade, bz + (pz - bz) * fade,
+        bx, by, bz
+    )
+}
+
+fn write_run_joints(
+    out $&[]int,
+    jfo int,
+    pose_blend f64,
+    explode_cur f64,
+    anim_time f64,
+    gait_clock f64,
+    breathing_amp f64,
+    anim_mode int
+) {
+    fade := math.max(0.0, math.min(1.0, pose_blend * math.max(0.0, 1.0 - explode_cur)))
+    s0 := 1.0 + 0.32 * fade
+    put_m4_raw(out, jfo, s0, 0.0, 0.0, 0.0, s0, 0.0, 0.0, 0.0, s0, 0.0, -0.0130 * fade, -0.130 * fade)
+    if fade < 1.0e-5 {
+        for j in 1:JOINT_COUNT {
+            put_m4_raw(out, jfo + j * 64, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0)
+        }
+        <<
+    }
+
+    two_pi := 2.0 * math.pi()
+    half_pi := 0.5 * math.pi()
+    phase := gait_clock * (two_pi / 0.80)
+    is_trot := anim_mode == 1
+
+    $pel_dx := 0.0
+    $ch_dx := 0.0
+    $pel_dy := 0.0
+    $ch_dy := 0.0
+    $pel_rx := 0.0
+    $ch_rx := 0.0
+    $pel_ry := 0.0
+    $pel_rz := 0.0
+    $hd_rx := 0.0
+    $ear_rx := 0.0
+    $ear_rz := 0.0
+    $tail_rx := 0.0
+    $tail_ry := 0.0
+
+    if is_trot {
+        body_dy := -0.0022 * math.sin(2.0 * phase - 0.45)
+        pel_dy = body_dy
+        ch_dy = 0.90 * body_dy
+        body_rx := 0.032 * math.sin(2.0 * phase - 0.35)
+        pel_rx = body_rx
+        ch_rx = 0.80 * body_rx
+        pel_dx = -0.0015 * math.sin(phase + 0.35)
+        ch_dx = 0.0 - pel_dx
+        pel_ry = -0.075 * math.cos(phase - 0.20)
+        pel_rz = 0.068 * math.sin(phase + 0.25)
+        hd_rx = 0.050 + 0.040 * math.sin(2.0 * phase - 0.35)
+        ear_rx = 0.110 * math.sin(2.0 * phase - 1.1)
+        ear_rz = 0.068 * math.sin(2.0 * phase - 1.1)
+        tail_rx = 0.10 + 0.14 * math.sin(2.0 * phase - 0.2)
+        tail_ry = -0.18 * math.sin(phase - 0.3)
+    } else {
+        br := (math.sin(anim_time * 2.1) * 0.5 + 0.5) * breathing_amp
+        ch_dy = 0.0014 * br
+        pel_dy = 0.0008 * br
+        hd_rx = 0.035 - 0.025 * br
+        tail_ry = 0.08 * math.sin(anim_time * 2.1) * breathing_amp
+    }
+
+    put_joint_zyx(out, jfo, 1, pel_dx, 0.0500 + pel_dy, -0.0250, 1.45 + pel_rx, pel_ry, pel_rz, 0.96, fade, 0.0, 0.0180, 0.0)
+    put_joint_zyx(out, jfo, 2, 0.0, 0.0520 + 0.5 * (pel_dy + ch_dy), -0.0040, 1.42 + 0.75 * pel_rx, 0.12 * pel_ry, 0.15 * pel_rz, 0.95, fade, 0.0, 0.0330, 0.0)
+    put_joint_zyx(out, jfo, 3, ch_dx, 0.0550 + ch_dy, 0.0150, 1.38 + ch_rx, 0.0 - pel_ry, 0.0 - pel_rz, 0.94, fade, 0.0, 0.0480, 0.0)
+
+    nk_rx := 0.72 + 0.65 * ch_rx + 0.35 * hd_rx
+    nk_ry := -0.45 * pel_ry
+    nk_rz := -0.50 * pel_rz
+    put_joint_zyx(out, jfo, 4, 0.88 * ch_dx, 0.0660 + ch_dy, 0.0260, nk_rx, nk_ry, nk_rz, 0.91, fade, 0.0, 0.0580, 0.0)
+
+    hd_py := 0.0755 + ch_dy - 0.0030 * math.sin(hd_rx)
+    hd_pz := 0.0435 + 0.0175 * (math.cos(hd_rx) - 1.0)
+    hd_px := 0.80 * ch_dx - 0.0175 * math.sin(nk_ry)
+    put_joint_zyx(out, jfo, 5, hd_px, hd_py, hd_pz, hd_rx, -0.45 * pel_ry, -0.50 * pel_rz, 0.88, fade, 0.0, 0.0890, 0.0)
+
+    put_joint_zyx(out, jfo, 6, pel_dx, 0.0480 + pel_dy, -0.0455, -0.25 + pel_rx + tail_rx, pel_ry + tail_ry, pel_rz, 0.88, fade, 0.0, 0.0162, -0.0345)
+
+    for si in 0:2 {
+        $ej := 7
+        $es := -1.0
+        if si != 0 {
+            ej = 18
+            es = 1.0
+        }
+        put_joint_zyx(out, jfo, ej, hd_px, hd_py, hd_pz, hd_rx + ear_rx, -0.45 * pel_ry, (0.0 - es) * ear_rz - 0.50 * pel_rz, 0.88, fade, 0.0, 0.0890, 0.0)
+    }
+
+    for leg in 0:4 {
+        is_front := leg == 0 || leg == 2
+        $side := -1.0
+        if leg >= 2 { side = 1.0 }
+        $base_j := 8
+        if leg == 1 { base_j = 13 }
+        else if leg == 2 { base_j = 19 }
+        else if leg == 3 { base_j = 24 }
+        $ph_off := 0.0
+        if leg == 1 || leg == 2 { ph_off = math.pi() }
+        leg_ph := phase + ph_off
+
+        $bx_foot := side * 0.0250
+        $bz_foot := -0.0290
+        $sh_x := side * 0.0205 + pel_dx
+        $sh_y := 0.0470 + pel_dy
+        $sh_z := -0.0245
+        $l_base := 0.0200
+        $bend_sign := 1.0
+        $ik_y_off := 0.0104
+        $ik_z_off := -0.0013
+        $base_paw_ang := half_pi
+        $b_paw_x := side * 0.0360
+        $b_paw_y := 0.0185
+        $b_paw_z := 0.0344
+        $b_arm_x0 := side * 0.0320
+        $b_arm_x1 := side * 0.0380
+        $b_arm_y := 0.0170
+        $b_arm_z0 := -0.0040
+        $b_arm_step := 0.0070
+        if is_front {
+            bx_foot = side * 0.0230
+            bz_foot = 0.0210
+            sh_x = side * 0.0200 + ch_dx
+            sh_y = 0.0490 + ch_dy
+            sh_z = 0.0145
+            l_base = 0.0225
+            bend_sign = -1.0
+            ik_y_off = 0.0081
+            ik_z_off = -0.0116
+            base_paw_ang = -0.347
+            b_paw_x = side * 0.0326
+            b_paw_y = 0.0376
+            b_paw_z = 0.0242
+            b_arm_x0 = side * 0.0280
+            b_arm_x1 = side * 0.0340
+            b_arm_y = 0.0500
+            b_arm_z0 = -0.0040
+            b_arm_step = 0.0050
+        }
+
+        $paw_x := bx_foot - side * 0.0010
+        $paw_y := 0.0005
+        $paw_z := bz_foot
+        $paw_rx := 0.0
+        if is_trot {
+            if is_front { sh_z = sh_z + 0.0024 * math.cos(leg_ph - 0.35) }
+            else { sh_z = sh_z - 0.0018 * math.cos(leg_ph - 0.35) }
+
+            cyc := leg_ph / two_pi
+            u := cyc - math.floor(cyc)
+            if u < 0.48 {
+                s := u / 0.48
+                paw_z = bz_foot + 0.0160 - 0.0320 * s
+            } else {
+                s := (u - 0.48) / 0.52
+                s2 := s * s
+                s3 := s2 * s
+                m_end := -0.03467
+                dz_sw := (2.0 * s3 - 3.0 * s2 + 1.0) * (-0.0160) + (s3 - 2.0 * s2 + s) * m_end + (-2.0 * s3 + 3.0 * s2) * 0.0160 + (s3 - s2) * m_end
+                paw_z = bz_foot + dz_sw
+                sn := math.sin(s * math.pi())
+                lift := sn * sn * (1.20 - 0.30 * s)
+                paw_y = 0.0005 + 0.0125 * lift
+                paw_x = bx_foot + side * (-0.0010 + 0.0028 * sn * sn)
+                paw_rx = 0.02 * sn * (1.0 - s)
+            }
+        }
+
+        ik_x := paw_x
+        ik_y := paw_y + ik_y_off
+        ik_z := paw_z + ik_z_off
+
+        dz := ik_z - sh_z
+        dy := sh_y - ik_y
+        dist := math.sqrt(dy * dy + dz * dz)
+        l_eff := math.max(l_base, 0.503 * dist)
+        d := clamp_f64(dist, 0.012, 2.0 * l_eff - 0.0004)
+        inv_d := 1.0 / math.max(1.0e-6, dist)
+        h := math.sqrt(math.max(0.0, l_eff * l_eff - 0.25 * d * d))
+        el_y := 0.5 * (sh_y + ik_y) + bend_sign * h * (dz * inv_d)
+        el_z := 0.5 * (sh_z + ik_z) + bend_sign * h * (dy * inv_d)
+
+        lu := math.max(1.0e-6, math.sqrt((sh_y - el_y) * (sh_y - el_y) + (el_z - sh_z) * (el_z - sh_z)))
+        cu := (sh_y - el_y) / lu
+        su := (el_z - sh_z) / lu
+        ll := math.max(1.0e-6, math.sqrt((el_y - ik_y) * (el_y - ik_y) + (ik_z - el_z) * (ik_z - el_z)))
+        cl := (el_y - ik_y) / ll
+        sl := (ik_z - el_z) / ll
+        lm := math.max(1.0e-6, math.sqrt((cu + cl) * (cu + cl) + (su + sl) * (su + sl)))
+        cm := (cu + cl) / lm
+        sm := (su + sl) / lm
+
+        cp := math.cos(base_paw_ang + paw_rx)
+        sp := math.sin(base_paw_ang + paw_rx)
+
+        dx_l := ik_x - sh_x
+        dy_l := math.max(0.010, sh_y - ik_y)
+        inv_lxy := 1.0 / math.sqrt(dx_l * dx_l + dy_l * dy_l)
+        cg := dy_l * inv_lxy
+        sg := dx_l * inv_lxy
+
+        for k in 0:5 {
+            $bx_k := b_paw_x
+            $by_k := b_paw_y
+            $bz_k := b_paw_z
+            $tx := paw_x
+            $ty := paw_y
+            $tz := paw_z
+            $cx := cp
+            $sx := sp
+            $cg_k := 1.0
+            $sg_k := 0.0
+            if k < 4 {
+                frac := f64(k) / 4.0
+                bx_k = b_arm_x0 + (b_arm_x1 - b_arm_x0) * frac
+                by_k = b_arm_y
+                bz_k = b_arm_z0 + f64(k) * b_arm_step
+                tx = sh_x + dx_l * frac
+                cg_k = cg
+                sg_k = sg
+                if k == 0 {
+                    ty = sh_y
+                    tz = sh_z
+                    cx = su
+                    sx = cu
+                } else if k == 1 {
+                    ty = 0.5 * (sh_y + el_y)
+                    tz = 0.5 * (sh_z + el_z)
+                    cx = su
+                    sx = cu
+                } else if k == 2 {
+                    ty = el_y
+                    tz = el_z
+                    cx = sm
+                    sx = cm
+                } else {
+                    ty = 0.5 * (el_y + ik_y)
+                    tz = 0.5 * (el_z + ik_z)
+                    cx = sl
+                    sx = cl
+                }
+            }
+            put_joint_leg_3d(out, jfo, base_j + k, tx, ty, tz, cx, sx, cg_k, sg_k, fade, bx_k, by_k, bz_k)
+        }
     }
 }
 
-fn build_part_world_mat(base_mat Mat4, exp_vec Vec3, explode_cur f64, scene_cx f64, floor_y f64, rock_angle f64, bob_y f64, highlight_scale f64) Mat4 {
-    // 1. Apply part explosion translation in world space
-    $m := mat4_mul(mat4_identity(), base_mat)
-    if math.abs(highlight_scale - 1.0) > 1.0e-5 {
-        m = mat4_mul(m, mat4_scale_uniform(highlight_scale))
+fn compute_part_world_mat(
+    buf &string,
+    po int,
+    explode_cur f64,
+    anim_time f64,
+    breathing_amp f64,
+    pose_blend f64
+) fm.Mat4 {
+    exp_v := rd_vec3(buf, po + 88).scaled(explode_cur)
+    idle_fade := math.max(0.0, 1.0 - explode_cur) * breathing_amp * math.max(0.0, 1.0 - pose_blend)
+    $c := 1.0
+    $s := 0.0
+    $tx := exp_v.x
+    $ty := exp_v.y
+    if idle_fade > 1.0e-5 {
+        cx := rd_f32(buf, 8)
+        sr := rd_f32(buf, 20)
+        fy := rd_f32(buf, 24)
+        ang := math.sin(anim_time * 1.9) * 0.028 * idle_fade
+        bob := (math.sin(anim_time * 3.8) * 0.5 + 0.5) * 0.012 * sr * idle_fade
+        c = math.cos(ang)
+        s = math.sin(ang)
+        tx = c * (exp_v.x - cx) - s * (exp_v.y - fy) + cx
+        ty = s * (exp_v.x - cx) + c * (exp_v.y - fy) + fy + bob
     }
-    ex := exp_vec.x * explode_cur
-    ey := exp_vec.y * explode_cur
-    ez := exp_vec.z * explode_cur
-    m = mat4_mul(mat4_translate(ex, ey, ez), m)
-
-    // 2. Apply gentle cradle rocking around bottom pivot (scene_cx, floor_y, 0) + vertical breathing bob
-    if math.abs(rock_angle) > 1.0e-6 || math.abs(bob_y) > 1.0e-6 {
-        t_to_origin := mat4_translate(0.0 - scene_cx, 0.0 - floor_y, 0.0)
-        rot := mat4_rot_z(rock_angle)
-        t_back := mat4_translate(scene_cx, floor_y + bob_y, 0.0)
-        rock_m := mat4_mul(t_back, mat4_mul(rot, t_to_origin))
-        m = mat4_mul(rock_m, m)
+    << fm.Mat4{
+        c0: fm.vec4(c, s, 0.0, 0.0),
+        c1: fm.vec4(0.0 - s, c, 0.0, 0.0),
+        c2: fm.vec4(0.0, 0.0, 1.0, 0.0),
+        c3: fm.vec4(tx, ty, exp_v.z, 1.0)
     }
-    << m
 }
 
-fn do_load_glb(glb_len int) int {
-    raw := read_all_stdin(glb_len) >>>
-    if raw.len < 28 {
-        >> errors.new("mascot wasm: GLB too short")
-    }
-    magic := read_u32_le(&raw, 0) >>>
-    version := read_u32_le(&raw, 4) >>>
-    total_len := read_u32_le(&raw, 8) >>>
-    if magic != MAGIC_GLTF || version != 2 || total_len != raw.len {
-        >> errors.new("mascot wasm: invalid GLB 2.0 header")
-    }
+fn do_build_scene(variant int) int {
+    $use_var := 0
+    if variant == 1 { use_var = 1 }
 
-    $off := 12
-    $json_off := -1
-    $json_len := 0
-    $bin_off := -1
-    $bin_len := 0
-    while off <= raw.len - 8 {
-        c_len := read_u32_le(&raw, off) >>>
-        c_type := read_u32_le(&raw, off + 4) >>>
-        off = off + 8
-        if c_len < 0 || off + c_len > raw.len {
-            >> errors.new("mascot wasm: truncated GLB chunk")
-        }
-        if c_type == CHUNK_JSON && json_off < 0 {
-            json_off = off
-            json_len = c_len
-        } else if c_type == CHUNK_BIN && bin_off < 0 {
-            bin_off = off
-            bin_len = c_len
-        }
-        off = off + c_len
-    }
-    if json_off < 0 || bin_off < 0 || json_len > MAX_JSON_BYTES {
-        >> errors.new("mascot wasm: missing JSON or BIN chunk")
-    }
+    built := build_panda_scene(use_var) >>>
+    part_count := built.parts.len
 
-    json_text := raw[json_off : json_off + json_len] + ""
-    doc := json_parse_glb(&json_text, MAX_JSON_BYTES)
-    if doc.err.len > 0 {
-        >> errors.new("mascot wasm JSON error: " + doc.err)
-    }
-    root := doc.root_idx
-
-    // 1. Parse bufferViews
-    $bviews := []BufferViewInfo{}
-    for bv_node in j_list(&doc, jdoc_get(&doc, root, "bufferViews")) {
-        bviews.push(BufferViewInfo{
-            byte_offset: j_int(&doc, bv_node, "byteOffset", 0),
-            byte_length: j_int(&doc, bv_node, "byteLength", 0),
-            byte_stride: j_int(&doc, bv_node, "byteStride", 0)
-        })
-    }
-
-    // 2. Parse accessors
-    $accs := []AccessorInfo{}
-    for acc_node in j_list(&doc, jdoc_get(&doc, root, "accessors")) {
-        kind := j_str(&doc, acc_node, "type", "")
-        accs.push(AccessorInfo{
-            buffer_view: j_int(&doc, acc_node, "bufferView", -1),
-            byte_offset: j_int(&doc, acc_node, "byteOffset", 0),
-            component_type: j_int(&doc, acc_node, "componentType", 0),
-            count: j_int(&doc, acc_node, "count", 0),
-            dim: accessor_dim(kind)
-        })
-    }
-
-    // 3. Parse embedded images + read PNG IHDR width/height directly in Xu WASM
-    $images := []ImageInfo{}
-    for img_node in j_list(&doc, jdoc_get(&doc, root, "images")) {
-        bv_idx := j_int(&doc, img_node, "bufferView", -1)
-        $abs_off := 0
-        $blen := 0
-        $iw := 0
-        $ih := 0
-        if bv_idx >= 0 && bv_idx < bviews.len {
-            abs_off = bin_off + bviews[bv_idx].byte_offset
-            blen = bviews[bv_idx].byte_length
-            if blen >= 24 && abs_off + 24 <= raw.len {
-                // PNG magic 89 50 4E 47 + IHDR width/height at +16, +20
-                if (raw[abs_off] & 255) == 137 && (raw[abs_off + 1] & 255) == 80 {
-                    iw = read_u32_be(&raw, abs_off + 16) >>>
-                    ih = read_u32_be(&raw, abs_off + 20) >>>
-                }
-            }
-        }
-        images.push(ImageInfo{
-            buffer_view: bv_idx,
-            abs_offset: abs_off,
-            byte_length: blen,
-            width: iw,
-            height: ih,
-            mime: j_str(&doc, img_node, "mimeType", "image/png"),
-            name: j_str(&doc, img_node, "name", "")
-        })
-    }
-
-    // 4. Parse textures (texture index -> image source index)
-    $tex_sources := []int{}
-    for tex_node in j_list(&doc, jdoc_get(&doc, root, "textures")) {
-        tex_sources.push(j_int(&doc, tex_node, "source", -1))
-    }
-
-    // 5. Parse PBR + Clearcoat + Specular + Emissive materials
-    $materials := []MaterialInfo{}
-    for mat_node in j_list(&doc, jdoc_get(&doc, root, "materials")) {
-        $br := 1.0
-        $bg := 1.0
-        $bb := 1.0
-        $ba := 1.0
-        $metallic := 0.0
-        $roughness := 0.5
-        $base_tex := -1
-        pbr := jdoc_get(&doc, mat_node, "pbrMetallicRoughness")
-        if pbr >= 0 {
-            bcf := j_f64_list(&doc, jdoc_get(&doc, pbr, "baseColorFactor"))
-            if bcf.len >= 4 {
-                br = bcf[0]
-                bg = bcf[1]
-                bb = bcf[2]
-                ba = bcf[3]
-            }
-            metallic = j_f64(&doc, pbr, "metallicFactor", 0.0)
-            roughness = j_f64(&doc, pbr, "roughnessFactor", 0.5)
-            bct := jdoc_get(&doc, pbr, "baseColorTexture")
-            if bct >= 0 {
-                ti := j_int(&doc, bct, "index", -1)
-                if ti >= 0 && ti < tex_sources.len { base_tex = tex_sources[ti] }
-            }
-        }
-
-        $normal_tex := -1
-        $normal_scale := 1.0
-        nt := jdoc_get(&doc, mat_node, "normalTexture")
-        if nt >= 0 {
-            ti := j_int(&doc, nt, "index", -1)
-            if ti >= 0 && ti < tex_sources.len { normal_tex = tex_sources[ti] }
-            normal_scale = j_f64(&doc, nt, "scale", 1.0)
-        }
-
-        $er := 0.0
-        $eg := 0.0
-        $eb := 0.0
-        ef := j_f64_list(&doc, jdoc_get(&doc, mat_node, "emissiveFactor"))
-        if ef.len >= 3 {
-            er = ef[0]
-            eg = ef[1]
-            eb = ef[2]
-        }
-        $emissive_tex := -1
-        et := jdoc_get(&doc, mat_node, "emissiveTexture")
-        if et >= 0 {
-            ti := j_int(&doc, et, "index", -1)
-            if ti >= 0 && ti < tex_sources.len { emissive_tex = tex_sources[ti] }
-        }
-
-        $emissive_strength := 1.0
-        $clearcoat := 0.0
-        $clearcoat_roughness := 0.2
-        $specular := 0.5
-        ext := jdoc_get(&doc, mat_node, "extensions")
-        if ext >= 0 {
-            cc := jdoc_get(&doc, ext, "KHR_materials_clearcoat")
-            if cc >= 0 {
-                clearcoat = j_f64(&doc, cc, "clearcoatFactor", 0.0)
-                clearcoat_roughness = j_f64(&doc, cc, "clearcoatRoughnessFactor", 0.2)
-            }
-            es := jdoc_get(&doc, ext, "KHR_materials_emissive_strength")
-            if es >= 0 {
-                emissive_strength = j_f64(&doc, es, "emissiveStrength", 1.0)
-            }
-            sp := jdoc_get(&doc, ext, "KHR_materials_specular")
-            if sp >= 0 {
-                specular = j_f64(&doc, sp, "specularFactor", 0.5)
-            }
-        }
-
-        materials.push(MaterialInfo{
-            name: j_str(&doc, mat_node, "name", "Material"),
-            base_r: br,
-            base_g: bg,
-            base_b: bb,
-            base_a: ba,
-            metallic: metallic,
-            roughness: roughness,
-            base_tex: base_tex,
-            normal_tex: normal_tex,
-            normal_scale: normal_scale,
-            emissive_r: er,
-            emissive_g: eg,
-            emissive_b: eb,
-            emissive_tex: emissive_tex,
-            emissive_strength: emissive_strength,
-            clearcoat: clearcoat,
-            clearcoat_roughness: clearcoat_roughness,
-            specular: specular,
-            double_sided: j_bool(&doc, mat_node, "doubleSided", false)
-        })
-    }
-    if materials.len == 0 {
-        materials.push(MaterialInfo{
-            name: "Default",
-            base_r: 0.9, base_g: 0.9, base_b: 0.9, base_a: 1.0,
-            metallic: 0.0, roughness: 0.45,
-            base_tex: -1, normal_tex: -1, normal_scale: 1.0,
-            emissive_r: 0.0, emissive_g: 0.0, emissive_b: 0.0,
-            emissive_tex: -1, emissive_strength: 1.0,
-            clearcoat: 0.0, clearcoat_roughness: 0.2, specular: 0.5,
-            double_sided: true
-        })
-    }
-
-    // 6. Parse meshes & primitives
-    $mesh_first_prim := []int{}
-    $mesh_prim_count := []int{}
-    $prims := []PrimInfo{}
-    $mesh_idx := 0
-    for m_node in j_list(&doc, jdoc_get(&doc, root, "meshes")) {
-        m_name := j_str(&doc, m_node, "name", "Mesh")
-        first_p := prims.len
-        $p_cnt := 0
-        for p_node in j_list(&doc, jdoc_get(&doc, m_node, "primitives")) {
-            mode := j_int(&doc, p_node, "mode", 4)
-            if mode != 4 {
-                ->
-            }
-            attrs := jdoc_get(&doc, p_node, "attributes")
-            if attrs < 0 { -> }
-            pos_ai := j_int(&doc, attrs, "POSITION", -1)
-            if pos_ai < 0 || pos_ai >= accs.len { -> }
-            pos_acc := accs[pos_ai]
-            if pos_acc.buffer_view < 0 || pos_acc.buffer_view >= bviews.len { -> }
-            pos_bv := bviews[pos_acc.buffer_view]
-            pos_off := bin_off + pos_bv.byte_offset + pos_acc.byte_offset
-            $pos_stride := pos_bv.byte_stride
-            if pos_stride == 0 { pos_stride = 12 }
-
-            $norm_off := -1
-            $norm_stride := 0
-            norm_ai := j_int(&doc, attrs, "NORMAL", -1)
-            if norm_ai >= 0 && norm_ai < accs.len {
-                na := accs[norm_ai]
-                if na.buffer_view >= 0 && na.buffer_view < bviews.len {
-                    nbv := bviews[na.buffer_view]
-                    norm_off = bin_off + nbv.byte_offset + na.byte_offset
-                    norm_stride = nbv.byte_stride
-                    if norm_stride == 0 { norm_stride = 12 }
-                }
-            }
-
-            $uv_off := -1
-            $uv_stride := 0
-            uv_ai := j_int(&doc, attrs, "TEXCOORD_0", -1)
-            if uv_ai >= 0 && uv_ai < accs.len {
-                ua := accs[uv_ai]
-                if ua.buffer_view >= 0 && ua.buffer_view < bviews.len {
-                    ubv := bviews[ua.buffer_view]
-                    uv_off = bin_off + ubv.byte_offset + ua.byte_offset
-                    uv_stride = ubv.byte_stride
-                    if uv_stride == 0 { uv_stride = 8 }
-                }
-            }
-
-            $tan_off := -1
-            $tan_stride := 0
-            tan_ai := j_int(&doc, attrs, "TANGENT", -1)
-            if tan_ai >= 0 && tan_ai < accs.len {
-                ta := accs[tan_ai]
-                if ta.buffer_view >= 0 && ta.buffer_view < bviews.len {
-                    tbv := bviews[ta.buffer_view]
-                    tan_off = bin_off + tbv.byte_offset + ta.byte_offset
-                    tan_stride = tbv.byte_stride
-                    if tan_stride == 0 { tan_stride = 16 }
-                }
-            }
-
-            $col_off := -1
-            $col_stride := 0
-            $col_dim := 0
-            col_ai := j_int(&doc, attrs, "COLOR_0", -1)
-            if col_ai >= 0 && col_ai < accs.len {
-                ca := accs[col_ai]
-                if ca.buffer_view >= 0 && ca.buffer_view < bviews.len && ca.component_type == 5126 {
-                    cbv := bviews[ca.buffer_view]
-                    col_off = bin_off + cbv.byte_offset + ca.byte_offset
-                    col_dim = ca.dim
-                    col_stride = cbv.byte_stride
-                    if col_stride == 0 { col_stride = col_dim * 4 }
-                }
-            }
-
-            $idx_off := -1
-            $idx_cnt := 0
-            $idx_type := 0
-            idx_ai := j_int(&doc, p_node, "indices", -1)
-            if idx_ai >= 0 && idx_ai < accs.len {
-                ia := accs[idx_ai]
-                if ia.buffer_view >= 0 && ia.buffer_view < bviews.len {
-                    ibv := bviews[ia.buffer_view]
-                    idx_off = bin_off + ibv.byte_offset + ia.byte_offset
-                    idx_cnt = ia.count
-                    idx_type = ia.component_type
-                }
-            }
-
-            mat_i := j_int(&doc, p_node, "material", 0)
-            $safe_mat := mat_i
-            if safe_mat < 0 || safe_mat >= materials.len { safe_mat = 0 }
-
-            prims.push(PrimInfo{
-                mesh_index: mesh_idx,
-                mesh_name: m_name + "",
-                material: safe_mat,
-                vertex_count: pos_acc.count,
-                index_count: idx_cnt,
-                index_type: idx_type,
-                idx_off: idx_off,
-                pos_off: pos_off,
-                pos_stride: pos_stride,
-                norm_off: norm_off,
-                norm_stride: norm_stride,
-                uv_off: uv_off,
-                uv_stride: uv_stride,
-                tan_off: tan_off,
-                tan_stride: tan_stride,
-                col_off: col_off,
-                col_stride: col_stride,
-                col_dim: col_dim
-            })
-            p_cnt = p_cnt + 1
-        }
-        mesh_first_prim.push(first_p)
-        mesh_prim_count.push(p_cnt)
-        mesh_idx = mesh_idx + 1
-    }
-
-    // 7. Parse nodes and traverse scene graph to compute world matrices
-    $nodes := []NodeInfo{}
-    for n_node in j_list(&doc, jdoc_get(&doc, root, "nodes")) {
-        n_name := j_str(&doc, n_node, "name", "")
-        n_mesh := j_int(&doc, n_node, "mesh", -1)
-        $kids := []int{}
-        for k_node in j_list(&doc, jdoc_get(&doc, n_node, "children")) {
-            ki := jdoc_as_int(&doc, k_node) >>> (err) { -> }
-            kids.push(ki)
-        }
-        $local_m := mat4_identity()
-        mat_vals := j_f64_list(&doc, jdoc_get(&doc, n_node, "matrix"))
-        if mat_vals.len == 16 {
-            local_m = Mat4{
-                c0: vec4(mat_vals[0], mat_vals[1], mat_vals[2], mat_vals[3]),
-                c1: vec4(mat_vals[4], mat_vals[5], mat_vals[6], mat_vals[7]),
-                c2: vec4(mat_vals[8], mat_vals[9], mat_vals[10], mat_vals[11]),
-                c3: vec4(mat_vals[12], mat_vals[13], mat_vals[14], mat_vals[15])
-            }
-        } else {
-            $tr := vec3(0.0, 0.0, 0.0)
-            tv := j_f64_list(&doc, jdoc_get(&doc, n_node, "translation"))
-            if tv.len == 3 { tr = vec3(tv[0], tv[1], tv[2]) }
-            $rot := Vec4{x: 0.0, y: 0.0, z: 0.0, w: 1.0}
-            rv := j_f64_list(&doc, jdoc_get(&doc, n_node, "rotation"))
-            if rv.len == 4 { rot = Vec4{x: rv[0], y: rv[1], z: rv[2], w: rv[3]} }
-            $sc := vec3(1.0, 1.0, 1.0)
-            sv := j_f64_list(&doc, jdoc_get(&doc, n_node, "scale"))
-            if sv.len == 3 { sc = vec3(sv[0], sv[1], sv[2]) }
-            local_m = mat4_trs(tr, rot, sc)
-        }
-        nodes.push(NodeInfo{
-            name: n_name,
-            mesh: n_mesh,
-            children: kids,
-            local: local_m
-        })
-    }
-
-    $root_nodes := []int{}
-    scenes_list := j_list(&doc, jdoc_get(&doc, root, "scenes"))
-    scene_idx := j_int(&doc, root, "scene", 0)
-    if scene_idx >= 0 && scene_idx < scenes_list.len {
-        for rn in j_list(&doc, jdoc_get(&doc, scenes_list[scene_idx], "nodes")) {
-            ri := jdoc_as_int(&doc, rn) >>> (err) { -> }
-            root_nodes.push(ri)
-        }
-    }
-    if root_nodes.len == 0 {
-        for i in 0:nodes.len { root_nodes.push(i) }
-    }
-
-    // Iterative DFS traversal computing world matrices
-    $stack_node := []int{}
-    $stack_mat := []Mat4{}
-    $ri := root_nodes.len - 1
-    while ri >= 0 {
-        stack_node.push(root_nodes[ri])
-        stack_mat.push(mat4_identity())
-        ri = ri - 1
-    }
-
-    $parts := []PartRecord{}
-    $scene_min := vec3(1.0e18, 1.0e18, 1.0e18)
-    $scene_max := vec3(-1.0e18, -1.0e18, -1.0e18)
+    $geom_len := 4
+    $vtx_offsets := []int{}
+    $idx_offsets := []int{}
     $tot_verts := 0
     $tot_tris := 0
+    for i in 0:part_count {
+        pt := &built.parts[i]
+        vc := pt.mesh.vertex_count()
+        ic := pt.mesh.indices.len
+        vtx_offsets.push(geom_len)
+        geom_len = geom_len + vc * VERTEX_STRIDE
+        idx_offsets.push(geom_len)
+        idx_bytes := ic * 2
+        geom_len = geom_len + idx_bytes + ((4 - (idx_bytes % 4)) % 4)
+        tot_verts = tot_verts + vc
+        tot_tris = tot_tris + (ic / 3)
+    }
 
-    $sp := stack_node.len
-    while sp > 0 {
-        sp = sp - 1
-        ni := stack_node[sp]
-        p_mat := stack_mat[sp]
-        if ni < 0 || ni >= nodes.len { -> }
-        nd := &nodes[ni]
-        w_mat := mat4_mul(p_mat, nd.local)
+    meta_len := META_HEADER_BYTES + part_count * META_PART_BYTES
+    sim_len := SIM_HEADER_BYTES + part_count * SIM_PART_BYTES
+    $pkt := make_bytes(16 + meta_len + sim_len + geom_len)
 
-        if nd.mesh >= 0 && nd.mesh < mesh_first_prim.len && parts.len < MAX_PARTS {
-            p0 := mesh_first_prim[nd.mesh]
-            pc := mesh_prim_count[nd.mesh]
-            for pi in p0:(p0 + pc) {
-                if parts.len >= MAX_PARTS { <- }
-                pr := &prims[pi]
-                $p_name := nd.name + ""
-                if p_name.len == 0 { p_name = pr.mesh_name + "" }
+    // XUN1 16-byte header
+    put_u32_le($&pkt, 0, MAGIC_XUN1)
+    put_u32_le($&pkt, 4, meta_len)
+    put_u32_le($&pkt, 8, sim_len)
+    put_u32_le($&pkt, 12, geom_len)
 
-                $lmin := vec3(1.0e18, 1.0e18, 1.0e18)
-                $lmax := vec3(-1.0e18, -1.0e18, -1.0e18)
-                $wmin := vec3(1.0e18, 1.0e18, 1.0e18)
-                $wmax := vec3(-1.0e18, -1.0e18, -1.0e18)
+    // Binary SceneMeta (60 bytes) + PartMeta (40 bytes * part_count)
+    mo := 16
+    put_u32_le($&pkt, mo, use_var)
+    put_u32_le($&pkt, mo + 4, part_count)
+    put_u32_le($&pkt, mo + 8, 14)
+    put_u32_le($&pkt, mo + 12, tot_verts)
+    put_u32_le($&pkt, mo + 16, tot_tris)
+    put_vec3_le($&pkt, mo + 20, built.scene_min)
+    put_vec3_le($&pkt, mo + 32, built.scene_max)
+    put_vec3_le($&pkt, mo + 44, built.scene_center)
+    put_f32_le($&pkt, mo + 56, built.scene_radius)
+    for i in 0:part_count {
+        pt := &built.parts[i]
+        pmo := mo + META_HEADER_BYTES + i * META_PART_BYTES
+        put_u32_le($&pkt, pmo, pt.category)
+        put_u32_le($&pkt, pmo + 4, pt.material)
+        put_u32_le($&pkt, pmo + 8, pt.joint)
+        put_u32_le($&pkt, pmo + 12, pt.mesh.vertex_count())
+        put_u32_le($&pkt, pmo + 16, pt.mesh.indices.len)
+        put_u32_le($&pkt, pmo + 20, vtx_offsets[i])
+        put_u32_le($&pkt, pmo + 24, idx_offsets[i])
+        put_vec3_le($&pkt, pmo + 28, pt.world_center)
+    }
 
-                for vi in 0:pr.vertex_count {
-                    v_off := pr.pos_off + vi * pr.pos_stride
-                    lx := read_f32_le(&raw, v_off) >>>
-                    ly := read_f32_le(&raw, v_off + 4) >>>
-                    lz := read_f32_le(&raw, v_off + 8) >>>
-                    if lx < lmin.x { lmin.x = lx }
-                    if ly < lmin.y { lmin.y = ly }
-                    if lz < lmin.z { lmin.z = lz }
-                    if lx > lmax.x { lmax.x = lx }
-                    if ly > lmax.y { lmax.y = ly }
-                    if lz > lmax.z { lmax.z = lz }
+    // XUS1 SimState
+    so := 16 + meta_len
+    init_dist := built.scene_radius * 2.65
+    put_u32_le($&pkt, so, MAGIC_XUS1)
+    put_u32_le($&pkt, so + 4, part_count)
+    put_vec3_le($&pkt, so + 8, built.scene_center)
+    put_f32_le($&pkt, so + 20, built.scene_radius)
+    put_f32_le($&pkt, so + 24, built.scene_min.y)
+    for k in 0:2 {
+        co := so + 28 + k * 44
+        put_f32_le($&pkt, co, 0.24)
+        put_f32_le($&pkt, co + 4, 0.14)
+        put_f32_le($&pkt, co + 8, init_dist)
+        put_vec3_le($&pkt, co + 12, built.scene_center)
+    }
+    put_u32_le($&pkt, so + 96, use_var)
+    $init_pose := 0.0
+    if use_var == 1 { init_pose = 1.0 }
+    put_f32_le($&pkt, so + SIM_HEADER_BYTES, init_pose)
 
-                    wp := mat4_transform_point(w_mat, vec3(lx, ly, lz))
-                    if wp.x < wmin.x { wmin.x = wp.x }
-                    if wp.y < wmin.y { wmin.y = wp.y }
-                    if wp.z < wmin.z { wmin.z = wp.z }
-                    if wp.x > wmax.x { wmax.x = wp.x }
-                    if wp.y > wmax.y { wmax.y = wp.y }
-                    if wp.z > wmax.z { wmax.z = wp.z }
+    for i in 0:part_count {
+        po := so + SIM_HEADER_BYTES + i * SIM_PART_BYTES
+        pt := &built.parts[i]
+        put_vec3_le($&pkt, po + 64, pt.bounds.minimum)
+        put_vec3_le($&pkt, po + 76, pt.bounds.maximum)
+        put_vec3_le($&pkt, po + 88, pt.explode_vec)
+        put_u32_le($&pkt, po + 100, pt.category)
+        put_u32_le($&pkt, po + 104, pt.mesh.vertex_count())
+        put_u32_le($&pkt, po + 108, pt.mesh.triangle_count())
+        put_f32_le($&pkt, po + 112, pt.volume)
+        put_vec3_le($&pkt, po + 116, pt.world_center)
+        put_u32_le($&pkt, po + 128, pt.joint)
+    }
+
+    // XUG1 Geometry Blob
+    go := so + sim_len
+    put_u32_le($&pkt, go, MAGIC_XUG1)
+    for i in 0:part_count {
+        pt := &built.parts[i]
+        $vo := go + vtx_offsets[i]
+        for vi in 0:pt.mesh.vertices.len {
+            v := &pt.mesh.vertices[vi]
+            put_vec3_le($&pkt, vo, v.position)
+            put_vec3_le($&pkt, vo + 12, v.normal)
+            put_f32_le($&pkt, vo + 24, v.uv.x)
+            put_f32_le($&pkt, vo + 28, v.uv.y)
+            c := v.color
+            pkt[vo + 32] = (c >> 24) & 255
+            pkt[vo + 33] = (c >> 16) & 255
+            pkt[vo + 34] = (c >> 8) & 255
+            pkt[vo + 35] = c & 255
+            $j0 := pt.joint
+            $j1 := 0
+            $w0 := 255
+            if i == 1 || i == 4 || i == 5 || i == 15 || i == 16 {
+                if i == 1 {
+                    vy := v.position.y
+                    if vy <= 0.016 {
+                        j0 = 1
+                    } else if vy >= 0.064 {
+                        j0 = 5
+                    } else {
+                        $t := 0.0
+                        if vy < 0.032 {
+                            j0 = 1
+                            t = (vy - 0.016) / 0.016
+                        } else if vy < 0.046 {
+                            j0 = 2
+                            t = (vy - 0.032) / 0.014
+                        } else if vy < 0.056 {
+                            j0 = 3
+                            t = (vy - 0.046) / 0.010
+                        } else {
+                            j0 = 4
+                            t = (vy - 0.056) / 0.008
+                        }
+                        j1 = j0 + 1
+                        w0 = int(math.floor((1.0 - t * t * (3.0 - 2.0 * t)) * 255.0 + 0.5))
+                    }
+                } else {
+                    base_j := pt.joint - 2
+                    if i == 4 || i == 15 {
+                        if v.position.z >= 0.016 {
+                            j0 = base_j + 4
+                        } else {
+                            u := clamp_f64((v.position.z + 0.004) / 0.020, 0.0, 1.0) * 4.0
+                            idx := int(math.floor(u))
+                            if idx >= 4 {
+                                j0 = base_j + 4
+                            } else {
+                                j0 = base_j + idx
+                                j1 = j0 + 1
+                                w0 = int(math.floor((1.0 - (u - f64(idx))) * 255.0 + 0.5))
+                            }
+                        }
+                    } else {
+                        if v.position.z >= 0.024 {
+                            j0 = base_j + 4
+                        } else {
+                            u := clamp_f64((v.position.z + 0.004) / 0.028, 0.0, 1.0) * 4.0
+                            idx := int(math.floor(u))
+                            if idx >= 4 {
+                                j0 = base_j + 4
+                            } else {
+                                j0 = base_j + idx
+                                j1 = j0 + 1
+                                w0 = int(math.floor((1.0 - (u - f64(idx))) * 255.0 + 0.5))
+                            }
+                        }
+                    }
                 }
-
-                if wmin.x < scene_min.x { scene_min.x = wmin.x }
-                if wmin.y < scene_min.y { scene_min.y = wmin.y }
-                if wmin.z < scene_min.z { scene_min.z = wmin.z }
-                if wmax.x > scene_max.x { scene_max.x = wmax.x }
-                if wmax.y > scene_max.y { scene_max.y = wmax.y }
-                if wmax.z > scene_max.z { scene_max.z = wmax.z }
-
-                wc := vec3((wmin.x + wmax.x) * 0.5, (wmin.y + wmax.y) * 0.5, (wmin.z + wmax.z) * 0.5)
-                dx := math.max(1.0e-5, wmax.x - wmin.x)
-                dy := math.max(1.0e-5, wmax.y - wmin.y)
-                dz := math.max(1.0e-5, wmax.z - wmin.z)
-                vol := dx * dy * dz
-
-                $tris := pr.vertex_count / 3
-                if pr.index_count > 0 { tris = pr.index_count / 3 }
-                tot_verts = tot_verts + pr.vertex_count
-                tot_tris = tot_tris + tris
-
-                cat := classify_part_category(&p_name)
-                parts.push(PartRecord{
-                    node_index: ni,
-                    mesh_index: pr.mesh_index,
-                    name: p_name,
-                    category: cat,
-                    material: pr.material,
-                    vertex_count: pr.vertex_count,
-                    index_count: pr.index_count,
-                    index_type: pr.index_type,
-                    idx_off: pr.idx_off,
-                    pos_off: pr.pos_off,
-                    pos_stride: pr.pos_stride,
-                    norm_off: pr.norm_off,
-                    norm_stride: pr.norm_stride,
-                    uv_off: pr.uv_off,
-                    uv_stride: pr.uv_stride,
-                    tan_off: pr.tan_off,
-                    tan_stride: pr.tan_stride,
-                    col_off: pr.col_off,
-                    col_stride: pr.col_stride,
-                    col_dim: pr.col_dim,
-                    world_mat: w_mat,
-                    local_min: lmin,
-                    local_max: lmax,
-                    world_min: wmin,
-                    world_max: wmax,
-                    world_center: wc,
-                    explode_vec: vec3(0.0, 0.0, 0.0),
-                    volume: vol
-                })
             }
+            pkt[vo + 36] = j0 & 255
+            pkt[vo + 37] = j1 & 255
+            pkt[vo + 40] = w0 & 255
+            pkt[vo + 41] = (255 - w0) & 255
+            vo = vo + VERTEX_STRIDE
         }
-
-        $ci := nd.children.len - 1
-        while ci >= 0 {
-            if sp < stack_node.len {
-                stack_node[sp] = nd.children[ci]
-                stack_mat[sp] = w_mat
-            } else {
-                stack_node.push(nd.children[ci])
-                stack_mat.push(w_mat)
-            }
-            sp = sp + 1
-            ci = ci - 1
+        $io := go + idx_offsets[i]
+        for idx in pt.mesh.indices {
+            put_u16_le($&pkt, io, idx)
+            io = io + 2
         }
     }
 
-    if parts.len == 0 {
-        >> errors.new("mascot wasm: GLB contains no drawable triangle primitives")
-    }
-
-    scene_c := vec3(
-        (scene_min.x + scene_max.x) * 0.5,
-        (scene_min.y + scene_max.y) * 0.5,
-        (scene_min.z + scene_max.z) * 0.5
-    )
-    ext_half := vec3(
-        (scene_max.x - scene_min.x) * 0.5,
-        (scene_max.y - scene_min.y) * 0.5,
-        (scene_max.z - scene_min.z) * 0.5
-    )
-    scene_r := math.max(0.001, vec3_len(ext_half))
-
-    for i in 0:parts.len {
-        nm := parts[i].name + ""
-        parts[i].explode_vec = compute_explode_offset(&nm, parts[i].category, parts[i].world_center, scene_c, scene_r)
-    }
-
-    // Build JSON Manifest
-    $manifest := "{"
-    manifest = manifest + "\"glbBytes\":" + fmt_int(raw.len)
-    manifest = manifest + ",\"jsonBytes\":" + fmt_int(json_len)
-    manifest = manifest + ",\"binOffset\":" + fmt_int(bin_off)
-    manifest = manifest + ",\"binBytes\":" + fmt_int(bin_len)
-    manifest = manifest + ",\"nodeCount\":" + fmt_int(nodes.len)
-    manifest = manifest + ",\"meshCount\":" + fmt_int(mesh_first_prim.len)
-    manifest = manifest + ",\"partCount\":" + fmt_int(parts.len)
-    manifest = manifest + ",\"materialCount\":" + fmt_int(materials.len)
-    manifest = manifest + ",\"imageCount\":" + fmt_int(images.len)
-    manifest = manifest + ",\"totalVertices\":" + fmt_int(tot_verts)
-    manifest = manifest + ",\"totalTriangles\":" + fmt_int(tot_tris)
-    manifest = manifest + ",\"bounds\":{\"min\":[" + fmt_f32_json(scene_min.x) + "," + fmt_f32_json(scene_min.y) + "," + fmt_f32_json(scene_min.z) + "]"
-    manifest = manifest + ",\"max\":[" + fmt_f32_json(scene_max.x) + "," + fmt_f32_json(scene_max.y) + "," + fmt_f32_json(scene_max.z) + "]"
-    manifest = manifest + ",\"center\":[" + fmt_f32_json(scene_c.x) + "," + fmt_f32_json(scene_c.y) + "," + fmt_f32_json(scene_c.z) + "]"
-    manifest = manifest + ",\"radius\":" + fmt_f32_json(scene_r) + "}"
-
-    manifest = manifest + ",\"images\":["
-    for i in 0:images.len {
-        if i > 0 { manifest = manifest + "," }
-        im := &images[i]
-        manifest = manifest + "{\"index\":" + fmt_int(i)
-        manifest = manifest + ",\"name\":" + escape_json_str(&im.name)
-        manifest = manifest + ",\"mimeType\":" + escape_json_str(&im.mime)
-        manifest = manifest + ",\"byteOffset\":" + fmt_int(im.abs_offset)
-        manifest = manifest + ",\"byteLength\":" + fmt_int(im.byte_length)
-        manifest = manifest + ",\"width\":" + fmt_int(im.width)
-        manifest = manifest + ",\"height\":" + fmt_int(im.height) + "}"
-    }
-    manifest = manifest + "]"
-
-    manifest = manifest + ",\"materials\":["
-    for i in 0:materials.len {
-        if i > 0 { manifest = manifest + "," }
-        mt := &materials[i]
-        $ds := "false"
-        if mt.double_sided { ds = "true" }
-        manifest = manifest + "{\"index\":" + fmt_int(i)
-        manifest = manifest + ",\"name\":" + escape_json_str(&mt.name)
-        manifest = manifest + ",\"baseColor\":[" + fmt_f32_json(mt.base_r) + "," + fmt_f32_json(mt.base_g) + "," + fmt_f32_json(mt.base_b) + "," + fmt_f32_json(mt.base_a) + "]"
-        manifest = manifest + ",\"metallic\":" + fmt_f32_json(mt.metallic)
-        manifest = manifest + ",\"roughness\":" + fmt_f32_json(mt.roughness)
-        manifest = manifest + ",\"baseTex\":" + fmt_int(mt.base_tex)
-        manifest = manifest + ",\"normalTex\":" + fmt_int(mt.normal_tex)
-        manifest = manifest + ",\"normalScale\":" + fmt_f32_json(mt.normal_scale)
-        manifest = manifest + ",\"emissive\":[" + fmt_f32_json(mt.emissive_r) + "," + fmt_f32_json(mt.emissive_g) + "," + fmt_f32_json(mt.emissive_b) + "]"
-        manifest = manifest + ",\"emissiveTex\":" + fmt_int(mt.emissive_tex)
-        manifest = manifest + ",\"emissiveStrength\":" + fmt_f32_json(mt.emissive_strength)
-        manifest = manifest + ",\"clearcoat\":" + fmt_f32_json(mt.clearcoat)
-        manifest = manifest + ",\"clearcoatRoughness\":" + fmt_f32_json(mt.clearcoat_roughness)
-        manifest = manifest + ",\"specular\":" + fmt_f32_json(mt.specular)
-        manifest = manifest + ",\"doubleSided\":" + ds + "}"
-    }
-    manifest = manifest + "]"
-
-    manifest = manifest + ",\"parts\":["
-    for i in 0:parts.len {
-        if i > 0 { manifest = manifest + "," }
-        pt := &parts[i]
-        $tris := pt.vertex_count / 3
-        if pt.index_count > 0 { tris = pt.index_count / 3 }
-        manifest = manifest + "{\"index\":" + fmt_int(i)
-        manifest = manifest + ",\"nodeIndex\":" + fmt_int(pt.node_index)
-        manifest = manifest + ",\"meshIndex\":" + fmt_int(pt.mesh_index)
-        manifest = manifest + ",\"name\":" + escape_json_str(&pt.name)
-        manifest = manifest + ",\"category\":" + fmt_int(pt.category)
-        manifest = manifest + ",\"material\":" + fmt_int(pt.material)
-        manifest = manifest + ",\"vertexCount\":" + fmt_int(pt.vertex_count)
-        manifest = manifest + ",\"triangleCount\":" + fmt_int(tris)
-        manifest = manifest + ",\"indexCount\":" + fmt_int(pt.index_count)
-        manifest = manifest + ",\"indexType\":" + fmt_int(pt.index_type)
-        manifest = manifest + ",\"idxOff\":" + fmt_int(pt.idx_off)
-        manifest = manifest + ",\"pos\":[" + fmt_int(pt.pos_off) + "," + fmt_int(pt.pos_stride) + "]"
-        manifest = manifest + ",\"norm\":[" + fmt_int(pt.norm_off) + "," + fmt_int(pt.norm_stride) + "]"
-        manifest = manifest + ",\"uv\":[" + fmt_int(pt.uv_off) + "," + fmt_int(pt.uv_stride) + "]"
-        manifest = manifest + ",\"tan\":[" + fmt_int(pt.tan_off) + "," + fmt_int(pt.tan_stride) + "]"
-        manifest = manifest + ",\"col\":[" + fmt_int(pt.col_off) + "," + fmt_int(pt.col_stride) + "," + fmt_int(pt.col_dim) + "]"
-        manifest = manifest + ",\"center\":[" + fmt_f32_json(pt.world_center.x) + "," + fmt_f32_json(pt.world_center.y) + "," + fmt_f32_json(pt.world_center.z) + "]}"
-    }
-    manifest = manifest + "]}"
-
-    // Build initial Binary SimState (XUS1)
-    init_yaw := 0.24
-    init_pitch := 0.14
-    init_dist := scene_r * 2.65
-    sim_bytes := SIM_HEADER_BYTES + parts.len * SIM_PART_BYTES
-    $sim := make_bytes(sim_bytes)
-    put_u32_le($&sim, 0, MAGIC_XUS1)
-    put_u32_le($&sim, 4, parts.len)
-    put_f32_le($&sim, 8, scene_c.x)
-    put_f32_le($&sim, 12, scene_c.y)
-    put_f32_le($&sim, 16, scene_c.z)
-    put_f32_le($&sim, 20, scene_r)
-    put_f32_le($&sim, 24, scene_min.y)
-    put_f32_le($&sim, 28, init_yaw)
-    put_f32_le($&sim, 32, init_pitch)
-    put_f32_le($&sim, 36, init_dist)
-    put_f32_le($&sim, 40, scene_c.x)
-    put_f32_le($&sim, 44, scene_c.y)
-    put_f32_le($&sim, 48, scene_c.z)
-    put_f32_le($&sim, 52, 0.0)
-    put_f32_le($&sim, 56, 0.0)
-    put_f32_le($&sim, 60, 0.0)
-    put_f32_le($&sim, 64, 0.0)
-    put_u32_le($&sim, 68, 0)
-    put_f32_le($&sim, 72, init_yaw)
-    put_f32_le($&sim, 76, init_pitch)
-    put_f32_le($&sim, 80, init_dist)
-    put_f32_le($&sim, 84, scene_c.x)
-    put_f32_le($&sim, 88, scene_c.y)
-    put_f32_le($&sim, 92, scene_c.z)
-
-    for i in 0:parts.len {
-        po := SIM_HEADER_BYTES + i * SIM_PART_BYTES
-        pt := &parts[i]
-        put_mat4_le($&sim, po, pt.world_mat)
-        put_f32_le($&sim, po + 64, pt.local_min.x)
-        put_f32_le($&sim, po + 68, pt.local_min.y)
-        put_f32_le($&sim, po + 72, pt.local_min.z)
-        put_f32_le($&sim, po + 76, pt.local_max.x)
-        put_f32_le($&sim, po + 80, pt.local_max.y)
-        put_f32_le($&sim, po + 84, pt.local_max.z)
-        put_f32_le($&sim, po + 88, pt.explode_vec.x)
-        put_f32_le($&sim, po + 92, pt.explode_vec.y)
-        put_f32_le($&sim, po + 96, pt.explode_vec.z)
-        put_u32_le($&sim, po + 100, pt.category)
-        put_u32_le($&sim, po + 104, pt.vertex_count)
-        $tris := pt.vertex_count / 3
-        if pt.index_count > 0 { tris = pt.index_count / 3 }
-        put_u32_le($&sim, po + 108, tris)
-        put_f32_le($&sim, po + 112, pt.volume)
-        put_f32_le($&sim, po + 116, pt.world_center.x)
-        put_f32_le($&sim, po + 120, pt.world_center.y)
-        put_f32_le($&sim, po + 124, pt.world_center.z)
-    }
-
-    total_out := 8 + manifest.len + sim.len
-    $pkt := make_bytes(total_out)
-    put_u32_le($&pkt, 0, MAGIC_XUM1)
-    put_u32_le($&pkt, 4, manifest.len)
-    for i in 0:manifest.len {
-        pkt[8 + i] = manifest[i] & 255
-    }
-    base_sim := 8 + manifest.len
-    for i in 0:sim.len {
-        pkt[base_sim + i] = sim[i] & 255
-    }
-    packet := bytes_to_string(&pkt)
-    << write_all_stdout(&packet) >>>
+    pkt_str := bytes_to_string(&pkt)
+    << write_all_stdout(&pkt_str) >>>
 }
 
-pub fn mascot_load_glb(glb_len int) int {
-    << do_load_glb(glb_len) >>> (err) {
+pub fn mascot_build_scene(variant int) int {
+    << do_build_scene(variant) >>> (err) {
         eprintln(err.msg())
         << -1
     }
@@ -1502,8 +765,8 @@ fn do_step(input_len int) int {
         >> errors.new("mascot wasm: step input too short")
     }
     buf := read_all_stdin(input_len) >>>
-    magic := read_u32_le(&buf, 0) >>>
-    part_count := read_u32_le(&buf, 4) >>>
+    magic := rd_u32(&buf, 0)
+    part_count := rd_u32(&buf, 4)
     if magic != MAGIC_XUS1 || part_count < 1 || part_count > MAX_PARTS {
         >> errors.new("mascot wasm: invalid XUS1 state")
     }
@@ -1512,135 +775,100 @@ fn do_step(input_len int) int {
         >> errors.new("mascot wasm: step packet size mismatch")
     }
 
-    scene_cx := read_f32_le(&buf, 8) >>>
-    scene_cy := read_f32_le(&buf, 12) >>>
-    scene_cz := read_f32_le(&buf, 16) >>>
-    scene_r := read_f32_le(&buf, 20) >>>
-    floor_y := read_f32_le(&buf, 24) >>>
+    scene_c := rd_vec3(&buf, 8)
+    scene_r := rd_f32(&buf, 20)
 
-    $yaw := read_f32_le(&buf, 28) >>>
-    $pitch := read_f32_le(&buf, 32) >>>
-    $distance := read_f32_le(&buf, 36) >>>
-    $tx := read_f32_le(&buf, 40) >>>
-    $ty := read_f32_le(&buf, 44) >>>
-    $tz := read_f32_le(&buf, 48) >>>
-    $vel_yaw := read_f32_le(&buf, 52) >>>
-    $vel_pitch := read_f32_le(&buf, 56) >>>
-    $explode_cur := read_f32_le(&buf, 60) >>>
-    $anim_time := read_f32_le(&buf, 64) >>>
-    $preset_active := read_u32_le(&buf, 68) >>>
-    $goal_yaw := read_f32_le(&buf, 72) >>>
-    $goal_pitch := read_f32_le(&buf, 76) >>>
-    $goal_dist := read_f32_le(&buf, 80) >>>
-    $goal_tx := read_f32_le(&buf, 84) >>>
-    $goal_ty := read_f32_le(&buf, 88) >>>
-    $goal_tz := read_f32_le(&buf, 92) >>>
+    $yaw := rd_f32(&buf, 28)
+    $pitch := rd_f32(&buf, 32)
+    $distance := rd_f32(&buf, 36)
+    $target := rd_vec3(&buf, 40)
+    $vel_yaw := rd_f32(&buf, 52)
+    $vel_pitch := rd_f32(&buf, 56)
+    $explode_cur := rd_f32(&buf, 60)
+    $anim_time := rd_f32(&buf, 64)
+    $preset_active := rd_u32(&buf, 68)
+    $goal_yaw := rd_f32(&buf, 72)
+    $goal_pitch := rd_f32(&buf, 76)
+    $goal_dist := rd_f32(&buf, 80)
+    $goal_t := rd_vec3(&buf, 84)
+    variant := rd_u32(&buf, 96)
+    $gait_clock := rd_f32(&buf, 100)
+    $pose_blend := rd_f32(&buf, SIM_HEADER_BYTES)
 
-    cmd_off := sim_len
-    dt_raw := read_f32_le(&buf, cmd_off) >>>
-    dt := clamp_f64(dt_raw, 0.0, 0.05)
-    aspect_raw := read_f32_le(&buf, cmd_off + 4) >>>
-    $aspect := aspect_raw
+    co := sim_len
+    dt := clamp_f64(rd_f32(&buf, co), 0.0, 0.05)
+    $aspect := rd_f32(&buf, co + 4)
     if aspect <= 0.05 || math.is_nan(aspect) { aspect = 1.5 }
-    orbit_dx := read_f32_le(&buf, cmd_off + 8) >>>
-    orbit_dy := read_f32_le(&buf, cmd_off + 12) >>>
-    pan_dx := read_f32_le(&buf, cmd_off + 16) >>>
-    pan_dy := read_f32_le(&buf, cmd_off + 20) >>>
-    zoom_delta := read_f32_le(&buf, cmd_off + 24) >>>
-    explode_target := clamp_f64(read_f32_le(&buf, cmd_off + 28) >>>, 0.0, 1.5)
-    turntable_speed := read_f32_le(&buf, cmd_off + 32) >>>
-    breathing_amp := clamp_f64(read_f32_le(&buf, cmd_off + 36) >>>, 0.0, 2.0)
-    hidden_cat_mask := read_u32_le(&buf, cmd_off + 40) >>>
-    hidden_part_mask := read_u32_le(&buf, cmd_off + 44) >>>
-    selected_part := read_i32_le(&buf, cmd_off + 48) >>>
-    hovered_part := read_i32_le(&buf, cmd_off + 52) >>>
-    preset_cmd := read_u32_le(&buf, cmd_off + 56) >>>
-    dragging := read_u32_le(&buf, cmd_off + 60) >>>
+    orbit_dx := rd_f32(&buf, co + 8)
+    orbit_dy := rd_f32(&buf, co + 12)
+    pan_dx := rd_f32(&buf, co + 16)
+    pan_dy := rd_f32(&buf, co + 20)
+    zoom_delta := rd_f32(&buf, co + 24)
+    explode_target := clamp_f64(rd_f32(&buf, co + 28), 0.0, 1.5)
+    turntable_speed := rd_f32(&buf, co + 32)
+    breathing_amp := clamp_f64(rd_f32(&buf, co + 36), 0.0, 2.0)
+    hidden_cat_mask := rd_u32(&buf, co + 40)
+    hidden_part_mask := rd_u32(&buf, co + 44)
+    selected_part := rd_i32(&buf, co + 48)
+    hovered_part := rd_i32(&buf, co + 52)
+    preset_cmd := rd_u32(&buf, co + 56)
+    dragging := rd_u32(&buf, co + 60)
+    anim_mode := rd_u32(&buf, co + 64)
+    anim_speed := clamp_f64(rd_f32(&buf, co + 68), 0.0, 4.0)
 
     min_dist := scene_r * 0.75
     max_dist := scene_r * 8.0
 
-    // Handle camera preset commands in Xu WASM
     if preset_cmd >= 1 && preset_cmd <= 5 {
         preset_active = 1
         vel_yaw = 0.0
         vel_pitch = 0.0
-        goal_tx = scene_cx
-        goal_ty = scene_cy
-        goal_tz = scene_cz
-        if preset_cmd == 1 {
-            // Front hero view
-            goal_yaw = 0.0
-            goal_pitch = 0.10
-            goal_dist = scene_r * 2.60
-        } else if preset_cmd == 2 {
-            // Back view (tail & back head)
-            goal_yaw = math.pi()
-            goal_pitch = 0.12
-            goal_dist = scene_r * 2.65
-        } else if preset_cmd == 3 {
-            // 45° Isometric collectible view
-            goal_yaw = 0.68
-            goal_pitch = 0.28
-            goal_dist = scene_r * 2.75
-        } else if preset_cmd == 4 {
-            // Neon >< LED Eyes close-up
-            goal_yaw = 0.08
-            goal_pitch = 0.06
-            goal_dist = scene_r * 1.48
-            goal_ty = scene_cy + scene_r * 0.22
-        } else if preset_cmd == 5 {
-            // Low-angle silicone paw pads view
-            goal_yaw = -0.32
-            goal_pitch = -0.26
-            goal_dist = scene_r * 2.15
-            goal_ty = scene_cy - scene_r * 0.25
-        }
+        pb := (preset_cmd - 1) * 4
+        goal_yaw = tbl_f(&PRESET_TBL, pb, 0.01)
+        if preset_cmd == 2 { goal_yaw = math.pi() }
+        goal_pitch = tbl_f(&PRESET_TBL, pb + 1, 0.01)
+        goal_dist = scene_r * tbl_f(&PRESET_TBL, pb + 2, 0.01)
+        goal_t = fm.vec3(scene_c.x, scene_c.y + scene_r * tbl_f(&PRESET_TBL, pb + 3, 0.01), scene_c.z)
     }
 
     has_manual := math.abs(orbit_dx) > 1.0e-6 || math.abs(orbit_dy) > 1.0e-6 ||
         math.abs(pan_dx) > 1.0e-6 || math.abs(pan_dy) > 1.0e-6 || math.abs(zoom_delta) > 1.0e-6
-    if has_manual || dragging != 0 {
-        preset_active = 0
-    }
+    if has_manual || dragging != 0 { preset_active = 0 }
 
     if math.abs(orbit_dx) > 1.0e-6 || math.abs(orbit_dy) > 1.0e-6 {
         d_yaw := (0.0 - orbit_dx) * 0.0075
         d_pitch := orbit_dy * 0.0075
         yaw = yaw + d_yaw
-        pitch = clamp_f64(pitch + d_pitch, -1.42, 1.42)
+        pitch = pitch + d_pitch
         vel_yaw = d_yaw
         vel_pitch = d_pitch
     } else if dragging == 0 && preset_active == 0 {
         decay := math.exp((0.0 - 9.0) * dt)
         if math.abs(vel_yaw) > 1.0e-5 || math.abs(vel_pitch) > 1.0e-5 {
             yaw = yaw + vel_yaw
-            pitch = clamp_f64(pitch + vel_pitch, -1.42, 1.42)
+            pitch = pitch + vel_pitch
             vel_yaw = vel_yaw * decay
             vel_pitch = vel_pitch * decay
         } else {
             vel_yaw = 0.0
             vel_pitch = 0.0
-            if math.abs(turntable_speed) > 1.0e-5 {
-                yaw = yaw + turntable_speed * dt
-            }
+            if math.abs(turntable_speed) > 1.0e-5 { yaw = yaw + turntable_speed * dt }
         }
     }
 
+    pitch = clamp_f64(pitch, -1.42, 1.42)
+    cp0 := math.cos(pitch)
+    back0 := fm.vec3(cp0 * math.sin(yaw), math.sin(pitch), cp0 * math.cos(yaw))
+    right0 := fm.vec3(back0.z, 0.0, 0.0 - back0.x).normalized_or_zero()
+    up0 := back0.cross(right0)
+
     if math.abs(pan_dx) > 1.0e-6 || math.abs(pan_dy) > 1.0e-6 {
-        basis0 := compute_camera_basis(yaw, pitch)
-        right0 := basis0.right
-        up0 := basis0.up
         pan_scale := distance * 0.0018
-        move := vec3_add(vec3_scale(right0, (0.0 - pan_dx) * pan_scale), vec3_scale(up0, pan_dy * pan_scale))
-        tx = tx + move.x
-        ty = ty + move.y
-        tz = tz + move.z
+        target = target.add(right0.scaled((0.0 - pan_dx) * pan_scale)).add(up0.scaled(pan_dy * pan_scale))
     }
 
     if math.abs(zoom_delta) > 1.0e-6 {
-        clamped_z := clamp_f64(zoom_delta, -400.0, 400.0)
-        distance = clamp_f64(distance * math.exp(clamped_z * 0.0014), min_dist, max_dist)
+        distance = distance * math.exp(clamp_f64(zoom_delta, -400.0, 400.0) * 0.0014)
     }
 
     if preset_active != 0 {
@@ -1648,69 +876,67 @@ fn do_step(input_len int) int {
         dyaw := wrap_angle_diff(goal_yaw, yaw)
         dpitch := goal_pitch - pitch
         ddist := goal_dist - distance
-        dtx := goal_tx - tx
-        dty := goal_ty - ty
-        dtz := goal_tz - tz
         yaw = yaw + dyaw * alpha
-        pitch = clamp_f64(pitch + dpitch * alpha, -1.42, 1.42)
-        distance = clamp_f64(distance + ddist * alpha, min_dist, max_dist)
-        tx = tx + dtx * alpha
-        ty = ty + dty * alpha
-        tz = tz + dtz * alpha
+        pitch = pitch + dpitch * alpha
+        distance = distance + ddist * alpha
+        target = target.add(goal_t.sub(target).scaled(alpha))
         if math.abs(dyaw) < 0.002 && math.abs(dpitch) < 0.002 && math.abs(ddist) < 0.001 * scene_r {
             yaw = goal_yaw
             pitch = goal_pitch
             distance = goal_dist
-            tx = goal_tx
-            ty = goal_ty
-            tz = goal_tz
+            target = goal_t
             preset_active = 0
         }
     }
+    pitch = clamp_f64(pitch, -1.42, 1.42)
+    distance = clamp_f64(distance, min_dist, max_dist)
 
-    // Keep yaw bounded in [-pi, pi]
     two_pi := 2.0 * math.pi()
     while yaw > math.pi() { yaw = yaw - two_pi }
     while yaw < (0.0 - math.pi()) { yaw = yaw + two_pi }
 
-    // Smoothly interpolate exploded view & advance idle clock
     exp_alpha := 1.0 - math.exp((0.0 - 12.0) * math.max(0.008, dt))
     explode_cur = explode_cur + (explode_target - explode_cur) * exp_alpha
-    if math.abs(explode_target - explode_cur) < 0.0005 {
-        explode_cur = explode_target
-    }
+    if math.abs(explode_target - explode_cur) < 0.0005 { explode_cur = explode_target }
     anim_time = anim_time + dt
-
-    // Gentle cradle rocking & breathing (attenuated when exploded)
-    idle_fade := math.max(0.0, 1.0 - explode_cur) * breathing_amp
-    rock_angle := math.sin(anim_time * 1.9) * 0.028 * idle_fade
-    bob_y := (math.sin(anim_time * 3.8) * 0.5 + 0.5) * 0.012 * scene_r * idle_fade
+    $pose_target := 0.0
+    if anim_mode == 1 || anim_mode == 3 { pose_target = 1.0 }
+    else if anim_mode == 0 && variant == 1 { pose_target = 1.0 }
+    pose_alpha := 1.0 - math.exp((0.0 - 9.0) * math.max(0.008, dt))
+    pose_blend = pose_blend + (pose_target - pose_blend) * pose_alpha
+    if math.abs(pose_target - pose_blend) < 0.001 { pose_blend = pose_target }
+    if anim_mode == 1 { gait_clock = gait_clock + dt * anim_speed }
     led_pulse := 1.0 + 0.16 * math.sin(anim_time * 3.4)
 
-    basis := compute_camera_basis(yaw, pitch)
-    back := basis.back
-    right := basis.right
-    up := basis.up
-    target := vec3(tx, ty, tz)
-    eye := vec3_add(target, vec3_scale(back, distance))
-    view_mat := build_view_matrix(eye, back, right, up)
-    near_plane := math.max(0.0005, scene_r * 0.04)
-    far_plane := math.max(near_plane * 100.0, distance + scene_r * 8.0)
-    proj_mat := mat4_perspective_webgl(DEFAULT_FOV, aspect, near_plane, far_plane)
-    view_proj := mat4_mul(proj_mat, view_mat)
+    cp := math.cos(pitch)
+    back := fm.vec3(cp * math.sin(yaw), math.sin(pitch), cp * math.cos(yaw))
+    eye := target.add(back.scaled(distance))
 
-    frame_len := FRAME_HEADER_BYTES + part_count * FRAME_PART_BYTES
-    $out := make_bytes(sim_len + frame_len)
-    for i in 0:sim_len {
-        out[i] = buf[i] & 255
+    $cam := scene.new_camera_3d()
+    cam.position = eye
+    cam.target = target
+    cam.up = fm.vec3(0.0, 1.0, 0.0)
+    cam.vertical_fov = DEFAULT_FOV
+    cam.near = math.max(0.0005, scene_r * 0.04)
+    cam.far = math.max(cam.near * 100.0, distance + scene_r * 8.0)
+
+    view_mat := scene.look_at_3d(cam.position, cam.target, cam.up) >>>
+    vp_rev := cam.view_projection(aspect) >>>
+    view_proj := fm.Mat4{
+        c0: revz_col(vp_rev.c0),
+        c1: revz_col(vp_rev.c1),
+        c2: revz_col(vp_rev.c2),
+        c3: revz_col(vp_rev.c3)
     }
-    // Update mutable SimState header fields
+
+    frame_len := FRAME_HEADER_BYTES + part_count * FRAME_PART_BYTES + FRAME_JOINTS_BYTES
+    $out := make_bytes(sim_len + frame_len)
+    for i in 0:sim_len { out[i] = buf[i] & 255 }
+
     put_f32_le($&out, 28, yaw)
     put_f32_le($&out, 32, pitch)
     put_f32_le($&out, 36, distance)
-    put_f32_le($&out, 40, tx)
-    put_f32_le($&out, 44, ty)
-    put_f32_le($&out, 48, tz)
+    put_vec3_le($&out, 40, target)
     put_f32_le($&out, 52, vel_yaw)
     put_f32_le($&out, 56, vel_pitch)
     put_f32_le($&out, 60, explode_cur)
@@ -1719,23 +945,18 @@ fn do_step(input_len int) int {
     put_f32_le($&out, 72, goal_yaw)
     put_f32_le($&out, 76, goal_pitch)
     put_f32_le($&out, 80, goal_dist)
-    put_f32_le($&out, 84, goal_tx)
-    put_f32_le($&out, 88, goal_ty)
-    put_f32_le($&out, 92, goal_tz)
+    put_vec3_le($&out, 84, goal_t)
+    put_f32_le($&out, 100, gait_clock)
+    put_f32_le($&out, SIM_HEADER_BYTES, pose_blend)
 
     $vis_verts := 0
     $vis_tris := 0
     fo := sim_len
-
     for i in 0:part_count {
         po := SIM_HEADER_BYTES + i * SIM_PART_BYTES
-        base_m := get_mat4_le(&buf, po) >>>
-        ex := read_f32_le(&buf, po + 88) >>>
-        ey := read_f32_le(&buf, po + 92) >>>
-        ez := read_f32_le(&buf, po + 96) >>>
-        cat := read_u32_le(&buf, po + 100) >>>
-        vcnt := read_u32_le(&buf, po + 104) >>>
-        tcnt := read_u32_le(&buf, po + 108) >>>
+        cat := rd_u32(&buf, po + 100)
+        vcnt := rd_u32(&buf, po + 104)
+        tcnt := rd_u32(&buf, po + 108)
 
         cat_hidden := ((hidden_cat_mask >> cat) & 1) != 0
         part_hidden := (i < 31) && (((hidden_part_mask >> i) & 1) != 0)
@@ -1748,34 +969,27 @@ fn do_step(input_len int) int {
         }
 
         $hl := 0.0
-        $hl_scale := 1.0
-        if i == selected_part {
-            hl = 1.0
-        } else if i == hovered_part {
-            hl = 0.45
-        }
+        if i == selected_part { hl = 1.0 }
+        else if i == hovered_part { hl = 0.45 }
 
-        exp_v := vec3(ex, ey, ez)
-        w_mat := build_part_world_mat(base_m, exp_v, explode_cur, scene_cx, floor_y, rock_angle, bob_y, hl_scale)
-        n_mat := mat4_normal_mat3(w_mat)
-        disp_mag := vec3_len(exp_v) * explode_cur
-
+        w_mat := compute_part_world_mat(&buf, po, explode_cur, anim_time, breathing_amp, pose_blend)
+        exp_v := rd_vec3(&buf, po + 88)
         pfo := fo + FRAME_HEADER_BYTES + i * FRAME_PART_BYTES
         put_f32_le($&out, pfo, vis)
         put_f32_le($&out, pfo + 4, hl)
         put_mat4_le($&out, pfo + 8, w_mat)
-        put_mat3_le($&out, pfo + 72, n_mat)
-        put_f32_le($&out, pfo + 108, disp_mag)
+        put_normal_mat3_le($&out, pfo + 72, w_mat)
+        put_f32_le($&out, pfo + 108, exp_v.length() * explode_cur)
     }
 
-    // Write FramePacket XUF1 header
+    jfo := fo + FRAME_HEADER_BYTES + part_count * FRAME_PART_BYTES
+    write_run_joints($&out, jfo, pose_blend, explode_cur, anim_time, gait_clock, breathing_amp, anim_mode)
+
     put_u32_le($&out, fo, MAGIC_XUF1)
     put_u32_le($&out, fo + 4, part_count)
     put_mat4_le($&out, fo + 8, view_proj)
     put_mat4_le($&out, fo + 72, view_mat)
-    put_f32_le($&out, fo + 136, eye.x)
-    put_f32_le($&out, fo + 140, eye.y)
-    put_f32_le($&out, fo + 144, eye.z)
+    put_vec3_le($&out, fo + 136, eye)
     put_f32_le($&out, fo + 148, led_pulse)
     put_f32_le($&out, fo + 152, yaw)
     put_f32_le($&out, fo + 156, pitch)
@@ -1795,73 +1009,13 @@ pub fn mascot_step(input_len int) int {
     }
 }
 
-fn ray_aabb_hit(orig Vec3, dir Vec3, bmin Vec3, bmax Vec3) f64 {
-    $tmin := -1.0e18
-    $tmax := 1.0e18
-
-    // X slab
-    if math.abs(dir.x) < 1.0e-12 {
-        if orig.x < bmin.x || orig.x > bmax.x { << -1.0 }
-    } else {
-        inv_x := 1.0 / dir.x
-        $tx1 := (bmin.x - orig.x) * inv_x
-        $tx2 := (bmax.x - orig.x) * inv_x
-        if tx1 > tx2 {
-            tmp := tx1
-            tx1 = tx2
-            tx2 = tmp
-        }
-        if tx1 > tmin { tmin = tx1 }
-        if tx2 < tmax { tmax = tx2 }
-        if tmin > tmax { << -1.0 }
-    }
-
-    // Y slab
-    if math.abs(dir.y) < 1.0e-12 {
-        if orig.y < bmin.y || orig.y > bmax.y { << -1.0 }
-    } else {
-        inv_y := 1.0 / dir.y
-        $ty1 := (bmin.y - orig.y) * inv_y
-        $ty2 := (bmax.y - orig.y) * inv_y
-        if ty1 > ty2 {
-            tmp := ty1
-            ty1 = ty2
-            ty2 = tmp
-        }
-        if ty1 > tmin { tmin = ty1 }
-        if ty2 < tmax { tmax = ty2 }
-        if tmin > tmax { << -1.0 }
-    }
-
-    // Z slab
-    if math.abs(dir.z) < 1.0e-12 {
-        if orig.z < bmin.z || orig.z > bmax.z { << -1.0 }
-    } else {
-        inv_z := 1.0 / dir.z
-        $tz1 := (bmin.z - orig.z) * inv_z
-        $tz2 := (bmax.z - orig.z) * inv_z
-        if tz1 > tz2 {
-            tmp := tz1
-            tz1 = tz2
-            tz2 = tmp
-        }
-        if tz1 > tmin { tmin = tz1 }
-        if tz2 < tmax { tmax = tz2 }
-        if tmin > tmax { << -1.0 }
-    }
-
-    if tmax < 0.0 { << -1.0 }
-    if tmin >= 0.0 { << tmin }
-    << 0.0
-}
-
 fn do_pick(input_len int) int {
     if input_len < SIM_HEADER_BYTES + PICK_CMD_BYTES {
         >> errors.new("mascot wasm: pick input too short")
     }
     buf := read_all_stdin(input_len) >>>
-    magic := read_u32_le(&buf, 0) >>>
-    part_count := read_u32_le(&buf, 4) >>>
+    magic := rd_u32(&buf, 0)
+    part_count := rd_u32(&buf, 4)
     if magic != MAGIC_XUS1 || part_count < 1 || part_count > MAX_PARTS {
         >> errors.new("mascot wasm: invalid XUS1 in pick")
     }
@@ -1870,90 +1024,78 @@ fn do_pick(input_len int) int {
         >> errors.new("mascot wasm: pick packet size mismatch")
     }
 
-    scene_cx := read_f32_le(&buf, 8) >>>
-    scene_r := read_f32_le(&buf, 20) >>>
-    floor_y := read_f32_le(&buf, 24) >>>
-    yaw := read_f32_le(&buf, 28) >>>
-    pitch := read_f32_le(&buf, 32) >>>
-    distance := read_f32_le(&buf, 36) >>>
-    tx := read_f32_le(&buf, 40) >>>
-    ty := read_f32_le(&buf, 44) >>>
-    tz := read_f32_le(&buf, 48) >>>
-    explode_cur := read_f32_le(&buf, 60) >>>
-    anim_time := read_f32_le(&buf, 64) >>>
+    scene_r := rd_f32(&buf, 20)
+    yaw := rd_f32(&buf, 28)
+    pitch := rd_f32(&buf, 32)
+    distance := rd_f32(&buf, 36)
+    target := rd_vec3(&buf, 40)
+    explode_cur := rd_f32(&buf, 60)
+    anim_time := rd_f32(&buf, 64)
+    gait_clock := rd_f32(&buf, 100)
 
     poff := sim_len
-    ndc_x := read_f32_le(&buf, poff) >>>
-    ndc_y := read_f32_le(&buf, poff + 4) >>>
-    $aspect := read_f32_le(&buf, poff + 8) >>>
+    ndc_x := rd_f32(&buf, poff)
+    ndc_y := rd_f32(&buf, poff + 4)
+    $aspect := rd_f32(&buf, poff + 8)
     if aspect <= 0.05 || math.is_nan(aspect) { aspect = 1.5 }
-    hidden_cat_mask := read_u32_le(&buf, poff + 12) >>>
-    hidden_part_mask := read_u32_le(&buf, poff + 16) >>>
-    breathing_amp := clamp_f64(read_f32_le(&buf, poff + 20) >>>, 0.0, 2.0)
+    hidden_cat_mask := rd_u32(&buf, poff + 12)
+    hidden_part_mask := rd_u32(&buf, poff + 16)
+    breathing_amp := clamp_f64(rd_f32(&buf, poff + 20), 0.0, 2.0)
+    anim_mode := rd_u32(&buf, poff + 24)
 
-    idle_fade := math.max(0.0, 1.0 - explode_cur) * breathing_amp
-    rock_angle := math.sin(anim_time * 1.9) * 0.028 * idle_fade
-    bob_y := (math.sin(anim_time * 3.8) * 0.5 + 0.5) * 0.012 * scene_r * idle_fade
-
-    basis := compute_camera_basis(yaw, pitch)
-    back := basis.back
-    right := basis.right
-    up := basis.up
-    fwd := vec3(0.0 - back.x, 0.0 - back.y, 0.0 - back.z)
-    target := vec3(tx, ty, tz)
-    eye := vec3_add(target, vec3_scale(back, distance))
+    cp := math.cos(pitch)
+    back := fm.vec3(cp * math.sin(yaw), math.sin(pitch), cp * math.cos(yaw))
+    right := fm.vec3(back.z, 0.0, 0.0 - back.x).normalized_or_zero()
+    up := back.cross(right)
+    eye := target.add(back.scaled(distance))
 
     tan_half := math.tan(DEFAULT_FOV * 0.5)
-    ray_dir := vec3_norm(vec3_add(
-        fwd,
-        vec3_add(
-            vec3_scale(right, ndc_x * aspect * tan_half),
-            vec3_scale(up, ndc_y * tan_half)
-        )
-    ))
+    ray_dir := back.neg().add(right.scaled(ndc_x * aspect * tan_half)).add(up.scaled(ndc_y * tan_half)).normalized_or_zero()
+    if ray_dir.length_sq() < 1.0e-18 { << 9999 }
 
+    pose_blend := rd_f32(&buf, SIM_HEADER_BYTES)
+    $jstr := ""
+    if pose_blend > 0.001 {
+        $jbuf := make_bytes(FRAME_JOINTS_BYTES)
+        write_run_joints($&jbuf, 0, pose_blend, explode_cur, anim_time, gait_clock, breathing_amp, anim_mode)
+        jstr = bytes_to_string(&jbuf)
+    }
     $best_part := 9999
     $best_score := 1.0e18
 
     for i in 0:part_count {
         po := SIM_HEADER_BYTES + i * SIM_PART_BYTES
-        cat := read_u32_le(&buf, po + 100) >>>
+        cat := rd_u32(&buf, po + 100)
         if ((hidden_cat_mask >> cat) & 1) != 0 { -> }
         if i < 31 && (((hidden_part_mask >> i) & 1) != 0) { -> }
 
-        base_m := get_mat4_le(&buf, po) >>>
-        lmin := vec3(read_f32_le(&buf, po + 64) >>>, read_f32_le(&buf, po + 68) >>>, read_f32_le(&buf, po + 72) >>>)
-        lmax := vec3(read_f32_le(&buf, po + 76) >>>, read_f32_le(&buf, po + 80) >>>, read_f32_le(&buf, po + 84) >>>)
-        exp_v := vec3(read_f32_le(&buf, po + 88) >>>, read_f32_le(&buf, po + 92) >>>, read_f32_le(&buf, po + 96) >>>)
-        vol := read_f32_le(&buf, po + 112) >>>
+        lmin := rd_vec3(&buf, po + 64)
+        lmax := rd_vec3(&buf, po + 76)
+        vol := rd_f32(&buf, po + 112)
+        joint := rd_u32(&buf, po + 128)
 
-        w_mat := build_part_world_mat(base_m, exp_v, explode_cur, scene_cx, floor_y, rock_angle, bob_y, 1.0)
-        inv_m := mat4_invert_affine(w_mat)
-        local_orig := mat4_transform_point(inv_m, eye)
-        local_dir := mat4_transform_dir(inv_m, ray_dir)
-        t_local := ray_aabb_hit(local_orig, local_dir, lmin, lmax)
-        if t_local >= 0.0 {
-            hit_local := vec3_add(local_orig, vec3_scale(local_dir, t_local))
-            // For the hollow U-shaped cradle frame (category 0), allow rays through the center U opening
+        $w_mat := compute_part_world_mat(&buf, po, explode_cur, anim_time, breathing_amp, pose_blend)
+        if pose_blend > 0.001 && joint >= 0 && joint < JOINT_COUNT {
+            w_mat = w_mat.multiply(rd_mat4(&jstr, joint * 64))
+        }
+        inv_m := w_mat.affine_inverse() >>>
+        local_orig := inv_m.transform_point(eye)
+        local_dir := inv_m.transform_direction(ray_dir)
+        if local_dir.length_sq() < 1.0e-18 { -> }
+        local_ray := fm.ray3d(local_orig, local_dir) >>>
+        box := fm.aabb3(lmin, lmax) >>>
+        hit := fm.ray_aabb_intersect(local_ray, box)
+        if hit.hit {
             if cat == 0 {
-                span_x := math.max(1.0e-6, lmax.x - lmin.x)
-                span_y := math.max(1.0e-6, lmax.y - lmin.y)
-                nx := (hit_local.x - lmin.x) / span_x
-                ny := (hit_local.y - lmin.y) / span_y
-                if nx > 0.18 && nx < 0.82 && ny > 0.24 {
-                    ->
-                }
+                nx := (hit.point.x - lmin.x) / math.max(1.0e-6, lmax.x - lmin.x)
+                ny := (hit.point.y - lmin.y) / math.max(1.0e-6, lmax.y - lmin.y)
+                if nx > 0.18 && nx < 0.82 && ny > 0.24 { -> }
             }
-            hit_world := mat4_transform_point(w_mat, hit_local)
-            t_world := vec3_len(vec3_sub(hit_world, eye))
-            // Slight detail-part bias so inlaid LED chevrons, paw pads, and nose win over the head/paw box behind them
+            t_world := w_mat.transform_point(hit.point).sub(eye).length()
             vol_ratio := vol / math.max(1.0e-12, scene_r * scene_r * scene_r)
             $bias := 0.0
-            if vol_ratio < 0.02 {
-                bias = -0.14 * scene_r
-            } else if vol_ratio < 0.08 {
-                bias = -0.06 * scene_r
-            }
+            if vol_ratio < 0.02 { bias = -0.14 * scene_r }
+            else if vol_ratio < 0.08 { bias = -0.06 * scene_r }
             score := t_world + bias
             if score < best_score {
                 best_score = score
@@ -1972,9 +1114,8 @@ pub fn mascot_pick(input_len int) int {
 }
 
 fn main() int {
-    // Keep named WASI entrypoints reachable in the SDK linker.
     if os.argv().len > 1000 {
-        r0 := mascot_load_glb(0)
+        r0 := mascot_build_scene(0)
         r1 := mascot_step(0)
         r2 := mascot_pick(0)
         << r0 + r1 + r2

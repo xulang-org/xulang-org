@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile the pure-Xu 3D GLB mascot runtime to wasm32-wasi."""
+"""Compile the pure-Nexus procedural 3D mascot runtime to wasm32-wasi."""
 from __future__ import annotations
 
 import argparse
@@ -10,17 +10,70 @@ import os
 from pathlib import Path
 import re
 import runpy
+import shutil
 import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_FILES = (
     ROOT / "playground/mascot/main.xu",
-    ROOT / "playground/mascot/json_lite.xu",
+    ROOT / "playground/mascot/panda_geom.xu",
 )
 WASM_HEADER = b"\x00asm\x01\x00\x00\x00"
-MAX_MEMORY_PAGES = 4096
-EXPORTS = ("mascot_load_glb", "mascot_step", "mascot_pick")
+MAX_MEMORY_PAGES = 1024
+EXPORTS = ("mascot_build_scene", "mascot_step", "mascot_pick")
+
+
+OPTIMIZER_VERSION = "132.0.0"
+OPTIMIZER_FLAGS = [
+    "-Oz",
+    "--converge",
+    "--strip-debug",
+    "--enable-bulk-memory",
+    "--enable-bulk-memory-opt",
+    "--enable-nontrapping-float-to-int",
+]
+
+
+def optimize_wasm(wasm: Path) -> int:
+    """Run pinned Binaryen wasm-opt -Oz on the mascot WASM module."""
+    package = ROOT / "node_modules/binaryen"
+    metadata = package / "package.json"
+    node = shutil.which("node")
+    if not node or not metadata.is_file():
+        raise RuntimeError("WASM optimization requires Node.js 22+ and npm ci")
+    if json.loads(metadata.read_text(encoding="utf-8"))["version"] != OPTIMIZER_VERSION:
+        raise RuntimeError("WASM optimizer version does not match package-lock.json; run npm ci")
+    before = wasm.stat().st_size
+    output = wasm.with_suffix(".optimized.wasm")
+    opt_env = os.environ.copy()
+    opt_env["BINARYEN_CORES"] = "1"
+    subprocess.run(
+        [node, str(package / "bin/wasm-opt"), str(wasm), *OPTIMIZER_FLAGS, "-o", str(output)],
+        env=opt_env,
+        check=True,
+    )
+    output.replace(wasm)
+    print(f"Mascot WASM optimized: {before} -> {wasm.stat().st_size} bytes (Binaryen {OPTIMIZER_VERSION} -Oz)")
+    return before
+
+
+def resolve_nexus(explicit: Path | None = None) -> Path:
+    """Resolve the local or staged Nexus Engine checkout containing xu.xun."""
+    candidates: list[Path] = []
+    if explicit is not None:
+        candidates.append(explicit)
+    env_nexus = os.environ.get("NEXUS_ROOT", "").strip()
+    if env_nexus:
+        candidates.append(Path(env_nexus))
+    candidates.extend([ROOT / "build/nexus", ROOT.parent / "nexus"])
+    for cand in candidates:
+        resolved = cand.resolve()
+        if (resolved / "xu.xun").is_file():
+            return resolved
+    raise FileNotFoundError(
+        "Unable to locate Nexus Engine checkout (xu.xun). Pass --nexus or set NEXUS_ROOT."
+    )
 
 
 def finalize_module(module: bytes, version: str) -> bytes:
@@ -89,8 +142,9 @@ def finalize_module(module: bytes, version: str) -> bytes:
     return bytes(output)
 
 
-def build(sdk: Path, output: Path, compiler: Path | None = None) -> None:
+def build(sdk: Path, output: Path, compiler: Path | None = None, nexus: Path | None = None) -> None:
     sdk = sdk.resolve()
+    nexus_root = resolve_nexus(nexus)
     output = output.resolve()
     compiler = compiler.resolve() if compiler else sdk / "bin" / ("xu.exe" if os.name == "nt" else "xu")
     banner = subprocess.check_output([str(compiler), "--version"], encoding="utf-8")
@@ -108,6 +162,18 @@ def build(sdk: Path, output: Path, compiler: Path | None = None) -> None:
     with tempfile.TemporaryDirectory(prefix="xu-mascot-wasm-") as tmp:
         tmp_path = Path(tmp)
         env["XU_CACHE"] = str(tmp_path / "cache")
+        stage_dir = tmp_path / "src"
+        stage_dir.mkdir()
+        for sf in SOURCE_FILES:
+            shutil.copyfile(sf, stage_dir / sf.name)
+        (stage_dir / "xu.xun").write_text(
+            f'module: xu/site/mascot\n'
+            f'version: !ver 0.2.0\n'
+            f'xu: !ver {xu_version}\n'
+            f'require:\n'
+            f'  "github.com/xulang-org/nexus": file:{nexus_root}\n',
+            encoding="utf-8",
+        )
         compiled = tmp_path / "xu-mascot-3d.wasm"
         help_out = subprocess.check_output([str(compiler), "build", "--help"], encoding="utf-8", errors="ignore")
         export_flags: list[str] = []
@@ -118,14 +184,14 @@ def build(sdk: Path, output: Path, compiler: Path | None = None) -> None:
             [
                 str(compiler),
                 "build",
-                *map(str, SOURCE_FILES),
+                str(stage_dir),
                 "--target",
                 "wasm32-wasi",
                 *export_flags,
                 "-o",
                 str(compiled),
             ],
-            cwd=sdk,
+            cwd=stage_dir,
             env=env,
             check=True,
         )
@@ -133,12 +199,13 @@ def build(sdk: Path, output: Path, compiler: Path | None = None) -> None:
         compiled.write_bytes(raw)
         unoptimized_bytes = len(raw)
 
-        # Run pinned binaryen wasm-opt if Node.js 22+ & node_modules/binaryen are available.
+        # Run pinned binaryen wasm-opt -Oz if Node.js 22+ & node_modules/binaryen are available.
+        opt_used = None
         if (ROOT / "node_modules/binaryen/package.json").is_file():
             try:
-                tools = runpy.run_path(str(ROOT / "scripts/build-xu-playground.py"))
-                unoptimized_bytes = tools["optimize"](ROOT, compiled)
+                unoptimized_bytes = optimize_wasm(compiled)
                 raw = compiled.read_bytes()
+                opt_used = {"name": "binaryen", "version": OPTIMIZER_VERSION, "flags": OPTIMIZER_FLAGS}
             except Exception as exc:
                 print(f"Note: skipping binaryen wasm-opt ({exc})")
 
@@ -150,8 +217,11 @@ def build(sdk: Path, output: Path, compiler: Path | None = None) -> None:
             json.dumps(
                 {
                     "xu_version": xu_version,
+                    "engine": "nexus",
+                    "model_format": "nexus-procedural",
                     "target": "wasm32-wasi",
                     "exports": list(EXPORTS),
+                    **({"optimizer": opt_used} if opt_used else {}),
                     "unoptimized_bytes": unoptimized_bytes,
                     "wasm_bytes": len(raw),
                     "gzip_bytes": len(gzip.compress(raw, compresslevel=9, mtime=0)),
@@ -163,16 +233,17 @@ def build(sdk: Path, output: Path, compiler: Path | None = None) -> None:
             + "\n",
             encoding="utf-8",
         )
-    print(f"Xu {xu_version} mascot 3D WASM built: {output} ({len(raw)} bytes)")
+    print(f"Xu {xu_version} Nexus mascot 3D WASM built: {output} ({len(raw)} bytes)")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sdk", type=Path, default=ROOT.parent / "xu")
     parser.add_argument("--compiler", type=Path)
+    parser.add_argument("--nexus", type=Path)
     parser.add_argument("--out", type=Path, default=ROOT / "build/mascot/xu-mascot-3d.wasm")
     args = parser.parse_args()
-    build(args.sdk, args.out, args.compiler)
+    build(args.sdk, args.out, args.compiler, args.nexus)
 
 
 if __name__ == "__main__":
