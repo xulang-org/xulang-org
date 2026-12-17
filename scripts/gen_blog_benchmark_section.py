@@ -59,8 +59,14 @@ def build_section(data, en: bool):
     platforms = data['platforms']
     metadata = data['metadata']
     fairness_version = dataset_fairness_version(data)
+    has_cpp = any(
+        b.get('ratio_vs_cpp') is not None
+        for entry in platforms.values()
+        for b in (entry or {}).get('benches', [])
+    )
     active_peers = [
         ('ratio_vs_c', 'Clang', 'vs Clang Geomean / Median (Wins)', 'vs Clang 几何均值 / 中位数（胜出）'),
+        *( [('ratio_vs_cpp', 'Clang++', 'vs Clang++ Geomean / Median (Wins)', 'vs Clang++ 几何均值 / 中位数（胜出）')] if has_cpp else [] ),
         ('ratio_vs_rust', 'rustc', 'vs rustc Geomean / Median (Wins)', 'vs rustc 几何均值 / 中位数（胜出）'),
         ('ratio_vs_go', 'Go', 'vs Go Geomean / Median (Wins)', 'vs Go 几何均值 / 中位数（胜出）'),
     ]

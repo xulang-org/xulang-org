@@ -55,13 +55,15 @@ def load(artifacts, version, commit, run_id, measured_date, bench_root=None):
         toolchains = meta.get('toolchains')
         if not isinstance(toolchains, dict):
             raise ValueError(f'{target}: missing measured toolchain versions')
-        for name in ('clang', 'rustc', 'go'):
-            match = re.search(r'^# ' + name + r': (.+)$', raw, re.M)
+        for name in ('clang', 'clang++', 'rustc', 'go'):
+            match = re.search(r'^# ' + re.escape(name) + r': (.+)$', raw, re.M)
             actual = match.group(1).strip() if match else None
-            if toolchains.get(name) != actual:
+            if name == 'clang++' and actual is None and 'clang++' not in toolchains:
+                pass
+            elif toolchains.get(name) != actual:
                 raise ValueError(f'{target}: {name} version differs from measurement log')
             if actual is None:
-                labels = {'clang': 'clang ', 'rustc': 'rustc ', 'go': 'go build'}
+                labels = {'clang': 'clang ', 'clang++': 'clang++ ', 'rustc': 'rustc ', 'go': 'go build'}
                 if any(any(impl.startswith(labels[name]) for impl in item['implementations'])
                        for item in data['benches']):
                     raise ValueError(f'{target}: measured {name} without a version')
@@ -102,20 +104,25 @@ def load(artifacts, version, commit, run_id, measured_date, bench_root=None):
                 if (not records or status not in FAILURES or item.get('xu_error') != xu.get('error')
                         or any(item.get('xu_' + key) is not None for key in METRICS)):
                     raise ValueError(f'{target}/{item["name"]}: unverified or measured Xu failure')
-            for prefix, key in [('clang', 'c'), ('rustc', 'rust')]:
+            for prefix, key in [('clang', 'c'), ('clang++', 'cpp'), ('rustc', 'rust')]:
                 choices = [(name, impls[name]['wall_ms']) for name in
                            (f'{prefix} -O{i}' for i in (1, 2, 3))
                            if name in impls and positive(impls[name].get('wall_ms'))]
                 chosen = min(choices, key=lambda pair: pair[1]) if choices else (None, None)
+                if key == 'cpp' and chosen[0] is None and 'cpp_wall_ms' not in item and not any(k.startswith('clang++ ') for k in impls):
+                    continue
                 item[key + '_implementation'], item[key + '_wall_ms'] = chosen
             for name, key in [('go build', 'go')]:
                 item[key + '_wall_ms'] = impls.get(name, {}).get('wall_ms')
-            for key in ('c', 'rust', 'go'):
+            for key in ('c', 'cpp', 'rust', 'go'):
+                if key == 'cpp' and 'cpp_wall_ms' not in item:
+                    continue
                 peer = item[key + '_wall_ms']
                 item['ratio_vs_' + key] = item['xu_wall_ms'] / peer if positive(item['xu_wall_ms']) and positive(peer) else None
         rss_validated = not target.startswith('linux-') or meta.get('rss_method') == 'linux-post-exec-vmhwm-v1'
         footprint = []
         for impl, label in [('Xu', 'Xu'), ('clang -O3', 'Clang -O3'),
+                            ('clang++ -O3', 'Clang++ -O3'),
                             ('rustc -O3', 'rustc -O3'),
                             ('go build', 'Go build')]:
             samples = [b['implementations'][impl] for b in data['benches'] if impl in b['implementations']]

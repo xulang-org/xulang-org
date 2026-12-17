@@ -436,6 +436,15 @@ BENCH_LANGS_CONFIG = [
         "is_main": False,
     },
     {
+        "key": "cpp",
+        "name": "C++ (Clang++ best O1–O3)",
+        "short_name": "C++",
+        "cls": "fill-cpp",
+        "row_cls": "row-cpp",
+        "color": "#8b5cf6",
+        "is_main": False,
+    },
+    {
         "key": "rust",
         "name": "Rust (best O1–O3)",
         "short_name": "Rust",
@@ -456,8 +465,26 @@ BENCH_LANGS_CONFIG = [
 ]
 
 
+def dataset_has_cpp(platforms: dict) -> bool:
+    """Return True when at least one platform carries C++ measurements or toolchain metadata."""
+    for pdata in platforms.values():
+        if not isinstance(pdata, dict):
+            continue
+        if (pdata.get("toolchains") or {}).get("clang++"):
+            return True
+        for b in pdata.get("benches", []):
+            impls = b.get("implementations", {})
+            if any(k.startswith("clang++ ") for k in impls):
+                return True
+            if comparable_metric(b.get("cpp_wall_ms")) or comparable_metric(b.get("ratio_vs_cpp")):
+                return True
+    return False
+
+
 def active_langs_config(platforms: dict) -> list[dict]:
-    return list(BENCH_LANGS_CONFIG)
+    if dataset_has_cpp(platforms):
+        return list(BENCH_LANGS_CONFIG)
+    return [cfg for cfg in BENCH_LANGS_CONFIG if cfg["key"] != "cpp"]
 
 BENCH_METRICS_CONFIG = [
     {
@@ -513,8 +540,8 @@ def get_bench_impl_metric(b: dict | None, lang_key: str, metric_key: str) -> flo
     target = None
     if lang_key == "Xu":
         target = impls.get("Xu")
-    elif lang_key in ("c", "rust"):
-        prefix = "clang" if lang_key == "c" else "rustc"
+    elif lang_key in ("c", "cpp", "rust"):
+        prefix = "clang" if lang_key == "c" else ("clang++" if lang_key == "cpp" else "rustc")
         choices = [impls[f"{prefix} -O{i}"] for i in (1, 2, 3)
                    if comparable_metric(impls.get(f"{prefix} -O{i}", {}).get("wall_ms"))]
         # Keep RSS, CPU and size attached to the same fastest-wall-time
@@ -1033,10 +1060,18 @@ def render_platform_scorecard(platforms: dict, en: bool, fairness_version: int |
             f"全量 {all_n} 项工作负载实测几何均值倍率（Xu / 对手最佳 O1–O3 中位数，越小越快）；包含并发模型差异项、微基准及 0.18.2 非对称密码项。"
         )
 
+    has_cpp = dataset_has_cpp(platforms)
+    peer_defs = [
+        ("c", "vs Clang"),
+        *( [("cpp", "vs Clang++")] if has_cpp else [] ),
+        ("rust", "vs rustc"),
+        ("go", "vs Go"),
+    ]
+
     def _scope_payload(scope_stats: dict) -> dict:
         peers_out = {}
         total = scope_stats["count"]
-        for pkey in ("c", "rust", "go"):
+        for pkey, _plbl in peer_defs:
             st = scope_stats["peers"][pkey]
             geo = st["geo"]
             compared = st["compared"]
@@ -1074,11 +1109,6 @@ def render_platform_scorecard(platforms: dict, en: bool, fairness_version: int |
     cards = []
     conc_go_geos = []
     conc_rust_geos = []
-    peer_defs = [
-        ("c", "vs Clang"),
-        ("rust", "vs rustc"),
-        ("go", "vs Go"),
-    ]
 
     for cfg in active_configs:
         pid = cfg["id"]
@@ -1117,7 +1147,7 @@ def render_platform_scorecard(platforms: dict, en: bool, fairness_version: int |
                 f'<small>{pinfo["sub"]}</small>'
                 f'</div>'
             )
-        metrics_cls = "bench-scorecard-metrics has-3-peers"
+        metrics_cls = f"bench-scorecard-metrics has-{len(peer_defs)}-peers"
         cards.append(
             f'<button type="button" class="bench-scorecard-card" data-pid="{pid}" data-scopes="{scopes_attr}" onclick="selectBenchPlatform(\'{pid}\')">'
             f'  <div class="bench-scorecard-head">'
@@ -1322,6 +1352,7 @@ def render_category_directory(populated_cats: list[dict], groups: list[dict], en
         return entries
 
     cards = []
+    peer_keys = ("c", "cpp", "rust", "go") if dataset_has_cpp(platforms) else ("c", "rust", "go")
     for cat_cfg in populated_cats:
         ck = cat_cfg["key"]
         cat_groups = [g for g in groups if g.get("category") == ck]
@@ -1341,14 +1372,14 @@ def render_category_directory(populated_cats: list[dict], groups: list[dict], en
                 pid = cfg["id"]
                 p_geos = {
                     k: _complete_peer_geo(variant_names, f"ratio_vs_{k}", by_platform_name[pid])
-                    for k in ("c", "rust", "go")
+                    for k in peer_keys
                 }
                 per_plat[pid] = p_geos
                 scope_p = f"{cfg['name_en'] if en else cfg['name_zh']} {cfg['arch_tag']}"
                 geos_payload[pid] = _peer_entries(p_geos, scope_p, len(variant_names))
 
             all_geos: dict[str, float | None] = {}
-            for k in ("c", "rust", "go"):
+            for k in peer_keys:
                 vals = [per_plat[cfg["id"]][k] for cfg in active_configs]
                 all_geos[k] = _geomean(vals) if all(v is not None for v in vals) else None
             scope_all = f"All {len(active_configs)} platforms" if en else f"全 {len(active_configs)} 平台"
@@ -1597,7 +1628,8 @@ def render_footprint_integrated_section(platforms: dict, en: bool) -> str:
     # 各语言配置定义
     langs_def = [
         ("xu", "Xu", "Xu", "零 GC · 编译期借用与 RAII 确定性析构", "Zero GC / RAII Scope Drop", True),
-        ("c", "C <small>-O3</small>", "Clang", "手动 free / 无运行时开销", "Manual free / Zero runtime", False),
+        ("c", "C <small>-O3</small>", "Clang -O3", "手动 free / 无运行时开销", "Manual free / Zero runtime", False),
+        *( [("cpp", "C++ <small>-O3</small>", "Clang++ -O3", "零 GC · RAII 作用域析构", "Zero GC / RAII Scope Drop", False)] if dataset_has_cpp(platforms) else [] ),
         ("rs", "Rust <small>-O3</small>", "rustc", "零 GC · 所有权生命周期与 Drop", "Zero GC / Ownership Drop", False),
         ("go", "Go <small>native</small>", "Go", "并发三色标记清除 GC 运行时", "Concurrent Tracing GC Runtime", False),
     ]
@@ -2241,6 +2273,7 @@ window.BENCH_SOURCES = __SOURCES_JSON__;
 var BENCH_MODAL_LANGS = [
   { key: 'xu', name: 'Xu', pathTpl: 'tests/bench/{w}.xu' },
   { key: 'c', name: 'C (-O3)', pathTpl: 'tests/bench/cross/{w}.c' },
+  { key: 'cpp', name: 'C++ (-O3)', pathTpl: 'tests/bench/cross/{w}.cpp' },
   { key: 'rust', name: 'Rust (-O3)', pathTpl: 'tests/bench/cross/{w}.rs' },
   { key: 'go', name: 'Go', pathTpl: 'tests/bench/cross/{w}.go' }
 ];

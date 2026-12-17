@@ -23,6 +23,8 @@ CONCURRENCY_MODEL_META: dict[str, dict] = {
         "rust_zh": "OS std::thread + sync_channel（跨模型参照）",
         "c_en": None,
         "c_zh": None,
+        "cpp_en": "std::thread OS thread + mutex/condvar channel (cross-model)",
+        "cpp_zh": "OS std::thread + mutex/condvar 通道（跨模型参照）",
     },
     "http_concurrent": {
         "xu_en": "M:N coroutines + net/http",
@@ -33,6 +35,8 @@ CONCURRENCY_MODEL_META: dict[str, dict] = {
         "rust_zh": "OS std::thread + TcpListener（跨模型参照）",
         "c_en": None,
         "c_zh": None,
+        "cpp_en": "std::thread OS threads + POSIX/Winsock2 TCP server (cross-model)",
+        "cpp_zh": "OS std::thread + POSIX/Winsock2 TCP 服务（跨模型参照）",
     },
     "thread_ring": {
         "xu_en": "503 M:N cooperative coroutines + chan",
@@ -43,6 +47,8 @@ CONCURRENCY_MODEL_META: dict[str, dict] = {
         "rust_zh": "503 个 OS std::thread + sync_channel（跨模型参照）",
         "c_en": "503 OS pthreads/Win32 threads + condvar (cross-model)",
         "c_zh": "503 个 OS pthreads/Win32 线程（跨模型参照）",
+        "cpp_en": "503 OS std::thread + mutex/condvar (cross-model)",
+        "cpp_zh": "503 个 OS std::thread + mutex/condvar（跨模型参照）",
     },
     "skynet": {
         "xu_en": "10-ary M:N coroutine fan-out + chan",
@@ -53,6 +59,8 @@ CONCURRENCY_MODEL_META: dict[str, dict] = {
         "rust_zh": "固定 OS 线程池 + 工作窃取队列（跨模型参照）",
         "c_en": None,
         "c_zh": None,
+        "cpp_en": "Fixed OS std::thread pool + atomic task tree (cross-model)",
+        "cpp_zh": "固定 OS std::thread 线程池 + 原子任务树（跨模型参照）",
     },
     "parallel_mapreduce": {
         "xu_en": "8 M:N coroutine workers + chan",
@@ -63,6 +71,8 @@ CONCURRENCY_MODEL_META: dict[str, dict] = {
         "rust_zh": "8 个 OS std::thread worker（跨模型参照）",
         "c_en": None,
         "c_zh": None,
+        "cpp_en": "8 OS std::thread workers + bounded channel (cross-model)",
+        "cpp_zh": "8 个 OS std::thread worker + 有界通道（跨模型参照）",
     },
     "onebrc_parallel": {
         "xu_en": "8 M:N coroutine workers + chan",
@@ -73,6 +83,8 @@ CONCURRENCY_MODEL_META: dict[str, dict] = {
         "rust_zh": "8 个 OS std::thread worker（跨模型参照）",
         "c_en": "8 OS pthreads/Win32 threads (cross-model)",
         "c_zh": "8 个 OS pthreads/Win32 线程（跨模型参照）",
+        "cpp_en": "8 OS std::thread workers + ring queue (cross-model)",
+        "cpp_zh": "8 个 OS std::thread worker + 环形队列（跨模型参照）",
     },
     "resp_kv_concurrent": {
         "xu_en": "8 M:N coroutine workers + chan",
@@ -83,6 +95,8 @@ CONCURRENCY_MODEL_META: dict[str, dict] = {
         "rust_zh": "8 个 OS std::thread worker（跨模型参照）",
         "c_en": "8 OS pthreads/Win32 threads (cross-model)",
         "c_zh": "8 个 OS pthreads/Win32 线程（跨模型参照）",
+        "cpp_en": "8 OS std::thread workers + ring queue (cross-model)",
+        "cpp_zh": "8 个 OS std::thread worker + 环形队列（跨模型参照）",
     },
 }
 
@@ -160,7 +174,7 @@ def compute_scope_metrics(benches: list[dict], scope: str, fairness_version: int
         if isinstance(b, dict) and b.get("xu_status", "ok") == "ok" and _positive(b.get("xu_wall_ms"))
     )
     peers: dict[str, dict] = {}
-    for peer in ("c", "rust", "go"):
+    for peer in ("c", "cpp", "rust", "go"):
         key = f"ratio_vs_{peer}"
         ratios = [float(b[key]) for b in selected if isinstance(b, dict) and _positive(b.get(key))]
         peers[peer] = {

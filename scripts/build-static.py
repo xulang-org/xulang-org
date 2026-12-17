@@ -237,14 +237,19 @@ def _platform_proof_metrics(platform: dict, fallback_date: str, fairness_version
 
     core_scope = compute_scope_metrics(benches, 'core', fairness_version=fairness_version)
     all_scope = compute_scope_metrics(benches, 'all', fairness_version=fairness_version)
+    has_cpp = any(
+        core_scope['peers']['cpp']['geo'] is not None or all_scope['peers']['cpp']['geo'] is not None
+        for _ in (0,)
+    )
+    active_peers = ('c', 'cpp', 'rust', 'go') if has_cpp else ('c', 'rust', 'go')
     active_scope = core_scope if core_scope['count'] > 0 and any(
-        core_scope['peers'][p]['geo'] is not None for p in ('c', 'rust', 'go')
+        core_scope['peers'][p]['geo'] is not None for p in active_peers
     ) else all_scope
 
     geos: dict[str, float] = {}
     peer_stats: dict[str, dict] = {}
     all_speed: dict[str, dict] = {}
-    for peer in ('c', 'rust', 'go'):
+    for peer in active_peers:
         c_stat = active_scope['peers'][peer]
         geo = c_stat['geo']
         if geo is not None:
@@ -288,6 +293,7 @@ def _platform_proof_metrics(platform: dict, fallback_date: str, fairness_version
     footprint_map = {
         'Xu': 'xu',
         'Clang -O3': 'c',
+        'Clang++ -O3': 'cpp',
         'rustc -O3': 'rust',
         'Go build': 'go',
     }
@@ -325,7 +331,8 @@ def _platform_proof_metrics(platform: dict, fallback_date: str, fairness_version
         raise ValueError('Footprint max_hi must be greater than 1')
     log_max = math.log10(max_hi)
     size_stats: dict[str, dict] = {}
-    for key in ('xu', 'c', 'rust', 'go'):
+    size_keys = ('xu', 'c', 'cpp', 'rust', 'go') if has_cpp else ('xu', 'c', 'rust', 'go')
+    for key in size_keys:
         if key in parsed_sizes:
             lo, hi = parsed_sizes[key]
             size_stats[key] = {
@@ -366,10 +373,12 @@ def home_benchmark_values(benchmark: dict) -> dict[str, str]:
         str(benchmark['metadata']['date']),
         fairness_version=fairness_version,
     )
+    has_cpp = metrics['speed'].get('cpp', {}).get('ratio') is not None
     for peer in ('c', 'rust', 'go'):
         if metrics['speed'][peer]['ratio'] is None:
             raise ValueError(f'Missing positive ratio_vs_{peer} values for {default_platform}')
-    for key in ('xu', 'c', 'rust', 'go'):
+    size_keys = ('xu', 'c', 'cpp', 'rust', 'go') if has_cpp else ('xu', 'c', 'rust', 'go')
+    for key in size_keys:
         if metrics['size'][key]['label'] == '—':
             raise ValueError(f'Missing footprint size entry for {key} on {default_platform}')
 
@@ -387,8 +396,8 @@ def home_benchmark_values(benchmark: dict) -> dict[str, str]:
     for key, stats in metrics['size'].items():
         values[f'bench_size_{key}'] = stats['label']
         values[f'bench_size_{key}_pct'] = f"{stats['pct']:.1f}"
-    values['bench_peers_en'] = 'C, Rust and Go'
-    values['bench_peers_zh'] = 'C、Rust、Go'
+    values['bench_peers_en'] = 'C, C++, Rust and Go' if has_cpp else 'C, Rust and Go'
+    values['bench_peers_zh'] = 'C、C++、Rust、Go' if has_cpp else 'C、Rust、Go'
     return values
 
 
