@@ -18,6 +18,44 @@ def positive(value):
     return isinstance(value, (int, float)) and math.isfinite(value) and value > 0
 
 
+def parse_compile_times(raw: str) -> dict[tuple[str, str], float]:
+    """Parse best-of-5 compile times from the `## compile (...)` section of crosslang.txt."""
+    lines = raw.splitlines()
+    in_compile = False
+    skip_header = False
+    compile_times: dict[tuple[str, str], float] = {}
+    row_re = re.compile(r'^(.+?)\s+([a-z][a-z0-9_]*)\s+(\d+(?:\.\d+)?|FAIL)(?:\s|$)')
+    for line in lines:
+        stripped = line.strip()
+        if not in_compile:
+            if stripped.startswith('## compile ('):
+                in_compile = True
+                skip_header = True
+            continue
+        if stripped.startswith('## '):
+            break
+        if not stripped:
+            continue
+        if skip_header and stripped.startswith('impl'):
+            skip_header = False
+            continue
+        skip_header = False
+        match = row_re.match(stripped)
+        if not match:
+            continue
+        label, bench_name, ms_str = match.groups()
+        label = label.strip()
+        pair = (bench_name, label)
+        if pair in compile_times:
+            raise ValueError(f'duplicate compile time: {bench_name}/{label}')
+        if ms_str == 'FAIL':
+            continue
+        ms = float(ms_str)
+        if positive(ms):
+            compile_times[pair] = ms
+    return compile_times
+
+
 def load(artifacts, version, commit, run_id, measured_date, bench_root=None):
     if not re.fullmatch(r'\d+\.\d+\.\d+', version):
         raise ValueError('website benchmarks must use a final release')
@@ -87,6 +125,7 @@ def load(artifacts, version, commit, run_id, measured_date, bench_root=None):
         successful = [b['name'] for b in data['benches'] if b.get('xu_status', 'ok') == 'ok']
         if sorted(verified) != sorted(successful):
             raise ValueError(f'{target}: missing verified stdout')
+        compile_times = parse_compile_times(raw)
         for item in data['benches']:
             impls = item['implementations']
             status = item.get('xu_status', 'ok')
@@ -94,6 +133,10 @@ def load(artifacts, version, commit, run_id, measured_date, bench_root=None):
                 validate_failure(result)
                 if records and records.get((item['name'], label)) != result:
                     raise ValueError(f'{target}/{item["name"]}: {label} differs from runtime evidence')
+                if result.get('status', 'ok') == 'ok':
+                    ct = compile_times.get((item['name'], label))
+                    if positive(ct):
+                        result['compile_ms'] = ct
             xu = impls['Xu']
             if xu.get('status', 'ok') != status:
                 raise ValueError(f'{target}/{item["name"]}: Xu outcome mismatch')
@@ -133,6 +176,9 @@ def load(artifacts, version, commit, run_id, measured_date, bench_root=None):
                 values = [s[source] / scale for s in samples if positive(s.get(source))]
                 if values and (key != 'rss' or rss_validated):
                     record[key] = f'{min(values):.2f} – {max(values):.2f}'
+            compile_vals = [s['compile_ms'] for s in samples if positive(s.get('compile_ms'))]
+            if compile_vals:
+                record['compile'] = f'{min(compile_vals):.1f} – {max(compile_vals):.1f}'
             footprint.append(record)
         failed = len(current) - len(successful)
         if meta.get('xu_failed_benches', failed) != failed:

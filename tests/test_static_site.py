@@ -44,6 +44,10 @@ class StaticSiteTests(unittest.TestCase):
                      'benchmarks/index.html', 'zh/benchmarks/index.html', 'benchmarks.json',
                      'zh/api/net/http/index.html', 'api/index.html', 'blog/index.html', '404.html'):
             self.assertTrue((output / page).is_file(), page)
+        for bench_rel in ('benchmarks/index.html', 'zh/benchmarks/index.html'):
+            bench_html = (output / bench_rel).read_text(encoding='utf-8')
+            self.assertIn('id="bench-compile-section"', bench_html, bench_rel)
+            self.assertIn('data-metric="compile_ms"', bench_html, bench_rel)
         for asset in ('sitemap.xml', 'robots.txt', 'llms.txt', 'llms-full.txt'):
             self.assertTrue((output / asset).is_file(), asset)
         home = (output / 'index.html').read_text()

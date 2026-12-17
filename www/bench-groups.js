@@ -148,15 +148,18 @@ function refreshBenchMatrixPlatform(pid) {
       const td = row.querySelector('[data-col="' + col + '"]');
       if (!td) return;
       td.textContent = text;
-      if (col === 'rc' || col === 'rr') {
+      if (col === 'rc' || col === 'rcpp' || col === 'rr') {
         td.classList.remove('is-fast', 'is-close', 'is-slow');
         const cls = ratioClassFor(ratioVal);
         if (cls) td.classList.add(cls);
       }
     };
     setCell('xu', fmtMatrixMs(m.xu));
+    setCell('ct', fmtMatrixMs(m.ct));
     setCell('c', fmtMatrixMs(m.c));
     setCell('rc', m.rc ? m.rc.toFixed(2) + '×' : '—', m.rc);
+    setCell('cpp', fmtMatrixMs(m.cpp));
+    setCell('rcpp', m.rcpp ? m.rcpp.toFixed(2) + '×' : '—', m.rcpp);
     setCell('r', fmtMatrixMs(m.r));
     setCell('rr', m.rr ? m.rr.toFixed(2) + '×' : '—', m.rr);
     setCell('rss', m.rss ? m.rss.toFixed(1) + ' MiB' : '—');
