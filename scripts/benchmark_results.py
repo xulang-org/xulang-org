@@ -6,7 +6,7 @@ FAILURES = {
     'stdout_mismatch': ('Wrong output', '输出错误'),
     'measurement_failed': ('Measurement failed', '测量失败'),
 }
-METRICS = ('wall_ms', 'best_ms', 'rss_mib', 'cpu_ms', 'bytes')
+METRICS = ('wall_ms', 'best_ms', 'rss_mib', 'cpu_ms', 'bytes', 'compile_ms')
 
 
 def validate_failure(result: dict):

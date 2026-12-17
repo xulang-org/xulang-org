@@ -22,6 +22,7 @@ SVG_BOX = '<svg class="bench-icon bench-icon-box" viewBox="0 0 24 24" width="18"
 SVG_CLOCK = '<svg class="bench-icon bench-icon-clock" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>'
 SVG_TRENDS = '<svg class="bench-icon bench-icon-trends" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>'
 SVG_RADAR = '<svg class="bench-icon bench-icon-radar" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/><line x1="12" y1="22" x2="12" y2="15.5"/><polyline points="22 8.5 12 15.5 2 8.5"/><polyline points="2 15.5 12 8.5 22 15.5"/><line x1="12" y1="2" x2="12" y2="8.5"/></svg>'
+SVG_COMPILE = '<svg class="bench-icon bench-icon-compile" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>'
 SVG_SEARCH = '<svg class="bench-search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>'
 SVG_CONTROL = '<svg class="bench-icon bench-cat-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>'
 SVG_ALGO = '<svg class="bench-icon bench-cat-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="16" y1="14" x2="16" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg>'
@@ -497,9 +498,18 @@ BENCH_METRICS_CONFIG = [
         "icon": SVG_BOLT,
     },
     {
+        "key": "compile_ms",
+        "unit": "ms",
+        "title_zh": "编译耗时 (Compile Time)",
+        "title_en": "Compile Time (best-of-5)",
+        "badge_zh": "ms · 5 次取最优 · 越低越好",
+        "badge_en": "ms · Best of 5 · Lower is better",
+        "icon": SVG_COMPILE,
+    },
+    {
         "key": "rss_mib",
         "unit": "MiB",
-        "title_zh": "常驻物理内存 (Peak RSS)",
+        "title_zh": "常驻内存 (Peak RSS)",
         "title_en": "Peak RSS Memory",
         "badge_zh": "MiB · 越低越好",
         "badge_en": "MiB · Lower is better",
@@ -508,24 +518,39 @@ BENCH_METRICS_CONFIG = [
     {
         "key": "bytes",
         "unit": "KiB",
-        "title_zh": "独立产物体积 (Binary Size)",
+        "title_zh": "产物体积 (Binary Size)",
         "title_en": "Binary Size",
         "badge_zh": "KiB · 越小越好",
         "badge_en": "KiB · Smaller is better",
         "icon": SVG_BOX,
     },
-    {
-        "key": "cpu_ms",
-        "unit": "ms",
-        "title_zh": "进程 CPU 总核时 (User+Sys)",
-        "title_en": "Total CPU Time (User+Sys)",
-        "badge_zh": "ms · 越低越好",
-        "badge_en": "ms · Lower is better",
-        "icon": SVG_CLOCK,
-    },
 ]
 
-BENCH_BAR_METRICS_CONFIG = [m for m in BENCH_METRICS_CONFIG if m["key"] != "cpu_ms"]
+BENCH_BAR_METRICS_CONFIG = list(BENCH_METRICS_CONFIG)
+
+
+def dataset_has_compile_time(platforms: dict) -> bool:
+    """Return True when at least one platform carries measured compile_ms values."""
+    for pdata in platforms.values():
+        if not isinstance(pdata, dict):
+            continue
+        for b in pdata.get("benches", []):
+            for impl in (b.get("implementations") or {}).values():
+                if isinstance(impl, dict) and impl.get("status", "ok") == "ok" and comparable_metric(impl.get("compile_ms")):
+                    return True
+    return False
+
+
+def active_metrics_config(platforms: dict) -> list[dict]:
+    if dataset_has_compile_time(platforms):
+        return list(BENCH_METRICS_CONFIG)
+    return [m for m in BENCH_METRICS_CONFIG if m["key"] != "compile_ms"]
+
+
+def active_bar_metrics_config(platforms: dict) -> list[dict]:
+    if dataset_has_compile_time(platforms):
+        return list(BENCH_BAR_METRICS_CONFIG)
+    return [m for m in BENCH_BAR_METRICS_CONFIG if m["key"] != "compile_ms"]
 
 
 def comparable_metric(value: float | None) -> bool:
@@ -607,6 +632,7 @@ def render_workload_metric_table(b_name: str, platforms: dict, m_cfg: dict, en: 
     langs_def = [
         ("xu", "Xu", "Xu", True),
         ("c", "C <small>best O1–O3</small>", "c", False),
+        *( [("cpp", "C++ <small>best O1–O3</small>", "cpp", False)] if dataset_has_cpp(platforms) else [] ),
         ("rs", "Rust <small>best O1–O3</small>", "rust", False),
         ("go", "Go <small>native</small>", "go", False),
     ]
@@ -655,6 +681,10 @@ def render_workload_metric_table(b_name: str, platforms: dict, m_cfg: dict, en: 
             return f"{val:,.0f} KiB" if val >= 1000 else f"{val:.1f} KiB"
         elif mk == "rss_mib":
             return f"{val:.2f} MiB"
+        elif mk == "compile_ms":
+            if val >= 1000:
+                return f"{val:,.1f}ms"
+            return f"{val:.1f}ms" if val >= 100 else f"{val:.2f}ms"
         else:
             return f"{val:.2f}ms"
 
@@ -683,7 +713,8 @@ def render_workload_metric_table(b_name: str, platforms: dict, m_cfg: dict, en: 
 
                 ratio_badge_html = ""
                 if is_xu:
-                    peers = [table_data[other_lk].get(pid) for other_lk in ["c", "rust"] if table_data[other_lk].get(pid) is not None and table_data[other_lk][pid] > 0]
+                    ratio_peers = ["c", *(["cpp"] if "cpp" in table_data else []), "rust"]
+                    peers = [table_data[other_lk].get(pid) for other_lk in ratio_peers if table_data[other_lk].get(pid) is not None and table_data[other_lk][pid] > 0]
                     if peers:
                         best_peer = min(peers)
                         ratio = round(val / best_peer, 2)
@@ -803,6 +834,7 @@ def render_workload_block(b_name: str, ref_bench: dict, platforms: dict, cat_cfg
             v for v in [
                 item.get("xu_wall_ms"),
                 item.get("c_wall_ms"),
+                item.get("cpp_wall_ms"),
                 item.get("rust_wall_ms"),
                 item.get("go_wall_ms"),
             ]
@@ -813,17 +845,22 @@ def render_workload_block(b_name: str, ref_bench: dict, platforms: dict, cat_cfg
 
     all_ratios = []
     has_c_peer = False
+    has_cpp_peer = False
     has_rust_peer = False
     for pid, item in p_map.items():
         if not item or item.get("xu_wall_ms") is None or item["xu_wall_ms"] <= 0:
             continue
         xu_ms = item["xu_wall_ms"]
         c_ms = item.get("c_wall_ms")
+        cpp_ms = item.get("cpp_wall_ms")
         rust_ms = item.get("rust_wall_ms")
         peers = []
         if c_ms is not None and c_ms > 0:
             has_c_peer = True
             peers.append(c_ms)
+        if cpp_ms is not None and cpp_ms > 0:
+            has_cpp_peer = True
+            peers.append(cpp_ms)
         if rust_ms is not None and rust_ms > 0:
             has_rust_peer = True
             peers.append(rust_ms)
@@ -846,12 +883,11 @@ def render_workload_block(b_name: str, ref_bench: dict, platforms: dict, cat_cfg
     ratio_str = ""
     if median_ratio:
         badge = format_ratio_badge(median_ratio)
-        if has_c_peer and has_rust_peer:
-            lbl_ratio = "vs C/Rust:" if en else "对 C/Rust:"
-        elif has_c_peer:
-            lbl_ratio = "vs C:" if en else "对 C:"
-        else:
-            lbl_ratio = "vs Rust:" if en else "对 Rust:"
+        peer_labels = [lbl for present, lbl in ((has_c_peer, "C"), (has_cpp_peer, "C++"), (has_rust_peer, "Rust")) if present]
+        lbl_ratio = (
+            (f"vs {'/'.join(peer_labels)}:" if en else f"对 {'/'.join(peer_labels)}:")
+            if peer_labels else ("vs Peers:" if en else "对基准:")
+        )
         ratio_str = (
             f'<span class="bench-meta-tag bench-meta-ratio">'
             f'<span>{lbl_ratio}</span> {badge}'
@@ -862,8 +898,11 @@ def render_workload_block(b_name: str, ref_bench: dict, platforms: dict, cat_cfg
 
     btn_text = "View Source" if en else "查看源码"
 
+    metrics_cfg = active_metrics_config(platforms)
+    has_ct = dataset_has_compile_time(platforms)
+
     table_panes = []
-    for idx, m_cfg in enumerate(BENCH_METRICS_CONFIG):
+    for idx, m_cfg in enumerate(metrics_cfg):
         mk = m_cfg["key"]
         t_html = render_workload_metric_table(b_name, platforms, m_cfg, en)
         is_active = (idx == 0)
@@ -874,7 +913,7 @@ def render_workload_block(b_name: str, ref_bench: dict, platforms: dict, cat_cfg
         )
 
     tab_btns = []
-    for idx, m_cfg in enumerate(BENCH_METRICS_CONFIG):
+    for idx, m_cfg in enumerate(metrics_cfg):
         mk = m_cfg["key"]
         icon = m_cfg["icon"]
         metric_values = workload_metric_values(b_name, platforms, mk)
@@ -888,7 +927,28 @@ def render_workload_block(b_name: str, ref_bench: dict, platforms: dict, cat_cfg
             f'</button>'
         )
 
-    table_heading = "6-Platform Raw Measurements & CPU/Memory/Size Table" if en else "展开 6 平台完整原始数据表 (耗时 / 内存 / 体积 / CPU 核时)"
+    if has_ct:
+        table_heading = (
+            "6-Platform Raw Measurements (Wall Time / Compile Time / Peak RSS / Binary Size)"
+            if en
+            else "6 平台完整原始数据表（运行耗时 / 编译耗时 / 常驻内存 / 产物体积）"
+        )
+        table_hint = (
+            f"6 platforms × {len(metrics_cfg)} metrics · Wall / Compile / RSS / Size"
+            if en
+            else f"6 平台 × {len(metrics_cfg)} 维度 · 运行 / 编译 / 内存 / 体积"
+        )
+    else:
+        table_heading = (
+            "6-Platform Raw Measurements (Wall Time / Peak RSS / Binary Size)"
+            if en
+            else "6 平台完整原始数据表（运行耗时 / 常驻内存 / 产物体积）"
+        )
+        table_hint = (
+            f"6 platforms × {len(metrics_cfg)} metrics · Wall / RSS / Size"
+            if en
+            else f"6 平台 × {len(metrics_cfg)} 维度 · 运行 / 内存 / 体积"
+        )
     failure_rows = []
     for c in active_configs:
         item = p_map.get(c['id'])
@@ -939,7 +999,7 @@ def render_workload_block(b_name: str, ref_bench: dict, platforms: dict, cat_cfg
   <details class="bench-table-disclosure">
     <summary class="bench-table-disclosure-summary">
       <span class="bench-table-disclosure-title"><i class="xi xi-table xi-brand"></i> <span>{table_heading}</span></span>
-      <span class="bench-table-disclosure-hint">{'6 platforms × 4 metrics · incl. User+Sys CPU' if en else '6 平台 × 4 维度 · 含多核 CPU 总核时'}</span>
+      <span class="bench-table-disclosure-hint">{table_hint}</span>
     </summary>
     <div class="bench-workload-table-toolbar">
       <div class="bench-table-metric-tabs">
@@ -1201,9 +1261,247 @@ def render_platform_scorecard(platforms: dict, en: bool, fairness_version: int |
 """
 
 
+def render_compile_time_section(platforms: dict, en: bool) -> str:
+    """Render a prominent 6-platform best-of-5 compile-time comparison table below the scorecard."""
+    if not dataset_has_compile_time(platforms):
+        return ""
+
+    preferred_order = (
+        "macos-arm64", "macos-x64",
+        "linux-arm64", "linux-x64",
+        "windows-arm64", "windows-x64",
+    )
+    order_rank = {pid: idx for idx, pid in enumerate(preferred_order)}
+    active_configs = sorted(
+        [c for c in PLATFORMS_CONFIG if c["id"] in platforms],
+        key=lambda c: order_rank.get(c["id"], len(preferred_order)),
+    )
+    if not active_configs:
+        return ""
+
+    has_cpp = dataset_has_cpp(platforms)
+    langs_def = [
+        ("xu", "Xu", "Xu", True),
+        ("c", "C <small>best O1–O3</small>", "c", False),
+        *( [("cpp", "C++ <small>best O1–O3</small>", "cpp", False)] if has_cpp else [] ),
+        ("rs", "Rust <small>best O1–O3</small>", "rust", False),
+        ("go", "Go <small>native</small>", "go", False),
+    ]
+
+    def _fmt_ct(ms: float) -> str:
+        if ms >= 1000:
+            return f"{ms:,.1f} ms"
+        return f"{ms:.1f} ms"
+
+    # Compute per-platform per-language compile times and matched Xu/peer geomean ratios.
+    stats_by_lang: dict[str, dict[str, dict]] = {lk: {} for _, _, lk, _ in langs_def}
+    all_vals_by_lang: dict[str, list[float]] = {lk: [] for _, _, lk, _ in langs_def}
+    all_ratios_by_lang: dict[str, list[float]] = {lk: [] for _, _, lk, _ in langs_def if lk != "Xu"}
+
+    for cfg in active_configs:
+        pid = cfg["id"]
+        benches = platforms[pid].get("benches", [])
+        xu_by_name: dict[str, float] = {}
+        for b in benches:
+            v = get_bench_impl_metric(b, "Xu", "compile_ms")
+            if comparable_metric(v):
+                xu_by_name[b["name"]] = float(v)
+        for _, _, lk, _ in langs_def:
+            vals: list[float] = []
+            ratios: list[float] = []
+            for b in benches:
+                v = get_bench_impl_metric(b, lk, "compile_ms")
+                if not comparable_metric(v):
+                    continue
+                fv = float(v)
+                vals.append(fv)
+                all_vals_by_lang[lk].append(fv)
+                if lk != "Xu" and b["name"] in xu_by_name:
+                    r = xu_by_name[b["name"]] / fv
+                    ratios.append(r)
+                    all_ratios_by_lang[lk].append(r)
+            stats_by_lang[lk][pid] = {
+                "median": statistics.median(vals) if vals else None,
+                "min": min(vals) if vals else None,
+                "max": max(vals) if vals else None,
+                "ratio": _geomean(ratios),
+                "count": len(vals),
+            }
+
+    p_best_med: dict[str, float] = {}
+    for cfg in active_configs:
+        pid = cfg["id"]
+        col_meds = [
+            stats_by_lang[lk][pid]["median"]
+            for _, _, lk, _ in langs_def
+            if stats_by_lang[lk][pid]["median"] is not None
+        ]
+        if len(col_meds) >= 2:
+            p_best_med[pid] = min(col_meds)
+
+    cross_meds: dict[str, tuple[float | None, int]] = {}
+    for _, _, lk, _ in langs_def:
+        plat_meds = [
+            stats_by_lang[lk][cfg["id"]]["median"]
+            for cfg in active_configs
+            if stats_by_lang[lk][cfg["id"]]["median"] is not None
+        ]
+        cross_meds[lk] = (statistics.median(plat_meds) if plat_meds else None, len(plat_meds))
+
+    complete_cross = [
+        med for med, cov in cross_meds.values()
+        if med is not None and cov == len(active_configs)
+    ]
+    best_cross_med = min(complete_cross) if len(complete_cross) >= 2 else None
+
+    th_cols = [f'<th class="bench-td-lang-cell" style="width: 14%;">{"Language" if en else "实现语言"}</th>']
+    for cfg in active_configs:
+        p_name = cfg["name_en"] if en else cfg["name_zh"]
+        arch = cfg["arch_tag"]
+        icon = cfg["icon"]
+        arch_cls = "arch-arm" if "arm" in arch.lower() else "arch-x64"
+        th_cols.append(
+            f'<th class="bench-th-platform" style="width: 12.2%;">'
+            f'  <div class="bench-th-pname"><i class="xi {icon}"></i> <span>{p_name}</span> <span class="btn-arch {arch_cls}">{arch}</span></div>'
+            f'</th>'
+        )
+    med_hdr_title = "Cross-Platform" if en else "6 平台中位数"
+    med_hdr_sub = "Median" if en else "全平台汇总"
+    th_cols.append(
+        f'<th class="bench-th-platform bench-th-median" style="width: 12.8%;">'
+        f'  <div class="bench-th-pname"><i class="xi xi-chart-bar" style="color:var(--xu-brand);"></i> <span>{med_hdr_title}</span> <span class="bench-med-badge">{med_hdr_sub}</span></div>'
+        f'</th>'
+    )
+
+    rows_html = []
+    for cls_key, label, lk, is_xu in langs_def:
+        cells = [
+            f'<td class="bench-td-lang-cell"><strong class="bench-bar-lang {cls_key}">{label}</strong></td>'
+            if is_xu else
+            f'<td class="bench-td-lang-cell"><span class="bench-bar-lang {cls_key}">{label}</span></td>'
+        ]
+        for cfg in active_configs:
+            pid = cfg["id"]
+            st = stats_by_lang[lk][pid]
+            med = st["median"]
+            if med is None:
+                cells.append('<td class="meta">—</td>')
+                continue
+            best_val = p_best_med.get(pid)
+            is_best = best_val is not None and abs(med - best_val) < 1e-6
+            best_pill = f' <span class="bench-best-badge">{"Best" if en else "最优"}</span>' if is_best else ""
+            val_text = _fmt_ct(med)
+            if is_xu:
+                sub_text = f'{st["min"]:.1f}–{st["max"]:.0f} ms'
+                sub_html = f'<div class="bench-compile-sub">{sub_text}</div>'
+                val_cls = "bench-xu-val bench-val-best" if is_best else "bench-xu-val"
+                td_cls = "bench-xu-col bench-cell-best" if is_best else "bench-xu-col"
+                cells.append(
+                    f'<td class="{td_cls}">'
+                    f'  <div class="bench-cell-wrap">'
+                    f'    <div class="bench-val-row"><span class="{val_cls}">{val_text}</span>{best_pill}</div>'
+                    f'    {sub_html}'
+                    f'  </div>'
+                    f'</td>'
+                )
+            else:
+                ratio = st["ratio"]
+                sub_html = ""
+                if ratio is not None:
+                    r_cls = _ratio_chip_cls(ratio)
+                    r_title = (
+                        f"Geometric mean of Xu / {lk} compile time across {st['count']} workloads (< 1.00× means Xu compiles faster)"
+                        if en else
+                        f"在 {st['count']} 项负载上 Xu / {lk} 编译耗时几何均值（低于 1.00× 表示 Xu 编译更快）"
+                    )
+                    sub_html = f'<div class="bench-compile-sub {r_cls}" title="{html.escape(r_title, quote=True)}">Xu {ratio:.2f}×</div>'
+                td_cls = "num bench-cell-best" if is_best else "num"
+                val_html = f'<strong class="bench-val-best">{val_text}</strong>{best_pill}' if is_best else val_text
+                cells.append(
+                    f'<td class="{td_cls}">'
+                    f'  <div class="bench-cell-wrap">'
+                    f'    <div class="bench-val-row">{val_html}</div>'
+                    f'    {sub_html}'
+                    f'  </div>'
+                    f'</td>'
+                )
+
+        c_med, c_cov = cross_meds[lk]
+        if c_med is None:
+            cells.append('<td class="meta bench-cell-median">—</td>')
+        else:
+            is_c_best = (
+                c_cov == len(active_configs)
+                and best_cross_med is not None
+                and abs(c_med - best_cross_med) < 1e-6
+            )
+            best_pill = f' <span class="bench-best-badge">{"Best" if en else "最优"}</span>' if is_c_best else ""
+            c_text = _fmt_ct(c_med)
+            if is_xu:
+                all_v = all_vals_by_lang["Xu"]
+                sub_html = f'<div class="bench-compile-sub">{min(all_v):.1f}–{max(all_v):.0f} ms</div>' if all_v else ""
+            else:
+                all_r = _geomean(all_ratios_by_lang[lk])
+                r_cls = _ratio_chip_cls(all_r)
+                sub_html = f'<div class="bench-compile-sub {r_cls}">Xu {all_r:.2f}×</div>' if all_r is not None else ""
+            td_cls = "num bench-cell-median bench-cell-best" if is_c_best else "num bench-cell-median"
+            val_html = f'<strong class="bench-val-best">{c_text}</strong>{best_pill}' if is_c_best else f'<strong>{c_text}</strong>'
+            cells.append(
+                f'<td class="{td_cls}">'
+                f'  <div class="bench-cell-wrap">'
+                f'    <div class="bench-val-row">{val_html}</div>'
+                f'    {sub_html}'
+                f'  </div>'
+                f'</td>'
+            )
+
+        row_cls = ' class="bench-row-xu"' if is_xu else ''
+        rows_html.append(f'<tr{row_cls}>{"".join(cells)}</tr>')
+
+    title = (
+        "Six-Platform Compile Time Comparison (Best of 5)"
+        if en else
+        "六大原生平台编译耗时对比（best-of-5）"
+    )
+    desc = (
+        "Median best-of-5 single-file compile time across all measured workloads (already-built compilers). "
+        "C, C++, and Rust use the exact O1–O3 build that achieved their fastest runtime. "
+        "Sub-labels show Xu’s min–max range or Xu / peer geometric mean ratio (< 1.00× means Xu compiles faster)."
+        if en else
+        "全量实测负载的单文件编译耗时中位数（已构建编译器 5 次编译取最优）。"
+        "C、C++ 与 Rust 均取各自取得最快运行耗时所对应的 O1–O3 编译配置；"
+        "副标签展示 Xu 最小–最大区间或 Xu 相对各语言的几何均值倍率（低于 1.00× 表示 Xu 编译更快）。"
+    )
+
+    return f"""
+<section class="bench-compile-section" id="bench-compile-section" aria-label="{title}">
+  <div class="bench-compile-header">
+    <div>
+      <h2>{title}</h2>
+      <p>{desc}</p>
+    </div>
+  </div>
+  <div class="bench-workload-table-wrap">
+    <table class="bench-workload-table">
+      <thead>
+        <tr>
+          {''.join(th_cols)}
+        </tr>
+      </thead>
+      <tbody>
+        {''.join(rows_html)}
+      </tbody>
+    </table>
+  </div>
+</section>
+"""
+
+
 def render_quick_matrix(platforms: dict, groups: list[dict], en: bool) -> str:
     """Render a compact sortable 121-workload quick-comparison matrix panel."""
     active_configs = [c for c in PLATFORMS_CONFIG if c["id"] in platforms]
+    has_ct = dataset_has_compile_time(platforms)
+    has_cpp = dataset_has_cpp(platforms)
     cat_lookup = {c["key"]: c for c in CATEGORIES_CONFIG}
     rows = []
     for g in groups:
@@ -1215,57 +1513,82 @@ def render_quick_matrix(platforms: dict, groups: list[dict], en: bool) -> str:
             wname = ref["name"]
             desc = v.get("label_en" if en else "label_zh") or ref.get("desc_en" if en else "desc_zh", wname)
             p_payload = {}
-            all_xu, all_c, all_r, all_g, all_rss, all_bytes = [], [], [], [], [], []
+            all_xu, all_ct, all_c, all_cpp, all_r, all_g, all_rss, all_bytes = [], [], [], [], [], [], [], []
             for cfg in active_configs:
                 pid = cfg["id"]
                 item = next((x for x in platforms[pid].get("benches", []) if x["name"] == wname), None)
                 if not item:
                     continue
                 xm = item.get("xu_wall_ms") if item.get("xu_status", "ok") == "ok" else None
+                ct = get_bench_impl_metric(item, "Xu", "compile_ms") if has_ct else None
                 cm = item.get("c_wall_ms")
+                cppm = item.get("cpp_wall_ms") if has_cpp else None
                 rm = item.get("rust_wall_ms")
                 gm = item.get("go_wall_ms")
                 rss = item.get("xu_rss_mib")
                 byt = item.get("xu_bytes")
                 rc = item.get("ratio_vs_c")
+                rcpp = item.get("ratio_vs_cpp") if has_cpp else None
                 rr = item.get("ratio_vs_rust")
                 if xm and xm > 0: all_xu.append(xm)
+                if ct and ct > 0: all_ct.append(ct)
                 if cm and cm > 0: all_c.append(cm)
+                if cppm and cppm > 0: all_cpp.append(cppm)
                 if rm and rm > 0: all_r.append(rm)
                 if gm and gm > 0: all_g.append(gm)
                 if rss and rss > 0: all_rss.append(rss)
                 if byt and byt > 0: all_bytes.append(byt / 1024.0)
                 p_payload[pid] = {
-                    "xu": xm, "c": cm, "r": rm, "g": gm,
-                    "rc": rc, "rr": rr, "rss": rss, "kb": (byt / 1024.0) if byt else None,
+                    "xu": xm, **({"ct": ct} if has_ct else {}),
+                    "c": cm, **({"cpp": cppm} if has_cpp else {}),
+                    "r": rm, "g": gm,
+                    "rc": rc, **({"rcpp": rcpp} if has_cpp else {}),
+                    "rr": rr, "rss": rss, "kb": (byt / 1024.0) if byt else None,
                 }
             agg_xu = statistics.median(all_xu) if all_xu else None
+            agg_ct = statistics.median(all_ct) if all_ct else None
             agg_c = statistics.median(all_c) if all_c else None
+            agg_cpp = statistics.median(all_cpp) if all_cpp else None
             agg_r = statistics.median(all_r) if all_r else None
             agg_g = statistics.median(all_g) if all_g else None
             agg_rc = _geomean([v.get("rc") for v in p_payload.values() if v.get("rc")])
+            agg_rcpp = _geomean([v.get("rcpp") for v in p_payload.values() if v.get("rcpp")]) if has_cpp else None
             agg_rr = _geomean([v.get("rr") for v in p_payload.values() if v.get("rr")])
             agg_rss = statistics.median(all_rss) if all_rss else None
             agg_kb = statistics.median(all_bytes) if all_bytes else None
             p_payload["all"] = {
-                "xu": agg_xu, "c": agg_c, "r": agg_r, "g": agg_g,
-                "rc": agg_rc, "rr": agg_rr, "rss": agg_rss, "kb": agg_kb,
+                "xu": agg_xu, **({"ct": agg_ct} if has_ct else {}),
+                "c": agg_c, **({"cpp": agg_cpp} if has_cpp else {}),
+                "r": agg_r, "g": agg_g,
+                "rc": agg_rc, **({"rcpp": agg_rcpp} if has_cpp else {}),
+                "rr": agg_rr, "rss": agg_rss, "kb": agg_kb,
             }
             payload_attr = html.escape(json.dumps(p_payload), quote=True)
             xu_str = format_ms(agg_xu) if agg_xu else "—"
+            ct_str = (f"{agg_ct:.1f}" if agg_ct >= 100 else format_ms(agg_ct)) if agg_ct else "—"
             c_str = format_ms(agg_c) if agg_c else "—"
+            cpp_str = format_ms(agg_cpp) if agg_cpp else "—"
             r_str = format_ms(agg_r) if agg_r else "—"
             rc_str = f"{agg_rc:.2f}×" if agg_rc else "—"
+            rcpp_str = f"{agg_rcpp:.2f}×" if agg_rcpp else "—"
             rr_str = f"{agg_rr:.2f}×" if agg_rr else "—"
             rss_str = f"{agg_rss:.1f} MiB" if agg_rss else "—"
             kb_str = f"{agg_kb:.0f} KiB" if agg_kb else "—"
+            ct_cell = f'  <td class="bench-m-val" data-col="ct">{ct_str}</td>\n' if has_ct else ''
+            cpp_cells = (
+                f'  <td class="bench-m-val" data-col="cpp">{cpp_str}</td>\n'
+                f'  <td class="bench-m-val bench-m-ratio {_ratio_chip_cls(agg_rcpp)}" data-col="rcpp">{rcpp_str}</td>\n'
+                if has_cpp else ''
+            )
             rows.append(
                 f'<tr class="bench-matrix-row" data-name="{wname.lower()}" data-desc="{html.escape(desc.lower(), quote=True)}" data-category="{ck}" data-metrics="{payload_attr}">'
                 f'  <td><button type="button" class="bench-matrix-jump" onclick="jumpToWorkloadCard(\'{wname}\')"><code>{wname}</code><span>{html.escape(desc)}</span></button></td>'
                 f'  <td><span class="bench-matrix-cat">{cat_label}</span></td>'
                 f'  <td class="bench-m-val bench-m-xu" data-col="xu">{xu_str}</td>'
+                f'{ct_cell}'
                 f'  <td class="bench-m-val" data-col="c">{c_str}</td>'
                 f'  <td class="bench-m-val bench-m-ratio {_ratio_chip_cls(agg_rc)}" data-col="rc">{rc_str}</td>'
+                f'{cpp_cells}'
                 f'  <td class="bench-m-val" data-col="r">{r_str}</td>'
                 f'  <td class="bench-m-val bench-m-ratio {_ratio_chip_cls(agg_rr)}" data-col="rr">{rr_str}</td>'
                 f'  <td class="bench-m-val" data-col="rss">{rss_str}</td>'
@@ -1274,10 +1597,14 @@ def render_quick_matrix(platforms: dict, groups: list[dict], en: bool) -> str:
                 f'</tr>'
             )
 
+    ct_hdr = [("Compile", "ct")] if has_ct else []
+    ct_hdr_zh = [("Xu 编译", "ct")] if has_ct else []
+    cpp_hdr = [("Clang++", "cpp"), ("vs Clang++", "rcpp")] if has_cpp else []
+    cpp_hdr_zh = [("Clang++", "cpp"), ("对 Clang++", "rcpp")] if has_cpp else []
     headers = (
-        [("Workload", ""), ("Domain", ""), ("Xu", "xu"), ("Clang", "c"), ("vs Clang", "rc"), ("rustc", "r"), ("vs rustc", "rr"), ("RSS", "rss"), ("Size", "kb"), ("Code", "")]
+        [("Workload", ""), ("Domain", ""), ("Xu", "xu"), *ct_hdr, ("Clang", "c"), ("vs Clang", "rc"), *cpp_hdr, ("rustc", "r"), ("vs rustc", "rr"), ("RSS", "rss"), ("Size", "kb"), ("Code", "")]
         if en else
-        [("工作负载", ""), ("领域", ""), ("Xu", "xu"), ("Clang", "c"), ("对 Clang", "rc"), ("rustc", "r"), ("对 rustc", "rr"), ("内存 RSS", "rss"), ("二进制", "kb"), ("源码", "")]
+        [("工作负载", ""), ("领域", ""), ("Xu", "xu"), *ct_hdr_zh, ("Clang", "c"), ("对 Clang", "rc"), *cpp_hdr_zh, ("rustc", "r"), ("对 rustc", "rr"), ("内存 RSS", "rss"), ("二进制", "kb"), ("源码", "")]
     )
     ths = []
     for label, key in headers:
@@ -1334,7 +1661,7 @@ def render_category_directory(populated_cats: list[dict], groups: list[dict], en
 
     def _peer_entries(geos_by_peer: dict[str, float | None], scope_label: str, n: int) -> list[dict]:
         entries: list[dict] = []
-        for k, label in (("c", "vs C"), ("rust", "vs Rust")):
+        for k, label in (("c", "vs C"), ("cpp", "vs C++"), ("rust", "vs Rust")):
             val = geos_by_peer.get(k)
             if val is not None:
                 entries.append({
@@ -1430,9 +1757,10 @@ def render_workload_bars_matrix(b_name: str, platforms: dict, en: bool) -> str:
     active_configs = [c for c in PLATFORMS_CONFIG if c["id"] in platforms]
     p_keys = ["all"] + [c["id"] for c in active_configs]
     langs_cfg = active_langs_config(platforms)
+    bar_metrics = active_bar_metrics_config(platforms)
 
     panels = []
-    for m_cfg in BENCH_BAR_METRICS_CONFIG:
+    for m_cfg in bar_metrics:
         mk = m_cfg["key"]
         unit = m_cfg["unit"]
         title = m_cfg["title_en"] if en else m_cfg["title_zh"]
@@ -1539,7 +1867,12 @@ def render_workload_bars_matrix(b_name: str, platforms: dict, en: bool) -> str:
             f'</div>'
         )
 
-    bars_title = "3-Dimension Real Measurements (Time · Memory · Size)" if en else "3 核心维度横向条形对比 (耗时 · 内存 · 体积)"
+    if len(bar_metrics) == 4:
+        bars_title = "4 Core Dimensions (Wall Time · Compile Time · Peak RSS · Binary Size)" if en else "4 核心维度横向条形对比（运行耗时 · 编译耗时 · 常驻内存 · 产物体积）"
+        grid_cls = "bench-workload-bars-grid has-4-metrics"
+    else:
+        bars_title = "3 Core Dimensions (Wall Time · Peak RSS · Binary Size)" if en else "3 核心维度横向条形对比（运行耗时 · 常驻内存 · 产物体积）"
+        grid_cls = "bench-workload-bars-grid"
     bars_hint = (
         "Cross-platform aggregate (6/6 required for Best) · * Below timer resolution"
         if en
@@ -1557,7 +1890,7 @@ def render_workload_bars_matrix(b_name: str, platforms: dict, en: bool) -> str:
       {bars_hint}
     </div>
   </div>
-  <div class="bench-workload-bars-grid">
+  <div class="{grid_cls}">
     {''.join(panels)}
   </div>
 </div>
@@ -1568,12 +1901,13 @@ def render_coverage_overview_section(platforms: dict, en: bool) -> str:
     """Count real valid measurements; do not imply an aggregate speed score."""
     names = {b['name'] for p in platforms.values() for b in p.get('benches', [])}
     total = len(names) * len(PLATFORMS_CONFIG)
+    metrics_cfg = active_metrics_config(platforms)
     headers = ''.join('<th>' + html.escape(m['title_en' if en else 'title_zh']) + '</th>'
-                      for m in BENCH_METRICS_CONFIG)
+                      for m in metrics_cfg)
     rows = []
     for language in active_langs_config(platforms):
         cells = []
-        for metric in BENCH_METRICS_CONFIG:
+        for metric in metrics_cfg:
             count = 0
             for cfg in PLATFORMS_CONFIG:
                 platform = platforms.get(cfg['id'], {})
@@ -1747,18 +2081,18 @@ def render_transparency_charter_section(meta: dict, en: bool) -> str:
     p1_title = "100% Open-Source Implementations" if en else "100% 评测源码透明开放"
     workload_count = meta["total_benches"]
     p1_desc = (
-        f"Implementations for all {workload_count} workloads are publicly accessible, with Xu, C, Rust, and Go references where available. Inspect algorithm structure with the in-page 'View Source' modal or browse on GitHub."
+        f"Implementations for all {workload_count} workloads are publicly accessible, with Xu, C, C++, Rust, and Go references where available. Inspect algorithm structure with the in-page 'View Source' modal or browse on GitHub."
         if en else
-        f"全部 {workload_count} 项负载的实现源码公开，按适用范围提供 Xu、C、Rust、Go 对照。可在页面卡片点击【查看源码】对比算法结构，或直接查看 GitHub 仓库。"
+        f"全部 {workload_count} 项负载的实现源码公开，按适用范围提供 Xu、C、C++、Rust、Go 对照。可在页面卡片点击【查看源码】对比算法结构，或直接查看 GitHub 仓库。"
     )
 
     p2_title = "Same-Algorithm Ports & Fairness Disclosures" if en else "同构算法与差异显式披露"
     fv = int(meta.get("suite_fairness_version") or 1)
     if fv >= 2:
         p2_desc = (
-            "Workloads use matched algorithmic logic across languages, with C and Rust selecting the lowest measured median among O1–O3. Under fairness v2, symmetric pure-software AES runs inside the Core cohort, while stdlib/HW crypto, microbenchmarks with anti-folding runtime bounds, and M:N coroutines vs OS threads are disclosed explicitly and excluded from the Core Single-Threaded cohort."
+            "Workloads use matched algorithmic logic across languages, with C, C++, and Rust selecting the lowest measured median among O1–O3. Under fairness v2, symmetric pure-software AES runs inside the Core cohort, while stdlib/HW crypto, microbenchmarks with anti-folding runtime bounds, and M:N coroutines vs OS threads are disclosed explicitly and excluded from the Core Single-Threaded cohort."
             if en else
-            "各语言遵循相同算法结构，C 与 Rust 自动选取 O1~O3 最优实测中位数，Go 采用官方标准编译参数。fairness v2 口径下纯软件 AES 计入核心队列，标准库/硬件密码、带防折叠运行时上界微基准及并发模型差异均已显式披露，并从单线程同构核心均值单列拆分。"
+            "各语言遵循相同算法结构，C、C++ 与 Rust 自动选取 O1~O3 最优实测中位数，Go 采用官方标准编译参数。fairness v2 口径下纯软件 AES 计入核心队列，标准库/硬件密码、带防折叠运行时上界微基准及并发模型差异均已显式披露，并从单线程同构核心均值单列拆分。"
         )
     else:
         p2_desc = (
@@ -1839,14 +2173,20 @@ def render_methodology_audit_section(platforms: dict, meta: dict, en: bool) -> s
     if fixed_point:
         fixed_point_note = (f' Bootstrap fixed point: {fixed_point}.' if en
                             else f'自举定点为 {fixed_point}。')
+    has_ct = dataset_has_compile_time(platforms)
+    ct_note = (
+        " Compile time records the best of 5 invocations of already-built compilers (with C, C++, and Rust matched to their fastest-wall-time O1–O3 artifact)."
+        if en else
+        " 编译耗时为已构建编译器 5 次单文件编译的最优耗时（C、C++ 与 Rust 取各自取得最快运行耗时所对应的 O1–O3 编译配置）。"
+    ) if has_ct else ""
     desc = (
         f"Seven whole-program executions per implementation; reported wall time is the median including process launch. "
-        f"The rankings use default Xu optimization. C and Rust select the lowest measured median among O1/O2/O3. {rss_note} "
+        f"The rankings use default Xu optimization. C, C++, and Rust select the lowest measured median among O1/O2/O3.{ct_note} {rss_note} "
         f"Only successful, output-verified runs carry metrics. Failures retain their status and diagnostics. Compiler identities and source closures were verified.{fixed_point_note}"
         f" The upstream xulang-org/bench repository also evolves with additional engineering-domain workloads (Web protocols & serialization, storage/databases, systems/tooling, graphics/AI, GAPBS, Transformer/HNSW, RISC-V/DEFLATE, Raft, ML-KEM, PLB2, SciMark2, AWFY, and concurrency); new domains and suites appear here automatically once measured across all six CI platforms."
         if en else
         f"每项实现独立运行七次整进程，展示包含进程冷启动的 Wall 耗时中位数。"
-        f"排行使用 Xu 默认优化，C 与 Rust 取同平台 O1/O2/O3 中位数的最小值。{rss_note}"
+        f"排行使用 Xu 默认优化，C、C++ 与 Rust 取同平台 O1/O2/O3 中位数的最小值。{ct_note}{rss_note}"
         f"仅成功且通过输出校验的运行记录实测指标，失败项保留状态和诊断。已核验编译器身份与源码闭包。{fixed_point_note}"
         f" 上游 xulang-org/bench 仓库持续按软件工程全领域扩充跨语言负载（涵盖 Web 与协议序列化、数据库存储与 Raft、系统工具链/RISC-V/DEFLATE、图形与 Transformer/HNSW、GAPBS、ML-KEM、PLB2、SciMark2、AWFY 与并发套件等）；新增分类与套件在完成六平台统一 CI 实测并导入后即自动呈现在本看板。"
     )
@@ -1878,7 +2218,12 @@ def render_methodology_audit_section(platforms: dict, meta: dict, en: bool) -> s
             f'<tr><td><strong>{pname}</strong></td><td><code>{parch}</code></td><td><small>{ptelemetry}</small></td></tr>'
         )
 
-    t2_title = "Compiler Toolchains & Optimization Flags" if en else "4 大语言体系编译器基准与参数"
+    has_cpp = dataset_has_cpp(platforms)
+    t2_title = (
+        f"{5 if has_cpp else 4} Compiler Toolchains & Optimization Flags"
+        if en else
+        f"{5 if has_cpp else 4} 大语言体系编译器基准与参数"
+    )
     th_lang = "Language / Toolchain" if en else "语言体系 / 编译器"
     th_flag = "Build Flags" if en else "构建参数 / 优化级别"
     th_rt = "Runtime & Memory Model" if en else "运行时与内存机制"
@@ -1886,11 +2231,13 @@ def render_methodology_audit_section(platforms: dict, meta: dict, en: bool) -> s
     compilers_rows = [
         ("Xu", "xu build（版本默认优化参数）", "零 GC · 编译期借用生命周期与 RAII 确定性析构"),
         ("C (Clang)", "clang -O1 / -O2 / -O3 (取最优，Unix 附加 -lm)", "手动 free · 零运行时开销 (性能标尺)"),
+        *( [("C++ (Clang++)", "clang++ -std=c++20 -O1 / -O2 / -O3 (取最优)", "零 GC · RAII 作用域析构与标准库容器")] if has_cpp else [] ),
         ("Rust (rustc)", "rustc -C opt-level=1 / 2 / 3 (取最优)", "零 GC · 所有权生命周期与 Scope Drop"),
         ("Go", "go build (native)", "并发三色标记清除 GC 运行时 (含并发调度器)"),
     ] if not en else [
         ("Xu", "xu build (versioned defaults)", "Zero GC / RAII Scope Drop / Native machine-code backend"),
         ("C (Clang)", "clang -O1 / -O2 / -O3 (lowest median, -lm on Unix)", "Manual memory management / Zero runtime"),
+        *( [("C++ (Clang++)", "clang++ -std=c++20 -O1 / -O2 / -O3 (lowest median)", "Zero GC / RAII Scope Drop / STL")] if has_cpp else [] ),
         ("Rust (rustc)", "rustc -C opt-level=1 / 2 / 3 (lowest median)", "Zero GC / Ownership Drop / LLVM Backend"),
         ("Go", "go build (native)", "Concurrent Tracing GC runtime & Scheduler"),
     ]
@@ -1978,14 +2325,16 @@ def rss_method_note(platforms: dict, en: bool) -> str:
 def render_toolchain_versions(platforms: dict, version: str, en: bool) -> str:
     title = "Toolchain versions from this run" if en else "本轮实测工具链版本"
     absent = "Unavailable" if en else "本轮未提供"
-    tool_keys = ("clang", "rustc", "go")
+    has_cpp = dataset_has_cpp(platforms)
+    tool_keys = ("clang", "clang++", "rustc", "go") if has_cpp else ("clang", "rustc", "go")
+    tool_hdrs = "<th>Clang</th><th>Clang++</th><th>Rust</th><th>Go</th>" if has_cpp else "<th>Clang</th><th>Rust</th><th>Go</th>"
     rows = []
     for target, data in platforms.items():
         versions = data.get("toolchains", {})
         values = [target, "Xu " + version] + [versions.get(key) or absent for key in tool_keys]
         rows.append("<tr>" + "".join("<td><code>" + html.escape(value) + "</code></td>" for value in values) + "</tr>")
     return (f'<h2>{title}</h2><div class="doc-table-wrap"><table class="bench-toolchains">'
-            f'<thead><tr><th>Platform</th><th>Xu</th><th>Clang</th><th>Rust</th><th>Go</th></tr></thead>'
+            f'<thead><tr><th>Platform</th><th>Xu</th>{tool_hdrs}</tr></thead>'
             '<tbody>' + "".join(rows) + '</tbody></table></div>')
 
 
@@ -2086,8 +2435,12 @@ def render_page(data: dict, lang: str) -> str:
         else "全量跨语言与双架构性能基准评测"
     )
 
-    peers_en = "C (best Clang O1–O3), Rust (best rustc O1–O3), and Go (go build)"
-    peers_zh = "C（Clang O1–O3 最佳）、Rust（rustc O1–O3 最佳）及 Go（go build）"
+    if dataset_has_cpp(platforms):
+        peers_en = "C (best Clang O1–O3), C++20 (best Clang++ O1–O3), Rust (best rustc O1–O3), and Go (go build)"
+        peers_zh = "C（Clang O1–O3 最佳）、C++20（Clang++ O1–O3 最佳）、Rust（rustc O1–O3 最佳）及 Go（go build）"
+    else:
+        peers_en = "C (best Clang O1–O3), Rust (best rustc O1–O3), and Go (go build)"
+        peers_zh = "C（Clang O1–O3 最佳）、Rust（rustc O1–O3 最佳）及 Go（go build）"
     lead_text = (
         f"Rigorous, reproducible cross-language benchmarks comparing Xu v{meta['xu_version']} "
         f"against {peers_en} across {group_count} groups and {workload_count} measured workload variants. "
@@ -2131,13 +2484,15 @@ def render_page(data: dict, lang: str) -> str:
         if fv >= 2 else
         '0.18.2 快照中，Xu #crypto/aes 使用硬件指令而对照侧为纯软件查表；SHA-256 在 ARM64 上使用硬件指令；fib(34)/loop_sum/method_sum 存在编译器折叠；并发项对比 Xu M:N 协程与 Go goroutine / Rust std::thread OS 线程。以上项目均已从单线程同构核心均值单列拆分。'
     )
+    ratio_peers_en = "C/C++/Rust" if dataset_has_cpp(platforms) else "C/Rust"
+    ratio_peers_zh = "C、C++、Rust" if dataset_has_cpp(platforms) else "C、Rust"
     banner_text += (
         f' <a href="{run_url}">Source Actions run</a> · Xu <code>{commit}</code>. '
-        'Ratios use the lowest same-platform C/Rust O1–O3 median. A dash means no measurement. '
+        f'Ratios use the lowest same-platform {ratio_peers_en} O1–O3 median. A dash means no measurement. '
         'Different runner timings are not speedup evidence. ' + fairness_en
         if en else
         f' <a href="{run_url}">来源 Actions 运行</a> · Xu <code>{commit}</code>。'
-        '倍数使用同平台 C、Rust O1–O3 中位数的最小值；横线表示没有实测数据。不同机器的绝对耗时不能作为加速证据。' + fairness_zh
+        f'倍数使用同平台 {ratio_peers_zh} O1–O3 中位数的最小值；横线表示没有实测数据。不同机器的绝对耗时不能作为加速证据。' + fairness_zh
     )
     banner_text += (' Related workloads share a display group. Each algorithm, input size, source and result remains separate; variants are never pooled.'
                     if en else ' 同类负载合并展示；不同算法、输入规模、源码和测量结果分别保留，不合并计算。')
@@ -2198,6 +2553,7 @@ def render_page(data: dict, lang: str) -> str:
 
     domain_directory_html = render_category_directory(populated_cats, groups, en, platforms)
     scorecard_html = render_platform_scorecard(platforms, en, fairness_version=fv)
+    compile_time_section = render_compile_time_section(platforms, en)
     quick_matrix_html = render_quick_matrix(platforms, groups, en)
 
     # Summaries report measured coverage and observed ranges only.
@@ -2535,6 +2891,8 @@ function jumpToBenchSection(secKey) {
 </div>
 
 {scorecard_html}
+
+{compile_time_section}
 
 <div class="bench-explorer-header">
   <div class="bench-sticky-title-group">

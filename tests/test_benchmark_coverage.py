@@ -172,6 +172,25 @@ class BenchmarkCoverageTests(unittest.TestCase):
         with patch.object(importer, 'require_bench_commit'), self.assertRaisesRegex(ValueError, 'measured Xu failure'):
             importer.load(artifacts, '0.11.2', 'a' * 40, '123', '2026-11-02', self.repo)
 
+    def test_import_parses_compile_times_and_excludes_failures(self):
+        artifacts, _ = self.failure_artifacts()
+        for target in sync.TARGETS:
+            folder = artifacts / ('benchmark-reports-' + target)
+            raw = (folder / 'crosslang.txt').read_text(encoding='utf-8')
+            compile_lines = ['\n## compile (already-built compilers, best-of-5)\nimpl bench best_ms\n']
+            for name in self.names:
+                val = 'FAIL' if (target == 'macos-arm64' and name == self.names[1]) else '42.5'
+                compile_lines.append(f'Xu {name} {val}\n')
+            (folder / 'crosslang.txt').write_text(raw + ''.join(compile_lines), encoding='utf-8')
+        with patch.object(importer, 'require_bench_commit'):
+            data = importer.load(artifacts, '0.11.2', 'a' * 40, '123', '2026-11-02', self.repo)
+        ok_row = data['platforms']['macos-arm64']['benches'][0]
+        failed_row = data['platforms']['macos-arm64']['benches'][1]
+        self.assertEqual(ok_row['implementations']['Xu']['compile_ms'], 42.5)
+        self.assertNotIn('compile_ms', failed_row['implementations']['Xu'])
+        xu_fp = next(f for f in data['platforms']['macos-arm64']['footprint'] if f['impl'] == 'Xu')
+        self.assertEqual(xu_fp['compile'], '42.5 – 42.5')
+
 
 if __name__ == '__main__':
     unittest.main()

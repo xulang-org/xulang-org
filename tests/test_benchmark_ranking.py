@@ -80,7 +80,7 @@ class BenchmarkRankingTests(unittest.TestCase):
     def fixture(self):
         platforms = {}
         for cfg in benchmarks.PLATFORMS_CONFIG:
-            impls = {name: {'wall_ms': val, 'cpu_ms': val, 'rss_mib': val, 'bytes': val * 1024}
+            impls = {name: {'wall_ms': val, 'compile_ms': val * 10, 'cpu_ms': val, 'rss_mib': val, 'bytes': val * 1024}
                      for name, val in [('Xu', 5), ('clang -O3', 7), ('rustc -O3', 8),
                                        ('go build', 1)]}
             platforms[cfg['id']] = {'benches': [{'name': 'startup', 'implementations': impls}]}
@@ -140,11 +140,11 @@ class BenchmarkRankingTests(unittest.TestCase):
         self.assertNotIn('×', row['data-txt-windows-arm64'])
         self.assertNotIn('badge-best', row['data-txt-windows-arm64'])
         self.assertNotIn('badge-best', bars(data, 'wall_ms', 'go')['data-txt-windows-arm64'])
-        self.assertNotIn('bench-cell-best', median_cell(data, 'cpu_ms', 'go'))
-        cpu_table = benchmarks.render_workload_metric_table(
-            'startup', data, next(c for c in benchmarks.BENCH_METRICS_CONFIG if c['key'] == 'cpu_ms'), False
+        self.assertNotIn('bench-cell-best', median_cell(data, 'wall_ms', 'go'))
+        wall_table = benchmarks.render_workload_metric_table(
+            'startup', data, next(c for c in benchmarks.BENCH_METRICS_CONFIG if c['key'] == 'wall_ms'), False
         )
-        self.assertIn('0.00 ms*', cpu_table)
+        self.assertIn('0.00 ms*', wall_table)
 
     def test_invalid_metrics_are_missing_and_never_ranked(self):
         for invalid in (None, -1, float('nan'), float('inf'), '1.2', True):
@@ -153,14 +153,15 @@ class BenchmarkRankingTests(unittest.TestCase):
                 self.assertIsNone(benchmarks.get_bench_impl_metric(b, 'Xu', 'wall_ms'))
 
     def test_selected_c_and_rust_artifacts_match_the_fastest_wall_time(self):
-        for lang, prefix in [('c', 'clang'), ('rust', 'rustc')]:
+        for lang, prefix in [('c', 'clang'), ('cpp', 'clang++'), ('rust', 'rustc')]:
             with self.subTest(lang=lang):
                 b = {'implementations': {
-                    prefix + ' -O1': {'wall_ms': 2, 'rss_mib': 11},
-                    prefix + ' -O2': {'wall_ms': 1, 'rss_mib': 13},
-                    prefix + ' -O3': {'wall_ms': 3, 'rss_mib': 7},
+                    prefix + ' -O1': {'wall_ms': 2, 'compile_ms': 20, 'rss_mib': 11},
+                    prefix + ' -O2': {'wall_ms': 1, 'compile_ms': 30, 'rss_mib': 13},
+                    prefix + ' -O3': {'wall_ms': 3, 'compile_ms': 40, 'rss_mib': 7},
                 }}
                 self.assertEqual(benchmarks.get_bench_impl_metric(b, lang, 'wall_ms'), 1)
+                self.assertEqual(benchmarks.get_bench_impl_metric(b, lang, 'compile_ms'), 30)
                 self.assertEqual(benchmarks.get_bench_impl_metric(b, lang, 'rss_mib'), 13)
 
     def test_incomplete_results_are_excluded_for_each_metric_and_locale(self):
@@ -186,19 +187,22 @@ class BenchmarkRankingTests(unittest.TestCase):
         for en in (True, False):
             rendered_full = benchmarks.render_category_directory([conc_cat], groups, en, platforms)
             self.assertIn('vs Rust', rendered_full)
+            self.assertIn('vs C++', rendered_full)
             self.assertNotIn('vs C ', rendered_full)
             self.assertIn('7/7', rendered_full)
 
-        # Removing Rust from one concurrency workload makes Rust 6/7 (<100%),
-        # so the directory card must omit Rust and fall back to complete Go (7/7).
+        # Removing Rust and C++ from one concurrency workload makes them 6/7 (<100%),
+        # so the directory card must omit them and fall back to complete Go (7/7).
         partial_rust = deepcopy(platforms)
         for cfg in benchmarks.PLATFORMS_CONFIG:
             row = next(w for w in partial_rust[cfg['id']]['benches'] if w['name'] == 'chan_ping')
             row['ratio_vs_rust'] = None
+            row['ratio_vs_cpp'] = None
         partial_groups = platform_groups(partial_rust)
         for en in (True, False):
             rendered = benchmarks.render_category_directory([conc_cat], partial_groups, en, partial_rust)
             self.assertNotIn('vs Rust', rendered)
+            self.assertNotIn('vs C++', rendered)
             self.assertNotIn('vs C', rendered)
             self.assertIn('vs Go', rendered)
             self.assertIn('7/7', rendered)
@@ -211,7 +215,7 @@ class BenchmarkRankingTests(unittest.TestCase):
                 self.assertIn(pid, payload)
                 texts = [entry['text'] for entry in payload[pid]]
                 self.assertTrue(any(t.startswith('vs Go ') for t in texts))
-                self.assertFalse(any(t.startswith('vs Rust ') or t.startswith('vs C ') for t in texts))
+                self.assertFalse(any(t.startswith('vs Rust ') or t.startswith('vs C++ ') or t.startswith('vs C ') for t in texts))
             self.assertGreater(len({payload[cfg['id']][0]['text'] for cfg in benchmarks.PLATFORMS_CONFIG}), 1)
 
     def test_domain_card_aligns_workloads_to_group_category_and_omits_on_failure(self):
@@ -237,7 +241,7 @@ class BenchmarkRankingTests(unittest.TestCase):
         target_row = next(w for w in failed_platforms['linux-x64']['benches'] if w['name'] == 'osprey_fib')
         target_row['xu_status'] = 'run_failed'
         target_row['xu_wall_ms'] = None
-        for k in ('ratio_vs_c', 'ratio_vs_rust', 'ratio_vs_go'):
+        for k in ('ratio_vs_c', 'ratio_vs_cpp', 'ratio_vs_rust', 'ratio_vs_go'):
             target_row[k] = None
         rendered_fail = benchmarks.render_category_directory([ctrl_cat], groups, True, failed_platforms)
         payload_fail = json.loads(unescape(re.search(r'data-geos="([^"]+)"', rendered_fail).group(1)))
@@ -245,11 +249,12 @@ class BenchmarkRankingTests(unittest.TestCase):
         self.assertEqual(payload_fail['all'], [])
         self.assertTrue(any(e['text'].startswith('vs Rust ') for e in payload_fail['macos-arm64']))
 
-        # Case 2: if only C/Rust lack osprey_fib on linux-x64 while Xu and Go succeed,
-        # linux-x64 and 'all' omit C/Rust and fall back to Go (16/16).
+        # Case 2: if only C/C++/Rust lack osprey_fib on linux-x64 while Xu and Go succeed,
+        # linux-x64 and 'all' omit C/C++/Rust and fall back to Go (16/16).
         peer_missing = deepcopy(platforms)
         target_row2 = next(w for w in peer_missing['linux-x64']['benches'] if w['name'] == 'osprey_fib')
         target_row2['ratio_vs_c'] = None
+        target_row2['ratio_vs_cpp'] = None
         target_row2['ratio_vs_rust'] = None
         rendered_fb = benchmarks.render_category_directory([ctrl_cat], groups, True, peer_missing)
         payload_fb = json.loads(unescape(re.search(r'data-geos="([^"]+)"', rendered_fb).group(1)))
@@ -264,14 +269,15 @@ class BenchmarkRankingTests(unittest.TestCase):
         cats = {c['key']: c for c in benchmarks.CATEGORIES_CONFIG}
 
         cp_bench, cp_cat = by_name['chan_ping']
-        for en, expected_lbl in ((True, 'vs Rust:'), (False, '对 Rust:')):
+        for en, expected_lbl in ((True, 'vs C++/Rust:'), (False, '对 C++/Rust:')):
             block = benchmarks.render_workload_block('chan_ping', cp_bench, platforms, cats[cp_cat], en)
             self.assertIn(expected_lbl, block)
-            self.assertNotIn('C/Rust', block)
+            self.assertNotIn('vs C/', block)
+            self.assertNotIn('对 C/', block)
 
         for name in ('thread_ring', 'startup'):
             w_bench, w_cat = by_name[name]
-            for en, expected_lbl in ((True, 'vs C/Rust:'), (False, '对 C/Rust:')):
+            for en, expected_lbl in ((True, 'vs C/C++/Rust:'), (False, '对 C/C++/Rust:')):
                 block = benchmarks.render_workload_block(name, w_bench, platforms, cats[w_cat], en)
                 self.assertIn(expected_lbl, block)
 
@@ -279,14 +285,40 @@ class BenchmarkRankingTests(unittest.TestCase):
         data = self.fixture()
         bars_html = benchmarks.render_workload_bars_matrix('startup', data, False)
         self.assertIn('data-metric="wall_ms"', bars_html)
+        self.assertIn('data-metric="compile_ms"', bars_html)
         self.assertIn('data-metric="rss_mib"', bars_html)
         self.assertIn('data-metric="bytes"', bars_html)
+        self.assertIn('has-4-metrics', bars_html)
         self.assertNotIn('data-metric="cpu_ms"', bars_html)
 
         cat_cfg = benchmarks.CATEGORIES_CONFIG[0]
         block = benchmarks.render_workload_block('startup', data['macos-arm64']['benches'][0], data, cat_cfg, False, label='startup')
-        self.assertIn('data-metric="cpu_ms"', block)
-        self.assertIn('进程 CPU 总核时 (User+Sys)', block)
+        self.assertIn('data-metric="wall_ms"', block)
+        self.assertIn('data-metric="compile_ms"', block)
+        self.assertIn('data-metric="rss_mib"', block)
+        self.assertIn('data-metric="bytes"', block)
+        self.assertNotIn('data-metric="cpu_ms"', block)
+        self.assertIn('6 平台完整原始数据表（运行耗时 / 编译耗时 / 常驻内存 / 产物体积）', block)
+        self.assertNotIn('核时', block)
+        self.assertNotIn('展开 6 平台', block)
+
+    def test_compile_time_section_renders_all_six_platforms_and_peers(self):
+        real_data = json.loads((ROOT / 'www/benchmarks.json').read_text(encoding='utf-8'))
+        for en in (False, True):
+            section = benchmarks.render_compile_time_section(real_data['platforms'], en)
+            self.assertIn('id="bench-compile-section"', section)
+            for label in ('macOS', 'Linux', 'Windows', 'ARM64', 'x86_64', 'Xu', 'C', 'C++', 'Rust', 'Go'):
+                self.assertIn(label, section)
+            self.assertIn('103.2 ms', section)
+            tc_html = benchmarks.render_toolchain_versions(real_data['platforms'], real_data['metadata']['xu_version'], en)
+            self.assertIn('<th>Clang++</th>', tc_html)
+            table_html = benchmarks.render_workload_metric_table(
+                'startup', real_data['platforms'], benchmarks.BENCH_METRICS_CONFIG[0], en
+            )
+            self.assertIn('C++ <small>best O1–O3</small>', table_html)
+        zh_page = benchmarks.render_page(real_data, 'zh')
+        self.assertNotIn('核时', zh_page)
+        self.assertNotIn('展开 6 平台', zh_page)
 
     def test_scorecard_marks_unavailable_platform_peers_and_paired_os_order(self):
         real_data = json.loads((ROOT / 'www/benchmarks.json').read_text(encoding='utf-8'))
