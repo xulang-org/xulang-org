@@ -427,7 +427,7 @@ void main() {
       a_weights.z * u_joints[a_joints.z] +
       a_weights.w * u_joints[a_joints.w];
     localPos = skinMat * localPos;
-    localNorm = mat3(skinMat) * localNorm;
+    localNorm = transpose(inverse(mat3(skinMat))) * localNorm;
   }
   vec4 wp = u_world * localPos;
   v_worldPos = wp.xyz;
@@ -621,7 +621,9 @@ void main() {
   }
 
   float sealR = 0.0168;
-  vec2 sealUv = vec2(0.5 - v_modelPos.x / (2.0 * sealR), 0.5 - (v_modelPos.y - 0.0462) / (2.0 * sealR));
+  float sealRx = sealR * mix(1.0, 1.08, v_poseBlend);
+  float sealRy = sealR / mix(1.0, 1.30, v_poseBlend);
+  vec2 sealUv = vec2(0.5 - v_modelPos.x / (2.0 * sealRx), 0.5 - (v_modelPos.y - 0.0462) / (2.0 * sealRy));
   vec2 sealDx = dFdx(sealUv);
   vec2 sealDy = dFdy(sealUv);
 

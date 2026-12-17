@@ -6,7 +6,7 @@ meshes #"github.com/xulang-org/nexus/resources/mesh"
 #math
 
 const HUG_PROF_TBL = "@4@4@4@4A*E/C><%BMFJDC:CD>G7DZ9UF4G;DX9MH*G=D<9OICG?D29UJRG;EH:(L9HJGE9'N%IEHB7YO9IAHC7KQ%HZH/7GRMH>GC7OT>GIFN86V/F<E=99WKD6CA;>XC@4@>?M"
-const PAD_TBL = "G5BZFBAAA5@7@4@4AMHVD,FB@M@R@7@4@4BRG[DPFB@O@T@7@4@4@HFTDNFB@L@P@7@4@4>RF0G+DJA)@V@7[C@4@4GEFPEK@F@G@7[C@4@4F2FFEY@G@H@7[C@4@4DVFPEK@F@G@7[C@4@4"
+const PAD_TBL = "G5BZFBAAA5@7@4@4AMHVD,FB@M@R@7@4@4BRG[DPFB@O@T@7@4@4@HFTDNFB@L@P@7@4@4>RF0G+DJA)@V@7[C@4@4GEFPEK@F@G@7[C@4@4F2FFEY@G@H@7[C@4@4DTFREU@C@D@7[C@4@4"
 const LIMB_TBL = "@<H9A%A5B2A/B>@484AAGY@WA-AWA)B>@42*B6G=@M@XA?@VB>@4,4I5>C@*AMA'AA@4@4E9HZ=1@/AG@ZA;@4@4=%"
 const EXP_TBL = "@4@4?OA;@4@4@B@4@H@4@VA+@L@4@VAOA5@4@:A)A+@4?UA'A3@4?WASA3@4AA?Y@4@4@.>T@4@4@VAK@4@4@LAC@4@4@PA3"
 const PART_SPEC = "0000000111311022251204737230344:442354?6402355122366A680366A681366A682366A6834;751504;851612295121473B331344E543354J74123:5123366L788366L789366L78:366L78;4;7515248=68704;7515149;51604:<5162366<484366<485366<486366<487366G58<366G58=366G58>366G58?"
@@ -612,8 +612,8 @@ fn toe_groove(px f64, py f64, pz f64, inv_w f64) f64 {
 fn eval_sdf(mode int, px f64, py f64, pz f64) f64 {
     if mode == 1 {
         d := smin(sdf_tbl_union(0, 3, px, py, pz), sdf_tbl_union(3, 3, px, py, pz), 0.0024) + 0.0014 * toe_groove(px, py, pz, 555.5)
-        palm := -0.94 * (py - 0.0362) - 0.34 * (pz - 0.0280)
-        << 0.0 - smin(0.0 - d, 0.0 - palm, 0.0036)
+        palm := -0.94 * (py - 0.0368) - 0.34 * (pz - 0.0285)
+        << 0.0 - smin(0.0 - d, 0.0 - palm, 0.0022)
     }
     d := smin(sdf_tbl_union(6, 2, px, py, pz), sdf_tbl_union(8, 3, px, py, pz), 0.0028)
     << 0.0 - smin(0.0 - d, 0.0344 - pz, 0.0022)
@@ -665,20 +665,26 @@ fn face_pt(hc fm.Vec3, dx f64, dy f64, dz f64) fm.Vec3 {
 }
 
 fn build_eye_and_led(m $&meshes.MeshData3D, side f64, is_led bool, hc fm.Vec3) {
-    ka := face_pt(hc, side * 0.0242, 0.0082, 0.0024)
-    kb := face_pt(hc, side * 0.0132, 0.0008, 0.0025)
-    kc := face_pt(hc, side * 0.0242, -0.0066, 0.0024)
+    cx := side * 0.0226
+    cy := hc.y + 0.0014
+    ang := side * 0.44
+    cs := math.cos(ang)
+    sn := math.sin(ang)
+
+    ka := face_pt(hc, side * 0.0242, 0.0082, 0.00160)
+    kb := face_pt(hc, side * 0.0132, 0.0008, 0.00160)
+    kc := face_pt(hc, side * 0.0242, -0.0066, 0.00160)
 
     if is_led {
         m0 := ka.add(kb).scaled(0.5)
         m1 := kb.add(kc).scaled(0.5)
         $pts := []fm.Vec3{}
         pts.push(ka)
-        pts.push(fm.vec3(m0.x, m0.y, hug_head_front_z(m0.x, m0.y) + 0.00245))
+        pts.push(fm.vec3(m0.x, m0.y, hug_head_front_z(m0.x, m0.y) + 0.00160))
         pts.push(kb)
-        pts.push(fm.vec3(m1.x, m1.y, hug_head_front_z(m1.x, m1.y) + 0.00245))
+        pts.push(fm.vec3(m1.x, m1.y, hug_head_front_z(m1.x, m1.y) + 0.00160))
         pts.push(kc)
-        r := 0.00208
+        r := 0.00202
         $rads := []f64{}
         for i in 0:5 {
             if i == 2 { rads.push(r * 1.06) }
@@ -687,15 +693,25 @@ fn build_eye_and_led(m $&meshes.MeshData3D, side f64, is_led bool, hc fm.Vec3) {
         $led_side := -1
         if side > 0.0 { led_side = 1 }
         append_capped_tube(m, &pts, &rads, 10, 4, 0xffffffff, led_side)
+        for vi in 0:m.vertices.len {
+            p := m.vertices[vi].position
+            z_face := hug_head_front_z(p.x, p.y)
+            dx := p.x - cx
+            dy := p.y - cy
+            lx := dx * cs + dy * sn
+            ly := (0.0 - dx) * sn + dy * cs
+            py := ly / 0.0168
+            px := lx / (0.0132 * (1.0 - 0.12 * py))
+            pz_patch := math.sqrt(math.max(0.0, 1.0 - px * px - py * py))
+            z_patch := z_face + pz_patch * 0.0010 + 0.0005
+            dz := p.z - (z_face + 0.00160)
+            m.vertices[vi].position = fm.vec3(p.x, p.y, z_patch + 0.00004 + dz * 0.16)
+        }
+        recompute_smooth_normals(m, 10, 12)
         <<
     }
 
     sph := unit_sphere(22, 14)
-    cx := side * 0.0226
-    cy := hc.y + 0.0014
-    ang := side * 0.44
-    cs := math.cos(ang)
-    sn := math.sin(ang)
     sigma := 0.0022
     y_lo := cy - 0.010
     for v in sph.vertices {

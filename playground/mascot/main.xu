@@ -221,7 +221,9 @@ fn put_joint_zyx(
     rx_in f64,
     ry_in f64,
     rz_in f64,
-    sc_in f64,
+    sx_in f64,
+    sy_in f64,
+    sz_in f64,
     fade f64,
     bx f64,
     by f64,
@@ -230,7 +232,9 @@ fn put_joint_zyx(
     rx := rx_in * fade
     ry := ry_in * fade
     rz := rz_in * fade
-    sc := 1.0 + (sc_in - 1.0) * fade
+    sx := 1.0 + (sx_in - 1.0) * fade
+    sy := 1.0 + (sy_in - 1.0) * fade
+    sz := 1.0 + (sz_in - 1.0) * fade
     ca := math.cos(rx)
     sa := math.sin(rx)
     cb := math.cos(ry)
@@ -239,9 +243,9 @@ fn put_joint_zyx(
     sg := math.sin(rz)
     put_rot_piv(
         b, jfo + j * 64,
-        (cg * cb) * sc, (sg * cb) * sc, (0.0 - sb) * sc,
-        (cg * sb * sa - sg * ca) * sc, (sg * sb * sa + cg * ca) * sc, (cb * sa) * sc,
-        (cg * sb * ca + sg * sa) * sc, (sg * sb * ca - cg * sa) * sc, (cb * ca) * sc,
+        (cg * cb) * sx, (sg * cb) * sx, (0.0 - sb) * sx,
+        (cg * sb * sa - sg * ca) * sy, (sg * sb * sa + cg * ca) * sy, (cb * sa) * sy,
+        (cg * sb * ca + sg * sa) * sz, (sg * sb * ca - cg * sa) * sz, (cb * ca) * sz,
         bx + (px - bx) * fade, by + (py - by) * fade, bz + (pz - bz) * fade,
         bx, by, bz
     )
@@ -258,6 +262,8 @@ fn put_joint_leg_3d(
     sx_in f64,
     cg_in f64,
     sg_in f64,
+    sxy_in f64,
+    sz_in f64,
     fade f64,
     bx f64,
     by f64,
@@ -275,11 +281,14 @@ fn put_joint_leg_3d(
     cg = cg * inv_g
     sg = sg * inv_g
 
+    sxy := 1.0 + (sxy_in - 1.0) * fade
+    sz := 1.0 + (sz_in - 1.0) * fade
+
     put_rot_piv(
         b, jfo + j * 64,
-        cg, sg, 0.0,
-        (0.0 - sg) * cx, cg * cx, sx,
-        sg * sx, (0.0 - cg) * sx, cx,
+        cg * sxy, sg * sxy, 0.0,
+        (0.0 - sg) * cx * sxy, cg * cx * sxy, sx * sxy,
+        sg * sx * sz, (0.0 - cg) * sx * sz, cx * sz,
         bx + (px - bx) * fade, by + (py - by) * fade, bz + (pz - bz) * fade,
         bx, by, bz
     )
@@ -307,11 +316,13 @@ fn write_run_joints(
 
     two_pi := 2.0 * math.pi()
     half_pi := 0.5 * math.pi()
-    phase := gait_clock * (two_pi / 0.80)
+    phase := gait_clock * (two_pi / 0.70)
     is_trot := anim_mode == 1
 
     $pel_dx := 0.0
     $ch_dx := 0.0
+    $pel_dz := 0.0
+    $ch_dz := 0.0
     $pel_dy := 0.0
     $ch_dy := 0.0
     $pel_rx := 0.0
@@ -319,50 +330,56 @@ fn write_run_joints(
     $pel_ry := 0.0
     $pel_rz := 0.0
     $hd_rx := 0.0
+    $hd_rz := 0.0
     $ear_rx := 0.0
     $ear_rz := 0.0
     $tail_rx := 0.0
     $tail_ry := 0.0
+    $sp_str := 1.0
 
     if is_trot {
-        body_dy := -0.0022 * math.sin(2.0 * phase - 0.45)
+        body_dy := -0.0020 * math.sin(2.0 * phase - 0.45)
         pel_dy = body_dy
         ch_dy = 0.90 * body_dy
-        body_rx := 0.032 * math.sin(2.0 * phase - 0.35)
+        body_rx := 0.030 * math.sin(2.0 * phase - 0.35)
         pel_rx = body_rx
         ch_rx = 0.80 * body_rx
-        pel_dx = -0.0015 * math.sin(phase + 0.35)
+        sp_str = 1.0 + 0.030 * math.sin(2.0 * phase - 0.35)
+        pel_dx = -0.0018 * math.sin(phase + 0.35)
         ch_dx = 0.0 - pel_dx
-        pel_ry = -0.075 * math.cos(phase - 0.20)
-        pel_rz = 0.068 * math.sin(phase + 0.25)
-        hd_rx = 0.050 + 0.040 * math.sin(2.0 * phase - 0.35)
-        ear_rx = 0.110 * math.sin(2.0 * phase - 1.1)
-        ear_rz = 0.068 * math.sin(2.0 * phase - 1.1)
-        tail_rx = 0.10 + 0.14 * math.sin(2.0 * phase - 0.2)
-        tail_ry = -0.18 * math.sin(phase - 0.3)
+        pel_dz = -0.0018 * math.sin(2.0 * phase - 0.35)
+        ch_dz = 0.0018 * math.sin(2.0 * phase - 0.35)
+        pel_ry = -0.090 * math.cos(phase - 0.20)
+        pel_rz = 0.085 * math.sin(phase + 0.25)
+        hd_rx = 0.065 + 0.045 * math.sin(2.0 * phase - 0.35)
+        hd_rz = 0.065 * math.sin(phase + 0.15)
+        ear_rx = 0.130 * math.sin(2.0 * phase - 1.1)
+        ear_rz = 0.080 * math.sin(2.0 * phase - 1.1)
+        tail_rx = 0.12 + 0.16 * math.sin(2.0 * phase - 0.2)
+        tail_ry = -0.22 * math.sin(phase - 0.3)
     } else {
         br := (math.sin(anim_time * 2.1) * 0.5 + 0.5) * breathing_amp
         ch_dy = 0.0014 * br
         pel_dy = 0.0008 * br
-        hd_rx = 0.035 - 0.025 * br
+        hd_rx = 0.065 - 0.020 * br
         tail_ry = 0.08 * math.sin(anim_time * 2.1) * breathing_amp
     }
 
-    put_joint_zyx(out, jfo, 1, pel_dx, 0.0500 + pel_dy, -0.0250, 1.45 + pel_rx, pel_ry, pel_rz, 0.96, fade, 0.0, 0.0180, 0.0)
-    put_joint_zyx(out, jfo, 2, 0.0, 0.0520 + 0.5 * (pel_dy + ch_dy), -0.0040, 1.42 + 0.75 * pel_rx, 0.12 * pel_ry, 0.15 * pel_rz, 0.95, fade, 0.0, 0.0330, 0.0)
-    put_joint_zyx(out, jfo, 3, ch_dx, 0.0550 + ch_dy, 0.0150, 1.38 + ch_rx, 0.0 - pel_ry, 0.0 - pel_rz, 0.94, fade, 0.0, 0.0480, 0.0)
+    put_joint_zyx(out, jfo, 1, pel_dx, 0.0445 + pel_dy, -0.0280 + pel_dz, 1.50 + pel_rx, pel_ry, pel_rz, 1.08, 1.32 * sp_str, 0.94, fade, 0.0, 0.0160, 0.0)
+    put_joint_zyx(out, jfo, 2, 0.0, 0.0480 + 0.5 * (pel_dy + ch_dy), -0.0070, 1.48 + 0.75 * pel_rx, 0.12 * pel_ry, 0.15 * pel_rz, 1.15, 1.38 * sp_str, 0.98, fade, 0.0, 0.0320, 0.0)
+    put_joint_zyx(out, jfo, 3, ch_dx, 0.0505 + ch_dy, 0.0125 + ch_dz, 1.35 + ch_rx, 0.0 - pel_ry, 0.0 - pel_rz, 1.10, 1.28 * sp_str, 0.94, fade, 0.0, 0.0460, 0.0)
 
-    nk_rx := 0.72 + 0.65 * ch_rx + 0.35 * hd_rx
+    nk_rx := 0.45 + 0.55 * ch_rx + 0.35 * hd_rx
     nk_ry := -0.45 * pel_ry
-    nk_rz := -0.50 * pel_rz
-    put_joint_zyx(out, jfo, 4, 0.88 * ch_dx, 0.0660 + ch_dy, 0.0260, nk_rx, nk_ry, nk_rz, 0.91, fade, 0.0, 0.0580, 0.0)
+    nk_rz := -0.50 * pel_rz + 0.45 * hd_rz
+    put_joint_zyx(out, jfo, 4, 0.88 * ch_dx, 0.0535 + ch_dy, 0.0325 + ch_dz, nk_rx, nk_ry, nk_rz, 0.90, 0.72, 0.70, fade, 0.0, 0.0560, 0.0)
 
-    hd_py := 0.0755 + ch_dy - 0.0030 * math.sin(hd_rx)
-    hd_pz := 0.0435 + 0.0175 * (math.cos(hd_rx) - 1.0)
-    hd_px := 0.80 * ch_dx - 0.0175 * math.sin(nk_ry)
-    put_joint_zyx(out, jfo, 5, hd_px, hd_py, hd_pz, hd_rx, -0.45 * pel_ry, -0.50 * pel_rz, 0.88, fade, 0.0, 0.0890, 0.0)
+    hd_py := 0.0725 + ch_dy - 0.0025 * math.sin(hd_rx)
+    hd_pz := 0.0485 + ch_dz + 0.0120 * (math.cos(hd_rx) - 1.0)
+    hd_px := 0.80 * ch_dx - 0.0120 * math.sin(nk_ry)
+    put_joint_zyx(out, jfo, 5, hd_px, hd_py, hd_pz, hd_rx, -0.45 * pel_ry, hd_rz - 0.50 * pel_rz, 0.80, 0.80, 0.80, fade, 0.0, 0.0890, 0.0)
 
-    put_joint_zyx(out, jfo, 6, pel_dx, 0.0480 + pel_dy, -0.0455, -0.25 + pel_rx + tail_rx, pel_ry + tail_ry, pel_rz, 0.88, fade, 0.0, 0.0162, -0.0345)
+    put_joint_zyx(out, jfo, 6, pel_dx, 0.0435 + pel_dy, -0.0485 + pel_dz, -0.25 + pel_rx + tail_rx, pel_ry + tail_ry, pel_rz, 0.84, 0.84, 0.84, fade, 0.0, 0.0162, -0.0345)
 
     for si in 0:2 {
         $ej := 7
@@ -371,7 +388,7 @@ fn write_run_joints(
             ej = 18
             es = 1.0
         }
-        put_joint_zyx(out, jfo, ej, hd_px, hd_py, hd_pz, hd_rx + ear_rx, -0.45 * pel_ry, (0.0 - es) * ear_rz - 0.50 * pel_rz, 0.88, fade, 0.0, 0.0890, 0.0)
+        put_joint_zyx(out, jfo, ej, hd_px, hd_py, hd_pz, hd_rx + ear_rx, -0.45 * pel_ry, hd_rz + (0.0 - es) * ear_rz - 0.50 * pel_rz, 0.80, 0.80, 0.80, fade, 0.0, 0.0890, 0.0)
     }
 
     for leg in 0:4 {
@@ -386,15 +403,15 @@ fn write_run_joints(
         if leg == 1 || leg == 2 { ph_off = math.pi() }
         leg_ph := phase + ph_off
 
-        $bx_foot := side * 0.0250
-        $bz_foot := -0.0290
-        $sh_x := side * 0.0205 + pel_dx
-        $sh_y := 0.0470 + pel_dy
-        $sh_z := -0.0245
+        $bx_foot := side * 0.0265
+        $bz_foot := -0.0270
+        $sh_x := side * 0.0235 + pel_dx
+        $sh_y := 0.0435 + pel_dy
+        $sh_z := -0.0255 + pel_dz
         $l_base := 0.0200
         $bend_sign := 1.0
-        $ik_y_off := 0.0104
-        $ik_z_off := -0.0013
+        $ik_y_off := 0.0089
+        $ik_z_off := -0.0012
         $base_paw_ang := half_pi
         $b_paw_x := side * 0.0360
         $b_paw_y := 0.0185
@@ -404,16 +421,17 @@ fn write_run_joints(
         $b_arm_y := 0.0170
         $b_arm_z0 := -0.0040
         $b_arm_step := 0.0070
+        $limb_sz := 1.15
         if is_front {
-            bx_foot = side * 0.0230
-            bz_foot = 0.0210
-            sh_x = side * 0.0200 + ch_dx
-            sh_y = 0.0490 + ch_dy
-            sh_z = 0.0145
-            l_base = 0.0225
+            bx_foot = side * 0.0255
+            bz_foot = 0.0255
+            sh_x = side * 0.0225 + ch_dx
+            sh_y = 0.0460 + ch_dy
+            sh_z = 0.0210 + ch_dz
+            l_base = 0.0220
             bend_sign = -1.0
-            ik_y_off = 0.0081
-            ik_z_off = -0.0116
+            ik_y_off = 0.0070
+            ik_z_off = -0.0100
             base_paw_ang = -0.347
             b_paw_x = side * 0.0326
             b_paw_y = 0.0376
@@ -423,32 +441,33 @@ fn write_run_joints(
             b_arm_y = 0.0500
             b_arm_z0 = -0.0040
             b_arm_step = 0.0050
+            limb_sz = 1.35
         }
 
-        $paw_x := bx_foot - side * 0.0010
+        $paw_x := bx_foot - side * 0.0022
         $paw_y := 0.0005
         $paw_z := bz_foot
         $paw_rx := 0.0
         if is_trot {
-            if is_front { sh_z = sh_z + 0.0024 * math.cos(leg_ph - 0.35) }
-            else { sh_z = sh_z - 0.0018 * math.cos(leg_ph - 0.35) }
+            if is_front { sh_z = sh_z + 0.0020 * math.cos(leg_ph - 0.35) }
+            else { sh_z = sh_z - 0.0016 * math.cos(leg_ph - 0.35) }
 
             cyc := leg_ph / two_pi
             u := cyc - math.floor(cyc)
             if u < 0.48 {
                 s := u / 0.48
-                paw_z = bz_foot + 0.0160 - 0.0320 * s
+                paw_z = bz_foot + 0.0135 - 0.0270 * s
             } else {
                 s := (u - 0.48) / 0.52
                 s2 := s * s
                 s3 := s2 * s
-                m_end := -0.03467
-                dz_sw := (2.0 * s3 - 3.0 * s2 + 1.0) * (-0.0160) + (s3 - 2.0 * s2 + s) * m_end + (-2.0 * s3 + 3.0 * s2) * 0.0160 + (s3 - s2) * m_end
+                m_end := -0.0290
+                dz_sw := (2.0 * s3 - 3.0 * s2 + 1.0) * (-0.0135) + (s3 - 2.0 * s2 + s) * m_end + (-2.0 * s3 + 3.0 * s2) * 0.0135 + (s3 - s2) * m_end
                 paw_z = bz_foot + dz_sw
                 sn := math.sin(s * math.pi())
                 lift := sn * sn * (1.20 - 0.30 * s)
-                paw_y = 0.0005 + 0.0125 * lift
-                paw_x = bx_foot + side * (-0.0010 + 0.0028 * sn * sn)
+                paw_y = 0.0005 + 0.0110 * lift
+                paw_x = bx_foot + side * (-0.0022 + 0.0030 * sn * sn)
                 paw_rx = 0.02 * sn * (1.0 - s)
             }
         }
@@ -485,6 +504,7 @@ fn write_run_joints(
         inv_lxy := 1.0 / math.sqrt(dx_l * dx_l + dy_l * dy_l)
         cg := dy_l * inv_lxy
         sg := dx_l * inv_lxy
+        limb_str := limb_sz * clamp_f64(dist / 0.036, 0.88, 1.15)
 
         for k in 0:5 {
             $bx_k := b_paw_x
@@ -497,6 +517,8 @@ fn write_run_joints(
             $sx := sp
             $cg_k := 1.0
             $sg_k := 0.0
+            $sxy_k := 0.86
+            $sz_k := 0.86
             if k < 4 {
                 frac := f64(k) / 4.0
                 bx_k = b_arm_x0 + (b_arm_x1 - b_arm_x0) * frac
@@ -505,6 +527,8 @@ fn write_run_joints(
                 tx = sh_x + dx_l * frac
                 cg_k = cg
                 sg_k = sg
+                sxy_k = 0.90
+                sz_k = limb_str
                 if k == 0 {
                     ty = sh_y
                     tz = sh_z
@@ -527,7 +551,7 @@ fn write_run_joints(
                     sx = cl
                 }
             }
-            put_joint_leg_3d(out, jfo, base_j + k, tx, ty, tz, cx, sx, cg_k, sg_k, fade, bx_k, by_k, bz_k)
+            put_joint_leg_3d(out, jfo, base_j + k, tx, ty, tz, cx, sx, cg_k, sg_k, sxy_k, sz_k, fade, bx_k, by_k, bz_k)
         }
     }
 }
@@ -683,7 +707,7 @@ fn do_build_scene(variant int) int {
                     vy := v.position.y
                     if vy <= 0.016 {
                         j0 = 1
-                    } else if vy >= 0.064 {
+                    } else if vy >= 0.062 {
                         j0 = 5
                     } else {
                         $t := 0.0
@@ -698,7 +722,7 @@ fn do_build_scene(variant int) int {
                             t = (vy - 0.046) / 0.010
                         } else {
                             j0 = 4
-                            t = (vy - 0.056) / 0.008
+                            t = (vy - 0.056) / 0.006
                         }
                         j1 = j0 + 1
                         w0 = int(math.floor((1.0 - t * t * (3.0 - 2.0 * t)) * 255.0 + 0.5))

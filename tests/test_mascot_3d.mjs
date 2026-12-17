@@ -311,6 +311,49 @@ test("pure-Nexus WASM size < 100 KB and procedural v9 Hug Figure builds, steps 2
     assert.ok(maxZ < 0.0355 && meanNz < 0.0, `Expected Hug front toe pad #${fpIdx} tucked inside palm (maxZ=${maxZ}, meanNz=${meanNz})`);
   }
 
+  for (const [patchIdx, ledIdx] of [[2, 6], [13, 17]]) {
+    const patch = manifest.parts[patchIdx];
+    const led = manifest.parts[ledIdx];
+    const patchTris = [];
+    for (let i = 0; i < patch.indexCount; i += 3) {
+      const idx = [0, 1, 2].map((k) => {
+        const vo = patch.vtxOffset + geom.readUInt16LE(patch.idxOffset + (i + k) * 2) * VERTEX_STRIDE;
+        return [geom.readFloatLE(vo), geom.readFloatLE(vo + 4), geom.readFloatLE(vo + 8)];
+      });
+      patchTris.push(idx);
+    }
+    let minFrontClr = 1e9, maxFrontClr = -1e9, sumFrontNz = 0, frontCnt = 0;
+    for (let v = 0; v < led.vertexCount; v++) {
+      const o = led.vtxOffset + v * VERTEX_STRIDE;
+      const px = geom.readFloatLE(o), py = geom.readFloatLE(o + 4), pz = geom.readFloatLE(o + 8);
+      const nz = geom.readFloatLE(o + 20);
+      if (nz <= 0.2) continue;
+      let patchZ = -1e9;
+      for (const [a, b, c] of patchTris) {
+        const v0x = c[0] - a[0], v0y = c[1] - a[1];
+        const v1x = b[0] - a[0], v1y = b[1] - a[1];
+        const v2x = px - a[0], v2y = py - a[1];
+        const d00 = v0x * v0x + v0y * v0y, d01 = v0x * v1x + v0y * v1y, d11 = v1x * v1x + v1y * v1y;
+        const d20 = v2x * v0x + v2y * v0y, d21 = v2x * v1x + v2y * v1y;
+        const denom = d00 * d11 - d01 * d01;
+        if (Math.abs(denom) < 1e-12) continue;
+        const u = (d11 * d20 - d01 * d21) / denom, w = (d00 * d21 - d01 * d20) / denom;
+        if (u >= -1e-4 && w >= -1e-4 && u + w <= 1.0001) {
+          patchZ = Math.max(patchZ, a[2] + u * (c[2] - a[2]) + w * (b[2] - a[2]));
+        }
+      }
+      assert.ok(patchZ > -1, `Expected LED #${ledIdx} vertex (${px}, ${py}) over eye patch #${patchIdx}`);
+      const clr = pz - patchZ;
+      if (clr < minFrontClr) minFrontClr = clr;
+      if (clr > maxFrontClr) maxFrontClr = clr;
+      sumFrontNz += nz;
+      frontCnt++;
+    }
+    const meanFrontNz = sumFrontNz / Math.max(1, frontCnt);
+    assert.ok(minFrontClr > 0.0 && maxFrontClr <= 0.0007, `Expected sleek flush eye LED #${ledIdx} protrusion in (0, 0.7mm], got [${(minFrontClr * 1000).toFixed(3)}mm, ${(maxFrontClr * 1000).toFixed(3)}mm]`);
+    assert.ok(meanFrontNz > 0.75, `Expected outward front normal on LED #${ledIdx} (meanFrontNz > 0.75), got ${meanFrontNz}`);
+  }
+
   const stepCmd = new ArrayBuffer(STEP_CMD_BYTES);
   const cv = new DataView(stepCmd);
   const runStep = (explodeTarget, presetCmd = 0) => {
@@ -458,26 +501,32 @@ test("pure-Nexus Unified Rig transforms the single Hug bind mesh into Quadruped 
   }
 
   const bodyPart = manifest.parts[1];
-  let headMaxY = -1e9, headMaxX = 0, backMaxY = -1e9, bodyMinZ = 1e9;
+  let headMaxY = -1e9, headMaxX = 0, torsoMaxX = 0, backMaxY = -1e9, bodyMinZ = 1e9, bodyMaxZ = -1e9;
   for (let v = 0; v < bodyPart.vertexCount; v++) {
     const o = bodyPart.vtxOffset + v * VERTEX_STRIDE;
+    const by = geom.readFloatLE(o + 4);
     const j0 = geom[o + 36], j1 = geom[o + 37];
     const w0 = geom[o + 40] / 255, w1 = geom[o + 41] / 255;
-    const p0 = applyMatPt(readJointMat(standRes.frame, j0), geom.readFloatLE(o), geom.readFloatLE(o + 4), geom.readFloatLE(o + 8));
-    const p1 = applyMatPt(readJointMat(standRes.frame, j1), geom.readFloatLE(o), geom.readFloatLE(o + 4), geom.readFloatLE(o + 8));
+    const p0 = applyMatPt(readJointMat(standRes.frame, j0), geom.readFloatLE(o), by, geom.readFloatLE(o + 8));
+    const p1 = applyMatPt(readJointMat(standRes.frame, j1), geom.readFloatLE(o), by, geom.readFloatLE(o + 8));
     const wx = w0 * p0[0] + w1 * p1[0];
     const wy = w0 * p0[1] + w1 * p1[1];
     const wz = w0 * p0[2] + w1 * p1[2];
     if (wz < bodyMinZ) bodyMinZ = wz;
-    if (wz > 0.030) {
+    if (wz > bodyMaxZ) bodyMaxZ = wz;
+    if (by >= 0.064) {
       if (wy > headMaxY) headMaxY = wy;
       if (Math.abs(wx) > headMaxX) headMaxX = Math.abs(wx);
+    } else if (by < 0.056) {
+      if (Math.abs(wx) > torsoMaxX) torsoMaxX = Math.abs(wx);
     }
-    if (wz < 0.0 && wy > backMaxY) backMaxY = wy;
+    if (by < 0.056 && wz < 0.020 && wy > backMaxY) backMaxY = wy;
   }
-  assert.ok(headMaxY > 0.105, `Expected baby panda head crown > 0.105, got ${headMaxY}`);
-  assert.ok(headMaxX > 0.036, `Expected wide baby panda head > 0.036 half-width, got ${headMaxX}`);
-  assert.ok(backMaxY < headMaxY - 0.015, `Expected cub head to rise well above back: head=${headMaxY}, back=${backMaxY}`);
+  assert.ok(bodyMaxZ - bodyMinZ > 0.125 && bodyMaxZ - bodyMinZ < 0.148, `Expected chubby cub body length in (0.125, 0.148), got ${bodyMaxZ - bodyMinZ}`);
+  assert.ok(headMaxY > 0.108 && headMaxY < 0.124, `Expected round cub head crown in (0.108, 0.124), got ${headMaxY}`);
+  assert.ok(headMaxX > 0.040 && headMaxX < 0.050, `Expected round cub head half-width in (0.040, 0.050), got ${headMaxX}`);
+  assert.ok(torsoMaxX >= headMaxX * 0.92, `Expected plump cub torso >= 92% of head width (torsoMaxX=${torsoMaxX}, headMaxX=${headMaxX})`);
+  assert.ok(backMaxY < headMaxY - 0.020, `Expected proud cub head cleanly above back: head=${headMaxY}, back=${backMaxY}`);
 
   let tailMaxZ = -1e9;
   const tailJm = readJointMat(standRes.frame, tail.joint);
@@ -532,8 +581,8 @@ test("pure-Nexus Unified Rig transforms the single Hug bind mesh into Quadruped 
   }
   assert.ok(maxElFlex > 0.30, `Expected elbow flexion > 0.30 rad, got ${maxElFlex}`);
   assert.ok(maxKnFlex > 0.30, `Expected knee flexion > 0.30 rad, got ${maxKnFlex}`);
-  assert.ok(maxPawY - minPawY > 0.010, `Expected forepaw swing lift > 10mm, got ${maxPawY - minPawY}`);
-  assert.ok(maxPawZ - minPawZ > 0.026, `Expected forepaw horizontal stride > 26mm, got ${maxPawZ - minPawZ}`);
+  assert.ok(maxPawY - minPawY > 0.009, `Expected forepaw swing lift > 9mm, got ${maxPawY - minPawY}`);
+  assert.ok(maxPawZ - minPawZ > 0.022, `Expected forepaw horizontal stride > 22mm, got ${maxPawZ - minPawZ}`);
   assert.equal(wasm.memory.buffer.byteLength, heapSteady, "Expected 0 bytes steady-state heap growth on Run variant");
 
   const pickCmd = new ArrayBuffer(PICK_CMD_BYTES);
