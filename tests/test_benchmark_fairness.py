@@ -109,7 +109,10 @@ class BenchmarkFairnessTests(unittest.TestCase):
         values = build_static.home_benchmark_values(self.data)
         self.assertEqual(values["bench_core_count"], str(core["count"]))
         self.assertEqual(values["bench_geo_c"], f'{core["peers"]["c"]["geo"]:.2f}')
+        self.assertEqual(values["bench_geo_cpp"], f'{core["peers"]["cpp"]["geo"]:.2f}')
         self.assertEqual(values["bench_geo_rust"], f'{core["peers"]["rust"]["geo"]:.2f}')
+        self.assertEqual(values["bench_peers_en"], "C, C++, Rust and Go")
+        self.assertEqual(values["bench_peers_zh"], "C、C++、Rust、Go")
 
     def test_blog_section_separates_core_and_full_suite(self):
         benches = self.data["platforms"]["macos-arm64"]["benches"]

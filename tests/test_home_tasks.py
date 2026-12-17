@@ -129,6 +129,23 @@ class HomeTaskTests(unittest.TestCase):
                 home = page.read_text(encoding='utf-8')
                 self.assertIn('class="code-window"', home)
                 self.assertIn('id="proof"', home)
+                proof = home.split('id="proof"', 1)[1].split('</section>', 1)[0]
+                title_match = re.search(r'<h2\b[^>]*\bid="proof-title"[^>]*>(.*?)</h2>', proof, re.S)
+                self.assertIsNotNone(title_match)
+                self.assertTrue(
+                    'C++' in title_match[1] or '{{bench_peers_en}}' in title_match[1] or '{{bench_peers_zh}}' in title_match[1],
+                    (lang, title_match[1]),
+                )
+                speed_block = proof.split('class="proof-card proof-speed"', 1)[1].split('</article>', 1)[0]
+                size_block = proof.split('class="proof-card proof-size"', 1)[1].split('</article>', 1)[0]
+                self.assertEqual(re.findall(r'data-peer="([^"]+)"', speed_block), ['c', 'cpp', 'rust', 'go'])
+                self.assertEqual(re.findall(r'data-peer="([^"]+)"', size_block), ['xu', 'c', 'cpp', 'rust', 'go'])
+                expected_speed_label = 'C++' if lang in ('ko', 'ru') else 'vs C++'
+                self.assertIn(expected_speed_label, speed_block)
+                self.assertIn('{{bench_geo_cpp}}', speed_block)
+                self.assertIn('{{bench_geo_cpp_pct}}', speed_block)
+                self.assertIn('{{bench_size_cpp}}', size_block)
+                self.assertIn('{{bench_size_cpp_pct}}', size_block)
                 match = re.search(r'<a\b[^>]*\bclass="code-window-run"[^>]*\bhref="([^"]+)"', home)
                 self.assertIsNotNone(match)
                 query = parse_qs(urlsplit(unescape(match[1])).query)

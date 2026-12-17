@@ -396,6 +396,10 @@ def home_benchmark_values(benchmark: dict) -> dict[str, str]:
     for key, stats in metrics['size'].items():
         values[f'bench_size_{key}'] = stats['label']
         values[f'bench_size_{key}_pct'] = f"{stats['pct']:.1f}"
+    values.setdefault('bench_geo_cpp', '—')
+    values.setdefault('bench_geo_cpp_pct', '0.0')
+    values.setdefault('bench_size_cpp', '—')
+    values.setdefault('bench_size_cpp_pct', '0.0')
     values['bench_peers_en'] = 'C, C++, Rust and Go' if has_cpp else 'C, Rust and Go'
     values['bench_peers_zh'] = 'C、C++、Rust、Go' if has_cpp else 'C、Rust、Go'
     return values
