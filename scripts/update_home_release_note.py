@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Point the homepage release note at the Xu 0.18.7 release.
+"""Point the homepage release note at the Xu 0.18.8 release.
 
 Each language homepage carries one release paragraph in the "How does Xu
 perform?" answer. This rewrites that paragraph for the new release, with
@@ -12,20 +12,20 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-BLOG = '/blog/xu-0-18-7'
-PREV = '/blog/xu-0-18-5'
+BLOG = '/blog/xu-0-18-8'
+PREV = '/blog/xu-0-18-7'
 
 LEAD = {
-    'en': ('consolidates <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.6">0.18.6</a> and <code>0.18.7</code>—introducing <code>.xuast</code> v3 + <code>.xub</code> lazy stdlib function-body loading, prebuilt read-only AST/fn caches, compile-tag platform isolation with dead target-branch folding, and pure-Xu native <code>gpu</code>/<code>window</code>/<code>audio</code> backends replacing SDL3 alongside NLL borrow precision and ARM64 32-bit <code>ldp</code>/<code>stp</code> codegen upgrades'),
-    'zh': ('汇聚 <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.6">0.18.6</a> 与 <code>0.18.7</code> 全部升级——落地 <code>.xuast</code> v3 + <code>.xub</code> 标准库惰性函数体加载、只读预建 AST/fn 缓存、编译期平台标签隔离与死分支折叠、全面取代 SDL3 的纯 Xu 原生 <code>gpu</code>/<code>window</code>/<code>audio</code> 后端，以及 NLL 借用精度与 ARM64 32 位 <code>ldp</code>/<code>stp</code> 代码生成升级'),
-    'zh-tw': ('匯聚 <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.6">0.18.6</a> 與 <code>0.18.7</code> 全部升級——落地 <code>.xuast</code> v3 + <code>.xub</code> 標準函式庫惰性載入、唯讀預建 AST/fn 快取、平台標籤隔離與死分支折疊、全面取代 SDL3 的純 Xu 原生 <code>gpu</code>/<code>window</code>/<code>audio</code> 後端，以及 NLL 借用精度與 ARM64 32 位元 <code>ldp</code>/<code>stp</code> 程式碼產生升級'),
-    'ja': ('<a href="https://github.com/xulang-org/xu/releases/tag/v0.18.6">0.18.6</a>・<code>0.18.7</code> の更新を統合し、<code>.xuast</code> v3 + <code>.xub</code> 遅延 stdlib ロード・読取専用プリビルドキャッシュ・プラットフォームタグ分離と分岐畳み込み・SDL3 を置き換える純 Xu ネイティブ <code>gpu</code>/<code>window</code>/<code>audio</code> バックエンド・NLL 借用精度と ARM64 <code>ldp</code>/<code>stp</code> 最適化を搭載し'),
-    'ko': ('<a href="https://github.com/xulang-org/xu/releases/tag/v0.18.6">0.18.6</a>·<code>0.18.7</code> 업그레이드를 통합해 <code>.xuast</code> v3 + <code>.xub</code> 지연 stdlib 로딩·읽기 전용 사전 빌드 캐시·플랫폼 태그 격리·SDL3를 대체하는 순수 Xu 네이티브 <code>gpu</code>/<code>window</code>/<code>audio</code> 백엔드·NLL 대여 정확도 및 ARM64 <code>ldp</code>/<code>stp</code> 코드 생성을 제공하며'),
-    'es': ('reúne <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.6">0.18.6</a> y <code>0.18.7</code>: carga perezosa <code>.xuast</code> v3 + <code>.xub</code> de la stdlib, cachés preconstruidas, aislamiento de plataformas, backends nativos <code>gpu</code>/<code>window</code>/<code>audio</code> en Xu puro sin SDL3, precisión NLL y mejoras ARM64 <code>ldp</code>/<code>stp</code>'),
-    'fr': ('réunit <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.6">0.18.6</a> et <code>0.18.7</code> : chargement paresseux <code>.xuast</code> v3 + <code>.xub</code>, caches préconstruits, isolation de plateformes, backends natifs <code>gpu</code>/<code>window</code>/<code>audio</code> en pur Xu sans SDL3, précision NLL et optimisation ARM64 <code>ldp</code>/<code>stp</code>'),
-    'de': ('vereint <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.6">0.18.6</a> und <code>0.18.7</code> — mit <code>.xuast</code> v3 + <code>.xub</code> Lazy-Stdlib-Loading, Prebuilt-Caches, Plattform-Isolation, reinen Xu-Native-Backends für <code>gpu</code>/<code>window</code>/<code>audio</code> ohne SDL3 sowie NLL-Borrow-Präzision und ARM64-<code>ldp</code>/<code>stp</code>-Fusion'),
-    'ru': ('объединяет обновления <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.6">0.18.6</a> и <code>0.18.7</code>: ленивую загрузку stdlib <code>.xuast</code> v3 + <code>.xub</code>, готовые кэши, изоляцию платформ, нативные бэкенды <code>gpu</code>/<code>window</code>/<code>audio</code> на чистом Xu вместо SDL3, точность NLL и оптимизацию ARM64 <code>ldp</code>/<code>stp</code>'),
-    'pt-br': ('consolida <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.6">0.18.6</a> e <code>0.18.7</code> — carregamento preguiçoso <code>.xuast</code> v3 + <code>.xub</code>, caches pré-construídos, isolamento por plataforma, backends nativos <code>gpu</code>/<code>window</code>/<code>audio</code> em Xu puro sem SDL3, precisão NLL e otimizações ARM64 <code>ldp</code>/<code>stp</code>'),
+    'en': ('unifies <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.8">0.18.8</a> developer tooling across <code>xu check</code>, <code>xu lint</code> (<code>XL001</code>–<code>XL008</code>), <code>xu debug --test</code>, and resident <code>xu-lsp</code> (<code>xu introspect --jsonl</code>), adds <code>??</code> coalescing, <code>@no_send</code>/<code>@no_sync</code>, and declarative <code>#ui/layout</code>, lands MIR/VRP/SIMD rounds <code>R32</code>–<code>R42</code> alongside native/WASM <code>--size</code>/<code>--opt-size</code> modes and the redesigned <code>xu-setup</code> GUI installer, and adds C++20 (<code>clang++</code>) comparisons'),
+    'zh': ('在 <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.8">0.18.8</a> 中统一 <code>xu check</code>、<code>xu lint</code>（<code>XL001</code>–<code>XL008</code>）、<code>xu debug --test</code> 与基于常驻 <code>xu introspect --jsonl</code> 的 <code>xu-lsp</code> 工具链，新增 <code>??</code> 空合并、<code>@no_send</code>/<code>@no_sync</code> 与声明式 <code>#ui/layout</code>，落地 <code>R32</code>–<code>R42</code> 编译优化、原生与 P2 WASM <code>--size</code>/<code>--opt-size</code> 体积模式及全新 <code>xu-setup</code> GUI 安装向导，并首次纳入 C++20（<code>clang++</code>）对比'),
+    'zh-tw': ('於 <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.8">0.18.8</a> 統一 <code>xu check</code>、<code>xu lint</code>（<code>XL001</code>–<code>XL008</code>）、<code>xu debug --test</code> 與常駐 <code>xu introspect --jsonl</code> 驅動的 <code>xu-lsp</code> 工具鏈，新增 <code>??</code> 空合併、<code>@no_send</code>/<code>@no_sync</code> 與宣告式 <code>#ui/layout</code>，落地 <code>R32</code>–<code>R42</code> 優化、原生與 P2 WASM <code>--size</code>/<code>--opt-size</code> 體積模式及新版 <code>xu-setup</code> GUI，並首度納入 C++20（<code>clang++</code>）對照'),
+    'ja': ('は <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.8">0.18.8</a> にて <code>xu check</code>・<code>xu lint</code>（<code>XL001</code>–<code>XL008</code>）・<code>xu debug --test</code>・常駐 <code>xu introspect --jsonl</code> 駆動の <code>xu-lsp</code> を統合し、<code>??</code> 演算子・<code>@no_send</code>/<code>@no_sync</code>・宣言的 <code>#ui/layout</code>・<code>R32</code>–<code>R42</code> 最適化・<code>--size</code>/<code>--opt-size</code>・刷新された <code>xu-setup</code> GUI と C++20（<code>clang++</code>）比較を搭載し'),
+    'ko': ('은 <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.8">0.18.8</a>에서 <code>xu check</code>·<code>xu lint</code>(<code>XL001</code>–<code>XL008</code>)·<code>xu debug --test</code>·상주형 <code>xu introspect --jsonl</code> 기반 <code>xu-lsp</code>를 통합하고 <code>??</code>·<code>@no_send</code>/<code>@no_sync</code>·선언형 <code>#ui/layout</code>·<code>R32</code>–<code>R42</code> 최적화·<code>--size</code>/<code>--opt-size</code>·새 <code>xu-setup</code> GUI 및 C++20(<code>clang++</code>) 비교를 제공하며'),
+    'es': ('unifica en <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.8">0.18.8</a> el flujo entre <code>xu check</code>, <code>xu lint</code> (<code>XL001</code>–<code>XL008</code>), <code>xu debug --test</code> y <code>xu-lsp</code> residente (<code>xu introspect --jsonl</code>), añade <code>??</code>, <code>@no_send</code>/<code>@no_sync</code>, <code>#ui/layout</code>, rondas <code>R32</code>–<code>R42</code>, modos <code>--size</code>/<code>--opt-size</code>, el renovado <code>xu-setup</code> GUI e incorpora C++20 (<code>clang++</code>)'),
+    'fr': ('unifie dans <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.8">0.18.8</a> l’outillage <code>xu check</code>, <code>xu lint</code> (<code>XL001</code>–<code>XL008</code>), <code>xu debug --test</code> et <code>xu-lsp</code> résident (<code>xu introspect --jsonl</code>), ajoute <code>??</code>, <code>@no_send</code>/<code>@no_sync</code> et <code>#ui/layout</code>, livre les passes <code>R32</code>–<code>R42</code>, les modes <code>--size</code>/<code>--opt-size</code>, le nouvel installeur GUI <code>xu-setup</code> et les comparaisons C++20 (<code>clang++</code>)'),
+    'de': ('vereinheitlicht in <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.8">0.18.8</a> <code>xu check</code>, <code>xu lint</code> (<code>XL001</code>–<code>XL008</code>), <code>xu debug --test</code> und residentes <code>xu-lsp</code> (<code>xu introspect --jsonl</code>), ergänzt <code>??</code>, <code>@no_send</code>/<code>@no_sync</code> sowie <code>#ui/layout</code>, liefert die Runden <code>R32</code>–<code>R42</code> samt <code>--size</code>/<code>--opt-size</code>, den neuen <code>xu-setup</code>-GUI-Installer und C++20 (<code>clang++</code>)-Vergleiche'),
+    'ru': ('объединяет в <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.8">0.18.8</a> <code>xu check</code>, <code>xu lint</code> (<code>XL001</code>–<code>XL008</code>), <code>xu debug --test</code> и резидентный <code>xu-lsp</code> (<code>xu introspect --jsonl</code>), добавляет <code>??</code>, <code>@no_send</code>/<code>@no_sync</code> и <code>#ui/layout</code>, проходы <code>R32</code>–<code>R42</code>, режимы <code>--size</code>/<code>--opt-size</code>, новый GUI-установщик <code>xu-setup</code> и сравнение с C++20 (<code>clang++</code>)'),
+    'pt-br': ('unifica em <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.8">0.18.8</a> o fluxo entre <code>xu check</code>, <code>xu lint</code> (<code>XL001</code>–<code>XL008</code>), <code>xu debug --test</code> e <code>xu-lsp</code> residente (<code>xu introspect --jsonl</code>), adiciona <code>??</code>, <code>@no_send</code>/<code>@no_sync</code> e <code>#ui/layout</code>, entrega rodadas <code>R32</code>–<code>R42</code>, modos <code>--size</code>/<code>--opt-size</code>, o novo instalador GUI <code>xu-setup</code> e comparações C++20 (<code>clang++</code>)'),
 }
 
 TAIL = {
@@ -51,12 +51,12 @@ def main() -> int:
     for lang, lead in LEAD.items():
         path = ROOT / f'content/{lang}/home.html'
         text = path.read_text(encoding='utf-8')
-        marker = '<a href="' + PREV + '">Xu 0.18.5</a>'
+        marker = '<a href="' + PREV + '">Xu 0.18.7</a>'
         if marker not in text:
             print(f'{lang}: previous release paragraph not found; skipped')
             continue
         tail = TAIL[lang].format(benches=args.benches, runs=args.runs)
-        paragraph = f'      <p><a href="{BLOG}">Xu 0.18.7</a> {lead}{tail}</p>\n'
+        paragraph = f'      <p><a href="{BLOG}">Xu 0.18.8</a> {lead}{tail}</p>\n'
         lines = text.splitlines(keepends=True)
         for index, line in enumerate(lines):
             if marker in line:

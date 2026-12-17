@@ -292,8 +292,11 @@ class BenchmarkRankingTests(unittest.TestCase):
         real_data = json.loads((ROOT / 'www/benchmarks.json').read_text(encoding='utf-8'))
         zh_sc = benchmarks.render_platform_scorecard(real_data['platforms'], False, fairness_version=2)
         en_sc = benchmarks.render_platform_scorecard(real_data['platforms'], True, fairness_version=2)
+        expected_peers = 4 if benchmarks.dataset_has_cpp(real_data['platforms']) else 3
         for html_out in (zh_sc, en_sc):
-            self.assertIn('bench-scorecard-metrics has-3-peers', html_out)
+            self.assertIn(f'bench-scorecard-metrics has-{expected_peers}-peers', html_out)
+            if expected_peers == 4:
+                self.assertIn('data-sc-peer="cpp"', html_out)
             self.assertNotIn('data-sc-peer="zig"', html_out)
             self.assertNotIn('data-sc-peer="swift"', html_out)
         # Paired OS ordering: macOS ARM64 followed by macOS x86_64

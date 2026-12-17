@@ -161,10 +161,13 @@ fn main() int {
     $program := Program{body: mir.mir_new(), plans: []FunctionPlan{}, entry: -1}
     status := playground_prepare($&program)
     if status != 0 { << status }
-    // Keep the named WASI entry points reachable in the SDK linker.
+    // Keep the named WASI entry points reachable in the SDK linker without
+    // letting interprocedural constant-argument propagation fold `resume = 0`.
     if os.argv().len > 1 {
         $replay := Replay{state: machine_empty()}
-        result := playground_drive(&program, $&replay, 0)
+        $resume := 0
+        if os.argv().len > 2 { resume = 1 }
+        result := playground_drive(&program, $&replay, resume)
         if playground_checkpoint(&replay) == 0 { << result }
         << playground_preview(&program, &replay)
     }
