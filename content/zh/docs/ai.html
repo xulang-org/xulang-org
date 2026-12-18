@@ -1,7 +1,7 @@
 ---
 ---
 <h1>AI 开发与本地推理</h1>
-<p class="lead">使用纯 Xu 从底层原语构建端到端 AI 系统：提供低精度 <code>#tensor</code> 存储与数值原语、编译器 MIR SIMD 张量融合（ARM64 NEON/SDOT 与 x86-64 SSE2/SSSE3）、模块化多线程本地引擎 <code>examples/llm_engine</code>（GGUF / SafeTensors / VLM / GBNF / LoRA / DPO / GRPO / RLVR / Distill + OpenAI/Anthropic/Ollama 服务）、跨平台 GPU 计算栈（<code>gpu</code> / <code>llm_metal</code> / <code>metal</code> / <code>cuda_native</code> / <code>vulkan_native</code>），以及覆盖 50 个官方包的纯 Xu LLM 客户端、网关、Agent/MCP/A2A、GraphRAG 与评测安全生态。</p>
+<p class="lead">使用纯 Xu 从底层原语构建端到端 AI 系统：提供低精度 <code>#tensor</code> 存储与数值原语、编译器 MIR SIMD 张量融合（ARM64 NEON/SDOT 与 x86-64 SSE2/SSSE3）、从原 <code>examples/llm_engine</code> 独立出的纯 Xu 本地推理与训练引擎 <a href="https://github.com/xulang-org/xllm" target="_blank" rel="noopener noreferrer"><code>xllm</code></a>（零拷贝 <code>mmap</code> 多核 CPU + 纯 Xu Metal <code>--gpu</code>、GGUF / SafeTensors / VLM / GBNF / LoRA / DPO / GRPO / RLVR / Distill + OpenAI/Anthropic/Ollama 服务）、跨平台 GPU 计算栈（<code>gpu</code> / <code>llm_metal</code> / <code>metal</code> / <code>cuda_native</code> / <code>vulkan_native</code>），以及覆盖 55 个官方包的纯 Xu LLM 客户端、网关、Agent/MCP/A2A、GraphRAG 与评测安全生态。</p>
 
 <div class="doc-process-flow">
   <div class="flow-header">
@@ -31,8 +31,8 @@
     <div class="flow-step-card">
       <div class="step-badge">3</div>
       <div class="step-body">
-        <div class="step-name"><code>llm_engine</code> 多线程引擎与 HTTP 服务</div>
-        <div class="step-meta"><code>--threads N</code> 多核 CPU 推理、VLM（<code>mmproj.gguf</code> / SafeTensors）、GBNF/Schema、LoRA/RLVR 微调与 OpenAI/Anthropic/Ollama <code>serve</code></div>
+        <div class="step-name"><code>xllm</code> 独立引擎与 HTTP 服务</div>
+        <div class="step-meta"><code>--threads N</code> 零拷贝 <code>mmap</code> 多核 CPU 与纯 Xu Metal <code>--gpu</code> 推理、VLM（<code>mmproj.gguf</code> / SafeTensors）、GBNF/Schema、LoRA/RLVR 微调与 OpenAI/Anthropic/Ollama <code>serve</code></div>
       </div>
     </div>
     <div class="flow-step-arrow"><i class="xi xi-arrow-down"></i></div>
@@ -46,8 +46,8 @@
   </div>
 </div>
 
-<h2 id="run">构建与运行本地 LLM 引擎（<code>llm_engine</code>）</h2>
-<p><a href="https://github.com/xulang-org/xu/blob/main/examples/llm_engine/main.xu"><code>examples/llm_engine/main.xu</code></a> 将模型加载、视觉编码器、GBNF 语法约束与量化逻辑拆分为纯标准库子包（<code>models</code>、<code>vision</code>、<code>gbnf</code>、<code>quantize</code>），同时保留核心 MIR 融合核，支持从权重检查、量化打包、约束采样、PEFT 微调对齐到多槽连续批处理服务的全流程；<code>Xu v0.14.3+</code> 已内置 Mach-O ad-hoc 签名，无需手动执行 <code>codesign</code>。</p>
+<h2 id="run">构建与运行独立 LLM 引擎（<code>xllm</code>）</h2>
+<p><a href="https://github.com/xulang-org/xllm" target="_blank" rel="noopener noreferrer"><code>github.com/xulang-org/xllm</code></a> 是从原 <code>examples/llm_engine</code> 独立出的纯 Xu 本地大模型推理、服务、离线量化与 LoRA 后训练引擎（按纯标准库子包拆分为 <code>mt</code>、<code>gpu_metal</code>、<code>models</code>、<code>vision</code>、<code>gbnf</code>、<code>quantize</code>，macOS 下仅链接系统库 <code>libSystem.B.dylib</code>，零非系统动态库依赖），同时保留核心 MIR 融合核，支持从权重检查、量化打包、约束采样、PEFT 微调对齐到多槽连续批处理服务的全流程；<code>Xu v0.14.3+</code> 已内置 Mach-O ad-hoc 签名，无需手动执行 <code>codesign</code>。</p>
 
 <h3>1. 支持的模型格式、架构与量化</h3>
 <div class="doc-table-wrap" role="region" tabindex="0" aria-label="模型格式与量化支持表">
@@ -58,7 +58,7 @@
   <tbody>
     <tr><td><strong>GGUF v2/v3</strong></td><td><code>F32</code>、<code>F16</code>、<code>BF16</code>、<code>FP8 E4M3</code>、<code>Q4_0</code>、<code>Q4_1</code>、<code>Q5_0</code>、<code>Q5_1</code>、<code>Q8_0</code>、<code>Q2_K</code>、<code>Q3_K</code>、<code>Q4_K</code>、<code>Q5_K</code>、<code>Q6_K</code>、<code>Q4_K_M</code>、<code>Q5_K_M</code></td><td><code>p4k4</code> SIMD 打包、K-quant SIMD 内核与 <code>--q8k-act</code> 整型激活点积、零拷贝 <code>#tensor</code> 权重布局</td></tr>
     <tr><td><strong>HuggingFace / SafeTensors</strong></td><td>单文件 <code>model.safetensors</code> 与分片 <code>model.safetensors.index.json</code> + <code>config.json</code> + <code>tokenizer.json</code></td><td>支持 <code>F32</code> / <code>F16</code> / <code>BF16</code> / <code>F8_E4M3</code>，离线 <code>quantize</code> 直接量化导出为 GGUF</td></tr>
-    <tr><td><strong>模型家族与注意力</strong></td><td>Llama / Qwen / Gemma-2 / Mistral / DeepSeek-V2/V3/R1 MLA / MoE / Mamba SSM / 混合 Attention+SSM</td><td>YaRN NTK-by-parts RoPE、ChatML/Llama-3/Gemma/Mistral 对话模板、多轮工具调用格式与分页 KV 缓存</td></tr>
+    <tr><td><strong>模型家族与注意力</strong></td><td>Llama / Qwen / Gemma-2 / Gemma-4 / Mistral / DeepSeek-V2/V3/R1 MLA / MoE / Mamba SSM / 混合 Attention+SSM</td><td>YaRN NTK-by-parts RoPE、ChatML/Llama-3/Gemma/Mistral 对话模板、多轮工具调用格式与分页 KV 缓存</td></tr>
   </tbody>
 </table>
 </div>
@@ -70,7 +70,7 @@
     <tr><th>模块 / 模式</th><th>核心参数 / 机制</th><th>说明</th></tr>
   </thead>
   <tbody>
-    <tr><td><strong>多线程 CPU 推理</strong></td><td><code>--threads &lt;N&gt;</code>、<code>--kv-dtype &lt;f32|f16|bf16|fp8_*&gt;</code></td><td>基于 M:N 调度器并行执行前向矩阵计算，分页 KV 缓存支持半精度与 FP8 压缩</td></tr>
+    <tr><td><strong>多线程 CPU 与 Metal GPU</strong></td><td><code>--threads &lt;N&gt;</code>、<code>--gpu</code>、<code>-ngl &lt;N&gt;</code> / <code>--gpu-layers &lt;N&gt;</code>、<code>--kv-dtype &lt;f32|f16|bf16|fp8_*&gt;</code></td><td>基于 <code>@mt</code> 工作窃取与零拷贝 <code>mmap</code> 并行执行 CPU 矩阵计算，并可通过标准库 <code>#gpu</code> 零拷贝统一内存将部分或全部层卸载至 Apple Silicon Metal GPU；分页 KV 缓存支持半精度与 FP8 压缩</td></tr>
     <tr><td><strong>多模态 VLM</strong></td><td><code>--mmproj &lt;path&gt;</code>、<code>--image &lt;path|url|data_uri|rgb:...&gt;</code></td><td>同时兼容 <code>mmproj.gguf</code>（F32/F16/BF16）与 SafeTensors ViT+MLP 投影，支持 PNG/JPEG/PPM/BMP、双线性缩放与内联 <code>&lt;image&gt;</code></td></tr>
     <tr><td><strong>GBNF &amp; JSON Schema</strong></td><td><code>--grammar</code>、<code>--json-schema</code>、<code>--gbnf-max-branches &lt;N&gt;</code></td><td><code>VocabIndex</code> 首字节/Trie 索引 + <code>GbnfMaskCache</code>，JSON Schema 支持 <code>$ref</code>/<code>$defs</code>、<code>allOf</code>、正则 <code>pattern</code> 与 <code>additionalProperties: false</code></td></tr>
     <tr><td><strong>无损投机解码</strong></td><td><code>--draft &lt;model&gt;</code>、<code>--draft-k &lt;N&gt;</code></td><td>小模型草稿批量验证与精确 KV 回滚，覆盖贪心与随机采样</td></tr>
@@ -107,31 +107,33 @@
 </table>
 </div>
 
-<pre><code>./bin/xu build --tensor-fusion --tensor-fast-math examples/llm_engine/main.xu -o llm_engine
+<pre><code>git clone https://github.com/xulang-org/xllm.git &amp;&amp; cd xllm
+make build           # 使用 --tensor-fusion --tensor-fast-math 编译 build/xllm（严格 IEEE 浮点模式可用 make build-strict）
 # Xu v0.14.3+ 已内置 Mach-O 签名，Apple Silicon 编译后可直接运行
 
 # 模型管理、结构检查与困惑度验证
-./llm_engine models pull hf://Qwen/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_k_m.gguf qwen.gguf
-./llm_engine inspect qwen.gguf
-./llm_engine perplexity qwen.gguf "ids:1,2,3,4,5,6" --stride 2
+./build/xllm models pull hf://Qwen/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_k_m.gguf qwen.gguf
+./build/xllm inspect qwen.gguf
+./build/xllm perplexity qwen.gguf "ids:1,2,3,4,5,6" --stride 2
 
-# 多线程 CPU 推理（--threads）、GBNF/JSON Schema 约束、VLM（mmproj.gguf）与投机解码
-./llm_engine generate qwen.gguf "Hi Paris" 64 700 40 --threads 4 --kv-dtype f16 --top-p 900 --min-p 50 --seed 42
-./llm_engine generate qwen.gguf "Reply JSON" 64 0 40 --json-schema '{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"]}'
-./llm_engine generate vlm.gguf "Describe &lt;image&gt;" 32 0 40 --mmproj ./mmproj.gguf --image ./photo.png --threads 4
-./llm_engine generate qwen.gguf "Hi Paris" 64 0 40 --lora ./lora_adapter --draft ./draft.gguf --draft-k 4
+# 多线程 CPU 推理（--threads）、Metal GPU（--gpu）、GBNF/JSON Schema 约束、VLM（mmproj.gguf）与投机解码
+./build/xllm generate qwen.gguf "Hi Paris" 64 700 40 --threads 4 --kv-dtype f16 --top-p 900 --min-p 50 --seed 42
+./build/xllm generate qwen.gguf "Hi Paris" 64 0 40 --gpu
+./build/xllm generate qwen.gguf "Reply JSON" 64 0 40 --json-schema '{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"]}'
+./build/xllm generate vlm.gguf "Describe &lt;image&gt;" 32 0 40 --mmproj ./mmproj.gguf --image ./photo.png --threads 4
+./build/xllm generate qwen.gguf "Hi Paris" 64 0 40 --lora ./lora_adapter --draft ./draft.gguf --draft-k 4
 
 # 纯 Xu 微调、合并与量化
-./llm_engine train-lora model.safetensors ./out_lora --dataset sft.jsonl --lora-rank 4 --steps 20 --lr 0.05 --save-ckpt sft.ckpt.safetensors
-./llm_engine merge-lora model.safetensors ./out_lora ./merged_f32.safetensors
-./llm_engine quantize ./merged_f32.safetensors ./merged_q4k.gguf --type q4_k
+./build/xllm train-lora model.safetensors ./out_lora --dataset sft.jsonl --lora-rank 4 --steps 20 --lr 0.05 --save-ckpt sft.ckpt.safetensors
+./build/xllm merge-lora model.safetensors ./out_lora ./merged_f32.safetensors
+./build/xllm quantize ./merged_f32.safetensors ./merged_q4k.gguf --type q4_k
 
 # 启动多协议兼容服务（/health, /metrics, OpenAI /v1/*, Anthropic /v1/messages, Ollama /api/*）
-./llm_engine serve qwen.gguf 127.0.0.1:8080 --threads 4 --kv-dtype bf16 --max-slots 4 --api-key secret</code></pre>
+./build/xllm serve qwen.gguf 127.0.0.1:8080 --threads 4 --kv-dtype bf16 --max-slots 4 --api-key secret</code></pre>
 
 <p>常用全局与子命令开关：</p>
 <ul>
-  <li><code>--threads &lt;N&gt;</code>、<code>--ctx &lt;N&gt;</code>、<code>--kv-dtype &lt;f32|f16|bf16|fp8_e4m3fn|fp8_e5m2|fp8_e4m3fnuz|fp8_e5m2fnuz&gt;</code> —— 控制多线程推理、上下文长度与分页 KV 精度。</li>
+  <li><code>--threads &lt;N&gt;</code>、<code>--gpu</code>、<code>-ngl &lt;N&gt;</code> / <code>--gpu-layers &lt;N&gt;</code>、<code>--ctx &lt;N&gt;</code>、<code>--kv-dtype &lt;f32|f16|bf16|fp8_e4m3fn|fp8_e5m2|fp8_e4m3fnuz|fp8_e5m2fnuz&gt;</code> —— 控制多线程 CPU 推理、Apple Silicon Metal GPU 整模型/分层卸载、上下文长度与分页 KV 精度。</li>
   <li><code>--grammar &lt;path_or_inline&gt;</code>、<code>--json-schema &lt;path_or_json&gt;</code>、<code>--gbnf-max-branches &lt;N&gt;</code> —— 启用 <code>VocabIndex</code> Trie 语法与 Schema 约束解码并调节 NFA 分支上限。</li>
   <li><code>--mmproj &lt;path&gt;</code>、<code>--image &lt;path|url|data_uri|rgb:...&gt;</code> —— 加载 <code>mmproj.gguf</code> 或 SafeTensors 视觉投影并将图片注入 <code>&lt;image&gt;</code> 槽位。</li>
   <li><code>--draft &lt;model&gt;</code>、<code>--draft-k &lt;N&gt;</code>、<code>--lora &lt;path&gt;</code>、<code>--lora-scale &lt;f&gt;</code> —— 组合无损草稿投机解码与热插拔 LoRA 适配器。</li>
@@ -310,7 +312,7 @@ fn run_gpu_inference(model_path string) {
   <tbody>
     <tr><td><code>guardrails</code></td><td>AI 安全与合规防线</td><td>PII/密钥脱敏、金丝雀防泄露、RAG 间接注入清洗、模型安全审查，支持 <code>strict_policy</code>、<code>normalize_for_detection</code> 与 <code>check_input_strict</code> 对抗 Unicode/编码绕过</td></tr>
     <tr><td><code>eval</code></td><td>模型与 RAG 回归评测</td><td><code>exact_match</code> / F1 / ROUGE / BLEU、<code>pass_at_k</code>、ECE 校准、Ragas Triad 与 LLM-as-a-Judge，支持 <code>evaluate_json_schema_raw</code> 原生 JSON Schema 校验与回归门控报告</td></tr>
-    <tr><td><code>synth</code></td><td>微调数据集合成流水线</td><td><code>generate_sft_openai</code> / <code>generate_dpo_pair_openai</code> / <code>distill_dataset_openai</code>、精确与 Jaccard 去重、质量过滤及 <code>llm_engine</code> JSONL 导出</td></tr>
+    <tr><td><code>synth</code></td><td>微调数据集合成流水线</td><td><code>generate_sft_openai</code> / <code>generate_dpo_pair_openai</code> / <code>distill_dataset_openai</code>、精确与 Jaccard 去重、质量过滤及 <code>xllm</code> JSONL 导出</td></tr>
   </tbody>
 </table>
 </div>
@@ -318,17 +320,21 @@ fn run_gpu_inference(model_path string) {
 <h2 id="limitations">已知局限与工程边界</h2>
 <p class="note"><strong>工程提示：</strong>Xu AI 栈在零外部 C/C++ 推理库绑定与高集成度之间做了明确权衡，采用前请核对下述已验证边界：</p>
 <ul>
-  <li><strong><code>llm_engine</code> 为多线程 CPU 推理（GPU 推理见 <code>llm_metal</code> / <code>gpu</code>）：</strong><code>examples/llm_engine</code> 已支持 <code>--threads N</code> 多核 CPU 并行，但仍不直接绑定 CUDA/Metal；Apple Silicon GPU 端到端推理请使用 <code>packages/llm_metal</code>，跨厂商 GPU 算子调用请使用 <code>packages/gpu</code>（统一分发至 <code>metal</code> / <code>cuda_native</code> / <code>vulkan_native</code> / CPU）。</li>
-  <li><strong>量化与训练精度边界：</strong>GGUF 已支持 K-quant（<code>Q2_K</code>–<code>Q8_K</code>）、<code>Q4_0</code>/<code>Q4_1</code>/<code>Q5_0</code>/<code>Q5_1</code>/<code>Q8_0</code> 与 K-quant SIMD，但 imatrix <code>IQ1</code>–<code>IQ4</code> 尚未支持；<code>llm_engine</code> 的 <code>train-*</code> 与 <code>llm_metal.train_lora_step</code> 均面向 LoRA 微调与对齐（<code>f32</code> 参数更新），不包含多机分布式全参预训练；图像解码支持 PNG/JPEG/PPM 与非压缩 24-bit BMP（不含 WebP/AVIF/HEIC）。</li>
+  <li><strong><code>xllm</code> 支持多核 CPU 与 Apple Silicon Metal GPU（CUDA/Vulkan 见 <code>packages/gpu</code>）：</strong>独立项目 <code>xllm</code> 已内置零拷贝 <code>mmap</code> 多核 CPU（<code>--threads N</code>）与基于标准库 <code>#gpu</code> 的纯 Xu Apple Silicon Metal GPU（<code>--gpu</code> / <code>-ngl N</code>），不直接绑定 NVIDIA CUDA 或 Vulkan；跨厂商 NVIDIA CUDA / Vulkan GPU 算子与独立库集成请使用 <code>packages/gpu</code>（<code>metal</code> / <code>cuda_native</code> / <code>vulkan_native</code> / CPU）或 <code>packages/llm_metal</code>。</li>
+  <li><strong>量化与训练精度边界：</strong>GGUF 已支持 K-quant（<code>Q2_K</code>–<code>Q8_K</code>）、<code>Q4_0</code>/<code>Q4_1</code>/<code>Q5_0</code>/<code>Q5_1</code>/<code>Q8_0</code> 与 K-quant SIMD，但 imatrix <code>IQ1</code>–<code>IQ4</code> 尚未支持；<code>xllm</code> 的 <code>train-*</code> 与 <code>llm_metal.train_lora_step</code> 均面向 LoRA 微调与对齐（<code>f32</code> 参数更新），不包含多机分布式全参预训练；图像解码支持 PNG/JPEG/PPM 与非压缩 24-bit BMP（不含 WebP/AVIF/HEIC）。</li>
   <li><strong>向量存储与高并发网关选型：</strong><code>rag.SqliteVectorStore</code> 在进程内缓存并扫描切片（$O(N)$ 精确检索，适合约万级以内语料），超大规模与高并发在线检索请使用连接池化 <code>PgVectorPool</code>（HNSW/IVFFlat）或 <code>QdrantVectorStore</code>；<code>gateway</code> 现支持通过 Redis 共享熔断/限流/费用与缓存状态，但 SSE 流式故障转移仍仅在首个流块发出前触发，且生产环境仍建议在 <code>a2a</code> 前置反代/TLS 并为高风险场景启用 <code>guardrails.strict_policy</code> + 模型级安全审查。</li>
   <li><strong>Apple Silicon 签名已内置：</strong>自 Xu <code>0.14.3</code> 起编译器已在发行与调试构建中直接嵌入 Mach-O <code>LC_CODE_SIGNATURE</code>，无需额外手动执行 <code>codesign</code>；如使用自定义第三方静态 <code>.dylib</code>（如自编译 <code>metal_native</code>）仍可通过环境变量按需覆盖路径。</li>
 </ul>
 
 <h2 id="verification">验证与测试套件</h2>
-<pre><code># 编译器 MIR 张量融合、#tensor 与 llm_engine 全栈测试（xu 仓库）
+<pre><code># 编译器 MIR 张量融合与 #tensor 原语测试（xu 仓库）
 python3 scripts/test_tensor_opt.py --compiler bin/xu
 python3 scripts/test_tensor_types.py --compiler bin/xu
-python3 scripts/test_llm_engine.py --compiler bin/xu
+
+# 独立 xllm 引擎检查、构建与验证（xllm 仓库；Apple Silicon 可运行 make test-gpu）
+cd ../xllm
+make check &amp;&amp; make build &amp;&amp; make test
+make test-gpu
 
 # packages GPU 后端与 AI 生态套件（packages 仓库）
 XU_ROOT=../xu python3 metal/native/build.py --target macos-arm64

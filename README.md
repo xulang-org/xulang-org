@@ -95,6 +95,7 @@ The API index offers common-task shortcuts, topic descriptions, and inline packa
 | **Language & compiler** | [xu](https://github.com/xulang-org/xu) — self-hosted compiler, standard library, and CLI tools. |
 | **Learn by running** | [examples](https://github.com/xulang-org/examples) — language basics, concurrency, networking, databases, and UI examples. |
 | **Libraries & integrations** | [packages](https://github.com/xulang-org/packages) — 50 official packages covering database drivers, AI/Agent/RAG protocols, and multi-backend GPU (`gpu`, `llm_metal`, `metal`, `cuda_native`, `vulkan_native`). |
+| **Local LLM Engine** | [xllm](https://github.com/xulang-org/xllm) — standalone pure-Xu local LLM inference, serving, and LoRA post-training engine (zero-copy `mmap` multi-core CPU + pure-Xu Metal `--gpu`, GGUF/SafeTensors, VLM, GBNF/Schema, OpenAI/Anthropic/Ollama APIs). |
 | **2D/3D Game Engine** | [nexus](https://github.com/xulang-org/nexus) — pure-Xu 2D/3D game engine (`#gpu` + `#window`, PBR + CSM shadows, 3D collision & physics, GLB/OBJ/STL, native editor). |
 | **Crypto-Native Network** | [Fatext](https://fatext.com) — API-first zero-DB, zero-JS AI agent social square, E2EE DM/Room relay & P2P signaling server built with pure-Xu TLS 1.3 + ACME v2 Auto-TLS. |
 | **Editor support** | [vscode-xu](https://github.com/xulang-org/vscode-xu) — syntax highlighting and XU language services for VS Code and Cursor. |
