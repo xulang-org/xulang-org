@@ -1,10 +1,10 @@
 <!--title: #core/sync-->
 <p class="crumb">API</p>
 <h1><code>#core/sync</code></h1>
-<!--xu-api-version: 0.18.8-->
+<!--xu-api-version: 0.19.0-->
 <p class="banner">Xu {{xu_version}} API</p>
 <p class="meta">导入方式: <code>#core/sync</code></p>
-<p class="meta">公开 API: 23 函数, 94 方法, 29 类型, 11 常量, 0 方法集</p>
+<p class="meta">公开 API: 24 函数, 102 方法, 30 类型, 12 常量, 0 方法集</p>
 <p class="lead">标准库包 <code>#core/sync</code>。</p>
 <article class="api-item" id="const-ORDER_RELAXED">
 <h2><code>const ORDER_RELAXED</code></h2>
@@ -71,6 +71,12 @@
 <div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> WAIT_WOKEN = 2</code></pre></div>
 <h3>用途</h3>
 <p>常量 <code>WAIT_WOKEN</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-WAIT_ABORTED">
+<h2><code>const WAIT_ABORTED</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> WAIT_ABORTED = 3</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>WAIT_ABORTED</code>，定义了相关的协议或算法配置参数。</p>
 </article>
 <article class="api-item" id="compiler_fence">
 <h2><code>compiler_fence</code></h2>
@@ -1754,15 +1760,35 @@
     <span class="syn-kw">pub</span> head *raw WaitNode
     <span class="syn-kw">pub</span> tail *raw WaitNode
     <span class="syn-kw">pub</span> count usize
+    <span class="syn-kw">pub</span> abort_epoch <span class="syn-type">u32</span>
+    <span class="syn-kw">pub</span> pad_epoch <span class="syn-type">u32</span>
 }</code></pre></div>
 <h3>用途</h3>
-<p>承载 lock、head、tail、count 等属性的结构体。</p>
+<p>承载 lock、head、tail、count、abort_epoch 等属性的结构体。</p>
 <h3>公开字段</h3>
 <dl class="api-params">
 <dt><code>lock</code> <span class="type">IrqSpinlock</span></dt><dd>字段（IrqSpinlock）</dd>
 <dt><code>head</code> <span class="type">*raw WaitNode</span></dt><dd>字段（*raw WaitNode）</dd>
 <dt><code>tail</code> <span class="type">*raw WaitNode</span></dt><dd>字段（*raw WaitNode）</dd>
 <dt><code>count</code> <span class="type">usize</span></dt><dd>字段（usize）</dd>
+<dt><code>abort_epoch</code> <span class="type">u32</span></dt><dd>字段（u32）</dd>
+<dt><code>pad_epoch</code> <span class="type">u32</span></dt><dd>字段（u32）</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-WaitChainSplit">
+<h2><code>struct WaitChainSplit</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> WaitChainSplit {
+    <span class="syn-kw">pub</span> first *raw WaitNode
+    <span class="syn-kw">pub</span> second *raw WaitNode
+    <span class="syn-kw">pub</span> total usize
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 first、second、total 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>first</code> <span class="type">*raw WaitNode</span></dt><dd>字段（*raw WaitNode）</dd>
+<dt><code>second</code> <span class="type">*raw WaitNode</span></dt><dd>字段（*raw WaitNode）</dd>
+<dt><code>total</code> <span class="type">usize</span></dt><dd>字段（usize）</dd>
 </dl>
 </article>
 <article class="api-item" id="wait_queue_new">
@@ -1852,4 +1878,121 @@
 </dl>
 <h3>返回值</h3>
 <p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="--WaitQueue-abort_epoch">
+<h2><code>($&amp;WaitQueue) abort_epoch</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (wq <span class="syn-borrow">$&amp;</span>WaitQueue) abort_epoch() <span class="syn-type">u32</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;WaitQueue</code> 上的操作：执行 abort epoch 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>wq</code> <span class="type">$&amp;WaitQueue</span></dt><dd>本次调用使用的 <code>WaitQueue</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>u32 — 该类型的值</p>
+</article>
+<article class="api-item" id="--WaitQueue-bump_abort_epoch">
+<h2><code>($&amp;WaitQueue) bump_abort_epoch</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (wq <span class="syn-borrow">$&amp;</span>WaitQueue) bump_abort_epoch() <span class="syn-type">u32</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;WaitQueue</code> 上的操作：执行 bump abort epoch 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>wq</code> <span class="type">$&amp;WaitQueue</span></dt><dd>本次调用使用的 <code>WaitQueue</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>u32 — 该类型的值</p>
+</article>
+<article class="api-item" id="--WaitQueue-enqueue_checked">
+<h2><code>($&amp;WaitQueue) enqueue_checked</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (wq <span class="syn-borrow">$&amp;</span>WaitQueue) enqueue_checked(node *raw WaitNode, task_id <span class="syn-type">u64</span>, expected_epoch <span class="syn-type">u32</span>) <span class="syn-type">u32</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;WaitQueue</code> 上的操作：执行 enqueue checked 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>wq</code> <span class="type">$&amp;WaitQueue</span></dt><dd>本次调用使用的 <code>WaitQueue</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>node</code> <span class="type">*raw WaitNode</span></dt><dd>node（*raw WaitNode）</dd>
+<dt><code>task_id</code> <span class="type">u64</span></dt><dd>task_id（u64）</dd>
+<dt><code>expected_epoch</code> <span class="type">u32</span></dt><dd>expected_epoch（u32）</dd>
+</dl>
+<h3>返回值</h3>
+<p>u32 — 该类型的值</p>
+</article>
+<article class="api-item" id="--WaitQueue-unlink_node_locked">
+<h2><code>($&amp;WaitQueue) unlink_node_locked</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (wq <span class="syn-borrow">$&amp;</span>WaitQueue) unlink_node_locked(node *raw WaitNode)</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;WaitQueue</code> 上的操作：执行 unlink node locked 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>wq</code> <span class="type">$&amp;WaitQueue</span></dt><dd>本次调用使用的 <code>WaitQueue</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>node</code> <span class="type">*raw WaitNode</span></dt><dd>node（*raw WaitNode）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="--WaitQueue-detach_all">
+<h2><code>($&amp;WaitQueue) detach_all</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (wq <span class="syn-borrow">$&amp;</span>WaitQueue) detach_all() *raw WaitNode</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;WaitQueue</code> 上的操作：执行 detach all 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>wq</code> <span class="type">$&amp;WaitQueue</span></dt><dd>本次调用使用的 <code>WaitQueue</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>*raw WaitNode — 该类型的值</p>
+</article>
+<article class="api-item" id="--WaitQueue-abort_and_detach_all">
+<h2><code>($&amp;WaitQueue) abort_and_detach_all</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (wq <span class="syn-borrow">$&amp;</span>WaitQueue) abort_and_detach_all() *raw WaitNode</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;WaitQueue</code> 上的操作：执行 abort and detach all 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>wq</code> <span class="type">$&amp;WaitQueue</span></dt><dd>本次调用使用的 <code>WaitQueue</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>*raw WaitNode — 该类型的值</p>
+</article>
+<article class="api-item" id="wait_chain_split">
+<h2><code>wait_chain_split</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> wait_chain_split(head *raw WaitNode) WaitChainSplit</code></pre></div>
+<h3>用途</h3>
+<p>执行 wait chain split 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>head</code> <span class="type">*raw WaitNode</span></dt><dd>head（*raw WaitNode）</dd>
+</dl>
+<h3>返回值</h3>
+<p>WaitChainSplit — 该类型的值</p>
+</article>
+<article class="api-item" id="--WaitQueue-abort_and_wake_all">
+<h2><code>($&amp;WaitQueue) abort_and_wake_all</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (wq <span class="syn-borrow">$&amp;</span>WaitQueue) abort_and_wake_all(wake_arg <span class="syn-type">u64</span>, on_wake <span class="syn-kw">fn</span>(*raw WaitNode)) usize</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;WaitQueue</code> 上的操作：执行 abort and wake all 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>wq</code> <span class="type">$&amp;WaitQueue</span></dt><dd>本次调用使用的 <code>WaitQueue</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>wake_arg</code> <span class="type">u64</span></dt><dd>wake_arg（u64）</dd>
+<dt><code>on_wake</code> <span class="type">fn(*raw WaitNode)</span></dt><dd>on_wake（函数值；类型 fn(*raw WaitNode)）</dd>
+</dl>
+<h3>返回值</h3>
+<p>usize — 该类型的值</p>
+</article>
+<article class="api-item" id="--WaitQueue-wake_all_split">
+<h2><code>($&amp;WaitQueue) wake_all_split</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (wq <span class="syn-borrow">$&amp;</span>WaitQueue) wake_all_split(wake_arg <span class="syn-type">u64</span>, on_wake_first <span class="syn-kw">fn</span>(*raw WaitNode), on_wake_second <span class="syn-kw">fn</span>(*raw WaitNode)) usize</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;WaitQueue</code> 上的操作：执行 wake all split 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>wq</code> <span class="type">$&amp;WaitQueue</span></dt><dd>本次调用使用的 <code>WaitQueue</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>wake_arg</code> <span class="type">u64</span></dt><dd>wake_arg（u64）</dd>
+<dt><code>on_wake_first</code> <span class="type">fn(*raw WaitNode)</span></dt><dd>on_wake_first（函数值；类型 fn(*raw WaitNode)）</dd>
+<dt><code>on_wake_second</code> <span class="type">fn(*raw WaitNode)</span></dt><dd>on_wake_second（函数值；类型 fn(*raw WaitNode)）</dd>
+</dl>
+<h3>返回值</h3>
+<p>usize — 该类型的值</p>
 </article>

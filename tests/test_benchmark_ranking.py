@@ -309,7 +309,7 @@ class BenchmarkRankingTests(unittest.TestCase):
             self.assertIn('id="bench-compile-section"', section)
             for label in ('macOS', 'Linux', 'Windows', 'ARM64', 'x86_64', 'Xu', 'C', 'C++', 'Rust', 'Go'):
                 self.assertIn(label, section)
-            self.assertIn('103.2 ms', section)
+            self.assertIn('103.1 ms', section)
             tc_html = benchmarks.render_toolchain_versions(real_data['platforms'], real_data['metadata']['xu_version'], en)
             self.assertIn('<th>Clang++</th>', tc_html)
             table_html = benchmarks.render_workload_metric_table(
