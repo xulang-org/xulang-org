@@ -236,7 +236,7 @@ fn main() int {
   <tbody>
     <tr><td><code>guardrails</code></td><td><code>guardrails #github.com/xulang-org/packages/guardrails</code></td><td>PII/密钥脱敏、注入与金丝雀检测、RAG 片段净化、<code>check_safety_openai</code>，以及 <code>strict_policy</code> / <code>normalize_for_detection</code> / <code>check_input_strict</code></td></tr>
     <tr><td><code>eval</code></td><td><code>eval #github.com/xulang-org/packages/eval</code></td><td><code>exact_match</code> / F1 / ROUGE / BLEU、<code>evaluate_json_schema_raw</code> 原生 JSON Schema 校验、<code>pass_at_k</code>、ECE、Ragas Triad 与 LLM-as-a-Judge 回归门控</td></tr>
-    <tr><td><code>synth</code></td><td><code>synth #github.com/xulang-org/packages/synth</code></td><td>SFT/DPO/RLVR 合成数据生成与蒸馏、精确/Jaccard 去重、质量筛选与 <code>llm_engine</code> JSONL 导入导出</td></tr>
+    <tr><td><code>synth</code></td><td><code>synth #github.com/xulang-org/packages/synth</code></td><td>SFT/DPO/RLVR 合成数据生成与蒸馏、精确/Jaccard 去重、质量筛选与 <code>xllm</code> JSONL 导入导出</td></tr>
   </tbody>
 </table>
 </div>
@@ -244,7 +244,7 @@ fn main() int {
 <h2 id="ai-limitations">AI 包与驱动已知边界与局限</h2>
 <p class="note"><strong>上线前必读：</strong>以下边界条件结合 <code>Xu</code> 与官方 <code>packages</code> 源码事实总结，接入生产前请按需配置外部存储或代理：</p>
 <ul>
-  <li><strong>多后端 GPU 的硬件与环境前提：</strong><code>metal</code> 与 <code>llm_metal</code> 仅在 Apple Silicon macOS 上可用（使用前需构建 <code>libxu_metal.dylib</code> 或通过 <code>XU_METAL_LIBRARY</code> 指定路径）；<code>cuda_native</code> 依赖宿主机 NVIDIA 驱动/NVRTC/cuBLAS 动态库；<code>vulkan_native</code> 依赖 Vulkan 1.1 运行时。<code>llm_engine</code> 主程序仍为 CPU 多线程（<code>--threads N</code>），不直接调度 <code>llm_metal</code>/CUDA。</li>
+  <li><strong>多后端 GPU 的硬件与环境前提：</strong><code>metal</code> 与 <code>llm_metal</code> 仅在 Apple Silicon macOS 上可用（使用前需构建 <code>libxu_metal.dylib</code> 或通过 <code>XU_METAL_LIBRARY</code> 指定路径）；<code>cuda_native</code> 依赖宿主机 NVIDIA 驱动/NVRTC/cuBLAS 动态库；<code>vulkan_native</code> 依赖 Vulkan 1.1 运行时。独立项目 <a href="https://github.com/xulang-org/xllm" target="_blank" rel="noopener noreferrer"><code>xllm</code></a> 支持多线程 CPU（<code>--threads N</code>）与基于标准库 <code>#gpu</code> 的 Apple Silicon Metal 推理（<code>--gpu</code>），CUDA/Vulkan 与库级 <code>llm_metal</code> 仍位于 <code>packages</code>。</li>
   <li><strong>签名与 SQLite 驱动简化：</strong>自 <code>Xu v0.14.3</code> 起编译器已在构建阶段直接嵌入 Mach-O <code>LC_CODE_SIGNATURE</code> 签名，无需再手工执行 <code>codesign</code>；SQLite 通过纯 Xu <code>sqlite_native</code> 动态加载，不再需要编译 <code>.xulib</code>。</li>
   <li><strong>向量存储与高并发网关选型：</strong><code>PgVectorPool</code> 现已提供基于 <code>#database/sql</code> 连接池的多连接并发能力（原 <code>PgVectorClient</code> 仍保持单连接向后兼容）；<code>rag.SqliteVectorStore</code>虽新增内存缓存与刷新增量，但检索仍为 $O(N)$ 全量余弦/BM25 扫描（适合万级以内切片），更大规模请选用 <code>PgVectorPool</code>（HNSW/IVFFlat）或 <code>QdrantVectorStore</code>。</li>
   <li><strong>网关、协议与护栏注意项：</strong><code>gateway</code> 现支持通过 Redis 共享熔断/限流/费用与缓存状态，但 SSE 流式故障转移仍只发生在首个流块到达前，跨厂商映射覆盖公共字段而非各厂商私有扩展；<code>a2a</code> 已支持 API Key / 自定义鉴权钩子与 SQLite 持久化，生产暴露公网时仍建议前置反向代理/TLS；高风险安全审查建议组合使用 <code>guardrails.strict_policy</code> 与 <code>check_safety_openai</code>。</li>

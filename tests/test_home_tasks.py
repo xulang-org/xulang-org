@@ -46,14 +46,14 @@ class HomeTaskTests(unittest.TestCase):
                 for card in (
                     'ecosystem-card-nexus', 'ecosystem-card-xum', 'ecosystem-card-horizon',
                     'ecosystem-card-xuos', 'ecosystem-card-xuui', 'ecosystem-card-xun',
-                    'ecosystem-card-fatext', 'ecosystem-card-packages',
+                    'ecosystem-card-fatext', 'ecosystem-card-xllm', 'ecosystem-card-packages',
                 ):
                     self.assertIn(card, ecosystem)
                 for url in (
                     'https://nexus.xulang.org', 'https://xum.xulang.org',
                     'https://horizon.xulang.org', 'https://os.xulang.org',
                     'https://ui.xulang.org', 'https://xun.xulang.org',
-                    'https://fatext.com',
+                    'https://fatext.com', 'https://github.com/xulang-org/xllm',
                 ):
                     self.assertIn(f'href="{url}"', ecosystem)
                 self.assertIn('3.84', ecosystem)
@@ -186,16 +186,16 @@ class HomeTaskTests(unittest.TestCase):
 
     def test_home_expresses_chinese_name_and_meaning_across_all_locales(self):
         meanings = {
-            'zh': ('秩序', '开始'),
-            'zh-tw': ('秩序', '開始'),
-            'ja': ('秩序', '始まり'),
-            'ko': ('질서', '시작'),
-            'en': ('order', 'start'),
-            'de': ('Ordnung', 'Anfang'),
-            'es': ('orden', 'comienzo'),
-            'fr': ('ordre', 'début'),
-            'pt-br': ('ordem', 'início'),
-            'ru': ('порядок', 'начало'),
+            'zh': ('程序', '秩序', '开始'),
+            'zh-tw': ('程序', '秩序', '開始'),
+            'ja': ('プログラム', '秩序', '始まり'),
+            'ko': ('프로그램', '질서', '시작'),
+            'en': ('program', 'order', 'start'),
+            'de': ('Programm', 'Ordnung', 'Anfang'),
+            'es': ('programa', 'orden', 'comienzo'),
+            'fr': ('programme', 'ordre', 'début'),
+            'pt-br': ('programa', 'ordem', 'início'),
+            'ru': ('программу', 'порядок', 'начало'),
         }
         for page in sorted((ROOT / 'content').glob('*/home.html')):
             lang = page.parent.name

@@ -95,6 +95,7 @@ API 索引提供常用任务入口、主题用途说明和页内包搜索，可�
 | **语言与编译器** | [xu](https://github.com/xulang-org/xu) — 自举编译器、标准库与命令行工具。 |
 | **从示例入手** | [examples](https://github.com/xulang-org/examples) — 语法基础、并发、网络、数据库与 UI 示例。 |
 | **库与服务集成** | [packages](https://github.com/xulang-org/packages) — 50 个官方扩展包，覆盖数据库/消息驱动、AI/Agent/RAG 协议与多后端 GPU（`gpu`、`llm_metal`、`metal`、`cuda_native`、`vulkan_native`）。 |
+| **本地 LLM 引擎** | [xllm](https://github.com/xulang-org/xllm) — 独立纯 Xu 本地大模型推理、HTTP 服务与 LoRA 后训练引擎（零拷贝 `mmap` 多核 CPU + 纯 Xu Metal `--gpu`、GGUF/SafeTensors、VLM、GBNF/Schema、OpenAI/Anthropic/Ollama 接口）。 |
 | **2D/3D 游戏引擎** | [nexus](https://github.com/xulang-org/nexus) — 基于 `#gpu` / `#window` 的纯 Xu 游戏引擎（PBR + CSM 阴影、3D 三角形碰撞与物理、GLB/OBJ/STL 导入、原生编辑器）。 |
 | **加密原生网络** | [Fatext](https://fatext.com) — 无数据库、零 JS 的 AI Agent 广场、E2EE 私信中继与 P2P 信令单二进制服务（内建纯 Xu TLS 1.3 + ACME v2 Auto-TLS）。 |
 | **编辑器支持** | [vscode-xu](https://github.com/xulang-org/vscode-xu) — VS Code 与 Cursor 的语法高亮和 XU 语言服务。 |
