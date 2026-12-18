@@ -191,6 +191,19 @@ pub fn aes_clone_table256(tbl &[256]int) []int { << []int{} }
 fn p28_sym_hash_ptr(p int, n int) int { << 0 }
 fn p28_sym_bucket_raw(h int, mask int) int { << 0 }
 pub fn p28_sym_grow_raw(bytes &string, starts &[]int, lens &[]int, table $&[]int, count int, cap_p $&int) {}
+fn p25_reverse_words8_raw(ap int, n int) {
+    $i := 0
+    $j := n - 1
+    while i < j {
+        io := i << 3
+        jo := j << 3
+        vi := rt_load(ap + io, 8)
+        rt_store(ap + io, 8, rt_load(ap + jo, 8))
+        rt_store(ap + jo, 8, vi)
+        i += 1
+        j -= 1
+    }
+}
 """
 
 

@@ -1,4 +1,5 @@
 XU_ROOT ?= $(abspath ../xu)
+NEXUS_ROOT ?= $(abspath ../nexus)
 XU_PACKAGES_ROOT ?= $(abspath ../packages)
 XU_EXAMPLES_ROOT ?=
 XU_EXAMPLES_REF ?=
@@ -22,8 +23,8 @@ check-chan:
 api:
 	$(PYTHON) scripts/gen-api.py --src "$(XU_ROOT)/src" --packages "$(XU_PACKAGES_ROOT)" $(if $(XU_EXAMPLES_ROOT),--examples "$(XU_EXAMPLES_ROOT)" --examples-ref "$(XU_EXAMPLES_REF)")
 wasm:
-	XU_ROOT="$(XU_ROOT)" ./scripts/build-playground.sh
+	XU_ROOT="$(XU_ROOT)" NEXUS_ROOT="$(NEXUS_ROOT)" ./scripts/build-playground.sh
 mascot-wasm:
-	$(PYTHON) scripts/build-mascot-wasm.py --sdk "$(XU_ROOT)"
+	$(PYTHON) scripts/build-mascot-wasm.py --sdk "$(XU_ROOT)" --nexus "$(NEXUS_ROOT)"
 clean:
 	rm -rf -- build/playground build/mascot dist

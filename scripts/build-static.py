@@ -150,9 +150,7 @@ class RewriteHTML(HTMLParser):
                 f' data-mascot-wasm-src="{escape(self.base + "/xu-mascot-3d.wasm" + ("?v=" + self.asset_key if self.asset_key else ""), quote=True)}"'
                 if self.mascot_wasm else ''
             )
-            glb_attr = f' data-mascot-glb-src="{escape(self.base + "/models/xu_panda_totem_cradle_hug_v9.glb", quote=True)}"'
-            glb_run_attr = f' data-mascot-glb-run-src="{escape(self.base + "/models/xu_panda_cub_run_v8.glb", quote=True)}"'
-            raw = raw[:-len(end)] + f' data-mascot-wasm-available="{str(self.mascot_wasm).lower()}"' + wasm_attr + glb_attr + glb_run_attr + end
+            raw = raw[:-len(end)] + f' data-mascot-wasm-available="{str(self.mascot_wasm).lower()}"' + wasm_attr + end
         if self.asset_key and tag in ('script', 'link'):
             for asset in ('site.css', 'theme.js', 'xu-play-workspace.js', 'xu-play-library.js', 'xu-play-preview.js', 'playground.css',
                           'widget-experience.js', 'widgets.css', 'playground-design.css'):
