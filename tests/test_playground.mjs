@@ -222,8 +222,11 @@ fn main() int {
 test('tutorial 09 temp/any dynamic boxing and type test', async () => {
   const runtime = await createRuntime(bytes);
   const result = runtime.run(`@main
+fn box_temp(v temp) temp {
+    << v
+}
 fn main() int {
-    let box: temp = 7
+    box := box_temp(7)
     println(box is int)
     v := box as int
     println(v)
@@ -231,5 +234,29 @@ fn main() int {
 }`);
   assert.equal(result.exit, 0, result.stderr);
   assert.equal(result.stdout, 'true\n7\n');
+});
+
+test('bool match expression works and legacy let/ternary are rejected', async () => {
+  const runtime = await createRuntime(bytes);
+  const ok = runtime.run(`@main
+fn main() int {
+    flag := true
+    n := match flag {
+        true { 10 }
+        false { 20 }
+    }
+    println(n)
+    << 0
+}`);
+  assert.equal(ok.exit, 0, ok.stderr);
+  assert.equal(ok.stdout, '10\n');
+
+  const badLet = runtime.run(`@main\nfn main() int {\n    let x: int = 1\n    << x\n}`);
+  assert.notEqual(badLet.exit, 0);
+  assert.match(badLet.stderr, /`let` is removed/);
+
+  const badTernary = runtime.run(`@main\nfn main() int {\n    x := 3\n    y := x > 2 ? 10 : 20\n    << y\n}`);
+  assert.notEqual(badTernary.exit, 0);
+  assert.match(badTernary.stderr, /`cond \? a : b` is removed/);
 });
 
