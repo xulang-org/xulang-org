@@ -1,0 +1,1430 @@
+<!--title: #database/sql/driver-->
+<p class="crumb">API</p>
+<h1><code>#database/sql/driver</code></h1>
+<!--xu-api-version: 0.19.2-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">import: <code>#database/sql/driver</code></p>
+<p class="meta">counts: 14 functions, 3 methods, 9 types, 0 constants, 6 method sets</p>
+<p class="lead">Driver snapshot RowsResult plus Conn/Stmt/Tx/Driver.</p>
+<p><a href="#examples">Examples</a> · <a href="#api-declarations">API declarations</a></p>
+<section class="api-examples" id="examples">
+<h2>Examples</h2>
+<p>These sources come from the official examples repository and can be copied or downloaded. Run them with a local Xu SDK in the complete project; network, database, and desktop examples require the corresponding services or assets.</p>
+<details class="api-example" id="example-9ec3ead30624" open>
+<summary><code>34_standalone_postgres/main.xu</code></summary>
+<p class="meta">Required SDK: Xu 0.19.0 · <a href="https://github.com/xulang-org/examples/tree/1a10e07caffc8037d57371a561e1bc43a3bf47ad/34_standalone_postgres">Complete project</a> · <a href="/api-examples/sources/34_standalone_postgres/main.xu" download>Download source</a></p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre tabindex="0" aria-label="34_standalone_postgres/main.xu"><code class="language-xu">@main
+
+postgres <span class="syn-import"><span class="hash">#</span>github</span>.com/xulang-org/packages/postgres
+<span class="syn-import"><span class="hash">#</span>database/sql/driver</span>
+<span class="syn-import"><span class="hash">#</span>context</span>
+
+<span class="syn-kw">fn</span> verify_postgres_live() {
+    println(<span class="syn-str">"--- Testing Native Postgres Driver Wire Protocol ---"</span>)
+    dsn <span class="syn-flow">:=</span> <span class="syn-str">"postgres://zicq:zicq@127.0.0.1:5432/xu_demo?sslmode=disable"</span>
+    $conn <span class="syn-flow">:=</span> postgres.open(dsn)
+
+    <span class="syn-cmt">// 1. Ping</span>
+    err <span class="syn-flow">:=</span> conn.ping()
+    <span class="syn-kw">if</span> err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Ping failed: "</span> + err)
+        conn.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Postgres Ping succeeded."</span>)
+
+    <span class="syn-cmt">// 2. Exec DDL</span>
+    r1 <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"DROP TABLE IF EXISTS xu_heroes;"</span>, []driver.NamedValue{})
+    <span class="syn-kw">if</span> r1.err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Drop table error: "</span> + r1.err)
+        conn.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    r2 <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"CREATE TABLE xu_heroes (id INTEGER PRIMARY KEY, name VARCHAR(50), power INTEGER);"</span>, []driver.NamedValue{})
+    <span class="syn-kw">if</span> r2.err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Create table error: "</span> + r2.err)
+        conn.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Table 'xu_heroes' created."</span>)
+
+    <span class="syn-cmt">// 3. Exec DML Insert</span>
+    $args1 <span class="syn-flow">:=</span> []driver.NamedValue{}
+    args1.push(driver.NamedValue{ordinal: 1, name: <span class="syn-str">""</span>, value: 1})
+    args1.push(driver.NamedValue{ordinal: 2, name: <span class="syn-str">""</span>, value: <span class="syn-str">"Ironman"</span>})
+    args1.push(driver.NamedValue{ordinal: 3, name: <span class="syn-str">""</span>, value: 100})
+    r3 <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"INSERT INTO xu_heroes (id, name, power) VALUES ($1, $2, $3);"</span>, args1)
+    <span class="syn-kw">if</span> r3.err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Insert error: "</span> + r3.err)
+        conn.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Hero inserted (rows="</span> + str(r3.rows_affected) + <span class="syn-str">")."</span>)
+
+    <span class="syn-cmt">// 4. Query</span>
+    $q_args <span class="syn-flow">:=</span> []driver.NamedValue{}
+    q_args.push(driver.NamedValue{ordinal: 1, name: <span class="syn-str">""</span>, value: 1})
+    rows <span class="syn-flow">:=</span> conn.query(<span class="syn-str">"SELECT id, name, power FROM xu_heroes WHERE id = $1;"</span>, q_args)
+    <span class="syn-kw">if</span> rows.err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Query error: "</span> + rows.err)
+        conn.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Query executed, columns count: "</span> + str(rows.columns.len))
+    $i <span class="syn-flow">:=</span> 0
+    <span class="syn-kw">while</span> i &lt; rows.columns.len {
+        println(<span class="syn-str">"      Col["</span> + str(i) + <span class="syn-str">"]: "</span> + rows.columns[i])
+        i = i + 1
+    }
+    println(<span class="syn-str">"   Total cells retrieved: "</span> + str(rows.cells.len))
+    $j <span class="syn-flow">:=</span> 0
+    <span class="syn-kw">while</span> j &lt; rows.cells.len {
+        println(<span class="syn-str">"      Cell["</span> + str(j) + <span class="syn-str">"]: "</span> + rows.cells[j])
+        j = j + 1
+    }
+
+    <span class="syn-cmt">// 5. Transaction</span>
+    println(<span class="syn-str">"   Testing Transaction Commit..."</span>)
+    $tx <span class="syn-flow">:=</span> conn.begin()
+    $args2 <span class="syn-flow">:=</span> []driver.NamedValue{}
+    args2.push(driver.NamedValue{ordinal: 1, name: <span class="syn-str">""</span>, value: 2})
+    args2.push(driver.NamedValue{ordinal: 2, name: <span class="syn-str">""</span>, value: <span class="syn-str">"Thor"</span>})
+    args2.push(driver.NamedValue{ordinal: 3, name: <span class="syn-str">""</span>, value: 200})
+    tx_res <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"INSERT INTO xu_heroes (id, name, power) VALUES ($1, $2, $3);"</span>, args2)
+    <span class="syn-kw">if</span> tx_res.err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Tx insert error: "</span> + tx_res.err)
+    }
+    tx_err <span class="syn-flow">:=</span> tx.commit()
+    <span class="syn-kw">if</span> tx_err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Tx commit error: "</span> + tx_err)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [PASS] Transaction committed."</span>)
+    }
+
+    <span class="syn-cmt">// 6. Reset session</span>
+    ctx <span class="syn-flow">:=</span> context.background()
+    reset_err <span class="syn-flow">:=</span> conn.reset_session(&amp;ctx)
+    <span class="syn-kw">if</span> reset_err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Reset session error: "</span> + reset_err)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [PASS] Reset session completed."</span>)
+    }
+
+    <span class="syn-cmt">// 7. Close</span>
+    close_err <span class="syn-flow">:=</span> conn.close()
+    <span class="syn-kw">if</span> close_err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Close error: "</span> + close_err)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [PASS] Connection closed cleanly."</span>)
+    }
+}
+
+<span class="syn-kw">fn</span> verify_postgres_pool() {
+    println(<span class="syn-str">"\n--- Testing Native Postgres Connection Pool ---"</span>)
+    dsn <span class="syn-flow">:=</span> <span class="syn-str">"postgres://zicq:zicq@127.0.0.1:5432/xu_demo?sslmode=disable"</span>
+    $pool <span class="syn-flow">:=</span> postgres.open_pool(dsn + <span class="syn-str">""</span>, 5, 2)
+
+    pool.ping() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool ping error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Postgres Pool ping succeeded."</span>)
+
+    <span class="syn-cmt">// 1. DDL</span>
+    pool.exec(<span class="syn-str">"DROP TABLE IF EXISTS xu_pool_users;"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Drop table error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    pool.exec(<span class="syn-str">"CREATE TABLE xu_pool_users (id INTEGER PRIMARY KEY, name VARCHAR(50), balance INTEGER);"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Create table error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Pool created table xu_pool_users."</span>)
+
+    <span class="syn-cmt">// 2. Concurrency / multiple inserts</span>
+    $i <span class="syn-flow">:=</span> 1
+    <span class="syn-kw">while</span> i &lt;= 5 {
+        pool.exec(<span class="syn-str">"INSERT INTO xu_pool_users (id, name, balance) VALUES ($1, $2, $3);"</span>, i, <span class="syn-str">"User_"</span> + str(i), i * 100) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+            println(<span class="syn-str">"   [FAIL] Insert row error: "</span> + err.msg())
+            <span class="syn-flow">&lt;&lt;</span>
+        }
+        i = i + 1
+    }
+    println(<span class="syn-str">"   [PASS] Concurrently inserted 5 rows across pooled connections."</span>)
+
+    <span class="syn-cmt">// 3. Query</span>
+    $rows <span class="syn-flow">:=</span> pool.query(<span class="syn-str">"SELECT id, name, balance FROM xu_pool_users ORDER BY id;"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool query error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    $count <span class="syn-flow">:=</span> 0
+    <span class="syn-kw">while</span> rows.next() {
+        vals <span class="syn-flow">:=</span> rows.take() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+            println(<span class="syn-str">"   [FAIL] rows.take error: "</span> + err.msg())
+            <span class="syn-flow">&lt;&lt;</span>
+        }
+        uid <span class="syn-flow">:=</span> vals[0] as <span class="syn-type">int</span>
+        uname <span class="syn-flow">:=</span> vals[1] as <span class="syn-type">string</span>
+        ubal <span class="syn-flow">:=</span> vals[2] as <span class="syn-type">int</span>
+        println(<span class="syn-str">"      Row["</span> + str(count) + <span class="syn-str">"]: id="</span> + str(uid) + <span class="syn-str">", name="</span> + uname + <span class="syn-str">", bal="</span> + str(ubal))
+        count = count + 1
+    }
+    rows.close()
+    <span class="syn-kw">if</span> count == 5 {
+        println(<span class="syn-str">"   [PASS] Pool query verified 5 rows."</span>)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [FAIL] Row count mismatch: "</span> + str(count))
+    }
+
+    <span class="syn-cmt">// 4. Transaction via Pool</span>
+    $tx <span class="syn-flow">:=</span> pool.begin() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool begin tx error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    tx.exec(<span class="syn-str">"INSERT INTO xu_pool_users (id, name, balance) VALUES ($1, $2, $3);"</span>, 6, <span class="syn-str">"User_6"</span>, 600) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Tx insert error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    tx.commit() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Tx commit error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Transaction committed via pool."</span>)
+
+    <span class="syn-cmt">// 5. Cleanup &amp; Close</span>
+    pool.exec(<span class="syn-str">"DROP TABLE IF EXISTS xu_pool_users;"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Cleanup table error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    pool.close() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool close error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Postgres Pool closed cleanly."</span>)
+}
+
+<span class="syn-kw">fn</span> main() {
+    println(<span class="syn-str">"=== Xu PostgreSQL Native Driver Verification ===\n"</span>)
+    verify_postgres_live()
+    verify_postgres_pool()
+    println(<span class="syn-str">"\n[POSTGRES VERIFICATION 100% COMPLETED]"</span>)
+}</code></pre></div>
+</details>
+<details class="api-example" id="example-92a7fbcc4612">
+<summary><code>35_standalone_mysql/main.xu</code></summary>
+<p class="meta">Required SDK: Xu 0.19.0 · <a href="https://github.com/xulang-org/examples/tree/1a10e07caffc8037d57371a561e1bc43a3bf47ad/35_standalone_mysql">Complete project</a> · <a href="/api-examples/sources/35_standalone_mysql/main.xu" download>Download source</a></p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre tabindex="0" aria-label="35_standalone_mysql/main.xu"><code class="language-xu">@main
+
+mysql <span class="syn-import"><span class="hash">#</span>github</span>.com/xulang-org/packages/mysql
+<span class="syn-import"><span class="hash">#</span>database/sql/driver</span>
+<span class="syn-import"><span class="hash">#</span>context</span>
+
+<span class="syn-kw">fn</span> verify_mysql_live() {
+    println(<span class="syn-str">"--- Testing Native MySQL/MariaDB Driver Wire Protocol ---"</span>)
+    dsn <span class="syn-flow">:=</span> <span class="syn-str">"root:root@tcp(127.0.0.1:3306)/xu_demo?tls=false"</span>
+    $conn <span class="syn-flow">:=</span> mysql.open(dsn)
+
+    <span class="syn-cmt">// 1. Ping</span>
+    err <span class="syn-flow">:=</span> conn.ping()
+    <span class="syn-kw">if</span> err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Ping failed: "</span> + err)
+        conn.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] MySQL/MariaDB Ping succeeded."</span>)
+
+    <span class="syn-cmt">// 2. Exec DDL</span>
+    r1 <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"DROP TABLE IF EXISTS xu_developers;"</span>, []driver.NamedValue{})
+    <span class="syn-kw">if</span> r1.err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Drop table error: "</span> + r1.err)
+        conn.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    r2 <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"CREATE TABLE xu_developers (id INT PRIMARY KEY, name VARCHAR(50), commits INT);"</span>, []driver.NamedValue{})
+    <span class="syn-kw">if</span> r2.err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Create table error: "</span> + r2.err)
+        conn.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Table 'xu_developers' created."</span>)
+
+    <span class="syn-cmt">// 3. Exec DML Insert</span>
+    $args1 <span class="syn-flow">:=</span> []driver.NamedValue{}
+    args1.push(driver.NamedValue{ordinal: 1, name: <span class="syn-str">""</span>, value: 1})
+    args1.push(driver.NamedValue{ordinal: 2, name: <span class="syn-str">""</span>, value: <span class="syn-str">"Antigravity"</span>})
+    args1.push(driver.NamedValue{ordinal: 3, name: <span class="syn-str">""</span>, value: 500})
+    r3 <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"INSERT INTO xu_developers (id, name, commits) VALUES (?, ?, ?);"</span>, args1)
+    <span class="syn-kw">if</span> r3.err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Insert error: "</span> + r3.err)
+        conn.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Developer inserted (rows="</span> + str(r3.rows_affected) + <span class="syn-str">")."</span>)
+
+    <span class="syn-cmt">// 4. Query</span>
+    $q_args <span class="syn-flow">:=</span> []driver.NamedValue{}
+    q_args.push(driver.NamedValue{ordinal: 1, name: <span class="syn-str">""</span>, value: 1})
+    rows <span class="syn-flow">:=</span> conn.query(<span class="syn-str">"SELECT id, name, commits FROM xu_developers WHERE id = ?;"</span>, q_args)
+    <span class="syn-kw">if</span> rows.err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Query error: "</span> + rows.err)
+        conn.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Query executed, columns count: "</span> + str(rows.columns.len))
+    $i <span class="syn-flow">:=</span> 0
+    <span class="syn-kw">while</span> i &lt; rows.columns.len {
+        println(<span class="syn-str">"      Col["</span> + str(i) + <span class="syn-str">"]: "</span> + rows.columns[i])
+        i = i + 1
+    }
+    println(<span class="syn-str">"   Total cells retrieved: "</span> + str(rows.cells.len))
+    $j <span class="syn-flow">:=</span> 0
+    <span class="syn-kw">while</span> j &lt; rows.cells.len {
+        println(<span class="syn-str">"      Cell["</span> + str(j) + <span class="syn-str">"]: "</span> + rows.cells[j])
+        j = j + 1
+    }
+
+    <span class="syn-cmt">// 5. Transaction</span>
+    println(<span class="syn-str">"   Testing Transaction Commit..."</span>)
+    $tx <span class="syn-flow">:=</span> conn.begin()
+    $args2 <span class="syn-flow">:=</span> []driver.NamedValue{}
+    args2.push(driver.NamedValue{ordinal: 1, name: <span class="syn-str">""</span>, value: 2})
+    args2.push(driver.NamedValue{ordinal: 2, name: <span class="syn-str">""</span>, value: <span class="syn-str">"XuArchitect"</span>})
+    args2.push(driver.NamedValue{ordinal: 3, name: <span class="syn-str">""</span>, value: 1000})
+    tx_res <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"INSERT INTO xu_developers (id, name, commits) VALUES (?, ?, ?);"</span>, args2)
+    <span class="syn-kw">if</span> tx_res.err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Tx insert error: "</span> + tx_res.err)
+    }
+    tx_err <span class="syn-flow">:=</span> tx.commit()
+    <span class="syn-kw">if</span> tx_err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Tx commit error: "</span> + tx_err)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [PASS] Transaction committed."</span>)
+    }
+
+    <span class="syn-cmt">// 6. Reset session</span>
+    ctx <span class="syn-flow">:=</span> context.background()
+    reset_err <span class="syn-flow">:=</span> conn.reset_session(&amp;ctx)
+    <span class="syn-kw">if</span> reset_err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Reset session error: "</span> + reset_err)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [PASS] Reset session completed."</span>)
+    }
+
+    <span class="syn-cmt">// 7. Close</span>
+    close_err <span class="syn-flow">:=</span> conn.close()
+    <span class="syn-kw">if</span> close_err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Close error: "</span> + close_err)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [PASS] Connection closed cleanly."</span>)
+    }
+}
+
+<span class="syn-kw">fn</span> verify_mysql_pool() {
+    println(<span class="syn-str">"\n--- Testing Native MySQL/MariaDB Connection Pool ---"</span>)
+    dsn <span class="syn-flow">:=</span> <span class="syn-str">"root:root@tcp(127.0.0.1:3306)/xu_demo?tls=false"</span>
+    $pool <span class="syn-flow">:=</span> mysql.open_pool(dsn + <span class="syn-str">""</span>, 5, 2)
+
+    pool.ping() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool ping error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] MySQL Pool ping succeeded."</span>)
+
+    <span class="syn-cmt">// 1. DDL</span>
+    pool.exec(<span class="syn-str">"DROP TABLE IF EXISTS xu_pool_orders;"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Drop table error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    pool.exec(<span class="syn-str">"CREATE TABLE xu_pool_orders (id INT PRIMARY KEY, title VARCHAR(50), amount INT);"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Create table error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Pool created table xu_pool_orders."</span>)
+
+    <span class="syn-cmt">// 2. Concurrency / multiple inserts</span>
+    $i <span class="syn-flow">:=</span> 1
+    <span class="syn-kw">while</span> i &lt;= 5 {
+        pool.exec(<span class="syn-str">"INSERT INTO xu_pool_orders (id, title, amount) VALUES (?, ?, ?);"</span>, i, <span class="syn-str">"Order_"</span> + str(i), i * 150) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+            println(<span class="syn-str">"   [FAIL] Insert row error: "</span> + err.msg())
+            <span class="syn-flow">&lt;&lt;</span>
+        }
+        i = i + 1
+    }
+    println(<span class="syn-str">"   [PASS] Concurrently inserted 5 rows across pooled connections."</span>)
+
+    <span class="syn-cmt">// 3. Query</span>
+    $rows <span class="syn-flow">:=</span> pool.query(<span class="syn-str">"SELECT id, title, amount FROM xu_pool_orders ORDER BY id;"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool query error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    $count <span class="syn-flow">:=</span> 0
+    <span class="syn-kw">while</span> rows.next() {
+        vals <span class="syn-flow">:=</span> rows.take() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+            println(<span class="syn-str">"   [FAIL] rows.take error: "</span> + err.msg())
+            <span class="syn-flow">&lt;&lt;</span>
+        }
+        oid <span class="syn-flow">:=</span> vals[0] as <span class="syn-type">int</span>
+        otitle <span class="syn-flow">:=</span> vals[1] as <span class="syn-type">string</span>
+        oamt <span class="syn-flow">:=</span> vals[2] as <span class="syn-type">int</span>
+        println(<span class="syn-str">"      Row["</span> + str(count) + <span class="syn-str">"]: id="</span> + str(oid) + <span class="syn-str">", title="</span> + otitle + <span class="syn-str">", amount="</span> + str(oamt))
+        count = count + 1
+    }
+    rows.close()
+    <span class="syn-kw">if</span> count == 5 {
+        println(<span class="syn-str">"   [PASS] Pool query verified 5 rows."</span>)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [FAIL] Row count mismatch: "</span> + str(count))
+    }
+
+    <span class="syn-cmt">// 4. Transaction via Pool</span>
+    $tx <span class="syn-flow">:=</span> pool.begin() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool begin tx error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    tx.exec(<span class="syn-str">"INSERT INTO xu_pool_orders (id, title, amount) VALUES (?, ?, ?);"</span>, 6, <span class="syn-str">"Order_6"</span>, 900) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Tx insert error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    tx.commit() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Tx commit error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Transaction committed via pool."</span>)
+
+    <span class="syn-cmt">// 5. Cleanup &amp; Close</span>
+    pool.exec(<span class="syn-str">"DROP TABLE IF EXISTS xu_pool_orders;"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Cleanup table error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    pool.close() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool close error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] MySQL Pool closed cleanly."</span>)
+}
+
+<span class="syn-kw">fn</span> main() {
+    println(<span class="syn-str">"=== Xu MySQL / MariaDB Native Driver Verification ===\n"</span>)
+    verify_mysql_live()
+    verify_mysql_pool()
+    println(<span class="syn-str">"\n[MYSQL VERIFICATION 100% COMPLETED]"</span>)
+}</code></pre></div>
+</details>
+<details class="api-example" id="example-121c185475e9">
+<summary><code>22_standalone_sqlite/main.xu</code></summary>
+<p class="meta">Required SDK: Xu 0.19.0 · <a href="https://github.com/xulang-org/examples/tree/1a10e07caffc8037d57371a561e1bc43a3bf47ad/22_standalone_sqlite">Complete project</a> · <a href="/api-examples/sources/22_standalone_sqlite/main.xu" download>Download source</a></p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre tabindex="0" aria-label="22_standalone_sqlite/main.xu"><code class="language-xu">@main
+
+<span class="syn-import"><span class="hash">#</span>database/sql/driver</span>
+sqlite <span class="syn-import"><span class="hash">#</span>github</span>.com/xulang-org/packages/sqlite
+<span class="syn-import"><span class="hash">#</span>os</span>
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> remove_if_exists(p <span class="syn-type">string</span>) {
+    os.remove(p) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+}
+
+<span class="syn-kw">fn</span> main() <span class="syn-type">int</span> {
+    println(<span class="syn-str">"=== SQLite Standalone Library Integration Test ==="</span>)
+
+    db_file <span class="syn-flow">:=</span> <span class="syn-str">"/tmp/xu_sqlite_test.db"</span>
+    remove_if_exists(strings.clone(&amp;db_file))
+
+    <span class="syn-cmt">// 1. 打开数据库连接</span>
+    conn <span class="syn-flow">:=</span> sqlite.open(strings.clone(&amp;db_file))
+
+    <span class="syn-cmt">// 2. 建表</span>
+    schema <span class="syn-flow">:=</span> <span class="syn-str">"CREATE TABLE IF NOT EXISTS developers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, age INT, salary REAL, active INT);"</span>
+    res1 <span class="syn-flow">:=</span> conn.exec(schema, []driver.NamedValue{})
+    <span class="syn-kw">if</span> res1.err.len &gt; 0 {
+        println(<span class="syn-str">"CREATE TABLE error: "</span> + res1.err)
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    println(<span class="syn-str">"1. Schema created successfully."</span>)
+
+    <span class="syn-cmt">// 3. 参数化插入记录</span>
+    $args1 <span class="syn-flow">:=</span> []driver.NamedValue{}
+    args1.push(driver.NamedValue{name: <span class="syn-str">"name"</span>, ordinal: 1, value: <span class="syn-str">"Ada Lovelace"</span>})
+    args1.push(driver.NamedValue{name: <span class="syn-str">"age"</span>, ordinal: 2, value: 36})
+    args1.push(driver.NamedValue{name: <span class="syn-str">"salary"</span>, ordinal: 3, value: 125000.5})
+    args1.push(driver.NamedValue{name: <span class="syn-str">"active"</span>, ordinal: 4, value: true})
+
+    res_ins1 <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"INSERT INTO developers (name, age, salary, active) VALUES (?, ?, ?, ?);"</span>, args1)
+    <span class="syn-kw">if</span> res_ins1.err.len &gt; 0 {
+        println(<span class="syn-str">"INSERT 1 error: "</span> + res_ins1.err)
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    println(<span class="syn-str">"2. Inserted developer 1, id="</span> + str(res_ins1.last_insert_id) + <span class="syn-str">", rows_affected="</span> + str(res_ins1.rows_affected))
+
+    <span class="syn-cmt">// 4. 第二条记录插入</span>
+    $args2 <span class="syn-flow">:=</span> []driver.NamedValue{}
+    args2.push(driver.NamedValue{name: <span class="syn-str">"name"</span>, ordinal: 1, value: <span class="syn-str">"Alan Turing"</span>})
+    args2.push(driver.NamedValue{name: <span class="syn-str">"age"</span>, ordinal: 2, value: 41})
+    args2.push(driver.NamedValue{name: <span class="syn-str">"salary"</span>, ordinal: 3, value: 140000.0})
+    args2.push(driver.NamedValue{name: <span class="syn-str">"active"</span>, ordinal: 4, value: true})
+
+    res_ins2 <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"INSERT INTO developers (name, age, salary, active) VALUES (?, ?, ?, ?);"</span>, args2)
+    <span class="syn-kw">if</span> res_ins2.err.len &gt; 0 {
+        println(<span class="syn-str">"INSERT 2 error: "</span> + res_ins2.err)
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    println(<span class="syn-str">"3. Inserted developer 2, id="</span> + str(res_ins2.last_insert_id) + <span class="syn-str">", rows_affected="</span> + str(res_ins2.rows_affected))
+
+    <span class="syn-cmt">// 5. 查询所有记录</span>
+    rows <span class="syn-flow">:=</span> conn.query(<span class="syn-str">"SELECT id, name, age, salary, active FROM developers ORDER BY id ASC;"</span>, []driver.NamedValue{})
+    <span class="syn-kw">if</span> rows.err.len &gt; 0 {
+        println(<span class="syn-str">"QUERY error: "</span> + rows.err)
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    println(<span class="syn-str">"4. Query returned columns count: "</span> + str(rows.ncols))
+    $col_str <span class="syn-flow">:=</span> <span class="syn-str">"   Columns: "</span>
+    <span class="syn-kw">for</span> ci <span class="syn-kw">in</span> 0:rows.columns.len {
+        <span class="syn-kw">if</span> ci &gt; 0 {
+            col_str = col_str + <span class="syn-str">", "</span>
+        }
+        col_str = col_str + rows.columns[ci]
+    }
+    println(col_str)
+
+    nrows <span class="syn-flow">:=</span> rows.cells.len / rows.ncols
+    println(<span class="syn-str">"   Total rows: "</span> + str(nrows))
+    $r <span class="syn-flow">:=</span> 0
+    <span class="syn-kw">while</span> r &lt; nrows {
+        base <span class="syn-flow">:=</span> r * rows.ncols
+        id_str <span class="syn-flow">:=</span> rows.cells[base]
+        name_str <span class="syn-flow">:=</span> rows.cells[base + 1]
+        age_str <span class="syn-flow">:=</span> rows.cells[base + 2]
+        sal_str <span class="syn-flow">:=</span> rows.cells[base + 3]
+        act_str <span class="syn-flow">:=</span> rows.cells[base + 4]
+        println(<span class="syn-str">"   Row "</span> + str(r + 1) + <span class="syn-str">": id="</span> + id_str + <span class="syn-str">", name="</span> + name_str + <span class="syn-str">", age="</span> + age_str + <span class="syn-str">", salary="</span> + sal_str + <span class="syn-str">", active="</span> + act_str)
+        r = r + 1
+    }
+
+    <span class="syn-cmt">// 6. 带参数的查询</span>
+    $qargs <span class="syn-flow">:=</span> []driver.NamedValue{}
+    qargs.push(driver.NamedValue{name: <span class="syn-str">"name"</span>, ordinal: 1, value: <span class="syn-str">"Alan Turing"</span>})
+    rows_filtered <span class="syn-flow">:=</span> conn.query(<span class="syn-str">"SELECT id, name, age FROM developers WHERE name = ?;"</span>, qargs)
+    <span class="syn-kw">if</span> rows_filtered.err.len &gt; 0 {
+        println(<span class="syn-str">"FILTERED QUERY error: "</span> + rows_filtered.err)
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    <span class="syn-kw">if</span> rows_filtered.cells.len &gt;= 3 {
+        println(<span class="syn-str">"5. Parameterized query successful: found "</span> + rows_filtered.cells[1] + <span class="syn-str">", age="</span> + rows_filtered.cells[2])
+    }
+
+    <span class="syn-cmt">// 7. 更新操作</span>
+    $uargs <span class="syn-flow">:=</span> []driver.NamedValue{}
+    uargs.push(driver.NamedValue{name: <span class="syn-str">"age"</span>, ordinal: 1, value: 37})
+    uargs.push(driver.NamedValue{name: <span class="syn-str">"id"</span>, ordinal: 2, value: 1})
+    res_up <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"UPDATE developers SET age = ? WHERE id = ?;"</span>, uargs)
+    <span class="syn-kw">if</span> res_up.err.len &gt; 0 {
+        println(<span class="syn-str">"UPDATE error: "</span> + res_up.err)
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    println(<span class="syn-str">"6. Updated developer 1: rows_affected="</span> + str(res_up.rows_affected))
+
+    <span class="syn-cmt">// 8. 事务支持</span>
+    tx <span class="syn-flow">:=</span> conn.begin()
+    $tx_args <span class="syn-flow">:=</span> []driver.NamedValue{}
+    tx_args.push(driver.NamedValue{name: <span class="syn-str">"name"</span>, ordinal: 1, value: <span class="syn-str">"Grace Hopper"</span>})
+    tx_args.push(driver.NamedValue{name: <span class="syn-str">"age"</span>, ordinal: 2, value: 85})
+    tx_args.push(driver.NamedValue{name: <span class="syn-str">"salary"</span>, ordinal: 3, value: 160000.0})
+    tx_args.push(driver.NamedValue{name: <span class="syn-str">"active"</span>, ordinal: 4, value: true})
+    res_tx <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"INSERT INTO developers (name, age, salary, active) VALUES (?, ?, ?, ?);"</span>, tx_args)
+    <span class="syn-kw">if</span> res_tx.err.len &gt; 0 {
+        println(<span class="syn-str">"TX INSERT error: "</span> + res_tx.err)
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    commit_err <span class="syn-flow">:=</span> tx.commit()
+    <span class="syn-kw">if</span> commit_err.len &gt; 0 {
+        println(<span class="syn-str">"TX COMMIT error: "</span> + commit_err)
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    println(<span class="syn-str">"7. Transaction committed successfully."</span>)
+
+    <span class="syn-cmt">// 9. 关闭与清理</span>
+    conn.close()
+    remove_if_exists(db_file)
+    println(<span class="syn-str">"=== SQLite Standalone Tests Completed Successfully! ==="</span>)
+    <span class="syn-flow">&lt;&lt;</span> 0
+}</code></pre></div>
+</details>
+</section>
+<h2 id="api-declarations">API declarations</h2>
+<article class="api-item" id="struct-NamedValue">
+<h2><code>struct NamedValue</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> NamedValue {
+    <span class="syn-kw">pub</span> name <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> ordinal <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> value temp
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating name, ordinal, value.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>name</code> <span class="type">string</span></dt><dd>name</dd>
+<dt><code>ordinal</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>value</code> <span class="type">temp</span></dt><dd>field (temp)</dd>
+</dl>
+<p><a href="#example-9ec3ead30624">See usage example</a></p>
+</article>
+<article class="api-item" id="struct-ExecResult">
+<h2><code>struct ExecResult</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> ExecResult {
+    <span class="syn-kw">pub</span> last_insert_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> rows_affected <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> err <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating last_insert_id, rows_affected, err.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>last_insert_id</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>rows_affected</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>err</code> <span class="type">string</span></dt><dd>error</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-RowStep">
+<h2><code>struct RowStep</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> RowStep {
+    <span class="syn-kw">pub</span> values []<span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> ok <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> err <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating values, ok, err.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>values</code> <span class="type">[]string</span></dt><dd>field ([]string)</dd>
+<dt><code>ok</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+<dt><code>err</code> <span class="type">string</span></dt><dd>error</dd>
+</dl>
+</article>
+<article class="api-item" id="iface-RowsCursor">
+<h2><code>struct@ RowsCursor</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct@</span> RowsCursor {
+    <span class="syn-kw">fn</span> columns() []<span class="syn-type">string</span>
+    <span class="syn-kw">fn</span> column_types() []<span class="syn-type">string</span>
+    <span class="syn-kw">fn</span> next_row() RowStep
+    <span class="syn-kw">fn</span> close() <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Method-set constraint <code>RowsCursor</code>.</p>
+<h3>Required methods</h3>
+<dl class="api-params">
+<dt><code>columns</code> <span class="type">fn columns() []string</span></dt><dd>Execute <code>columns</code> on <code>RowsCursor</code>.</dd>
+<dt><code>column_types</code> <span class="type">fn column_types() []string</span></dt><dd>Operation on <code>RowsCursor</code>: column types.</dd>
+<dt><code>next_row</code> <span class="type">fn next_row() RowStep</span></dt><dd>Operation on <code>RowsCursor</code>: next row.</dd>
+<dt><code>close</code> <span class="type">fn close() string</span></dt><dd>Operation on <code>RowsCursor</code>: close the resource.</dd>
+</dl>
+</article>
+<article class="api-item" id="RowsCursor-columns">
+<h2><code>(RowsCursor) columns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> columns() []<span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>columns</code> on <code>RowsCursor</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]string — slice result</p>
+</article>
+<article class="api-item" id="RowsCursor-column_types">
+<h2><code>(RowsCursor) column_types</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> column_types() []<span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>RowsCursor</code>: column types.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]string — slice result</p>
+</article>
+<article class="api-item" id="RowsCursor-next_row">
+<h2><code>(RowsCursor) next_row</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> next_row() RowStep</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>RowsCursor</code>: next row.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>RowStep — a value of this type</p>
+</article>
+<article class="api-item" id="RowsCursor-close">
+<h2><code>(RowsCursor) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> close() <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>RowsCursor</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="struct-CursorBox">
+<h2><code>struct CursorBox</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> CursorBox {
+    <span class="syn-kw">pub</span> cur RowsCursor
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating cur.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>cur</code> <span class="type">RowsCursor</span></dt><dd>field (RowsCursor)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-RowsResult">
+<h2><code>struct RowsResult</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> RowsResult {
+    <span class="syn-kw">pub</span> columns []<span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> cells []<span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> ncols <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> err <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating columns, cells, ncols, err.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>columns</code> <span class="type">[]string</span></dt><dd>field ([]string)</dd>
+<dt><code>cells</code> <span class="type">[]string</span></dt><dd>field ([]string)</dd>
+<dt><code>ncols</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>err</code> <span class="type">string</span></dt><dd>error</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-Number">
+<h2><code>struct Number</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Number {
+    <span class="syn-kw">pub</span> n <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> ok <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating n, ok.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit</dd>
+<dt><code>ok</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-NullInfo">
+<h2><code>struct NullInfo</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> NullInfo {
+    <span class="syn-kw">pub</span> nullable <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> ok <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating nullable, ok.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>nullable</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+<dt><code>ok</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-DecimalSize">
+<h2><code>struct DecimalSize</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> DecimalSize {
+    <span class="syn-kw">pub</span> precision <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> scale <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> ok <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating precision, scale, ok.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>precision</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>scale</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>ok</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-Null">
+<h2><code>struct Null</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Null {
+
+}</code></pre></div>
+<h3>Purpose</h3>
+<p><code>Null</code> context or state structure.</p>
+<h3>Public fields</h3>
+<p class="api-none">This type has no public fields.</p>
+</article>
+<article class="api-item" id="iface-Stmt">
+<h2><code>struct@ Stmt</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct@</span> Stmt {
+    <span class="syn-kw">fn</span> num_input() <span class="syn-type">int</span>
+    <span class="syn-kw">fn</span> exec([]NamedValue) ExecResult
+    <span class="syn-kw">fn</span> exec_context(&amp;context.Context, []NamedValue) ExecResult
+    <span class="syn-kw">fn</span> query([]NamedValue) RowsResult
+    <span class="syn-kw">fn</span> query_context(&amp;context.Context, []NamedValue) RowsResult
+    <span class="syn-kw">fn</span> close() <span class="syn-type">string</span>
+    <span class="syn-kw">fn</span> last_error() <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Method-set constraint <code>Stmt</code>.</p>
+<h3>Required methods</h3>
+<dl class="api-params">
+<dt><code>num_input</code> <span class="type">fn num_input() int</span></dt><dd>Operation on <code>Stmt</code>: num input.</dd>
+<dt><code>exec</code> <span class="type">fn exec([]NamedValue) ExecResult</span></dt><dd>Execute SQL statement or service command and return result.</dd>
+<dt><code>exec_context</code> <span class="type">fn exec_context(&amp;context.Context, []NamedValue) ExecResult</span></dt><dd>Operation on <code>Stmt</code>: exec context.</dd>
+<dt><code>query</code> <span class="type">fn query([]NamedValue) RowsResult</span></dt><dd>Execute <code>query</code> on <code>Stmt</code>.</dd>
+<dt><code>query_context</code> <span class="type">fn query_context(&amp;context.Context, []NamedValue) RowsResult</span></dt><dd>Operation on <code>Stmt</code>: query context.</dd>
+<dt><code>close</code> <span class="type">fn close() string</span></dt><dd>Operation on <code>Stmt</code>: close the resource.</dd>
+<dt><code>last_error</code> <span class="type">fn last_error() string</span></dt><dd>Operation on <code>Stmt</code>: last error.</dd>
+</dl>
+</article>
+<article class="api-item" id="Stmt-num_input">
+<h2><code>(Stmt) num_input</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> num_input() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Stmt</code>: num input.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="Stmt-exec">
+<h2><code>(Stmt) exec</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> exec([]NamedValue) ExecResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute SQL statement or service command and return result.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>namedValue</code> <span class="type">[]NamedValue</span></dt><dd>namedValue ([]NamedValue)</dd>
+</dl>
+<h3>Returns</h3>
+<p>ExecResult — a value of this type</p>
+</article>
+<article class="api-item" id="Stmt-exec_context">
+<h2><code>(Stmt) exec_context</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> exec_context(&amp;context.Context, []NamedValue) ExecResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Stmt</code>: exec context.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>context</code> <span class="type">&amp;context.Context</span></dt><dd>context (read-only borrow; caller keeps the original; type &amp;context.Context)</dd>
+<dt><code>namedValue</code> <span class="type">[]NamedValue</span></dt><dd>namedValue ([]NamedValue)</dd>
+</dl>
+<h3>Returns</h3>
+<p>ExecResult — a value of this type</p>
+</article>
+<article class="api-item" id="Stmt-query">
+<h2><code>(Stmt) query</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> query([]NamedValue) RowsResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>query</code> on <code>Stmt</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>namedValue</code> <span class="type">[]NamedValue</span></dt><dd>namedValue ([]NamedValue)</dd>
+</dl>
+<h3>Returns</h3>
+<p>RowsResult — a value of this type</p>
+</article>
+<article class="api-item" id="Stmt-query_context">
+<h2><code>(Stmt) query_context</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> query_context(&amp;context.Context, []NamedValue) RowsResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Stmt</code>: query context.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>context</code> <span class="type">&amp;context.Context</span></dt><dd>context (read-only borrow; caller keeps the original; type &amp;context.Context)</dd>
+<dt><code>namedValue</code> <span class="type">[]NamedValue</span></dt><dd>namedValue ([]NamedValue)</dd>
+</dl>
+<h3>Returns</h3>
+<p>RowsResult — a value of this type</p>
+</article>
+<article class="api-item" id="Stmt-close">
+<h2><code>(Stmt) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> close() <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Stmt</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="Stmt-last_error">
+<h2><code>(Stmt) last_error</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> last_error() <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Stmt</code>: last error.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="iface-Tx">
+<h2><code>struct@ Tx</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct@</span> Tx {
+    <span class="syn-kw">fn</span> commit() <span class="syn-type">string</span>
+    <span class="syn-kw">fn</span> rollback() <span class="syn-type">string</span>
+    <span class="syn-kw">fn</span> last_error() <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Method-set constraint <code>Tx</code>.</p>
+<h3>Required methods</h3>
+<dl class="api-params">
+<dt><code>commit</code> <span class="type">fn commit() string</span></dt><dd>Execute <code>commit</code> on <code>Tx</code>.</dd>
+<dt><code>rollback</code> <span class="type">fn rollback() string</span></dt><dd>Execute <code>rollback</code> on <code>Tx</code>.</dd>
+<dt><code>last_error</code> <span class="type">fn last_error() string</span></dt><dd>Operation on <code>Tx</code>: last error.</dd>
+</dl>
+</article>
+<article class="api-item" id="Tx-commit">
+<h2><code>(Tx) commit</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> commit() <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>commit</code> on <code>Tx</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="Tx-rollback">
+<h2><code>(Tx) rollback</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> rollback() <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>rollback</code> on <code>Tx</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="Tx-last_error">
+<h2><code>(Tx) last_error</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> last_error() <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Tx</code>: last error.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="iface-Conn">
+<h2><code>struct@ Conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct@</span> Conn {
+    <span class="syn-kw">fn</span> ping() <span class="syn-type">string</span>
+    <span class="syn-kw">fn</span> exec(<span class="syn-type">string</span>, []NamedValue) ExecResult
+    <span class="syn-kw">fn</span> exec_context(&amp;context.Context, <span class="syn-type">string</span>, []NamedValue) ExecResult
+    <span class="syn-kw">fn</span> query(<span class="syn-type">string</span>, []NamedValue) RowsResult
+    <span class="syn-kw">fn</span> query_context(&amp;context.Context, <span class="syn-type">string</span>, []NamedValue) RowsResult
+    <span class="syn-kw">fn</span> close() <span class="syn-type">string</span>
+    <span class="syn-kw">fn</span> dup() Conn
+    <span class="syn-kw">fn</span> prepare(<span class="syn-type">string</span>) Stmt
+    <span class="syn-kw">fn</span> prepare_context(&amp;context.Context, <span class="syn-type">string</span>) Stmt
+    <span class="syn-kw">fn</span> begin() Tx
+    <span class="syn-kw">fn</span> begin_tx(<span class="syn-type">int</span>, <span class="syn-type">bool</span>) Tx
+    <span class="syn-kw">fn</span> reset_session(&amp;context.Context) <span class="syn-type">string</span>
+    <span class="syn-kw">fn</span> is_valid() <span class="syn-type">bool</span>
+    <span class="syn-kw">fn</span> last_error() <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Method-set constraint <code>Conn</code>.</p>
+<h3>Required methods</h3>
+<dl class="api-params">
+<dt><code>ping</code> <span class="type">fn ping() string</span></dt><dd>Send a ping heartbeat request to verify connection liveness.</dd>
+<dt><code>exec</code> <span class="type">fn exec(string, []NamedValue) ExecResult</span></dt><dd>Execute SQL statement or service command and return result.</dd>
+<dt><code>exec_context</code> <span class="type">fn exec_context(&amp;context.Context, string, []NamedValue) ExecResult</span></dt><dd>Operation on <code>Conn</code>: exec context.</dd>
+<dt><code>query</code> <span class="type">fn query(string, []NamedValue) RowsResult</span></dt><dd>Execute <code>query</code> on <code>Conn</code>.</dd>
+<dt><code>query_context</code> <span class="type">fn query_context(&amp;context.Context, string, []NamedValue) RowsResult</span></dt><dd>Operation on <code>Conn</code>: query context.</dd>
+<dt><code>close</code> <span class="type">fn close() string</span></dt><dd>Operation on <code>Conn</code>: close the resource.</dd>
+<dt><code>dup</code> <span class="type">fn dup() Conn</span></dt><dd>Create and return a duplicate object holding independent state.</dd>
+<dt><code>prepare</code> <span class="type">fn prepare(string) Stmt</span></dt><dd>Execute <code>prepare</code> on <code>Conn</code>.</dd>
+<dt><code>prepare_context</code> <span class="type">fn prepare_context(&amp;context.Context, string) Stmt</span></dt><dd>Operation on <code>Conn</code>: prepare context.</dd>
+<dt><code>begin</code> <span class="type">fn begin() Tx</span></dt><dd>Execute <code>begin</code> on <code>Conn</code>.</dd>
+<dt><code>begin_tx</code> <span class="type">fn begin_tx(int, bool) Tx</span></dt><dd>Operation on <code>Conn</code>: begin tx.</dd>
+<dt><code>reset_session</code> <span class="type">fn reset_session(&amp;context.Context) string</span></dt><dd>Operation on <code>Conn</code>: reset session.</dd>
+<dt><code>is_valid</code> <span class="type">fn is_valid() bool</span></dt><dd>Operation on <code>Conn</code>: whether it is valid.</dd>
+<dt><code>last_error</code> <span class="type">fn last_error() string</span></dt><dd>Operation on <code>Conn</code>: last error.</dd>
+</dl>
+</article>
+<article class="api-item" id="Conn-ping">
+<h2><code>(Conn) ping</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> ping() <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Send a ping heartbeat request to verify connection liveness.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="Conn-exec">
+<h2><code>(Conn) exec</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> exec(<span class="syn-type">string</span>, []NamedValue) ExecResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute SQL statement or service command and return result.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>string</code> <span class="type">string</span></dt><dd>string (string)</dd>
+<dt><code>namedValue</code> <span class="type">[]NamedValue</span></dt><dd>namedValue ([]NamedValue)</dd>
+</dl>
+<h3>Returns</h3>
+<p>ExecResult — a value of this type</p>
+</article>
+<article class="api-item" id="Conn-exec_context">
+<h2><code>(Conn) exec_context</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> exec_context(&amp;context.Context, <span class="syn-type">string</span>, []NamedValue) ExecResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Conn</code>: exec context.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>context</code> <span class="type">&amp;context.Context</span></dt><dd>context (read-only borrow; caller keeps the original; type &amp;context.Context)</dd>
+<dt><code>string</code> <span class="type">string</span></dt><dd>string (string)</dd>
+<dt><code>namedValue</code> <span class="type">[]NamedValue</span></dt><dd>namedValue ([]NamedValue)</dd>
+</dl>
+<h3>Returns</h3>
+<p>ExecResult — a value of this type</p>
+</article>
+<article class="api-item" id="Conn-query">
+<h2><code>(Conn) query</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> query(<span class="syn-type">string</span>, []NamedValue) RowsResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>query</code> on <code>Conn</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>string</code> <span class="type">string</span></dt><dd>string (string)</dd>
+<dt><code>namedValue</code> <span class="type">[]NamedValue</span></dt><dd>namedValue ([]NamedValue)</dd>
+</dl>
+<h3>Returns</h3>
+<p>RowsResult — a value of this type</p>
+</article>
+<article class="api-item" id="Conn-query_context">
+<h2><code>(Conn) query_context</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> query_context(&amp;context.Context, <span class="syn-type">string</span>, []NamedValue) RowsResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Conn</code>: query context.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>context</code> <span class="type">&amp;context.Context</span></dt><dd>context (read-only borrow; caller keeps the original; type &amp;context.Context)</dd>
+<dt><code>string</code> <span class="type">string</span></dt><dd>string (string)</dd>
+<dt><code>namedValue</code> <span class="type">[]NamedValue</span></dt><dd>namedValue ([]NamedValue)</dd>
+</dl>
+<h3>Returns</h3>
+<p>RowsResult — a value of this type</p>
+</article>
+<article class="api-item" id="Conn-close">
+<h2><code>(Conn) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> close() <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Conn</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="Conn-dup">
+<h2><code>(Conn) dup</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> dup() Conn</code></pre></div>
+<h3>Purpose</h3>
+<p>Create and return a duplicate object holding independent state.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>Conn — a value of this type</p>
+</article>
+<article class="api-item" id="Conn-prepare">
+<h2><code>(Conn) prepare</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> prepare(<span class="syn-type">string</span>) Stmt</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>prepare</code> on <code>Conn</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>string</code> <span class="type">string</span></dt><dd>string (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Stmt — a value of this type</p>
+</article>
+<article class="api-item" id="Conn-prepare_context">
+<h2><code>(Conn) prepare_context</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> prepare_context(&amp;context.Context, <span class="syn-type">string</span>) Stmt</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Conn</code>: prepare context.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>context</code> <span class="type">&amp;context.Context</span></dt><dd>context (read-only borrow; caller keeps the original; type &amp;context.Context)</dd>
+<dt><code>string</code> <span class="type">string</span></dt><dd>string (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Stmt — a value of this type</p>
+</article>
+<article class="api-item" id="Conn-begin">
+<h2><code>(Conn) begin</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> begin() Tx</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>begin</code> on <code>Conn</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>Tx — a value of this type</p>
+</article>
+<article class="api-item" id="Conn-begin_tx">
+<h2><code>(Conn) begin_tx</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> begin_tx(<span class="syn-type">int</span>, <span class="syn-type">bool</span>) Tx</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Conn</code>: begin tx.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>int</code> <span class="type">int</span></dt><dd>int (int)</dd>
+<dt><code>bool</code> <span class="type">bool</span></dt><dd>bool (bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Tx — a value of this type</p>
+</article>
+<article class="api-item" id="Conn-reset_session">
+<h2><code>(Conn) reset_session</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> reset_session(&amp;context.Context) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Conn</code>: reset session.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>context</code> <span class="type">&amp;context.Context</span></dt><dd>context (read-only borrow; caller keeps the original; type &amp;context.Context)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="Conn-is_valid">
+<h2><code>(Conn) is_valid</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> is_valid() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Conn</code>: whether it is valid.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="Conn-last_error">
+<h2><code>(Conn) last_error</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> last_error() <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Conn</code>: last error.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="iface-Driver">
+<h2><code>struct@ Driver</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct@</span> Driver {
+    <span class="syn-kw">fn</span> open(<span class="syn-type">string</span>) Conn
+    <span class="syn-kw">fn</span> dup() Driver
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Method-set constraint <code>Driver</code>.</p>
+<h3>Required methods</h3>
+<dl class="api-params">
+<dt><code>open</code> <span class="type">fn open(string) Conn</span></dt><dd>Operation on <code>Driver</code>: open resource or establish connection.</dd>
+<dt><code>dup</code> <span class="type">fn dup() Driver</span></dt><dd>Create and return a duplicate object holding independent state.</dd>
+</dl>
+</article>
+<article class="api-item" id="Driver-open">
+<h2><code>(Driver) open</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> open(<span class="syn-type">string</span>) Conn</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Driver</code>: open resource or establish connection.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>string</code> <span class="type">string</span></dt><dd>string (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Conn — a value of this type</p>
+</article>
+<article class="api-item" id="Driver-dup">
+<h2><code>(Driver) dup</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> dup() Driver</code></pre></div>
+<h3>Purpose</h3>
+<p>Create and return a duplicate object holding independent state.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>Driver — a value of this type</p>
+</article>
+<article class="api-item" id="iface-Connector">
+<h2><code>struct@ Connector</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct@</span> Connector {
+    <span class="syn-kw">fn</span> connect(&amp;context.Context) Conn
+    <span class="syn-kw">fn</span> driver() Driver
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Method-set constraint <code>Connector</code>.</p>
+<h3>Required methods</h3>
+<dl class="api-params">
+<dt><code>connect</code> <span class="type">fn connect(&amp;context.Context) Conn</span></dt><dd>Establish network connection to the target server endpoint.</dd>
+<dt><code>driver</code> <span class="type">fn driver() Driver</span></dt><dd>Operation on <code>Connector</code>: return the database driver instance implementing driver.Driver.</dd>
+</dl>
+</article>
+<article class="api-item" id="Connector-connect">
+<h2><code>(Connector) connect</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> connect(&amp;context.Context) Conn</code></pre></div>
+<h3>Purpose</h3>
+<p>Establish network connection to the target server endpoint.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+<dt><code>context</code> <span class="type">&amp;context.Context</span></dt><dd>context (read-only borrow; caller keeps the original; type &amp;context.Context)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Conn — a value of this type</p>
+</article>
+<article class="api-item" id="Connector-driver">
+<h2><code>(Connector) driver</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">fn</span> driver() Driver</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Connector</code>: return the database driver instance implementing driver.Driver.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>self</code> <span class="type">Self</span></dt><dd>The <code>Self</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>Driver — a value of this type</p>
+</article>
+<article class="api-item" id="encode_value">
+<h2><code>encode_value</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> encode_value(v temp) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Encode value data.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">temp</span></dt><dd>value (temp)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="decode_value_checked">
+<h2><code>decode_value_checked</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decode_value_checked(s <span class="syn-type">string</span>) temp</code></pre></div>
+<h3>Purpose</h3>
+<p>Decode value checked data. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">string</span></dt><dd>source string (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>temp — a value of this type</p>
+</article>
+<article class="api-item" id="decode_value">
+<h2><code>decode_value</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decode_value(s <span class="syn-type">string</span>) temp</code></pre></div>
+<h3>Purpose</h3>
+<p>Decode value data.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">string</span></dt><dd>source string (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>temp — a value of this type</p>
+</article>
+<article class="api-item" id="exec_ok">
+<h2><code>exec_ok</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> exec_ok(id <span class="syn-type">int</span>, n <span class="syn-type">int</span>) ExecResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Build an ExecResult indicating successful statement execution.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>id</code> <span class="type">int</span></dt><dd>id (int)</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>ExecResult — a value of this type</p>
+</article>
+<article class="api-item" id="exec_err">
+<h2><code>exec_err</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> exec_err(msg <span class="syn-type">string</span>) ExecResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Build an ExecResult indicating statement execution failure.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>msg</code> <span class="type">string</span></dt><dd>message (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>ExecResult — a value of this type</p>
+</article>
+<article class="api-item" id="rows_ok">
+<h2><code>rows_ok</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> rows_ok(cols []<span class="syn-type">string</span>, cells []<span class="syn-type">string</span>, ncols <span class="syn-type">int</span>) RowsResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Rows ok.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>cols</code> <span class="type">[]string</span></dt><dd>cols ([]string)</dd>
+<dt><code>cells</code> <span class="type">[]string</span></dt><dd>cells ([]string)</dd>
+<dt><code>ncols</code> <span class="type">int</span></dt><dd>ncols (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>RowsResult — a value of this type</p>
+</article>
+<article class="api-item" id="rows_ok_typed">
+<h2><code>rows_ok_typed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> rows_ok_typed(cols []<span class="syn-type">string</span>, col_types []<span class="syn-type">string</span>, cells []<span class="syn-type">string</span>, ncols <span class="syn-type">int</span>) RowsResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Rows ok typed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>cols</code> <span class="type">[]string</span></dt><dd>cols ([]string)</dd>
+<dt><code>col_types</code> <span class="type">[]string</span></dt><dd>col_types ([]string)</dd>
+<dt><code>cells</code> <span class="type">[]string</span></dt><dd>cells ([]string)</dd>
+<dt><code>ncols</code> <span class="type">int</span></dt><dd>ncols (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>RowsResult — a value of this type</p>
+</article>
+<article class="api-item" id="rows_stream">
+<h2><code>rows_stream</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> rows_stream(cols []<span class="syn-type">string</span>, col_types []<span class="syn-type">string</span>, cur RowsCursor) RowsResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Rows stream.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>cols</code> <span class="type">[]string</span></dt><dd>cols ([]string)</dd>
+<dt><code>col_types</code> <span class="type">[]string</span></dt><dd>col_types ([]string)</dd>
+<dt><code>cur</code> <span class="type">RowsCursor</span></dt><dd>cur (RowsCursor)</dd>
+</dl>
+<h3>Returns</h3>
+<p>RowsResult — a value of this type</p>
+</article>
+<article class="api-item" id="rows_err">
+<h2><code>rows_err</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> rows_err(msg <span class="syn-type">string</span>) RowsResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Build a RowsResult indicating query error.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>msg</code> <span class="type">string</span></dt><dd>message (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>RowsResult — a value of this type</p>
+</article>
+<article class="api-item" id="-RowsResult-has_stream">
+<h2><code>(&amp;RowsResult) has_stream</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r &amp;RowsResult) has_stream() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;RowsResult</code>: whether it has stream.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">&amp;RowsResult</span></dt><dd>The <code>RowsResult</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--RowsResult-take_cursor">
+<h2><code>($&amp;RowsResult) take_cursor</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r <span class="syn-borrow">$&amp;</span>RowsResult) take_cursor() CursorBox</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;RowsResult</code>: take cursor.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">$&amp;RowsResult</span></dt><dd>The <code>RowsResult</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>CursorBox — a value of this type</p>
+</article>
+<article class="api-item" id="close_cursor">
+<h2><code>close_cursor</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> close_cursor(b CursorBox) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Close cursor.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">CursorBox</span></dt><dd>b (CursorBox)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="close_stmt">
+<h2><code>close_stmt</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> close_stmt(s Stmt) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Close stmt.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">Stmt</span></dt><dd>s (Stmt)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="close_conn">
+<h2><code>close_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> close_conn(c Conn) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Close connection.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">Conn</span></dt><dd>byte or character code (Conn)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="-RowsResult-column_types">
+<h2><code>(&amp;RowsResult) column_types</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r &amp;RowsResult) column_types() []<span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;RowsResult</code>: column types.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">&amp;RowsResult</span></dt><dd>The <code>RowsResult</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]string — slice result</p>
+</article>
+<article class="api-item" id="err_bad_conn">
+<h2><code>err_bad_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> err_bad_conn() <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Err bad connection.</p>
+<h3>Parameters</h3>
+<p class="api-none">No arguments are required.</p>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="is_bad_conn">
+<h2><code>is_bad_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> is_bad_conn(msg <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Whether it is bad conn.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>msg</code> <span class="type">string</span></dt><dd>message (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>

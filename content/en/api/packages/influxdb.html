@@ -1,0 +1,1542 @@
+<!--title: #github.com/xulang-org/packages/influxdb-->
+<p class="crumb">API</p>
+<h1><code>#github.com/xulang-org/packages/influxdb</code></h1>
+<!--xu-api-version: 0.19.2-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">import: <code>influxdb #github.com/xulang-org/packages/influxdb</code></p>
+<p class="meta">counts: 10 functions, 81 methods, 7 types, 4 constants, 0 method sets</p>
+<p class="lead">InfluxDB v2 Time-Series Database Driver for Xu Features Native HTTP/1.1 REST communication via Xu standard library. Full support for InfluxDB Line Protocol point creation and batch writing. Flux script query support with annotated CSV output. Server health check &amp; ping endpoints. Reusable HTTP connections with shared borrow/return and close state. Full compatibility with InfluxDB 2.x+.</p>
+<p class="note">github.com/xulang-org/packages · <a href="/docs/packages">Install and use</a></p>
+<p><a href="#examples">Examples</a> · <a href="#api-declarations">API declarations</a></p>
+<section class="api-examples" id="examples">
+<h2>Examples</h2>
+<p>These sources come from the official examples repository and can be copied or downloaded. Run them with a local Xu SDK in the complete project; network, database, and desktop examples require the corresponding services or assets.</p>
+<details class="api-example" id="example-6598b8f8428e" open>
+<summary><code>32_standalone_influxdb/main.xu</code></summary>
+<p class="meta">Required SDK: Xu 0.19.0 · <a href="https://github.com/xulang-org/examples/tree/1a10e07caffc8037d57371a561e1bc43a3bf47ad/32_standalone_influxdb">Complete project</a> · <a href="/api-examples/sources/32_standalone_influxdb/main.xu" download>Download source</a></p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre tabindex="0" aria-label="32_standalone_influxdb/main.xu"><code class="language-xu">@main
+
+influxdb <span class="syn-import"><span class="hash">#</span>github</span>.com/xulang-org/packages/influxdb
+<span class="syn-import"><span class="hash">#</span>errors</span>
+
+<span class="syn-kw">fn</span> verify_influxdb_health() {
+    println(<span class="syn-str">"--- 1. Testing InfluxDB Health &amp; Ping ---"</span>)
+    $client <span class="syn-flow">:=</span> influxdb.open(
+        <span class="syn-str">"http://127.0.0.1:8086"</span>,
+        <span class="syn-str">"my-super-secret-token"</span>,
+        <span class="syn-str">"xu-org"</span>,
+        <span class="syn-str">"xu-bucket"</span>
+    )
+
+    is_ping <span class="syn-flow">:=</span> client.ping() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Ping failed: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    <span class="syn-kw">if</span> is_ping {
+        println(<span class="syn-str">"   [PASS] Ping succeeded."</span>)
+    }
+
+    is_health <span class="syn-flow">:=</span> client.health() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Health check failed: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    <span class="syn-kw">if</span> is_health {
+        println(<span class="syn-str">"   [PASS] Health check passed."</span>)
+    }
+}
+
+<span class="syn-kw">fn</span> verify_influxdb_write_query() {
+    println(<span class="syn-str">"\n--- 2. Testing InfluxDB Line Protocol &amp; Flux Query ---"</span>)
+    $client <span class="syn-flow">:=</span> influxdb.open(
+        <span class="syn-str">"http://127.0.0.1:8086"</span>,
+        <span class="syn-str">"my-super-secret-token"</span>,
+        <span class="syn-str">"xu-org"</span>,
+        <span class="syn-str">"xu-bucket"</span>
+    )
+
+    <span class="syn-cmt">// 1. Write single point using Point builder</span>
+    println(<span class="syn-str">"   Constructing point 'cpu_load' with tags &amp; fields..."</span>)
+    $pt <span class="syn-flow">:=</span> influxdb.new_point(<span class="syn-str">"cpu_load"</span>)
+    pt.add_tag(<span class="syn-str">"host"</span>, <span class="syn-str">"worker-01"</span>)
+    pt.add_tag(<span class="syn-str">"env"</span>, <span class="syn-str">"prod"</span>)
+    pt.add_field_float(<span class="syn-str">"usage"</span>, <span class="syn-str">"45.8"</span>)
+    pt.add_field_int(<span class="syn-str">"cores"</span>, 16)
+    pt.add_field_bool(<span class="syn-str">"alert"</span>, false)
+
+    client.write_point(pt) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] write_point failed: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Point written successfully."</span>)
+
+    <span class="syn-cmt">// 2. Write raw batch lines</span>
+    println(<span class="syn-str">"   Writing batch metrics via raw line protocol..."</span>)
+    $raw_lines <span class="syn-flow">:=</span> <span class="syn-str">"mem_metrics,host=worker-01 total=32768i,used=16384i\n"</span>
+    raw_lines = raw_lines + <span class="syn-str">"mem_metrics,host=worker-02 total=65536i,used=20480i\n"</span>
+    client.write_raw(raw_lines) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] write_raw failed: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Batch lines written successfully."</span>)
+
+    <span class="syn-cmt">// 3. Query using Flux</span>
+    println(<span class="syn-str">"   Executing Flux query..."</span>)
+    flux <span class="syn-flow">:=</span> <span class="syn-str">"from(bucket: \"xu-bucket\") |&gt; range(start: -1h) |&gt; filter(fn: (r) =&gt; r._measurement == \"cpu_load\") |&gt; limit(n: 5)"</span>
+    csv <span class="syn-flow">:=</span> client.query_flux(flux) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Flux query failed: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   Flux result preview:"</span>)
+    println(csv)
+    println(<span class="syn-str">"   [PASS] Flux query executed successfully."</span>)
+}
+
+<span class="syn-kw">fn</span> verify_influxdb_pool() {
+    println(<span class="syn-str">"\n--- 3. Testing InfluxDB Connection Pool ---"</span>)
+    $p <span class="syn-flow">:=</span> influxdb.open_pool(
+        <span class="syn-str">"http://127.0.0.1:8086"</span>,
+        <span class="syn-str">"my-super-secret-token"</span>,
+        <span class="syn-str">"xu-org"</span>,
+        <span class="syn-str">"xu-bucket"</span>,
+        5
+    )
+
+    <span class="syn-cmt">// 1. Connection Reuse Test</span>
+    fd1 <span class="syn-flow">:=</span> p.get_conn()
+    println(<span class="syn-str">"   Borrow 1 fd: "</span> + str(fd1))
+    p.put_conn(fd1)
+
+    fd2 <span class="syn-flow">:=</span> p.get_conn()
+    println(<span class="syn-str">"   Borrow 2 (after return) fd: "</span> + str(fd2))
+    <span class="syn-kw">if</span> fd1 == fd2 {
+        println(<span class="syn-str">"   [PASS] Connection reused successfully (fd "</span> + str(fd1) + <span class="syn-str">" == "</span> + str(fd2) + <span class="syn-str">")"</span>)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [WARN] Different fd allocated: "</span> + str(fd1) + <span class="syn-str">" vs "</span> + str(fd2))
+    }
+
+    <span class="syn-cmt">// 2. Multi-connection concurrent borrow</span>
+    fd3 <span class="syn-flow">:=</span> p.get_conn()
+    println(<span class="syn-str">"   Borrow 3 (concurrently) fd: "</span> + str(fd3))
+    <span class="syn-kw">if</span> fd2 != fd3 {
+        println(<span class="syn-str">"   [PASS] Concurrently allocated distinct fds ("</span> + str(fd2) + <span class="syn-str">" != "</span> + str(fd3) + <span class="syn-str">")"</span>)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [FAIL] Expected distinct fds for concurrent connections!"</span>)
+    }
+    p.put_conn(fd2)
+    p.put_conn(fd3)
+
+    <span class="syn-cmt">// 3. Delegated operations via pool</span>
+    println(<span class="syn-str">"   Testing delegated operations via pool..."</span>)
+    $pt <span class="syn-flow">:=</span> influxdb.new_point(<span class="syn-str">"pool_sensor"</span>)
+    pt.add_tag(<span class="syn-str">"room"</span>, <span class="syn-str">"lab-01"</span>)
+    pt.add_field_float(<span class="syn-str">"humidity"</span>, <span class="syn-str">"55.2"</span>)
+    p.write_point(pt) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool write_point error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Pool write_point succeeded."</span>)
+
+    p.write_raw(<span class="syn-str">"pool_sensor,room=lab-02 humidity=60.1\n"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool write_raw error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Pool write_raw succeeded."</span>)
+
+    flux <span class="syn-flow">:=</span> <span class="syn-str">"from(bucket: \"xu-bucket\") |&gt; range(start: -5m) |&gt; filter(fn: (r) =&gt; r._measurement == \"pool_sensor\") |&gt; limit(n: 5)"</span>
+    csv <span class="syn-flow">:=</span> p.query_flux(flux) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool query_flux error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   Retrieved flux data preview length: "</span> + str(csv.len) + <span class="syn-str">" bytes"</span>)
+    <span class="syn-kw">if</span> csv.len &gt; 0 {
+        println(<span class="syn-str">"   [PASS] Pool delegated query_flux succeeded."</span>)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [FAIL] Pool query returned empty."</span>)
+    }
+
+    p.close()
+    println(<span class="syn-str">"   [PASS] InfluxDB Pool closed cleanly."</span>)
+}
+
+<span class="syn-kw">fn</span> main() {
+    println(<span class="syn-str">"=== Xu InfluxDB v2 Time-Series Database Driver Verification ===\n"</span>)
+    verify_influxdb_health()
+    verify_influxdb_write_query()
+    verify_influxdb_pool()
+    println(<span class="syn-str">"\n[INFLUXDB VERIFICATION 100% COMPLETED]"</span>)
+}</code></pre></div>
+</details>
+</section>
+<h2 id="api-declarations">API declarations</h2>
+<article class="api-item" id="open">
+<h2><code>open</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> open(endpoint <span class="syn-type">string</span>, token <span class="syn-type">string</span>, org <span class="syn-type">string</span>, bucket <span class="syn-type">string</span>) Client</code></pre></div>
+<h3>Purpose</h3>
+<p>Open resource or establish connection.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint (string)</dd>
+<dt><code>token</code> <span class="type">string</span></dt><dd>token (string)</dd>
+<dt><code>org</code> <span class="type">string</span></dt><dd>org (string)</dd>
+<dt><code>bucket</code> <span class="type">string</span></dt><dd>bucket (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Client — a value of this type</p>
+<p><a href="#example-6598b8f8428e">See usage example</a></p>
+</article>
+<article class="api-item" id="open_pool_client">
+<h2><code>open_pool_client</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> open_pool_client(endpoint <span class="syn-type">string</span>, token <span class="syn-type">string</span>, org <span class="syn-type">string</span>, bucket <span class="syn-type">string</span>, max_idle <span class="syn-type">int</span>) Pool</code></pre></div>
+<h3>Purpose</h3>
+<p>Open pool client.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint (string)</dd>
+<dt><code>token</code> <span class="type">string</span></dt><dd>token (string)</dd>
+<dt><code>org</code> <span class="type">string</span></dt><dd>org (string)</dd>
+<dt><code>bucket</code> <span class="type">string</span></dt><dd>bucket (string)</dd>
+<dt><code>max_idle</code> <span class="type">int</span></dt><dd>max_idle (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Pool — a value of this type</p>
+</article>
+<article class="api-item" id="const-MAX_WRITE_BODY_BYTES">
+<h2><code>const MAX_WRITE_BODY_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_WRITE_BODY_BYTES = 67108864</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_WRITE_BODY_BYTES</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="struct-Response">
+<h2><code>struct Response</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Response {
+    <span class="syn-kw">pub</span> status_code <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> body <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Influxdb Server response payload containing status, headers, and body.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>status_code</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>body</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-Client">
+<h2><code>struct Client</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Client {
+    <span class="syn-kw">pub</span> host <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> port <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> secure <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> token <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> org <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> bucket <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> timeout_ns <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> max_retries <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> tls_insecure_skip_verify <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> tls_server_name <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> tls_root_ca_pem <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> tls_cert_pem <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> tls_key_pem <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Influxdb Client session maintaining connection and operations.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>host</code> <span class="type">string</span></dt><dd>host</dd>
+<dt><code>port</code> <span class="type">int</span></dt><dd>port</dd>
+<dt><code>secure</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+<dt><code>token</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>org</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>bucket</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>timeout_ns</code> <span class="type">int</span></dt><dd>timeout in nanoseconds</dd>
+<dt><code>max_retries</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>tls_insecure_skip_verify</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+<dt><code>tls_server_name</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>tls_root_ca_pem</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>tls_cert_pem</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>tls_key_pem</code> <span class="type">string</span></dt><dd>field (string)</dd>
+</dl>
+</article>
+<article class="api-item" id="-Client-clone_client">
+<h2><code>(&amp;Client) clone_client</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Client) clone_client() Client</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Client</code>: clone client.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>Client — a value of this type</p>
+</article>
+<article class="api-item" id="--Client-set_timeout_ns">
+<h2><code>($&amp;Client) set_timeout_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) set_timeout_ns(ns <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Client</code>: set timeout ns.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>ns</code> <span class="type">int</span></dt><dd>ns (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Client-set_max_retries">
+<h2><code>($&amp;Client) set_max_retries</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) set_max_retries(n <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Client</code>: set max retries.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Client-set_tls_server_name">
+<h2><code>($&amp;Client) set_tls_server_name</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) set_tls_server_name(name <span class="syn-type">string</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Client</code>: set tls server name.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>name</code> <span class="type">string</span></dt><dd>name (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Client-set_insecure_skip_verify">
+<h2><code>($&amp;Client) set_insecure_skip_verify</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) set_insecure_skip_verify(skip <span class="syn-type">bool</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Client</code>: set insecure skip verify.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>skip</code> <span class="type">bool</span></dt><dd>skip (bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Client-set_tls_pem">
+<h2><code>($&amp;Client) set_tls_pem</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) set_tls_pem(root_ca_pem <span class="syn-type">string</span>, cert_pem <span class="syn-type">string</span>, key_pem <span class="syn-type">string</span>, insecure_skip_verify <span class="syn-type">bool</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Client</code>: set tls pem.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>root_ca_pem</code> <span class="type">string</span></dt><dd>root_ca_pem (string)</dd>
+<dt><code>cert_pem</code> <span class="type">string</span></dt><dd>cert_pem (string)</dd>
+<dt><code>key_pem</code> <span class="type">string</span></dt><dd>key_pem (string)</dd>
+<dt><code>insecure_skip_verify</code> <span class="type">bool</span></dt><dd>insecure_skip_verify (bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Client-set_idle_ttl_ns">
+<h2><code>(&amp;Client) set_idle_ttl_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Client) set_idle_ttl_ns(ttl_ns <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Client</code>: set idle ttl ns.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (borrow).</dd>
+<dt><code>ttl_ns</code> <span class="type">int</span></dt><dd>ttl_ns (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Client-idle_ttl_ns">
+<h2><code>(&amp;Client) idle_ttl_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Client) idle_ttl_ns() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Client</code>: idle ttl ns.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Client-evict_expired">
+<h2><code>(&amp;Client) evict_expired</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Client) evict_expired() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Client</code>: evict expired.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Client-set_ping_on_borrow">
+<h2><code>(&amp;Client) set_ping_on_borrow</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Client) set_ping_on_borrow(enable <span class="syn-type">bool</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Client</code>: set ping on borrow.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (borrow).</dd>
+<dt><code>enable</code> <span class="type">bool</span></dt><dd>enable (bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Client-ping_on_borrow">
+<h2><code>(&amp;Client) ping_on_borrow</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Client) ping_on_borrow() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Client</code>: ping on borrow.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Client-idle_connections">
+<h2><code>(&amp;Client) idle_connections</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Client) idle_connections() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Client</code>: idle connections.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Client-close">
+<h2><code>(&amp;Client) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Client) close() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Client</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="new_client">
+<h2><code>new_client</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_client(endpoint <span class="syn-type">string</span>, token <span class="syn-type">string</span>, org <span class="syn-type">string</span>, bucket <span class="syn-type">string</span>) Client</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct client.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint (string)</dd>
+<dt><code>token</code> <span class="type">string</span></dt><dd>token (string)</dd>
+<dt><code>org</code> <span class="type">string</span></dt><dd>org (string)</dd>
+<dt><code>bucket</code> <span class="type">string</span></dt><dd>bucket (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Client — a value of this type</p>
+</article>
+<article class="api-item" id="--Client-request">
+<h2><code>($&amp;Client) request</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) request(method <span class="syn-type">string</span>, path <span class="syn-type">string</span>, body <span class="syn-type">string</span>, content_type <span class="syn-type">string</span>, accept <span class="syn-type">string</span>) Response</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>request</code> on <code>$&amp;Client</code>. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>method</code> <span class="type">string</span></dt><dd>method (string)</dd>
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>body (string)</dd>
+<dt><code>content_type</code> <span class="type">string</span></dt><dd>content_type (string)</dd>
+<dt><code>accept</code> <span class="type">string</span></dt><dd>accept (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Response — a value of this type</p>
+</article>
+<article class="api-item" id="const-ENCODING_GZIP">
+<h2><code>const ENCODING_GZIP</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> ENCODING_GZIP = <span class="syn-str">"gzip"</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>ENCODING_GZIP</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-ENCODING_ZSTD">
+<h2><code>const ENCODING_ZSTD</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> ENCODING_ZSTD = <span class="syn-str">"zstd"</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>ENCODING_ZSTD</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-ENCODING_LZ4">
+<h2><code>const ENCODING_LZ4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> ENCODING_LZ4 = <span class="syn-str">"lz4"</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>ENCODING_LZ4</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="compress_write_body">
+<h2><code>compress_write_body</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> compress_write_body(lines &amp;<span class="syn-type">string</span>, encoding <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Compress write body. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>lines</code> <span class="type">&amp;string</span></dt><dd>lines (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>encoding</code> <span class="type">string</span></dt><dd>encoding (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="parse_flux_csv_stream">
+<h2><code>parse_flux_csv_stream</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> parse_flux_csv_stream(csv &amp;<span class="syn-type">string</span>, max_records <span class="syn-type">int</span>, on_record <span class="syn-kw">fn</span>(FluxRecord) <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Parse as flux csv stream. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>csv</code> <span class="type">&amp;string</span></dt><dd>csv (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>max_records</code> <span class="type">int</span></dt><dd>max_records (int)</dd>
+<dt><code>on_record</code> <span class="type">fn(FluxRecord) bool</span></dt><dd>on_record (function value; type fn(FluxRecord) bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Client-write_raw_compressed">
+<h2><code>($&amp;Client) write_raw_compressed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) write_raw_compressed(lines <span class="syn-type">string</span>, encoding <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Client</code>: write raw compressed. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>lines</code> <span class="type">string</span></dt><dd>lines (string)</dd>
+<dt><code>encoding</code> <span class="type">string</span></dt><dd>encoding (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--Client-write_raw_gzip">
+<h2><code>($&amp;Client) write_raw_gzip</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) write_raw_gzip(lines <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Client</code>: write raw gzip. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>lines</code> <span class="type">string</span></dt><dd>lines (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--Client-write_raw_lz4">
+<h2><code>($&amp;Client) write_raw_lz4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) write_raw_lz4(lines <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Client</code>: write raw lz4. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>lines</code> <span class="type">string</span></dt><dd>lines (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--Client-write_lines_lz4">
+<h2><code>($&amp;Client) write_lines_lz4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) write_lines_lz4(lines []<span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Client</code>: write lines lz4. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>lines</code> <span class="type">[]string</span></dt><dd>lines ([]string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Pool-write_raw_compressed">
+<h2><code>(&amp;Pool) write_raw_compressed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) write_raw_compressed(lines <span class="syn-type">string</span>, encoding <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: write raw compressed. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>lines</code> <span class="type">string</span></dt><dd>lines (string)</dd>
+<dt><code>encoding</code> <span class="type">string</span></dt><dd>encoding (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Pool-write_raw_gzip">
+<h2><code>(&amp;Pool) write_raw_gzip</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) write_raw_gzip(lines <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: write raw gzip. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>lines</code> <span class="type">string</span></dt><dd>lines (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Pool-write_raw_lz4">
+<h2><code>(&amp;Pool) write_raw_lz4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) write_raw_lz4(lines <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: write raw lz4. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>lines</code> <span class="type">string</span></dt><dd>lines (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Pool-write_lines_lz4">
+<h2><code>(&amp;Pool) write_lines_lz4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) write_lines_lz4(lines []<span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: write lines lz4. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>lines</code> <span class="type">[]string</span></dt><dd>lines ([]string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Pool-query_flux_stream">
+<h2><code>(&amp;Pool) query_flux_stream</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) query_flux_stream(flux <span class="syn-type">string</span>, max_body_bytes <span class="syn-type">int</span>, max_rows <span class="syn-type">int</span>, on_record <span class="syn-kw">fn</span>(FluxRecord) <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: query flux stream. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>flux</code> <span class="type">string</span></dt><dd>flux (string)</dd>
+<dt><code>max_body_bytes</code> <span class="type">int</span></dt><dd>max_body_bytes (int)</dd>
+<dt><code>max_rows</code> <span class="type">int</span></dt><dd>max_rows (int)</dd>
+<dt><code>on_record</code> <span class="type">fn(FluxRecord) bool</span></dt><dd>on_record (function value; type fn(FluxRecord) bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="struct-Tag">
+<h2><code>struct Tag</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Tag {
+    <span class="syn-kw">pub</span> key <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> val <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating key, val.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>key</code> <span class="type">string</span></dt><dd>key</dd>
+<dt><code>val</code> <span class="type">string</span></dt><dd>value</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-Field">
+<h2><code>struct Field</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Field {
+    <span class="syn-kw">pub</span> key <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> val <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating key, val.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>key</code> <span class="type">string</span></dt><dd>key</dd>
+<dt><code>val</code> <span class="type">string</span></dt><dd>value</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-Point">
+<h2><code>struct Point</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Point {
+    <span class="syn-kw">pub</span> measurement <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> tags []Tag
+    <span class="syn-kw">pub</span> fields []Field
+    <span class="syn-kw">pub</span> timestamp <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating measurement, tags, fields, timestamp.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>measurement</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>tags</code> <span class="type">[]Tag</span></dt><dd>field ([]Tag)</dd>
+<dt><code>fields</code> <span class="type">[]Field</span></dt><dd>field ([]Field)</dd>
+<dt><code>timestamp</code> <span class="type">int</span></dt><dd>field (int)</dd>
+</dl>
+</article>
+<article class="api-item" id="new_point">
+<h2><code>new_point</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_point(measurement <span class="syn-type">string</span>) Point</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct point.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>measurement</code> <span class="type">string</span></dt><dd>measurement (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Point — a value of this type</p>
+<p><a href="#example-6598b8f8428e">See usage example</a></p>
+</article>
+<article class="api-item" id="--Point-add_tag">
+<h2><code>($&amp;Point) add_tag</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Point) add_tag(key <span class="syn-type">string</span>, val <span class="syn-type">string</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Point</code>: add tag.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Point</span></dt><dd>The <code>Point</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>key</code> <span class="type">string</span></dt><dd>key (string)</dd>
+<dt><code>val</code> <span class="type">string</span></dt><dd>value (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Point-add_field_string">
+<h2><code>($&amp;Point) add_field_string</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Point) add_field_string(key <span class="syn-type">string</span>, val <span class="syn-type">string</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Point</code>: add field string.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Point</span></dt><dd>The <code>Point</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>key</code> <span class="type">string</span></dt><dd>key (string)</dd>
+<dt><code>val</code> <span class="type">string</span></dt><dd>value (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Point-add_field_int">
+<h2><code>($&amp;Point) add_field_int</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Point) add_field_int(key <span class="syn-type">string</span>, val <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Point</code>: add field int.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Point</span></dt><dd>The <code>Point</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>key</code> <span class="type">string</span></dt><dd>key (string)</dd>
+<dt><code>val</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Point-add_field_uint">
+<h2><code>($&amp;Point) add_field_uint</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Point) add_field_uint(key <span class="syn-type">string</span>, val <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Point</code>: add field uint.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Point</span></dt><dd>The <code>Point</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>key</code> <span class="type">string</span></dt><dd>key (string)</dd>
+<dt><code>val</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Point-add_field_float">
+<h2><code>($&amp;Point) add_field_float</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Point) add_field_float(key <span class="syn-type">string</span>, val <span class="syn-type">string</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Point</code>: add field float.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Point</span></dt><dd>The <code>Point</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>key</code> <span class="type">string</span></dt><dd>key (string)</dd>
+<dt><code>val</code> <span class="type">string</span></dt><dd>value (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Point-add_field_f64">
+<h2><code>($&amp;Point) add_field_f64</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Point) add_field_f64(key <span class="syn-type">string</span>, val <span class="syn-type">f64</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Point</code>: add field f64.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Point</span></dt><dd>The <code>Point</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>key</code> <span class="type">string</span></dt><dd>key (string)</dd>
+<dt><code>val</code> <span class="type">f64</span></dt><dd>value (f64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Point-add_field_bool">
+<h2><code>($&amp;Point) add_field_bool</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Point) add_field_bool(key <span class="syn-type">string</span>, val <span class="syn-type">bool</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Point</code>: add field bool.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Point</span></dt><dd>The <code>Point</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>key</code> <span class="type">string</span></dt><dd>key (string)</dd>
+<dt><code>val</code> <span class="type">bool</span></dt><dd>value (bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Point-set_timestamp">
+<h2><code>($&amp;Point) set_timestamp</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Point) set_timestamp(ts <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Point</code>: set timestamp.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Point</span></dt><dd>The <code>Point</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>ts</code> <span class="type">int</span></dt><dd>ts (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Point-to_line">
+<h2><code>(&amp;Point) to_line</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Point) to_line() <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Point</code>: convert to line.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Point</span></dt><dd>The <code>Point</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="--Client-write_point">
+<h2><code>($&amp;Client) write_point</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) write_point(point Point) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Client</code>: write point. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>point</code> <span class="type">Point</span></dt><dd>point (Point)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--Client-write_line">
+<h2><code>($&amp;Client) write_line</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) write_line(line <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Client</code>: write line. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>line</code> <span class="type">string</span></dt><dd>line (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--Client-write_raw">
+<h2><code>($&amp;Client) write_raw</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) write_raw(lines <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Client</code>: write raw. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>lines</code> <span class="type">string</span></dt><dd>lines (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--Client-write_raw_precision">
+<h2><code>($&amp;Client) write_raw_precision</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) write_raw_precision(lines <span class="syn-type">string</span>, precision <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Client</code>: write raw precision. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>lines</code> <span class="type">string</span></dt><dd>lines (string)</dd>
+<dt><code>precision</code> <span class="type">string</span></dt><dd>precision (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--Client-write_points">
+<h2><code>($&amp;Client) write_points</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) write_points(points []Point) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Client</code>: write points. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>points</code> <span class="type">[]Point</span></dt><dd>points ([]Point)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--Client-write_points_precision">
+<h2><code>($&amp;Client) write_points_precision</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) write_points_precision(points []Point, precision <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Client</code>: write points precision. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>points</code> <span class="type">[]Point</span></dt><dd>points ([]Point)</dd>
+<dt><code>precision</code> <span class="type">string</span></dt><dd>precision (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--Client-delete_data">
+<h2><code>($&amp;Client) delete_data</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) delete_data(start <span class="syn-type">string</span>, stop <span class="syn-type">string</span>, predicate <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Client</code>: delete data. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>start</code> <span class="type">string</span></dt><dd>start (string)</dd>
+<dt><code>stop</code> <span class="type">string</span></dt><dd>stop (string)</dd>
+<dt><code>predicate</code> <span class="type">string</span></dt><dd>predicate (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="struct-Pool">
+<h2><code>struct Pool</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Pool {
+    <span class="syn-kw">pub</span> host <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> port <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> secure <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> token <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> org <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> bucket <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> tls_insecure_skip_verify <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> tls_server_name <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> tls_root_ca_pem <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> tls_cert_pem <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> tls_key_pem <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> state <span class="syn-kw">chan</span> pool.State
+    <span class="syn-kw">pub</span> max_idle <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Connection Pool for InfluxDB v2. Manages reusable TCP and HTTPS/TLS socket connections with idle TTL eviction.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>host</code> <span class="type">string</span></dt><dd>host</dd>
+<dt><code>port</code> <span class="type">int</span></dt><dd>port</dd>
+<dt><code>secure</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+<dt><code>token</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>org</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>bucket</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>tls_insecure_skip_verify</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+<dt><code>tls_server_name</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>tls_root_ca_pem</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>tls_cert_pem</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>tls_key_pem</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>state</code> <span class="type">chan pool.State</span></dt><dd>field (channel; type chan pool.State)</dd>
+<dt><code>max_idle</code> <span class="type">int</span></dt><dd>field (int)</dd>
+</dl>
+</article>
+<article class="api-item" id="new_pool">
+<h2><code>new_pool</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_pool(endpoint <span class="syn-type">string</span>, token <span class="syn-type">string</span>, org <span class="syn-type">string</span>, bucket <span class="syn-type">string</span>, max_idle <span class="syn-type">int</span>) Pool</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct pool.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint (string)</dd>
+<dt><code>token</code> <span class="type">string</span></dt><dd>token (string)</dd>
+<dt><code>org</code> <span class="type">string</span></dt><dd>org (string)</dd>
+<dt><code>bucket</code> <span class="type">string</span></dt><dd>bucket (string)</dd>
+<dt><code>max_idle</code> <span class="type">int</span></dt><dd>max_idle (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Pool — a value of this type</p>
+</article>
+<article class="api-item" id="open_pool">
+<h2><code>open_pool</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> open_pool(endpoint <span class="syn-type">string</span>, token <span class="syn-type">string</span>, org <span class="syn-type">string</span>, bucket <span class="syn-type">string</span>, max_idle <span class="syn-type">int</span>) Pool</code></pre></div>
+<h3>Purpose</h3>
+<p>Open pool.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint (string)</dd>
+<dt><code>token</code> <span class="type">string</span></dt><dd>token (string)</dd>
+<dt><code>org</code> <span class="type">string</span></dt><dd>org (string)</dd>
+<dt><code>bucket</code> <span class="type">string</span></dt><dd>bucket (string)</dd>
+<dt><code>max_idle</code> <span class="type">int</span></dt><dd>max_idle (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Pool — a value of this type</p>
+<p><a href="#example-6598b8f8428e">See usage example</a></p>
+</article>
+<article class="api-item" id="--Pool-set_insecure_skip_verify">
+<h2><code>($&amp;Pool) set_insecure_skip_verify</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Pool) set_insecure_skip_verify(skip <span class="syn-type">bool</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Pool</code>: set insecure skip verify.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>skip</code> <span class="type">bool</span></dt><dd>skip (bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Pool-set_tls_pem">
+<h2><code>($&amp;Pool) set_tls_pem</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Pool) set_tls_pem(root_ca_pem <span class="syn-type">string</span>, cert_pem <span class="syn-type">string</span>, key_pem <span class="syn-type">string</span>, insecure_skip_verify <span class="syn-type">bool</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Pool</code>: set tls pem.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>root_ca_pem</code> <span class="type">string</span></dt><dd>root_ca_pem (string)</dd>
+<dt><code>cert_pem</code> <span class="type">string</span></dt><dd>cert_pem (string)</dd>
+<dt><code>key_pem</code> <span class="type">string</span></dt><dd>key_pem (string)</dd>
+<dt><code>insecure_skip_verify</code> <span class="type">bool</span></dt><dd>insecure_skip_verify (bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Pool-is_closed">
+<h2><code>(&amp;Pool) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Pool-plain_idle_count">
+<h2><code>(&amp;Pool) plain_idle_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) plain_idle_count() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: plain idle count.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-tls_idle_count">
+<h2><code>(&amp;Pool) tls_idle_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) tls_idle_count() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: tls idle count.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-idle_count">
+<h2><code>(&amp;Pool) idle_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) idle_count() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: idle count.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-set_idle_ttl_ns">
+<h2><code>(&amp;Pool) set_idle_ttl_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) set_idle_ttl_ns(ttl_ns <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: set idle ttl ns.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>ttl_ns</code> <span class="type">int</span></dt><dd>ttl_ns (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Pool-idle_ttl_ns">
+<h2><code>(&amp;Pool) idle_ttl_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) idle_ttl_ns() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: idle ttl ns.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-evict_expired">
+<h2><code>(&amp;Pool) evict_expired</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) evict_expired() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: evict expired.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-seed_fd">
+<h2><code>(&amp;Pool) seed_fd</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) seed_fd(fd <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: seed fd. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>fd</code> <span class="type">int</span></dt><dd>file descriptor (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-seed_tls_conn">
+<h2><code>(&amp;Pool) seed_tls_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) seed_tls_conn(conn transport.Conn) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: seed tls connection. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>conn</code> <span class="type">transport.Conn</span></dt><dd>conn (transport.Conn)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-get">
+<h2><code>(&amp;Pool) get</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) get() Client</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>get</code> on <code>&amp;Pool</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>Client — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-dup">
+<h2><code>(&amp;Pool) dup</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) dup() Pool</code></pre></div>
+<h3>Purpose</h3>
+<p>Shares sockets, TTL config, and close state; clones configuration strings.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>Pool — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-get_conn">
+<h2><code>(&amp;Pool) get_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) get_conn() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: read conn.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-put_conn">
+<h2><code>(&amp;Pool) put_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) put_conn(fd <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: put connection.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>fd</code> <span class="type">int</span></dt><dd>file descriptor (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Pool-discard_conn">
+<h2><code>(&amp;Pool) discard_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) discard_conn(fd <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: discard connection.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>fd</code> <span class="type">int</span></dt><dd>file descriptor (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Pool-write_point">
+<h2><code>(&amp;Pool) write_point</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) write_point(point Point) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: write point. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>point</code> <span class="type">Point</span></dt><dd>point (Point)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Pool-write_line">
+<h2><code>(&amp;Pool) write_line</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) write_line(line <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: write line. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>line</code> <span class="type">string</span></dt><dd>line (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Pool-write_raw">
+<h2><code>(&amp;Pool) write_raw</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) write_raw(lines <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: write raw. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>lines</code> <span class="type">string</span></dt><dd>lines (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Pool-query_flux">
+<h2><code>(&amp;Pool) query_flux</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) query_flux(flux <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: query flux. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>flux</code> <span class="type">string</span></dt><dd>flux (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="-Pool-ping">
+<h2><code>(&amp;Pool) ping</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) ping() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Send a ping heartbeat request to verify connection liveness. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Pool-write_points">
+<h2><code>(&amp;Pool) write_points</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) write_points(points []Point) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: write points. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>points</code> <span class="type">[]Point</span></dt><dd>points ([]Point)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Pool-write_points_precision">
+<h2><code>(&amp;Pool) write_points_precision</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) write_points_precision(points []Point, precision <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: write points precision. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>points</code> <span class="type">[]Point</span></dt><dd>points ([]Point)</dd>
+<dt><code>precision</code> <span class="type">string</span></dt><dd>precision (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Pool-query_flux_records">
+<h2><code>(&amp;Pool) query_flux_records</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) query_flux_records(flux <span class="syn-type">string</span>) []FluxRecord</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: query flux records. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>flux</code> <span class="type">string</span></dt><dd>flux (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]FluxRecord — slice result</p>
+</article>
+<article class="api-item" id="-Pool-delete_data">
+<h2><code>(&amp;Pool) delete_data</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) delete_data(start <span class="syn-type">string</span>, stop <span class="syn-type">string</span>, predicate <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: delete data. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>start</code> <span class="type">string</span></dt><dd>start (string)</dd>
+<dt><code>stop</code> <span class="type">string</span></dt><dd>stop (string)</dd>
+<dt><code>predicate</code> <span class="type">string</span></dt><dd>predicate (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Pool-close">
+<h2><code>(&amp;Pool) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) close()</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Client-is_closed">
+<h2><code>(&amp;Client) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Client) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Client</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Client-probe_http">
+<h2><code>(&amp;Client) probe_http</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Client) probe_http() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Client</code>: probe http.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Client-seed_conn">
+<h2><code>(&amp;Client) seed_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Client) seed_conn(conn transport.Conn) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Client</code>: seed connection. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (borrow).</dd>
+<dt><code>conn</code> <span class="type">transport.Conn</span></dt><dd>conn (transport.Conn)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Pool-set_tls_server_name">
+<h2><code>($&amp;Pool) set_tls_server_name</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Pool) set_tls_server_name(name <span class="syn-type">string</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Pool</code>: set tls server name.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>name</code> <span class="type">string</span></dt><dd>name (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Pool-set_ping_on_borrow">
+<h2><code>(&amp;Pool) set_ping_on_borrow</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) set_ping_on_borrow(enable <span class="syn-type">bool</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: set ping on borrow.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>enable</code> <span class="type">bool</span></dt><dd>enable (bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Pool-ping_on_borrow">
+<h2><code>(&amp;Pool) ping_on_borrow</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) ping_on_borrow() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: ping on borrow.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Pool-set_timeout_ns">
+<h2><code>(&amp;Pool) set_timeout_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) set_timeout_ns(ns <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: set timeout ns.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>ns</code> <span class="type">int</span></dt><dd>ns (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Pool-timeout_ns">
+<h2><code>(&amp;Pool) timeout_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) timeout_ns() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: timeout ns.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-set_max_retries">
+<h2><code>(&amp;Pool) set_max_retries</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) set_max_retries(n <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: set max retries.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Pool-max_retries">
+<h2><code>(&amp;Pool) max_retries</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) max_retries() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: max retries.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-probe_http">
+<h2><code>(&amp;Pool) probe_http</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) probe_http() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: probe http.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="struct-FluxRecord">
+<h2><code>struct FluxRecord</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> FluxRecord {
+    <span class="syn-kw">pub</span> table <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> columns []<span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> values []<span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating table, columns, values.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>table</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>columns</code> <span class="type">[]string</span></dt><dd>field ([]string)</dd>
+<dt><code>values</code> <span class="type">[]string</span></dt><dd>field ([]string)</dd>
+</dl>
+</article>
+<article class="api-item" id="-FluxRecord-get">
+<h2><code>(&amp;FluxRecord) get</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r &amp;FluxRecord) get(col <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>get</code> on <code>&amp;FluxRecord</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">&amp;FluxRecord</span></dt><dd>The <code>FluxRecord</code> instance used by this call (borrow).</dd>
+<dt><code>col</code> <span class="type">string</span></dt><dd>col (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="parse_flux_csv_checked">
+<h2><code>parse_flux_csv_checked</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> parse_flux_csv_checked(csv &amp;<span class="syn-type">string</span>) []FluxRecord</code></pre></div>
+<h3>Purpose</h3>
+<p>Parse as flux csv checked. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>csv</code> <span class="type">&amp;string</span></dt><dd>csv (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]FluxRecord — slice result</p>
+</article>
+<article class="api-item" id="parse_flux_csv">
+<h2><code>parse_flux_csv</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> parse_flux_csv(csv <span class="syn-type">string</span>) []FluxRecord</code></pre></div>
+<h3>Purpose</h3>
+<p>Parse as flux csv.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>csv</code> <span class="type">string</span></dt><dd>csv (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]FluxRecord — slice result</p>
+</article>
+<article class="api-item" id="--Client-health">
+<h2><code>($&amp;Client) health</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) health() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>health</code> on <code>$&amp;Client</code>. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--Client-ping">
+<h2><code>($&amp;Client) ping</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) ping() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Send a ping heartbeat request to verify connection liveness. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--Client-query_flux">
+<h2><code>($&amp;Client) query_flux</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) query_flux(flux <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Client</code>: query flux. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>flux</code> <span class="type">string</span></dt><dd>flux (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="--Client-query_flux_records">
+<h2><code>($&amp;Client) query_flux_records</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) query_flux_records(flux <span class="syn-type">string</span>) []FluxRecord</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Client</code>: query flux records. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>The <code>Client</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>flux</code> <span class="type">string</span></dt><dd>flux (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]FluxRecord — slice result</p>
+</article>

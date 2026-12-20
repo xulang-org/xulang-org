@@ -1,0 +1,567 @@
+<!--title: #math/bits-->
+<p class="crumb">API</p>
+<h1><code>#math/bits</code></h1>
+<!--xu-api-version: 0.19.2-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">import: <code>#math/bits</code></p>
+<p class="meta">counts: 43 functions, 0 methods, 1 types, 0 constants, 0 method sets</p>
+<h2>Full-width unsigned arithmetic</h2>
+<p><code>mul64</code> and <code>div64</code> interpret <code>int</code> inputs as unsigned 64-bit bit patterns, including negative signed representations. Multiplication returns the low lane in <code>Carry.lo</code> and the high lane in <code>Carry.carry</code>. Division consumes the full 128-bit pair <code>(hi, lo)</code>, returning quotient and remainder in those fields. Zero divisors and quotients that do not fit 64 bits are errors. These software operations do not provide a constant-time guarantee.</p>
+<article class="api-item" id="len">
+<h2><code>len</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> len(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>len: minimum number of bits needed to represent x (0 for x == 0). Equal to 64 - leading_zeros(x), matching <code>bits.Len64</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="leading_zeros">
+<h2><code>leading_zeros</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> leading_zeros(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>leading_zeros: number of zero bits before the highest set bit. Binary search: each <code>(v &gt;&gt; n) == 0</code> test is sign-agnostic (arithmetic shift yields 0 iff the top n bits are all zero, since the sign bit is in that window), then the low bits are shifted up.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="trailing_zeros">
+<h2><code>trailing_zeros</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> trailing_zeros(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>trailing_zeros: number of zero bits after the lowest set bit. Binary search on the low bits; the arithmetic right shifts are safe because only the low (64-n) bits of the result are ever inspected, and those are identical for arithmetic and logical shifts.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="ones_count">
+<h2><code>ones_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> ones_count(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>ones_count: population count via SWAR parallel summing of adjacent bits ( <code>bits.OnesCount64</code>, from &quot;Hacker&#x27;s Delight&quot; ch. 5). After masking, each byte holds at most eight set bits. Multiplication sums the byte counts into the high byte without carries between lanes.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="rotate_left">
+<h2><code>rotate_left</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> rotate_left(x <span class="syn-type">int</span>, k <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>rotate_left: k is reduced mod 64 ( <code>bits.RotateLeft64</code>). The low part is a logical right shift by (64-s) masked to s bits; s == 0 is handled separately so no shift-by-64 is ever emitted.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+<dt><code>k</code> <span class="type">int</span></dt><dd>key or index (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="rotate_right">
+<h2><code>rotate_right</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> rotate_right(x <span class="syn-type">int</span>, k <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>rotate_right: <code>bits.RotateRight64</code> (k mod 64). The low part is a logical right shift by s masked to (64-s) bits; the high part moves the low s bits to the top.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+<dt><code>k</code> <span class="type">int</span></dt><dd>key or index (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="reverse">
+<h2><code>reverse</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> reverse(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>reverse: full bit reversal ( <code>bits.Reverse64</code>). 5-stage mask swap over the bit-swap masks m0/m1/m2 then the byte-swap masks m3/m4/m5 each <code>(v &gt;&gt; n) &amp; mask</code> zeroes the sign extension.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="reverse_bytes">
+<h2><code>reverse_bytes</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> reverse_bytes(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>reverse_bytes: byte-order reversal ( <code>bits.ReverseBytes64</code>).</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="struct-Carry">
+<h2><code>struct Carry</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Carry {
+    <span class="syn-kw">pub</span> lo <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> carry <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating lo, carry.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>lo</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>carry</code> <span class="type">int</span></dt><dd>field (int)</dd>
+</dl>
+</article>
+<article class="api-item" id="add64">
+<h2><code>add64</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> add64(x <span class="syn-type">int</span>, y <span class="syn-type">int</span>, carry_in <span class="syn-type">int</span>) Carry</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute add64.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+<dt><code>y</code> <span class="type">int</span></dt><dd>value (int)</dd>
+<dt><code>carry_in</code> <span class="type">int</span></dt><dd>carry_in (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Carry — a value of this type</p>
+</article>
+<article class="api-item" id="sub64">
+<h2><code>sub64</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> sub64(x <span class="syn-type">int</span>, y <span class="syn-type">int</span>, borrow_in <span class="syn-type">int</span>) Carry</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute sub64.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+<dt><code>y</code> <span class="type">int</span></dt><dd>value (int)</dd>
+<dt><code>borrow_in</code> <span class="type">int</span></dt><dd>borrow_in (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Carry — a value of this type</p>
+</article>
+<article class="api-item" id="mul64">
+<h2><code>mul64</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> mul64(x <span class="syn-type">int</span>, y <span class="syn-type">int</span>) Carry</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute mul64.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+<dt><code>y</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Carry — a value of this type</p>
+</article>
+<article class="api-item" id="div64">
+<h2><code>div64</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> div64(hi <span class="syn-type">int</span>, lo <span class="syn-type">int</span>, y <span class="syn-type">int</span>) Carry</code></pre></div>
+<h3>Purpose</h3>
+<p>div64 divides the unsigned 128-bit (hi, lo) by the unsigned y. Carry.lo is the quotient and Carry.carry is the remainder. All lanes use int bit patterns; neither comparison nor division is signed. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>hi</code> <span class="type">int</span></dt><dd>hi (int)</dd>
+<dt><code>lo</code> <span class="type">int</span></dt><dd>lo (int)</dd>
+<dt><code>y</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Carry — a value of this type</p>
+</article>
+<article class="api-item" id="len32">
+<h2><code>len32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> len32(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute len32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="leading_zeros32">
+<h2><code>leading_zeros32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> leading_zeros32(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Leading zeros32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="trailing_zeros32">
+<h2><code>trailing_zeros32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> trailing_zeros32(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Trailing zeros32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="ones_count32">
+<h2><code>ones_count32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> ones_count32(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Ones count32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="ones_count16">
+<h2><code>ones_count16</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> ones_count16(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Ones count16.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="ones_count8">
+<h2><code>ones_count8</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> ones_count8(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Ones count8.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="trailing_zeros16">
+<h2><code>trailing_zeros16</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> trailing_zeros16(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Trailing zeros16.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="trailing_zeros8">
+<h2><code>trailing_zeros8</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> trailing_zeros8(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Trailing zeros8.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="len16">
+<h2><code>len16</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> len16(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute len16.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="len8">
+<h2><code>len8</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> len8(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute len8.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="leading_zeros16">
+<h2><code>leading_zeros16</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> leading_zeros16(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Leading zeros16.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="leading_zeros8">
+<h2><code>leading_zeros8</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> leading_zeros8(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Leading zeros8.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="reverse16">
+<h2><code>reverse16</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> reverse16(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute reverse16.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="reverse8">
+<h2><code>reverse8</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> reverse8(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute reverse8.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="reverse_bytes32">
+<h2><code>reverse_bytes32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> reverse_bytes32(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Reverse bytes32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="reverse_bytes16">
+<h2><code>reverse_bytes16</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> reverse_bytes16(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Reverse bytes16.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="reverse_bytes8">
+<h2><code>reverse_bytes8</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> reverse_bytes8(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Reverse bytes8.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="bit_extract">
+<h2><code>bit_extract</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> bit_extract(x <span class="syn-type">int</span>, pos <span class="syn-type">int</span>, width <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Extract <code>width</code> unsigned bits starting at bit <code>pos</code> (0 = LSB, 0 &lt; width &lt;= 64).</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+<dt><code>pos</code> <span class="type">int</span></dt><dd>pos (int)</dd>
+<dt><code>width</code> <span class="type">int</span></dt><dd>width (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="rotate_left16">
+<h2><code>rotate_left16</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> rotate_left16(x <span class="syn-type">int</span>, k <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Rotate left16.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+<dt><code>k</code> <span class="type">int</span></dt><dd>key or index (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="rotate_left8">
+<h2><code>rotate_left8</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> rotate_left8(x <span class="syn-type">int</span>, k <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Rotate left8.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+<dt><code>k</code> <span class="type">int</span></dt><dd>key or index (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="rotate_right16">
+<h2><code>rotate_right16</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> rotate_right16(x <span class="syn-type">int</span>, k <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Rotate right16.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+<dt><code>k</code> <span class="type">int</span></dt><dd>key or index (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="rotate_right8">
+<h2><code>rotate_right8</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> rotate_right8(x <span class="syn-type">int</span>, k <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Rotate right8.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+<dt><code>k</code> <span class="type">int</span></dt><dd>key or index (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="reverse32">
+<h2><code>reverse32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> reverse32(x <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute reverse32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="rotate_left32">
+<h2><code>rotate_left32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> rotate_left32(x <span class="syn-type">int</span>, k <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Rotate left32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+<dt><code>k</code> <span class="type">int</span></dt><dd>key or index (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="rotate_right32">
+<h2><code>rotate_right32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> rotate_right32(x <span class="syn-type">int</span>, k <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Rotate right32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+<dt><code>k</code> <span class="type">int</span></dt><dd>key or index (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="add32">
+<h2><code>add32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> add32(x <span class="syn-type">int</span>, y <span class="syn-type">int</span>, carry_in <span class="syn-type">int</span>) Carry</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute add32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+<dt><code>y</code> <span class="type">int</span></dt><dd>value (int)</dd>
+<dt><code>carry_in</code> <span class="type">int</span></dt><dd>carry_in (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Carry — a value of this type</p>
+</article>
+<article class="api-item" id="sub32">
+<h2><code>sub32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> sub32(x <span class="syn-type">int</span>, y <span class="syn-type">int</span>, borrow_in <span class="syn-type">int</span>) Carry</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute sub32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+<dt><code>y</code> <span class="type">int</span></dt><dd>value (int)</dd>
+<dt><code>borrow_in</code> <span class="type">int</span></dt><dd>borrow_in (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Carry — a value of this type</p>
+</article>
+<article class="api-item" id="mul32">
+<h2><code>mul32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> mul32(x <span class="syn-type">int</span>, y <span class="syn-type">int</span>) Carry</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute mul32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>x</code> <span class="type">int</span></dt><dd>value (int)</dd>
+<dt><code>y</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Carry — a value of this type</p>
+</article>
+<article class="api-item" id="div32">
+<h2><code>div32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> div32(hi <span class="syn-type">int</span>, lo <span class="syn-type">int</span>, y <span class="syn-type">int</span>) Carry</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute div32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>hi</code> <span class="type">int</span></dt><dd>hi (int)</dd>
+<dt><code>lo</code> <span class="type">int</span></dt><dd>lo (int)</dd>
+<dt><code>y</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Carry — a value of this type</p>
+</article>
+<article class="api-item" id="rem64">
+<h2><code>rem64</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> rem64(hi <span class="syn-type">int</span>, lo <span class="syn-type">int</span>, y <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute rem64. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>hi</code> <span class="type">int</span></dt><dd>hi (int)</dd>
+<dt><code>lo</code> <span class="type">int</span></dt><dd>lo (int)</dd>
+<dt><code>y</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="rem32">
+<h2><code>rem32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> rem32(hi <span class="syn-type">int</span>, lo <span class="syn-type">int</span>, y <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute rem32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>hi</code> <span class="type">int</span></dt><dd>hi (int)</dd>
+<dt><code>lo</code> <span class="type">int</span></dt><dd>lo (int)</dd>
+<dt><code>y</code> <span class="type">int</span></dt><dd>value (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>

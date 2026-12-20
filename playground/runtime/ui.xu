@@ -1,0 +1,322 @@
+@main
+
+#xu/types
+
+const VM_INSTRUCTION_BYTES = 56
+const VM_INTRINSIC_OFFSET = 48
+const VM_UI_CLOCK = 1
+const VM_UI_DRAW_CLEAN = 2
+const VM_UI_DRAW_COLOR_TEXT = 3
+const VM_UI_NEXT_INPUT = 4
+const VM_UI_NEXT_CLICK = 5
+const VM_UI_DRAW_RETAIN = 6
+const VM_UI_DRAW_LOOKUP = 7
+const VM_UI_DRAW_SCALAR = 8
+const VM_UI_DRAW_EMIT = 9
+const VM_UI_CODEC_READ_F64 = 10
+const VM_UI_CODEC_F64_BITS = 11
+const VM_UI_CODEC_READ_U32 = 12
+const VM_UI_FINITE_METRIC = 13
+const VM_UI_UTF8_VALID = 14
+const VM_UI_MATH_NAN = 15
+const VM_UI_MATH_INF = 16
+const VM_UI_MATH_ABS = 17
+const VM_UI_MATH_MIN = 18
+const VM_UI_MATH_MAX = 19
+const VM_UI_RGB = 20
+const VM_UI_RGBA = 21
+const VM_UI_PATH_MOVE = 22
+const VM_UI_PATH_LINE = 23
+const VM_UI_PATH_CUBIC = 24
+const VM_UI_PATH_CLOSE = 25
+const VM_UI_FRAME_CLIP = 26
+const VM_UI_FRAME_FILL_RECT = 27
+const VM_UI_FRAME_STROKE_RECT = 28
+const VM_UI_FRAME_LINE = 29
+const VM_UI_FRAME_FILL_PATH = 30
+const VM_UI_FRAME_STROKE_PATH = 31
+const VM_UI_COPY_FONT = 32
+const VM_UI_CLONE_CONTROL = 33
+const VM_UI_CLONE_STYLES = 34
+const VM_UI_ROUNDED_PATH = 35
+const VM_UI_RESOLVE_CONTROL = 36
+const VM_UI_FRAME_WRITABLE = 37
+const VM_UI_FRAME_TEXT = 38
+const VM_UI_VALIDATE_STYLES = 39
+const VM_UI_VALIDATE_CONTROL = 40
+const VM_UI_VALIDATE_FONT = 41
+const VM_UI_VALIDATE_STATES = 42
+const VM_UI_ROUNDED_FILL = 43
+const VM_UI_ROUNDED_STROKE = 44
+const VM_UI_TEXT_OPTIONS = 45
+const VM_UI_COPY_TEXT_OPTIONS = 46
+const VM_UI_OPTIONS_EQUAL = 47
+
+// Browser ABI, separate from stdout/stderr. See playground/README.md.
+// Intrinsic IDs are resolved once when checked MIR is prepared. User code still
+// runs in the Xu VM; these pure scalar helpers never evaluate JavaScript.
+fn vm_valid_utf8(data &string) bool {
+    $i := 0
+    while i < data.len {
+        first := (*data)[i] & 255
+        if first < 128 { i += 1
+            -> }
+        $size := 0
+        $low := 128
+        $high := 191
+        if first >= 194 && first <= 223 { size = 2 }
+        else if first >= 224 && first <= 239 {
+            size = 3
+            if first == 224 { low = 160 }
+            if first == 237 { high = 159 }
+        } else if first >= 240 && first <= 244 {
+            size = 4
+            if first == 240 { low = 144 }
+            if first == 244 { high = 143 }
+        } else { << false }
+        if i + size > data.len { << false }
+        second := (*data)[i + 1] & 255
+        if second < low || second > high { << false }
+        for j in 2:size {
+            unit := (*data)[i + j] & 255
+            if unit < 128 || unit > 191 { << false }
+        }
+        i += size
+    }
+    << true
+}
+fn vm_ui_code(label &string) int {
+    if *label == "_xu_time_now_ns" { << VM_UI_CLOCK }
+    if *label == "_xu_ui_draw_clean" { << VM_UI_DRAW_CLEAN }
+    if *label == "_xu_ui_draw_color_text" { << VM_UI_DRAW_COLOR_TEXT }
+    if *label == "_xu_playground_next_input" { << VM_UI_NEXT_INPUT }
+    if *label == "_xu_playground_next_click" { << VM_UI_NEXT_CLICK }
+    if *label == "_xu_ui_draw_retain" { << VM_UI_DRAW_RETAIN }
+    if *label == "_xu_ui_draw_lookup" { << VM_UI_DRAW_LOOKUP }
+    if *label == "_xu_ui_draw_scalar" { << VM_UI_DRAW_SCALAR }
+    if *label == "_xu_ui_draw_emit" { << VM_UI_DRAW_EMIT }
+    if *label == "_xu_ui_internal_codec_read_float64" { << VM_UI_CODEC_READ_F64 }
+    if *label == "_xu_ui_internal_codec_finite_f64_bits" { << VM_UI_CODEC_F64_BITS }
+    if *label == "_xu_ui_internal_codec_read_word32" { << VM_UI_CODEC_READ_U32 }
+    if *label == "_xu_ui_widgets_finite_metric" { << VM_UI_FINITE_METRIC }
+    if *label == "_xu_unicode_utf8_valid" { << VM_UI_UTF8_VALID }
+    if *label == "_xu_math_is_nan" { << VM_UI_MATH_NAN }
+    if *label == "_xu_math_is_inf" { << VM_UI_MATH_INF }
+    if *label == "_xu_math_abs" { << VM_UI_MATH_ABS }
+    if *label == "_xu_math_min" { << VM_UI_MATH_MIN }
+    if *label == "_xu_math_max" { << VM_UI_MATH_MAX }
+    if *label == "_xu_ui_draw_rgb" { << VM_UI_RGB }
+    if *label == "_xu_ui_draw_rgba" { << VM_UI_RGBA }
+    if *label == "_xu_ui_draw_Path_move_to" { << VM_UI_PATH_MOVE }
+    if *label == "_xu_ui_draw_Path_line_to" { << VM_UI_PATH_LINE }
+    if *label == "_xu_ui_draw_Path_cubic_to" { << VM_UI_PATH_CUBIC }
+    if *label == "_xu_ui_draw_Path_close" { << VM_UI_PATH_CLOSE }
+    if *label == "_xu_ui_draw_Frame_clip_rect" { << VM_UI_FRAME_CLIP }
+    if *label == "_xu_ui_draw_Frame_fill_rect" { << VM_UI_FRAME_FILL_RECT }
+    if *label == "_xu_ui_draw_Frame_stroke_rect" { << VM_UI_FRAME_STROKE_RECT }
+    if *label == "_xu_ui_draw_Frame_line" { << VM_UI_FRAME_LINE }
+    if *label == "_xu_ui_draw_Frame_fill_path" { << VM_UI_FRAME_FILL_PATH }
+    if *label == "_xu_ui_draw_Frame_stroke_path" { << VM_UI_FRAME_STROKE_PATH }
+    if *label == "_xu_ui_widgets_copy_font" { << VM_UI_COPY_FONT }
+    if *label == "_xu_ui_widgets_ControlStyle_clone" { << VM_UI_CLONE_CONTROL }
+    if *label == "_xu_ui_widgets_Styles_clone" { << VM_UI_CLONE_STYLES }
+    if *label == "_xu_ui_widgets_rounded_path" { << VM_UI_ROUNDED_PATH }
+    if *label == "_xu_ui_widgets_ControlStyle_resolve" { << VM_UI_RESOLVE_CONTROL }
+    if *label == "_xu_ui_draw_Frame_writable" { << VM_UI_FRAME_WRITABLE }
+    if *label == "_xu_ui_draw_Frame_text_layout" { << VM_UI_FRAME_TEXT }
+    if *label == "_xu_ui_widgets_Styles_validate" { << VM_UI_VALIDATE_STYLES }
+    if *label == "_xu_ui_widgets_validate_control" { << VM_UI_VALIDATE_CONTROL }
+    if *label == "_xu_ui_widgets_validate_font" { << VM_UI_VALIDATE_FONT }
+    if *label == "_xu_ui_widgets_validate_states" { << VM_UI_VALIDATE_STATES }
+    if *label == "_xu_ui_widgets_rounded_fill" { << VM_UI_ROUNDED_FILL }
+    if *label == "_xu_ui_widgets_rounded_stroke" { << VM_UI_ROUNDED_STROKE }
+    if *label == "_xu_ui_widgets_Styles_text_options" { << VM_UI_TEXT_OPTIONS }
+    if *label == "_xu_ui_widgets_copy_text_options" { << VM_UI_COPY_TEXT_OPTIONS }
+    if *label == "_xu_ui_widgets_options_equal" { << VM_UI_OPTIONS_EQUAL }
+    << 0
+}
+fn vm_ui_call(e $&Eval, m &types.Mir, fp int, ii int) bool {
+    instruction := wasm_mem_load(fp + 72) + ii * VM_INSTRUCTION_BYTES
+    code := wasm_mem_load(instruction + VM_INTRINSIC_OFFSET)
+    if code == 0 { << false }
+    if code >= VM_UI_MATH_NAN {
+        if wasm_mem_load(1128) == 0 { << false }
+        << vm_draw_fast_call(e,m,fp,ii,code)
+    }
+    fi := wasm_mem_load(fp)
+    dest := wasm_mem_load(instruction + 8)
+    // Pure scalar operations run in the AOT host. Invalid codec inputs and
+    // values outside the upstream finite_f64_bits domain retain MIR execution
+    // so ordinary Xu error propagation and catch blocks remain authoritative.
+    if code >= VM_UI_CODEC_READ_F64 && code <= VM_UI_UTF8_VALID {
+        if wasm_mem_load(1128) == 0 { << false }
+        first := wasm_mem_load(instruction + 24)
+        arg := types.mir_marg_v(m, fi, first)
+        if code == VM_UI_FINITE_METRIC {
+            value := vm_value(m,fp,arg,0)
+            second := types.mir_marg_next(m,fi,first)
+            limit := vm_value(m,fp,types.mir_marg_v(m,fi,second),0)
+            $valid := 0
+            if ((value >> 52) & 2047) != 2047 && vm_fp_ge(value,0) != 0 && vm_fp_le(value,limit) != 0 { valid = 1 }
+            if dest >= 0 { vm_put(m,fp,dest,0,valid) }
+            << true
+        }
+        if code == VM_UI_CODEC_F64_BITS {
+            bits := vm_value(m, fp, arg, 0)
+            magnitude := bits & 9223372036854775807
+            if magnitude > 4741671816366391296 { << false }
+            $value := bits
+            if magnitude == 0 { value = 0 }
+            if dest >= 0 { vm_put(m, fp, dest, 0, value) }
+            << true
+        }
+        descriptor := vm_value(m, fp, arg, 0)
+        data := vm_text(&*e,wasm_mem_load(descriptor))
+        if code == VM_UI_UTF8_VALID {
+            $valid := 0
+            if vm_valid_utf8(&data) { valid = 1 }
+            if dest >= 0 { vm_put(m,fp,dest,0,valid) }
+            << true
+        }
+        second := types.mir_marg_next(m, fi, first)
+        offset := vm_value(m,fp,types.mir_marg_v(m,fi,second),0)
+        $size := 8
+        if code == VM_UI_CODEC_READ_U32 { size = 4 }
+        if offset < 0 || offset > data.len - size { << false }
+        $bits := 0
+        for i in 0:size { bits = bits | ((data[offset + i] & 255) << (i * 8)) }
+        if code == VM_UI_CODEC_READ_F64 {
+            if ((bits >> 52) & 2047) == 2047 { << false }
+            if (bits & 9223372036854775807) == 0 { bits = 0 }
+        }
+        if dest >= 0 {
+            if code == VM_UI_CODEC_READ_F64 {
+                // Fallible Xu results carry an Ok tag before their payload.
+                for slot in 0:types.mir_temp_nslots(m,fi,dest) { vm_put(m,fp,dest,slot,0) }
+                vm_put(m,fp,dest,1,bits)
+            } else { vm_put(m,fp,dest,0,bits) }
+        }
+        << true
+    }
+    if code == VM_UI_CLOCK {
+        if dest >= 0 { vm_put(m,fp,dest,0,(wasm_mem_load(1072) + 1) * 16000000) }
+        << true
+    }
+    // Host formatting shims, identical to draw.xu/frame.xu. Run their byte
+    // loops in the AOT runtime rather than dispatching MIR per character.
+    if code == VM_UI_DRAW_CLEAN {
+        arg := wasm_mem_load(instruction + 24)
+        descriptor := vm_value(m, fp, types.mir_marg_v(m, fi, arg), 0)
+        value := vm_text(&*e, wasm_mem_load(descriptor))
+        $out := make_string(value.len)
+        for i in 0:value.len {
+            c := value[i] & 255
+            if c == 9 || c == 10 || c == 13 { out[i] = 32 }
+            else { out[i] = c }
+        }
+        vm_string(e, m, fp, dest, out)
+        << true
+    }
+    if code == VM_UI_DRAW_COLOR_TEXT {
+        arg := wasm_mem_load(instruction + 24)
+        descriptor := vm_value(m, fp, types.mir_marg_v(m, fi, arg), 0)
+        packed := wasm_mem_load(descriptor)
+        digits := "0123456789abcdef"
+        $out := make_string(9)
+        out[0] = 35
+        for i in 0:8 { out[i + 1] = digits[(packed >> ((7 - i) * 4)) & 15] }
+        vm_string(e, m, fp, dest, out)
+        << true
+    }
+    if (code == VM_UI_NEXT_INPUT || code == VM_UI_NEXT_CLICK) && wasm_mem_load(1112) == 0 && wasm_mem_load(1072) >= wasm_mem_load(1064) && e.tasks.len == 1 && e.channels.len == 0 {
+        // Pause before modifying the exhausted read. The host snapshots just
+        // the execution arena, then resumes with exhaustion to paint. Only
+        // single-task programs qualify; channel scheduling keeps full replay.
+        e.waiting = true
+        << true
+    }
+    if code == VM_UI_DRAW_RETAIN {
+        arg := wasm_mem_load(instruction + 24)
+        descriptor := vm_value(m, fp, types.mir_marg_v(m, fi, arg), 0)
+        value := vm_text(&*e,wasm_mem_load(descriptor))
+        e.strings.push(value)
+        vm_put(m, fp, dest, 0, e.strings.len)
+        << true
+    }
+    if code == VM_UI_DRAW_LOOKUP {
+        arg := wasm_mem_load(instruction + 24)
+        id := vm_value(m, fp, types.mir_marg_v(m, fi, arg), 0)
+        value := vm_text(&*e,id - 1)
+        vm_string(e, m, fp, dest, value)
+        << true
+    }
+    if code == VM_UI_DRAW_SCALAR {
+        arg := wasm_mem_load(instruction + 24)
+        bits := vm_value(m, fp, types.mir_marg_v(m, fi, arg), 0)
+        vm_string(e, m, fp, dest, vm_float_text(bits))
+        << true
+    }
+    if code == VM_UI_DRAW_EMIT {
+        arg := wasm_mem_load(instruction + 24)
+        // By-value strings use the Xu pointer ABI, pointing at the descriptor.
+        descriptor := vm_value(m, fp, types.mir_marg_v(m, fi, arg), 0)
+        line := vm_text(&*e, wasm_mem_load(descriptor))
+        n := wasm_mem_load(1056)
+        if n + line.len + 1 > 262144 {
+            vm_error(e, "UI command buffer limit exceeded")
+            << true
+        }
+        for i in 0:line.len { wasm_mem_store8(720000 + n + i, line[i]) }
+        wasm_mem_store8(720000 + n + line.len, 10)
+        wasm_mem_store(1056, n + line.len + 1)
+        if dest >= 0 { vm_put(m, fp, dest, 0, 0) }
+        << true
+    }
+    if code == VM_UI_NEXT_INPUT {
+        wasm_mem_store(1080, 1)
+        wasm_mem_store(1088, 1)
+        index := wasm_mem_load(1072)
+        if dest >= 0 {
+            for s in 0:16 { vm_put(m, fp, dest, s, 0) }
+            if index < wasm_mem_load(1064) {
+                base := 1000000 + index * 80
+                vm_put(m, fp, dest, 0, wasm_mem_load(base))
+                vm_put(m, fp, dest, 1, 1)
+                vm_put(m, fp, dest, 2, 1)
+                vm_put(m, fp, dest, 3, 1)
+                vm_put(m, fp, dest, 4, vm_fp_from_int(wasm_mem_load(base + 8)))
+                vm_put(m, fp, dest, 5, vm_fp_from_int(wasm_mem_load(base + 16)))
+                vm_put(m, fp, dest, 6, wasm_mem_load(base + 64))
+                vm_put(m, fp, dest, 7, wasm_mem_load(base + 72))
+                vm_put(m, fp, dest, 11, wasm_mem_load(base + 24))
+                vm_put(m, fp, dest, 10, wasm_mem_load(base + 32))
+                vm_put(m, fp, dest, 13, wasm_mem_load(base + 40))
+                vm_put(m, fp, dest, 8, wasm_mem_load(base + 48))
+                vm_put(m, fp, dest, 9, wasm_mem_load(base + 56))
+                vm_put(m, fp, dest, 15, (index + 1) * 16000000)
+                wasm_mem_store(1072, index + 1)
+            }
+        }
+        << true
+    }
+    if code == VM_UI_NEXT_CLICK {
+        wasm_mem_store(1080, 1)
+        index := wasm_mem_load(1072)
+        $x := 0
+        $y := 0
+        $ok := 0
+        if index < wasm_mem_load(1064) {
+            x = wasm_mem_load(1000008 + index * 80)
+            y = wasm_mem_load(1000016 + index * 80)
+            ok = 1
+            wasm_mem_store(1072, index + 1)
+        }
+        if dest >= 0 {
+            vm_put(m, fp, dest, 0, x)
+            vm_put(m, fp, dest, 1, y)
+            vm_put(m, fp, dest, 2, ok)
+        }
+        << true
+    }
+    << false
+}

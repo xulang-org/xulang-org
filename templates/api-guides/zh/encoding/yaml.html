@@ -1,0 +1,31 @@
+<p class="lead">YAML 1.2 核心模式（Core Schema）零分配 Arena 文档解析器与序列化器，支持块级缩进集合、紧凑序列映射、流式容器、多行块标量及 JSON 互转。</p>
+
+<h2>模块概述</h2>
+<ul>
+    <li><strong>混合语法解析</strong>：完整支持缩进块映射与序列（含 <code>- key: val</code> 紧凑序列内嵌映射与键下无缩进序列）、行内流式集合（<code>{k: v}</code> / <code>[a, b]</code>）、单双引号转义字符串及块标量（<code>|</code> 保留换行与 <code>&gt;</code> 折叠换行，含 <code>-</code> / <code>+</code> 尾随空白控制）。</li>
+    <li><strong>YAML 1.2 Core Schema 类型推断</strong>：自动识别 <code>null</code> / <code>~</code>、<code>true</code> / <code>false</code>、十进制/十六进制（<code>0x</code>）/八进制（<code>0o</code>）整数以及科学计数法与 <code>.inf</code> / <code>-.inf</code> / <code>.nan</code> 浮点数，并支持 <code>#</code> 行内注释与 <code>---</code> / <code>...</code> 文档边界标记。</li>
+    <li><strong>规范序列化与 JSON 互通</strong>：<code>encode</code> 输出整洁的块式缩进 YAML 文本，<code>to_json</code> / <code>from_json</code> 支持与 <a href="/zh/api/encoding/json"><code>#encoding/json</code></a> 配置树无损互转。</li>
+</ul>
+
+<h2>代码示例</h2>
+
+<h3>解析包含块标量、十六进制整数与流式列表的 YAML 服务配置</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>示例</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>encoding/yaml</span>
+
+<span class="syn-kw">fn</span> main() {
+    src <span class="syn-flow">:=</span> <span class="syn-str">"service:\n  name: gateway\n  retries: 0x03\n  ports: [8080, 8443]\n  banner: |-\n    edge-ready\n"</span>
+    doc <span class="syn-flow">:=</span> yaml.parse(&amp;src) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    svc <span class="syn-flow">:=</span> doc.get(doc.root(), <span class="syn-str">"service"</span>)
+    name <span class="syn-flow">:=</span> doc.as_string(doc.get(svc, <span class="syn-str">"name"</span>)) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    retries <span class="syn-flow">:=</span> doc.as_int(doc.get(svc, <span class="syn-str">"retries"</span>)) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    p0_node <span class="syn-flow">:=</span> doc.at(doc.get(svc, <span class="syn-str">"ports"</span>), 0) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    port0 <span class="syn-flow">:=</span> doc.as_int(p0_node) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    banner <span class="syn-flow">:=</span> doc.as_string(doc.get(svc, <span class="syn-str">"banner"</span>)) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    println(<span class="syn-str">"name="</span> + name + <span class="syn-str">" retries="</span> + str(retries) + <span class="syn-str">" port0="</span> + str(port0) + <span class="syn-str">" banner="</span> + banner)
+}</code></pre></div>
+
+<h2>API 详细声明</h2>

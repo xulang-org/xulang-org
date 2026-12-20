@@ -1,0 +1,155 @@
+<!--title: UI / WebView-->
+<p class="crumb"><a href="/docs/start">文档</a> / </p>
+<h1>UI / WebView</h1>
+<p class="banner">Xu {{xu_version}} 正式 SDK 包含绘图、保留布局、编辑控件、人体工学 Screen 上下文、结构化菜单、屏幕查询、桌面与 WebView 异步请求，以及统一样式控件。请从<a href="/download">下载页面</a>安装对应版本。</p>
+<p>生成 iOS 和 Android 项目的步骤见<a href="/docs/phone">移动应用指南</a>和 <a href="/api/ui/phone"><code>#ui/phone</code> API</a>。</p>
+<p>XU 生态界面规范、语义 Token、60 枚 SVG 图标与 18 份组件契约见 <a href="https://ui.xulang.org" target="_blank" rel="noopener noreferrer">XUUI 设计系统 (ui.xulang.org)</a>。</p>
+<p><code>#ui</code> 管理窗口、事件与桌面服务；<code>#ui/draw</code> 记录绘图帧；<code>#ui/layout</code> 计算布局；<code>#ui/chart</code> 绘制原生图表与数据可视化；<code>#ui/widgets</code> 管理控件、交互与保留场景；<code>#ui/webview</code> 承载网页及请求桥接。</p>
+<p><a href="/zh/api/ui"><code>#ui</code></a> · <a href="/zh/api/ui/draw"><code>#ui/draw</code></a> · <a href="/zh/api/ui/layout"><code>#ui/layout</code></a> · <a href="/zh/api/ui/chart"><code>#ui/chart</code></a> · <a href="/zh/api/ui/widgets"><code>#ui/widgets</code></a> · <a href="/zh/api/ui/webview"><code>#ui/webview</code></a></p>
+<h2 id="platform-boundaries">浏览器画布与原生 / WebView 边界</h2>
+<p><strong>浏览器画布：</strong>可先运行<a href="/playground?example=ui-counter">演练场计数器项目</a>。WASM 解释器与画布适配器只实现绘图和控件交互的子集。此浏览器路径不提供原生窗口、桌面服务、系统对话框、原生 IME 行为或 <code>ui/webview</code> 宿主；浏览器输出不能证明桌面能力对等。</p>
+<p><strong>原生 / WebView：</strong>需要本机 SDK 与目标系统库：macOS 的 AppKit / WebKit、Windows 原生宿主 / WebView2、Linux 的 GTK4 / WebKitGTK 6.0。打包前执行 <code>xu doctor --desktop --target &lt;target&gt;</code>。跨目标构建成功仅证明代码生成；GUI 交互、IME、资源释放和 WebView 行为仍需目标机验收，此处各平台结果仍属待验。</p>
+<p>选择目标前，请查看<a href="/download#platform-boundaries">下载平台边界</a>与<a href="/docs/status">状态说明</a>。</p>
+<h2 id="browser-playground">浏览器演练场</h2>
+<p>无需安装 SDK，即可在<a href="/zh/playground/">演练场</a>的项目模板库中选择 46 个控件体验，查看和修改 Xu 源码后重新运行。所有组件体验均执行 Xu/WASM；部分使用组合或受限实现，例如 DatePicker 日期条、WebView 占位和基本按键文本编辑，具体范围以模板说明为准。也可从<a href="/zh/playground/?example=ui-gallery">三页控件画廊</a>开始。</p>
+<div class="table-wrap"><table><thead><tr><th>任务</th><th>操作</th></tr></thead><tbody>
+<tr><td>手机工作区</td><td>切换「文件」「编辑」「预览」「输出」会保留当前代码与控件状态。运行 UI 示例后显示预览，普通程序显示输出；模板详情可返回列表，保留筛选。</td></tr>
+<tr><td>查看画布</td><td>「适应窗口」显示完整画布；「100%」保留原尺寸。画布超出查看区域时，开启「平移」后拖动查看，关闭平移后再点击或拖动控件。桌面还可「扩大预览」。</td></tr>
+<tr><td>选择与勾选</td><td><a href="/zh/playground/?example=widget-combo-box">ComboBox</a> 点击后显示候选菜单，可用方向键和 Enter 选择；<a href="/zh/playground/?example=widget-multi-select">MultiSelect</a> 展开后逐项勾选，Escape 关闭菜单并保留选择。</td></tr>
+<tr><td>浮层与对话框</td><td><a href="/zh/playground/?example=widget-popover">Popover</a> 的 Apply 保存偏好，Cancel、外点或 Escape 放弃未保存修改；<a href="/zh/playground/?example=widget-modal">Modal</a> 打开时阻止背景操作，Tab 在对话框内切换焦点，关闭后恢复触发按钮焦点。</td></tr>
+<tr><td>调整颜色</td><td><a href="/zh/playground/?example=widget-color-picker">ColorPicker</a> 可拖动通道滑块，释放后仍可用方向键调节；画布与输出同步显示色值。查看模式须关闭「平移」。</td></tr>
+<tr><td>键盘操作</td><td>先点击画布或用 Tab 聚焦。Tab / Shift+Tab 切换控件，Enter / 空格激活，方向键调整支持的控件。单按 Escape 优先由 Xu 控件关闭菜单或浮层；连按两次 Escape 或按 Shift+Escape 可离开画布焦点。</td></tr>
+<tr><td>WebGL 3D 场景</td><td>打开 <a href="/zh/playground/?example=ui-webgl-3d">WebGL 3D 场景</a>可体验 <code>#ui/webgl</code>（<code>OrbitCamera</code>、<code>default_camera</code>、<code>camera_step</code>、<code>begin_scene</code>、<code>set_light</code>、<code>grid</code>、<code>axes</code>、<code>cube</code>、<code>wire_cube</code>、<code>hud</code>、<code>end_scene</code>）。在画布上拖拽旋转视角、Shift+拖拽平移、滚轮缩放、按 <code>W</code> 切换 XYZ 坐标轴、按 <code>R</code> 或双击复位相机。</td></tr>
+</tbody></table></div>
+<p>工作区与示例使用固定的 XUUI 设计参考。焦点使用朱红色的单层边界，选中状态使用主题色，控件文字按可见字形垂直对齐；画布控件的焦点由 Xu 绘制。示例使用固定的 XUUI 主题，外围预览面板跟随网站主题。浏览器演练场支持节流空闲悬停、滚轮缩放/滚动，并在可编辑文本示例中支持浏览器辅助的文本选区、剪贴板复制/粘贴以及 IME 与移动端软键盘输入。浏览器文字布局仍使用估算度量；原生系统文字塑形、桌面 TextInput 会话、原生窗口、<code>ui/webview</code> 与逐控件 DOM 读屏语义仍需使用本机 SDK。</p>
+<p>阅读文档或仅打开首页不会预加载 WASM；点击运行或打开指定示例时按需加载，首次运行可能需要等待。下载或初始化失败后可再次运行，停止会终止当前 worker。线性内存按需动态增长，上限 256 MiB，并通过写时复制（CoW）检查点预览实现快速交互重放；普通程序最长运行 10 秒，Widgets 示例最长运行 30 秒。需要网络、系统服务、桌面 TextInput 会话、<code>ui/webview</code> 或原生窗口时，请使用本机 SDK。</p>
+<h2 id="build">构建与示例</h2>
+<p>应用包含 <code>main.xu</code>、<code>xu.xun</code>、带 PNG 图标的 <code>brand/</code>；WebView 可添加 <code>www/</code>。macOS 使用 AppKit/WebKit，Windows 使用原生宿主与 WebView2，Linux 使用 GTK4，网页另需 WebKitGTK 6.0。先检查目标工具链，再打包。</p>
+<pre><code># 从匹配的正式 SDK根目录运行；应用目录须有 xu.xun
+bin/xu doctor --desktop --target macos-arm64
+XU_UI_PACK=1 bin/xu build /path/to/examples/examples/16_ui_webview/style_gallery \
+  --target macos-arm64 --desktop -o /tmp/XuStyles</code></pre>
+<p>示例仓库提供 <code>python3 scripts/ui_examples.py check all</code> 和 <code>run style_gallery</code>；通过 <code>XU_ROOT</code> 选择匹配的正式 SDK。输出放在 <code>build/ui/&lt;target&gt;/</code>。macOS 为 .app，Windows 为 .exe，Linux 为 ELF。跨目标编译不等于目标机交互验收。</p>
+<table><thead><tr><th>学习顺序</th><th>示例</th><th>关注内容</th></tr></thead><tbody>
+<tr><td>绘图</td><td><a href="/zh/api/ui/draw#example-fcbf49c37075"><code>draw</code></a>、<a href="/zh/api/ui/draw#example-67aebd720ed3"><code>draw_gallery</code></a></td><td>帧、路径、渐变、文字、资源与缓存</td></tr>
+<tr><td>控件与输入</td><td><a href="/zh/api/ui/widgets#example-47c0f8f1b736"><code>widgets</code></a>、<a href="/zh/api/ui/layout#example-d4075701e39b"><code>text_input</code></a>、<a href="/zh/api/ui/widgets#example-be7bbd5d4803"><code>editor_workbench</code></a></td><td>布局、焦点、IME、Input / TextArea</td></tr>
+<tr><td>样式</td><td><a href="/zh/api/ui/widgets#example-dec5299e9ed1"><code>style_gallery</code></a></td><td>主题、缩放、密度、局部主题、状态、图标与滚动条</td></tr>
+<tr><td>桌面应用</td><td><a href="/zh/api/ui#example-0b3f940478e4"><code>desktop_services</code></a>、<a href="/zh/api/ui#example-e1f5479eb04c"><code>multiwindow</code></a>、<a href="/zh/api/ui/widgets#example-185c04cf69ef"><code>workbench</code></a></td><td>异步服务、窗口身份与综合应用</td></tr>
+<tr><td>网页</td><td><a href="/zh/api/ui/webview#example-a7bcc4f98008"><code>webview_requests</code></a>、<a href="/zh/api/ui/webview#example-ecd8876e292d"><code>open</code></a>、<a href="/zh/api/ui#example-f33d3087c71b"><code>shaped</code></a>、<a href="/zh/api/ui/webview#example-4934f2036ec5"><code>remote</code></a></td><td>请求生命周期、网页壳、透明窗口和远程内容</td></tr>
+<tr><td>扩展控件</td><td><a href="/zh/api/ui/widgets#example-7d93563fdbe5"><code>controls_gallery</code></a></td><td>Switch / Radio / Slider / Stepper / Tabs / Select / ListBox / Badge / Divider / Card / StyleSwitcher</td></tr>
+<tr><td>图表与可视化</td><td><a href="/zh/api/ui/chart"><code>chart</code></a>、<a href="/zh/api/ui/widgets#example-185c04cf69ef"><code>component_workshop</code></a></td><td>折线、面积、柱状、环形、散点、热力、桑基、雷达、箱线等 30 种图表及视口交互</td></tr></tbody></table>
+<p>正式 SDK 的示例启动器会设置 <code>XU_UI_PACK=1</code>，使桌面 worker 使用较大的 UI 栈；直接运行打包命令时同样设置该编译配置。</p>
+<h2 id="frames">绘图帧与资源</h2>
+<p>一个 worker 消费 <code>App.event_ch</code>；等待 <code>canvas_ready</code> 后，用 <code>draw.context_of</code> 取得 Context。Context 与资源属于 canvas_id / generation，关闭窗口后失效。每次以 <code>Context.new_frame</code> / <code>Frame.begin</code> 开始，记录完整帧后只调用一次 <code>present</code>；失败时 <code>cancel</code>。空闲时保留上一帧，不持续重绘。可先合并排队事件，再提交一次绘制。</p>
+<p>Frame 的坐标是浮点逻辑像素，原点在左上角；<code>Frame.scale(1.0, 1.0)</code> 是原比例。兼容的包级 <code>draw.scale(100, 100)</code> 使用百分比。<code>push</code> / <code>pop</code> 同时保存变换、裁剪与画笔；栈必须配对。Frame 上限为 4 MiB、100000 条命令、256 层状态。DisplayList 复用命令，Surface / SurfaceCache 复用栅格结果。</p>
+<p><strong>画布默认不平移。</strong> macOS、Windows、Linux 都需要在画布就绪后显式调用 <code>draw.set_pan_enabled(1)</code> 才启用内置拖拽 / 滚轮相机；关闭时重置偏移。应用仍可接收拖拽和滚轮事件。控件 attach 会启用输入并关闭相机。</p>
+<p>Image、TextLayout、DisplayList、Surface、缓存与输入会话都有显式释放方法。资源必须保留到引用它们的 Frame 被 <code>present</code>、<code>freeze</code> 或 <code>snapshot</code> 成功接受；已接受的记录会持有所需资源版本。复制资源句柄不创建独立资源；使用相应 clone / dispose 契约。</p>
+<h2 id="layout">保留布局与事件</h2>
+<p><code>Constraints</code> 从父向子传递，尺寸从子向父返回。布局树支持 row / column / stack / padding；单树最多 4096 节点、深度 64。<code>View</code> 保存稳定节点 ID、脏标记、命中与重绘边界；这不是按需构建的虚拟列表。</p>
+<p>通过 <code>dispatch_event</code> 路由键盘和指针，并把原生文字事件、剪贴板结果交给 <code>Editor.event</code>。节点回调中的绘制矩形、指针位置为节点局部坐标；<code>node_bounds</code> / <code>Editor.place</code> 使用画布坐标。布局或祖先滚动改变后，在绘制前调用 <code>place_editor</code> 同步命中和 IME 几何。拖动滚动条时为节点开启 <code>set_capture_outside</code>，使指针离开视口后仍可拖动。</p>
+<h2 id="styles">统一控件样式</h2>
+<p><code>dark_styles</code>、<code>light_styles</code>、<code>contrast_styles</code> 返回完整 Styles。<code>font</code> 和 <code>text_scale</code> 控制文字，<code>density</code> 控制几何；各 ControlStyle 可用 <code>inherit_font = false</code> 单独选择字体。外观包括颜色、圆角、边框、焦点、内边距、最小尺寸、对齐和阴影。</p>
+<div class="code-block-wrapper xu-local-only"><pre><code class="language-xu">@main
+#ui/draw
+#ui/widgets
+
+fn main() int {
+    $styles := widgets.light_styles()
+    styles.text_scale = 1.4
+    styles.density = 0.85
+    styles.button.radius = 10.0
+    styles.button.icon_placement = widgets.ICON_TRAILING
+    $rule := widgets.state_paint(widgets.STATE_FOCUSED | widgets.STATE_INVALID)
+    rule.unless = widgets.STATE_DISABLED
+    rule.fields = widgets.PAINT_BORDER | widgets.PAINT_FOCUS
+    rule.border = draw.rgb(220, 38, 38)
+    rule.focus = draw.rgb(251, 113, 133)
+    styles.button.states.push(rule)
+    styles.validate() &gt;&gt;&gt; (err) {
+        eprintln(err.msg())
+        &lt;&lt; 1
+    }
+    &lt;&lt; 0
+}</code></pre></div>
+<table><thead><tr><th>控件</th><th>可调整内容与入口</th></tr></thead><tbody>
+<tr><td>Button</td><td>measure_styled / paint_styled；图片用 measure_icon_styled / paint_icon_styled，支持四向位置、间距和禁用透明度</td></tr>
+<tr><td>Checkbox</td><td>字体、间距、指示器尺寸、标记线宽；勾选标记与标签分别取色</td></tr>
+<tr><td>Input / TextArea</td><td>字体、行高、内边距、占位、选区前景 / 背景、光标、预编辑下划线、只读与错误状态</td></tr>
+<tr><td>Progress</td><td>轨道、指示条、尺寸、圆角、禁用和错误状态</td></tr>
+<tr><td>Scroll</td><td>滚动条宽度、边距、最小滑块、焦点和状态；paint_scrollbar 放在 overlay_styled 中</td></tr>
+</tbody></table>
+<p>基础状态位为 disabled=1、hovered=2、pressed=4、focused=8、selected=16、invalid=32、read_only=64。默认背景优先级是禁用 → 错误 → 只读 → 选中 → 按下 → 悬停 → 普通。StatePaint 的 when 位须全部匹配，unless 位须全部不匹配；按数组顺序覆盖，后匹配规则胜出，仅修改 fields 指定的颜色 / 图标透明度。每个控件最多 32 条规则。</p>
+<h3 id="style-scopes">作用域、测量与缓存</h3>
+<p><code>View.set_styles</code> 设置根主题。<code>set_style_scope</code> 保存完整主题快照，后代继承到下一作用域；全局主题变化不会覆盖显式局部主题。<code>clear_style_scope</code> 恢复继承；<code>styles_for</code> 返回独立克隆。颜色或装饰变化只使绘制缓存失效；字体或尺寸变化还会重新测量通过 <code>set_style_measure</code> 注册的节点。</p>
+<div class="code-block-wrapper xu-local-only"><pre><code class="language-xu">@main
+#ui/widgets
+
+fn configure(view $&amp;widgets.View, brand_node int, label_node int) int {
+    styles := widgets.light_styles()
+    view.set_styles(&amp;styles) &gt;&gt;&gt;
+    $local := styles.clone()
+    local.button.radius = 12.0
+    view.set_style_scope(brand_node, &amp;local) &gt;&gt;&gt;
+    view.set_style_measure(label_node, true) &gt;&gt;&gt;
+    view.mark_measure(label_node) &gt;&gt;&gt;
+    &lt;&lt; 0
+}
+fn main() int { &lt;&lt; 0 }</code></pre></div>
+<p>StyledPainter 的 measure_styled / paint_styled / overlay_styled 借用当前有效主题。调用 <code>layout_styled</code>，同步编辑器位置，再调用 <code>present_styled</code>；无脏更新时返回 false。<code>snapshot_styled</code> 用于离屏结果。标签使用 StyledLabel 缓存排版；修改文字后 set_text 并 mark_measure。回调中不修改 View 或拓扑；资源在窗口关闭时释放。</p>
+<p>旧的八字段 Theme 和 paint 接口继续兼容。主题由应用显式切换；原生菜单 / 对话框跟随平台外观，WebView 使用 CSS。阴影是最多八层的有界近似。扩展控件见下方说明；自定义控件通过 StyledPainter 接入。</p>
+<h2 id="editors">编辑控件与 IME</h2>
+<p><code>widgets.input</code> 与 <code>text_area</code> 创建持久 Editor。聚焦时原生 TextInput 会话拥有编辑和预编辑状态；失焦后 Editor 保留提交值。支持选区拖动、方向键、Home / End、Shift 扩选、系统复制 / 剪切 / 粘贴；单行 Enter 提交，多行 Enter 换行。剪贴板异步结果仅用于发起时的会话版本。</p>
+<p><code>set_read_only(true)</code> 释放原生输入会话，保留本地选择、导航和复制，拒绝输入、剪切和粘贴，迟到 IME 提交不改值。<code>enable(false)</code> 禁用交互。文本最多 16384 字节 UTF-8，不含 NUL；大文本和大字体组合还受原生排版预算限制。选区索引为 UTF-8 字节位置。Windows 命中查询需要 DirectWrite；旧 Wine 缺少对应实现。</p>
+<h2 id="menus-screens">结构化菜单与屏幕</h2>
+<p><code>Window.set_menu_entries</code> 原子替换每窗菜单树。根 parent=-1 且必须是 submenu，其余 parent 是更早的 submenu 数组下标；最多 256 项、深度 8。只有 menu_check 可 checked，只有 action / check 可设置快捷键。menu_primary 在 macOS 对应 Command，在 Windows / GTK 对应 Control。点击以 ev_menu_clicked 返回，应用更新勾选状态后重新设置菜单。macOS 在未提供时补充标准 Edit 菜单。</p>
+<div class="code-block-wrapper xu-local-only"><pre><code class="language-xu">@main
+#ui
+
+fn configure_menu(window &amp;ui.Window) int {
+    $entries := []ui.MenuEntry{}
+    entries.push(ui.submenu(&quot;document&quot;, &quot;Document&quot;, -1))
+    $reset := ui.menu_action(&quot;reset&quot;, &quot;Reset&quot;, 0)
+    reset.key = 82
+    reset.modifiers = ui.MENU_PRIMARY | ui.MOD_SHIFT
+    entries.push(reset)
+    entries.push(ui.menu_separator(0))
+    entries.push(ui.menu_check(&quot;readonly&quot;, &quot;Read only&quot;, 0, false))
+    window.set_menu_entries(entries) &gt;&gt;&gt;
+    &lt;&lt; 0
+}
+fn main() int { &lt;&lt; 0 }</code></pre></div>
+<p><code>Window.screens_async</code> 返回 Request；完成后用 <code>screen_result</code> 解码 bounds、work_area、scale、primary / current。先检查 primary_known / work_area_known。Windows 桌面矩形是物理像素，macOS / GTK 是逻辑桌面坐标，由 physical_coordinates 标明；均不能直接当作画布局部坐标。</p>
+<h2 id="extended-controls">扩展控件与统一样式切换</h2>
+<p>Switch、Radio、Slider、Stepper、Tabs、Select、Badge、Divider、Card 与 ListBox 共享 <code>Styles</code>、组合状态绘制规则、阴影及图标位置。使用 <code>widgets.style_switcher()</code> 创建深色、浅色和高对比预设；调用 <code>use_preset</code>、<code>set_text_scale</code>、<code>set_density</code> 后，通过 <code>apply</code> 应用到保留 View，或用 <code>cycle</code> 切换并应用下一预设。这些方法可能失败，须处理错误。View 接收完整样式快照，控件的显式覆盖继续生效。</p>
+<h2 id="focus-visible">焦点语义（<code>:focus-visible</code>）</h2>
+<p>自 Xu <code>0.14.4</code> 起，<a href="/zh/api/ui/widgets"><code>#ui/widgets</code></a> 非文本控件（包括 <code>Button</code>、<code>Tabs</code>、<code>Select</code>、<code>ListBox</code>、<code>Slider</code>、<code>Stepper</code>、<code>Scroll</code>、<code>Checkbox</code>、<code>Switch</code>、<code>Radio</code> 及复合包装控件）通过 <code>is_focus_visible()</code> 独立追踪可见焦点状态，以区分指针点击与键盘 <code>ROUTE_FOCUS</code> 导航。仅当 <code>is_focus_visible()</code> 返回 <code>true</code> 时才绘制焦点环并应用 <code>STATE_FOCUSED</code> 样式；分段 <code>Tabs</code> 不会出现双焦点环，且 <code>Button</code> 与 <code>Checkbox</code> 对齐了 <code>focus_inset</code> 几何边距。</p>
+<h2 id="requests">异步桌面请求</h2>
+<p>剪贴板、文件选择、提示、屏幕与 WebView 原生查询返回 ui.Request；接收 ev_request 后用 request_of 解码，再用 result.matches 校验完整身份。提交成功只代表已受理。status 分别为 completed=0、cancelled=1、failed=2、unsupported=3、timed_out=4；空字符串也可能是成功结果。</p>
+<div class="code-block-wrapper xu-local-only"><pre><code class="language-xu">@main
+#ui
+
+fn handle_result(event &amp;ui.Event, pending &amp;ui.Request) int {
+    if event.kind != ui.EV_REQUEST { &lt;&lt; 0 }
+    result := ui.request_of(event) &gt;&gt;&gt;
+    if !result.matches(pending) { &lt;&lt; 0 }
+    if result.status == ui.REQUEST_COMPLETED { println(result.value) }
+    &lt;&lt; 0
+}
+fn main() int { &lt;&lt; 0 }</code></pre></div>
+<p>RequestOptions.timeout_ms=0 使用 5000 ms，合法显式范围为 1–3600000 ms；提示框默认 300000 ms。Request.cancel 返回是否受理取消，不能撤销已经完成的剪贴板写入。保持事件消费者运行，关闭窗口后不再复用该 generation 的请求或资源。</p>
+<h2 id="webview">WebView 请求生命周期</h2>
+<p>用 <code>bind_ipc_requests_www</code> 接收 InvokeRequest（id、window_id、generation、name、payload），与 App.run 分开在 Xu worker 中运行。网页调用如下；返回值是带 id 和 cancel() 的 Promise。JS 默认超时 30000 ms，显式范围 1–3600000 ms；支持 AbortSignal。listen 返回解除订阅函数。</p>
+<div class="code-block-wrapper xu-local-only"><pre><code class="language-javascript">const controller = new AbortController();
+const pending = window.__XU__.invoke(&quot;echo&quot;, &quot;Hello 世界&quot;, {
+  timeoutMs: 5000,
+  signal: controller.signal
+});
+pending.then(value =&gt; console.log(pending.id, value))
+       .catch(error =&gt; console.log(error.name, error.message));
+// pending.cancel();  // or controller.abort()</code></pre></div>
+<p>单个 invoke 请求（含协议头）及返回值最多 1 MiB；最多 64 个活跃派发额度，排队请求体 / 结果共用 8 MiB。请求名最多 256 个 UTF-8 字节。取消、导航和关闭会丢弃迟到结果；取消不能强制中断正在运行的用户回调，额度待回调返回后释放。并发请求可乱序完成。</p>
+<p><code>WebView.eval_async</code>、<code>find_async</code>、<code>cookies_async</code>、<code>set_cookie_async</code>、<code>clear_cookies_async</code> 使用相同 ui.Request / ev_request 生命周期，原生结果最多 64 KiB。原生完成回调在 UI 线程；应用派发在 Xu worker。兼容等待接口不消费 App 的公开事件队列。每窗 / 文档身份隔离，导航后不能把旧结果应用到新页面。</p>
+<p><a href="/docs/tutorial/16">桌面教程</a> · <a href="/api">正式版 API 索引</a></p>
+
+<h2 id="game-engine-boundary">绘图与游戏引擎边界</h2>
+<p>这是面向桌面工具、编辑器和小型原型的二维绘图层。平台后端使用 CoreGraphics、Cairo 和 GDI+；公共 API 没有提供游戏引擎所需的 GPU 渲染管线、着色器、绘制批处理和显示同步的帧调度契约。DisplayList 与 Surface 缓存可复用工作，但不能据此宣称达到游戏帧耗时预算；应按实际负载在目标平台测量。</p>

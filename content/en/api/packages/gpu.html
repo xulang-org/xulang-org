@@ -1,0 +1,2500 @@
+<!--title: #github.com/xulang-org/packages/gpu-->
+<p class="crumb">API</p>
+<h1><code>#github.com/xulang-org/packages/gpu</code></h1>
+<!--xu-api-version: 0.19.2-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">import: <code>gpu #github.com/xulang-org/packages/gpu</code></p>
+<p class="meta">counts: 69 functions, 89 methods, 11 types, 8 constants, 0 method sets</p>
+<p class="lead">Unified multi-backend GPU compute facade in <code>github.com/xulang-org/packages/gpu</code>, dispatching matrix, transformer, and audio DSP operators across Apple Metal, NVIDIA CUDA, Vulkan SPIR-V, and CPU fallback backends.</p>
+
+<h2>Overview</h2>
+<ul>
+    <li><strong>Automatic Backend Discovery</strong>: Probe available hardware via <code>detect_backends()</code> and initialize a device with <code>open_auto()</code> or <code>open_backend(...)</code> (<code>BACKEND_METAL</code>, <code>BACKEND_CUDA</code>, <code>BACKEND_VULKAN</code>, <code>BACKEND_CPU</code>).</li>
+    <li><strong>Pure-Xu Dynamic Loading</strong>: Delegates to <a href="/docs/packages"><code>metal</code></a>, <a href="/api/packages/cuda_native"><code>cuda_native</code></a>, and <a href="/api/packages/vulkan_native"><code>vulkan_native</code></a> via <code>dlopen</code> without static C glue wrappers.</li>
+    <li><strong>Compute &amp; Audio Operators</strong>: Provides unified <code>F32Matrix</code> GEMM/activations plus 1D convolutions (<code>conv1d_f32</code>, <code>conv_transpose1d_f32</code>), <code>snake_f32</code>, <code>adaln_f32</code>, and RoPE frequency kernels.</li>
+</ul>
+
+<h2>Import</h2>
+<div class="code-block-wrapper xu-local-only"><pre><code>gpu #github.com/xulang-org/packages/gpu</code></pre></div>
+
+<h2>Declarations</h2>
+<p class="note">github.com/xulang-org/packages · <a href="/docs/packages">Install and use</a></p>
+<article class="api-item" id="const-BACKEND_METAL">
+<h2><code>const BACKEND_METAL</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> BACKEND_METAL = 1</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>BACKEND_METAL</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-BACKEND_CUDA">
+<h2><code>const BACKEND_CUDA</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> BACKEND_CUDA = 2</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>BACKEND_CUDA</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-BACKEND_VULKAN">
+<h2><code>const BACKEND_VULKAN</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> BACKEND_VULKAN = 3</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>BACKEND_VULKAN</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-BACKEND_CPU">
+<h2><code>const BACKEND_CPU</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> BACKEND_CPU = 4</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>BACKEND_CPU</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="struct-Device">
+<h2><code>struct Device</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Device {
+    <span class="syn-kw">pub</span> backend <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> dev_name <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> dev_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> closed <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating backend, dev_name, dev_id, closed.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>backend</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>dev_name</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>dev_id</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>closed</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-F32Matrix">
+<h2><code>struct F32Matrix</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> F32Matrix {
+    <span class="syn-kw">pub</span> backend <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> n_rows <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> n_cols <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> dev_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> closed <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating backend, n_rows, n_cols, dev_id, closed.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>backend</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>n_rows</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>n_cols</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>dev_id</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>closed</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+</dl>
+</article>
+<article class="api-item" id="detect_backends">
+<h2><code>detect_backends</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> detect_backends() []<span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Detect backends.</p>
+<h3>Parameters</h3>
+<p class="api-none">No arguments are required.</p>
+<h3>Returns</h3>
+<p>[]string — slice result</p>
+</article>
+<article class="api-item" id="backend_name">
+<h2><code>backend_name</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> backend_name(b <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Backend name.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">int</span></dt><dd>b (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="open_auto">
+<h2><code>open_auto</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> open_auto() Device</code></pre></div>
+<h3>Purpose</h3>
+<p>Open auto. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<p class="api-none">No arguments are required.</p>
+<h3>Returns</h3>
+<p>Device — a value of this type</p>
+</article>
+<article class="api-item" id="open_backend">
+<h2><code>open_backend</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> open_backend(name <span class="syn-type">string</span>) Device</code></pre></div>
+<h3>Purpose</h3>
+<p>Open backend. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>name</code> <span class="type">string</span></dt><dd>name (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Device — a value of this type</p>
+</article>
+<article class="api-item" id="-Device-name">
+<h2><code>(&amp;Device) name</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Device) name() <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>name</code> on <code>&amp;Device</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Device</span></dt><dd>The <code>Device</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="-Device-backend_id">
+<h2><code>(&amp;Device) backend_id</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Device) backend_id() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Device</code>: backend id.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Device</span></dt><dd>The <code>Device</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Device-device_id">
+<h2><code>(&amp;Device) device_id</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Device) device_id() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Device</code>: device id.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Device</span></dt><dd>The <code>Device</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Device-is_closed">
+<h2><code>(&amp;Device) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Device) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Device</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Device</span></dt><dd>The <code>Device</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Device-inflight_count">
+<h2><code>(&amp;Device) inflight_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Device) inflight_count() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Device</code>: inflight count.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Device</span></dt><dd>The <code>Device</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Device-pin">
+<h2><code>(&amp;Device) pin</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Device) pin() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>pin</code> on <code>&amp;Device</code>. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Device</span></dt><dd>The <code>Device</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Device-unpin">
+<h2><code>(&amp;Device) unpin</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Device) unpin()</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>unpin</code> on <code>&amp;Device</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Device</span></dt><dd>The <code>Device</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="struct-DeviceLease">
+<h2><code>struct DeviceLease</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> DeviceLease {
+    <span class="syn-kw">pub</span> backend <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> dev_id <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating backend, dev_id.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>backend</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>dev_id</code> <span class="type">int</span></dt><dd>field (int)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-SharedDevice">
+<h2><code>struct SharedDevice</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> SharedDevice {
+    <span class="syn-kw">pub</span> backend <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> dev_name <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> dev_id <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating backend, dev_name, dev_id.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>backend</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>dev_name</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>dev_id</code> <span class="type">int</span></dt><dd>field (int)</dd>
+</dl>
+</article>
+<article class="api-item" id="-Device-lease">
+<h2><code>(&amp;Device) lease</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Device) lease() DeviceLease</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>lease</code> on <code>&amp;Device</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Device</span></dt><dd>The <code>Device</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>DeviceLease — a value of this type</p>
+</article>
+<article class="api-item" id="-DeviceLease-dup">
+<h2><code>(&amp;DeviceLease) dup</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (l &amp;DeviceLease) dup() DeviceLease</code></pre></div>
+<h3>Purpose</h3>
+<p>Create and return a duplicate object holding independent state.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>l</code> <span class="type">&amp;DeviceLease</span></dt><dd>The <code>DeviceLease</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>DeviceLease — a value of this type</p>
+</article>
+<article class="api-item" id="-DeviceLease-is_closed">
+<h2><code>(&amp;DeviceLease) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (l &amp;DeviceLease) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;DeviceLease</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>l</code> <span class="type">&amp;DeviceLease</span></dt><dd>The <code>DeviceLease</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-DeviceLease-inflight_count">
+<h2><code>(&amp;DeviceLease) inflight_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (l &amp;DeviceLease) inflight_count() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;DeviceLease</code>: inflight count.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>l</code> <span class="type">&amp;DeviceLease</span></dt><dd>The <code>DeviceLease</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-DeviceLease-pin">
+<h2><code>(&amp;DeviceLease) pin</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (l &amp;DeviceLease) pin() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>pin</code> on <code>&amp;DeviceLease</code>. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>l</code> <span class="type">&amp;DeviceLease</span></dt><dd>The <code>DeviceLease</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-DeviceLease-unpin">
+<h2><code>(&amp;DeviceLease) unpin</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (l &amp;DeviceLease) unpin()</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>unpin</code> on <code>&amp;DeviceLease</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>l</code> <span class="type">&amp;DeviceLease</span></dt><dd>The <code>DeviceLease</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="share_device">
+<h2><code>share_device</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> share_device(dev Device) SharedDevice</code></pre></div>
+<h3>Purpose</h3>
+<p>Share device.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">Device</span></dt><dd>dev (Device)</dd>
+</dl>
+<h3>Returns</h3>
+<p>SharedDevice — a value of this type</p>
+</article>
+<article class="api-item" id="-SharedDevice-dup">
+<h2><code>(&amp;SharedDevice) dup</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedDevice) dup() SharedDevice</code></pre></div>
+<h3>Purpose</h3>
+<p>Create and return a duplicate object holding independent state.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedDevice</span></dt><dd>The <code>SharedDevice</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>SharedDevice — a value of this type</p>
+</article>
+<article class="api-item" id="-SharedDevice-name">
+<h2><code>(&amp;SharedDevice) name</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedDevice) name() <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>name</code> on <code>&amp;SharedDevice</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedDevice</span></dt><dd>The <code>SharedDevice</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="-SharedDevice-backend_id">
+<h2><code>(&amp;SharedDevice) backend_id</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedDevice) backend_id() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;SharedDevice</code>: backend id.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedDevice</span></dt><dd>The <code>SharedDevice</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-SharedDevice-device_id">
+<h2><code>(&amp;SharedDevice) device_id</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedDevice) device_id() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;SharedDevice</code>: device id.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedDevice</span></dt><dd>The <code>SharedDevice</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-SharedDevice-lease">
+<h2><code>(&amp;SharedDevice) lease</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedDevice) lease() DeviceLease</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>lease</code> on <code>&amp;SharedDevice</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedDevice</span></dt><dd>The <code>SharedDevice</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>DeviceLease — a value of this type</p>
+</article>
+<article class="api-item" id="-SharedDevice-is_closed">
+<h2><code>(&amp;SharedDevice) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedDevice) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;SharedDevice</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedDevice</span></dt><dd>The <code>SharedDevice</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-SharedDevice-inflight_count">
+<h2><code>(&amp;SharedDevice) inflight_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedDevice) inflight_count() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;SharedDevice</code>: inflight count.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedDevice</span></dt><dd>The <code>SharedDevice</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-SharedDevice-pin">
+<h2><code>(&amp;SharedDevice) pin</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedDevice) pin() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>pin</code> on <code>&amp;SharedDevice</code>. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedDevice</span></dt><dd>The <code>SharedDevice</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-SharedDevice-unpin">
+<h2><code>(&amp;SharedDevice) unpin</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedDevice) unpin()</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>unpin</code> on <code>&amp;SharedDevice</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedDevice</span></dt><dd>The <code>SharedDevice</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-SharedDevice-close">
+<h2><code>(&amp;SharedDevice) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedDevice) close() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;SharedDevice</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedDevice</span></dt><dd>The <code>SharedDevice</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Device-close">
+<h2><code>($&amp;Device) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d <span class="syn-borrow">$&amp;</span>Device) close() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Device</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">$&amp;Device</span></dt><dd>The <code>Device</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Device-matrix_f32">
+<h2><code>(&amp;Device) matrix_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Device) matrix_f32(rows <span class="syn-type">int</span>, columns <span class="syn-type">int</span>) F32Matrix</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Device</code>: matrix f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Device</span></dt><dd>The <code>Device</code> instance used by this call (borrow).</dd>
+<dt><code>rows</code> <span class="type">int</span></dt><dd>rows (int)</dd>
+<dt><code>columns</code> <span class="type">int</span></dt><dd>columns (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>F32Matrix — a value of this type</p>
+</article>
+<article class="api-item" id="-SharedDevice-matrix_f32">
+<h2><code>(&amp;SharedDevice) matrix_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedDevice) matrix_f32(rows <span class="syn-type">int</span>, columns <span class="syn-type">int</span>) F32Matrix</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;SharedDevice</code>: matrix f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedDevice</span></dt><dd>The <code>SharedDevice</code> instance used by this call (borrow).</dd>
+<dt><code>rows</code> <span class="type">int</span></dt><dd>rows (int)</dd>
+<dt><code>columns</code> <span class="type">int</span></dt><dd>columns (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>F32Matrix — a value of this type</p>
+</article>
+<article class="api-item" id="-F32Matrix-rows">
+<h2><code>(&amp;F32Matrix) rows</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;F32Matrix) rows() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>rows</code> on <code>&amp;F32Matrix</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;F32Matrix</span></dt><dd>The <code>F32Matrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-F32Matrix-columns">
+<h2><code>(&amp;F32Matrix) columns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;F32Matrix) columns() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>columns</code> on <code>&amp;F32Matrix</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;F32Matrix</span></dt><dd>The <code>F32Matrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-F32Matrix-is_closed">
+<h2><code>(&amp;F32Matrix) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;F32Matrix) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;F32Matrix</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;F32Matrix</span></dt><dd>The <code>F32Matrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-F32Matrix-is_device_alive">
+<h2><code>(&amp;F32Matrix) is_device_alive</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;F32Matrix) is_device_alive() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;F32Matrix</code>: whether it is device alive.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;F32Matrix</span></dt><dd>The <code>F32Matrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--F32Matrix-write_bits">
+<h2><code>($&amp;F32Matrix) write_bits</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>F32Matrix) write_bits(values &amp;[]<span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;F32Matrix</code>: write bits. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">$&amp;F32Matrix</span></dt><dd>The <code>F32Matrix</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>values</code> <span class="type">&amp;[]int</span></dt><dd>values (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--F32Matrix-write_f32">
+<h2><code>($&amp;F32Matrix) write_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>F32Matrix) write_f32(values &amp;[]<span class="syn-type">f32</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;F32Matrix</code>: write f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">$&amp;F32Matrix</span></dt><dd>The <code>F32Matrix</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>values</code> <span class="type">&amp;[]f32</span></dt><dd>values (read-only borrow; caller keeps the original; type &amp;[]f32)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--F32Matrix-write_u8">
+<h2><code>($&amp;F32Matrix) write_u8</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>F32Matrix) write_u8(bytes &amp;[]<span class="syn-type">u8</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;F32Matrix</code>: write u8. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">$&amp;F32Matrix</span></dt><dd>The <code>F32Matrix</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>bytes</code> <span class="type">&amp;[]u8</span></dt><dd>bytes (read-only borrow; caller keeps the original; type &amp;[]u8)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--F32Matrix-write_bytes">
+<h2><code>($&amp;F32Matrix) write_bytes</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>F32Matrix) write_bytes(bytes &amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;F32Matrix</code>: write bytes. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">$&amp;F32Matrix</span></dt><dd>The <code>F32Matrix</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>bytes</code> <span class="type">&amp;string</span></dt><dd>bytes (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-F32Matrix-copy_bits">
+<h2><code>(&amp;F32Matrix) copy_bits</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;F32Matrix) copy_bits(out <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;F32Matrix</code>: copy bits. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;F32Matrix</span></dt><dd>The <code>F32Matrix</code> instance used by this call (borrow).</dd>
+<dt><code>out</code> <span class="type">$&amp;[]int</span></dt><dd>out (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-F32Matrix-copy_f32">
+<h2><code>(&amp;F32Matrix) copy_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;F32Matrix) copy_f32(out <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">f32</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;F32Matrix</code>: copy f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;F32Matrix</span></dt><dd>The <code>F32Matrix</code> instance used by this call (borrow).</dd>
+<dt><code>out</code> <span class="type">$&amp;[]f32</span></dt><dd>out (exclusive borrow; may modify the original; type $&amp;[]f32)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-F32Matrix-bits">
+<h2><code>(&amp;F32Matrix) bits</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;F32Matrix) bits() []<span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>bits</code> on <code>&amp;F32Matrix</code>. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;F32Matrix</span></dt><dd>The <code>F32Matrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]int — slice result</p>
+</article>
+<article class="api-item" id="-F32Matrix-to_f32">
+<h2><code>(&amp;F32Matrix) to_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;F32Matrix) to_f32() []<span class="syn-type">f32</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;F32Matrix</code>: convert to f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;F32Matrix</span></dt><dd>The <code>F32Matrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]f32 — slice result</p>
+</article>
+<article class="api-item" id="--F32Matrix-write_f32_checked">
+<h2><code>($&amp;F32Matrix) write_f32_checked</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>F32Matrix) write_f32_checked(values &amp;[]<span class="syn-type">f32</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;F32Matrix</code>: write f32 checked. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">$&amp;F32Matrix</span></dt><dd>The <code>F32Matrix</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>values</code> <span class="type">&amp;[]f32</span></dt><dd>values (read-only borrow; caller keeps the original; type &amp;[]f32)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-F32Matrix-validate_finite">
+<h2><code>(&amp;F32Matrix) validate_finite</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;F32Matrix) validate_finite() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;F32Matrix</code>: validate finite. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;F32Matrix</span></dt><dd>The <code>F32Matrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--F32Matrix-close">
+<h2><code>($&amp;F32Matrix) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>F32Matrix) close() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;F32Matrix</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">$&amp;F32Matrix</span></dt><dd>The <code>F32Matrix</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="conv1d_f32">
+<h2><code>conv1d_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> conv1d_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, weight &amp;F32Matrix, bias &amp;F32Matrix, ksize <span class="syn-type">int</span>, stride <span class="syn-type">int</span>, padding <span class="syn-type">int</span>, dilation <span class="syn-type">int</span>, groups <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Conv1d f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>weight</code> <span class="type">&amp;F32Matrix</span></dt><dd>weight (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>bias</code> <span class="type">&amp;F32Matrix</span></dt><dd>bias (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>ksize</code> <span class="type">int</span></dt><dd>ksize (int)</dd>
+<dt><code>stride</code> <span class="type">int</span></dt><dd>stride (int)</dd>
+<dt><code>padding</code> <span class="type">int</span></dt><dd>padding (int)</dd>
+<dt><code>dilation</code> <span class="type">int</span></dt><dd>dilation (int)</dd>
+<dt><code>groups</code> <span class="type">int</span></dt><dd>groups (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="conv1d_f32_nobias">
+<h2><code>conv1d_f32_nobias</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> conv1d_f32_nobias(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, weight &amp;F32Matrix, ksize <span class="syn-type">int</span>, stride <span class="syn-type">int</span>, padding <span class="syn-type">int</span>, dilation <span class="syn-type">int</span>, groups <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Conv1d f32 nobias. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>weight</code> <span class="type">&amp;F32Matrix</span></dt><dd>weight (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>ksize</code> <span class="type">int</span></dt><dd>ksize (int)</dd>
+<dt><code>stride</code> <span class="type">int</span></dt><dd>stride (int)</dd>
+<dt><code>padding</code> <span class="type">int</span></dt><dd>padding (int)</dd>
+<dt><code>dilation</code> <span class="type">int</span></dt><dd>dilation (int)</dd>
+<dt><code>groups</code> <span class="type">int</span></dt><dd>groups (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="conv1d_f32_asym">
+<h2><code>conv1d_f32_asym</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> conv1d_f32_asym(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, weight &amp;F32Matrix, bias &amp;F32Matrix, ksize <span class="syn-type">int</span>, stride <span class="syn-type">int</span>, pad_left <span class="syn-type">int</span>, pad_right <span class="syn-type">int</span>, dilation <span class="syn-type">int</span>, groups <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Conv1d f32 asym. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>weight</code> <span class="type">&amp;F32Matrix</span></dt><dd>weight (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>bias</code> <span class="type">&amp;F32Matrix</span></dt><dd>bias (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>ksize</code> <span class="type">int</span></dt><dd>ksize (int)</dd>
+<dt><code>stride</code> <span class="type">int</span></dt><dd>stride (int)</dd>
+<dt><code>pad_left</code> <span class="type">int</span></dt><dd>pad_left (int)</dd>
+<dt><code>pad_right</code> <span class="type">int</span></dt><dd>pad_right (int)</dd>
+<dt><code>dilation</code> <span class="type">int</span></dt><dd>dilation (int)</dd>
+<dt><code>groups</code> <span class="type">int</span></dt><dd>groups (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="conv1d_f32_asym_nobias">
+<h2><code>conv1d_f32_asym_nobias</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> conv1d_f32_asym_nobias(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, weight &amp;F32Matrix, ksize <span class="syn-type">int</span>, stride <span class="syn-type">int</span>, pad_left <span class="syn-type">int</span>, pad_right <span class="syn-type">int</span>, dilation <span class="syn-type">int</span>, groups <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Conv1d f32 asym nobias. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>weight</code> <span class="type">&amp;F32Matrix</span></dt><dd>weight (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>ksize</code> <span class="type">int</span></dt><dd>ksize (int)</dd>
+<dt><code>stride</code> <span class="type">int</span></dt><dd>stride (int)</dd>
+<dt><code>pad_left</code> <span class="type">int</span></dt><dd>pad_left (int)</dd>
+<dt><code>pad_right</code> <span class="type">int</span></dt><dd>pad_right (int)</dd>
+<dt><code>dilation</code> <span class="type">int</span></dt><dd>dilation (int)</dd>
+<dt><code>groups</code> <span class="type">int</span></dt><dd>groups (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="conv_transpose1d_f32">
+<h2><code>conv_transpose1d_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> conv_transpose1d_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, weight &amp;F32Matrix, bias &amp;F32Matrix, ksize <span class="syn-type">int</span>, stride <span class="syn-type">int</span>, padding <span class="syn-type">int</span>, out_padding <span class="syn-type">int</span>, groups <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Conv transpose1d f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>weight</code> <span class="type">&amp;F32Matrix</span></dt><dd>weight (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>bias</code> <span class="type">&amp;F32Matrix</span></dt><dd>bias (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>ksize</code> <span class="type">int</span></dt><dd>ksize (int)</dd>
+<dt><code>stride</code> <span class="type">int</span></dt><dd>stride (int)</dd>
+<dt><code>padding</code> <span class="type">int</span></dt><dd>padding (int)</dd>
+<dt><code>out_padding</code> <span class="type">int</span></dt><dd>out_padding (int)</dd>
+<dt><code>groups</code> <span class="type">int</span></dt><dd>groups (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="conv_transpose1d_f32_nobias">
+<h2><code>conv_transpose1d_f32_nobias</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> conv_transpose1d_f32_nobias(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, weight &amp;F32Matrix, ksize <span class="syn-type">int</span>, stride <span class="syn-type">int</span>, padding <span class="syn-type">int</span>, out_padding <span class="syn-type">int</span>, groups <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Conv transpose1d f32 nobias. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>weight</code> <span class="type">&amp;F32Matrix</span></dt><dd>weight (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>ksize</code> <span class="type">int</span></dt><dd>ksize (int)</dd>
+<dt><code>stride</code> <span class="type">int</span></dt><dd>stride (int)</dd>
+<dt><code>padding</code> <span class="type">int</span></dt><dd>padding (int)</dd>
+<dt><code>out_padding</code> <span class="type">int</span></dt><dd>out_padding (int)</dd>
+<dt><code>groups</code> <span class="type">int</span></dt><dd>groups (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="conv_transpose1d_f32_crop">
+<h2><code>conv_transpose1d_f32_crop</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> conv_transpose1d_f32_crop(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, weight &amp;F32Matrix, bias &amp;F32Matrix, ksize <span class="syn-type">int</span>, stride <span class="syn-type">int</span>, padding <span class="syn-type">int</span>, out_padding <span class="syn-type">int</span>, groups <span class="syn-type">int</span>, crop_right <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Conv transpose1d f32 crop. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>weight</code> <span class="type">&amp;F32Matrix</span></dt><dd>weight (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>bias</code> <span class="type">&amp;F32Matrix</span></dt><dd>bias (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>ksize</code> <span class="type">int</span></dt><dd>ksize (int)</dd>
+<dt><code>stride</code> <span class="type">int</span></dt><dd>stride (int)</dd>
+<dt><code>padding</code> <span class="type">int</span></dt><dd>padding (int)</dd>
+<dt><code>out_padding</code> <span class="type">int</span></dt><dd>out_padding (int)</dd>
+<dt><code>groups</code> <span class="type">int</span></dt><dd>groups (int)</dd>
+<dt><code>crop_right</code> <span class="type">int</span></dt><dd>crop_right (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="conv_transpose1d_f32_crop_nobias">
+<h2><code>conv_transpose1d_f32_crop_nobias</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> conv_transpose1d_f32_crop_nobias(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, weight &amp;F32Matrix, ksize <span class="syn-type">int</span>, stride <span class="syn-type">int</span>, padding <span class="syn-type">int</span>, out_padding <span class="syn-type">int</span>, groups <span class="syn-type">int</span>, crop_right <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Conv transpose1d f32 crop nobias. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>weight</code> <span class="type">&amp;F32Matrix</span></dt><dd>weight (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>ksize</code> <span class="type">int</span></dt><dd>ksize (int)</dd>
+<dt><code>stride</code> <span class="type">int</span></dt><dd>stride (int)</dd>
+<dt><code>padding</code> <span class="type">int</span></dt><dd>padding (int)</dd>
+<dt><code>out_padding</code> <span class="type">int</span></dt><dd>out_padding (int)</dd>
+<dt><code>groups</code> <span class="type">int</span></dt><dd>groups (int)</dd>
+<dt><code>crop_right</code> <span class="type">int</span></dt><dd>crop_right (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="snake_f32">
+<h2><code>snake_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> snake_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, alpha &amp;F32Matrix, beta &amp;F32Matrix) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Snake f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>alpha</code> <span class="type">&amp;F32Matrix</span></dt><dd>alpha (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>beta</code> <span class="type">&amp;F32Matrix</span></dt><dd>beta (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="snake_classic_f32">
+<h2><code>snake_classic_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> snake_classic_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, alpha &amp;F32Matrix) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Snake classic f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>alpha</code> <span class="type">&amp;F32Matrix</span></dt><dd>alpha (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="leaky_relu_f32">
+<h2><code>leaky_relu_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> leaky_relu_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, slope <span class="syn-type">f64</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Leaky relu f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>slope</code> <span class="type">f64</span></dt><dd>slope (f64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="tanh_f32">
+<h2><code>tanh_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> tanh_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Tanh f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="adaln_f32">
+<h2><code>adaln_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> adaln_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, scale &amp;F32Matrix, shift &amp;F32Matrix, eps <span class="syn-type">f64</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Adaln f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>scale</code> <span class="type">&amp;F32Matrix</span></dt><dd>scale (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>shift</code> <span class="type">&amp;F32Matrix</span></dt><dd>shift (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>eps</code> <span class="type">f64</span></dt><dd>eps (f64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="rope_freqs_f32">
+<h2><code>rope_freqs_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> rope_freqs_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, inv_freq &amp;F32Matrix, pos_offset <span class="syn-type">int</span>, head_dim <span class="syn-type">int</span>, scale <span class="syn-type">f64</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Rope freqs f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>inv_freq</code> <span class="type">&amp;F32Matrix</span></dt><dd>inv_freq (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>pos_offset</code> <span class="type">int</span></dt><dd>pos_offset (int)</dd>
+<dt><code>head_dim</code> <span class="type">int</span></dt><dd>head_dim (int)</dd>
+<dt><code>scale</code> <span class="type">f64</span></dt><dd>scale (f64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="const-MAX_MATRIX_DIM">
+<h2><code>const MAX_MATRIX_DIM</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_MATRIX_DIM = 262144</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_MATRIX_DIM</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MAX_MATRIX_ELEMENTS">
+<h2><code>const MAX_MATRIX_ELEMENTS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_MATRIX_ELEMENTS = 536870912</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_MATRIX_ELEMENTS</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MAX_GPU_BUFFER_BYTES">
+<h2><code>const MAX_GPU_BUFFER_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_GPU_BUFFER_BYTES = 2147483648</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_GPU_BUFFER_BYTES</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MAX_LORA_RANK">
+<h2><code>const MAX_LORA_RANK</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_LORA_RANK = 4096</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_LORA_RANK</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="check_f32_matrix_dims">
+<h2><code>check_f32_matrix_dims</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> check_f32_matrix_dims(rows <span class="syn-type">int</span>, columns <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Check f32 matrix dims. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>rows</code> <span class="type">int</span></dt><dd>rows (int)</dd>
+<dt><code>columns</code> <span class="type">int</span></dt><dd>columns (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="check_quant_matrix_dims">
+<h2><code>check_quant_matrix_dims</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> check_quant_matrix_dims(rows <span class="syn-type">int</span>, columns <span class="syn-type">int</span>, block_cols <span class="syn-type">int</span>, block_bytes <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Check quant matrix dims. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>rows</code> <span class="type">int</span></dt><dd>rows (int)</dd>
+<dt><code>columns</code> <span class="type">int</span></dt><dd>columns (int)</dd>
+<dt><code>block_cols</code> <span class="type">int</span></dt><dd>block_cols (int)</dd>
+<dt><code>block_bytes</code> <span class="type">int</span></dt><dd>block_bytes (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="check_finite_f32_values">
+<h2><code>check_finite_f32_values</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> check_finite_f32_values(values &amp;[]<span class="syn-type">f32</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Check finite f32 values. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>values</code> <span class="type">&amp;[]f32</span></dt><dd>values (read-only borrow; caller keeps the original; type &amp;[]f32)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="check_finite_f32_bits">
+<h2><code>check_finite_f32_bits</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> check_finite_f32_bits(bits &amp;[]<span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Check finite f32 bits. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>bits</code> <span class="type">&amp;[]int</span></dt><dd>bit count (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-F32Matrix-copy_row_f32">
+<h2><code>(&amp;F32Matrix) copy_row_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;F32Matrix) copy_row_f32(row <span class="syn-type">int</span>, out <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">f32</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;F32Matrix</code>: copy row f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;F32Matrix</span></dt><dd>The <code>F32Matrix</code> instance used by this call (borrow).</dd>
+<dt><code>row</code> <span class="type">int</span></dt><dd>row (int)</dd>
+<dt><code>out</code> <span class="type">$&amp;[]f32</span></dt><dd>out (exclusive borrow; may modify the original; type $&amp;[]f32)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="cpu_conv1d_f32">
+<h2><code>cpu_conv1d_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_conv1d_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, x &amp;[]<span class="syn-type">int</span>, w &amp;[]<span class="syn-type">int</span>, bias &amp;[]<span class="syn-type">int</span>, has_bias <span class="syn-type">bool</span>, c_in <span class="syn-type">int</span>, l_in <span class="syn-type">int</span>, c_out <span class="syn-type">int</span>, l_out <span class="syn-type">int</span>, k <span class="syn-type">int</span>, stride <span class="syn-type">int</span>, pad_left <span class="syn-type">int</span>, dil <span class="syn-type">int</span>, groups <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu conv1d f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>x</code> <span class="type">&amp;[]int</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>w</code> <span class="type">&amp;[]int</span></dt><dd>writer or width (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>bias</code> <span class="type">&amp;[]int</span></dt><dd>bias (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>has_bias</code> <span class="type">bool</span></dt><dd>has_bias (bool)</dd>
+<dt><code>c_in</code> <span class="type">int</span></dt><dd>c_in (int)</dd>
+<dt><code>l_in</code> <span class="type">int</span></dt><dd>l_in (int)</dd>
+<dt><code>c_out</code> <span class="type">int</span></dt><dd>c_out (int)</dd>
+<dt><code>l_out</code> <span class="type">int</span></dt><dd>l_out (int)</dd>
+<dt><code>k</code> <span class="type">int</span></dt><dd>key or index (int)</dd>
+<dt><code>stride</code> <span class="type">int</span></dt><dd>stride (int)</dd>
+<dt><code>pad_left</code> <span class="type">int</span></dt><dd>pad_left (int)</dd>
+<dt><code>dil</code> <span class="type">int</span></dt><dd>dil (int)</dd>
+<dt><code>groups</code> <span class="type">int</span></dt><dd>groups (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_conv_transpose1d_f32">
+<h2><code>cpu_conv_transpose1d_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_conv_transpose1d_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, x &amp;[]<span class="syn-type">int</span>, w &amp;[]<span class="syn-type">int</span>, bias &amp;[]<span class="syn-type">int</span>, has_bias <span class="syn-type">bool</span>, c_in <span class="syn-type">int</span>, l_in <span class="syn-type">int</span>, c_out <span class="syn-type">int</span>, l_out <span class="syn-type">int</span>, k <span class="syn-type">int</span>, stride <span class="syn-type">int</span>, pad <span class="syn-type">int</span>, groups <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu conv transpose1d f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>x</code> <span class="type">&amp;[]int</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>w</code> <span class="type">&amp;[]int</span></dt><dd>writer or width (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>bias</code> <span class="type">&amp;[]int</span></dt><dd>bias (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>has_bias</code> <span class="type">bool</span></dt><dd>has_bias (bool)</dd>
+<dt><code>c_in</code> <span class="type">int</span></dt><dd>c_in (int)</dd>
+<dt><code>l_in</code> <span class="type">int</span></dt><dd>l_in (int)</dd>
+<dt><code>c_out</code> <span class="type">int</span></dt><dd>c_out (int)</dd>
+<dt><code>l_out</code> <span class="type">int</span></dt><dd>l_out (int)</dd>
+<dt><code>k</code> <span class="type">int</span></dt><dd>key or index (int)</dd>
+<dt><code>stride</code> <span class="type">int</span></dt><dd>stride (int)</dd>
+<dt><code>pad</code> <span class="type">int</span></dt><dd>pad (int)</dd>
+<dt><code>groups</code> <span class="type">int</span></dt><dd>groups (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_snake_f32">
+<h2><code>cpu_snake_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_snake_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, x &amp;[]<span class="syn-type">int</span>, alpha &amp;[]<span class="syn-type">int</span>, beta &amp;[]<span class="syn-type">int</span>, classic <span class="syn-type">bool</span>, channels <span class="syn-type">int</span>, length <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu snake f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>x</code> <span class="type">&amp;[]int</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>alpha</code> <span class="type">&amp;[]int</span></dt><dd>alpha (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>beta</code> <span class="type">&amp;[]int</span></dt><dd>beta (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>classic</code> <span class="type">bool</span></dt><dd>classic (bool)</dd>
+<dt><code>channels</code> <span class="type">int</span></dt><dd>channels (int)</dd>
+<dt><code>length</code> <span class="type">int</span></dt><dd>length (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_leaky_relu_f32">
+<h2><code>cpu_leaky_relu_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_leaky_relu_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, x &amp;[]<span class="syn-type">int</span>, slope <span class="syn-type">f64</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu leaky relu f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>x</code> <span class="type">&amp;[]int</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>slope</code> <span class="type">f64</span></dt><dd>slope (f64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_tanh_f32">
+<h2><code>cpu_tanh_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_tanh_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, x &amp;[]<span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu tanh f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>x</code> <span class="type">&amp;[]int</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_adaln_f32">
+<h2><code>cpu_adaln_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_adaln_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, x &amp;[]<span class="syn-type">int</span>, scale &amp;[]<span class="syn-type">int</span>, shift &amp;[]<span class="syn-type">int</span>, rows <span class="syn-type">int</span>, cols <span class="syn-type">int</span>, scale_rows <span class="syn-type">int</span>, shift_rows <span class="syn-type">int</span>, eps <span class="syn-type">f64</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu adaln f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>x</code> <span class="type">&amp;[]int</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>scale</code> <span class="type">&amp;[]int</span></dt><dd>scale (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>shift</code> <span class="type">&amp;[]int</span></dt><dd>shift (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>rows</code> <span class="type">int</span></dt><dd>rows (int)</dd>
+<dt><code>cols</code> <span class="type">int</span></dt><dd>cols (int)</dd>
+<dt><code>scale_rows</code> <span class="type">int</span></dt><dd>scale_rows (int)</dd>
+<dt><code>shift_rows</code> <span class="type">int</span></dt><dd>shift_rows (int)</dd>
+<dt><code>eps</code> <span class="type">f64</span></dt><dd>eps (f64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_rope_freqs_f32">
+<h2><code>cpu_rope_freqs_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_rope_freqs_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, x &amp;[]<span class="syn-type">int</span>, inv_freq &amp;[]<span class="syn-type">int</span>, seq_len <span class="syn-type">int</span>, n_heads <span class="syn-type">int</span>, head_dim <span class="syn-type">int</span>, pos_off <span class="syn-type">int</span>, scale <span class="syn-type">f64</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu rope freqs f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>x</code> <span class="type">&amp;[]int</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>inv_freq</code> <span class="type">&amp;[]int</span></dt><dd>inv_freq (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>seq_len</code> <span class="type">int</span></dt><dd>seq_len (int)</dd>
+<dt><code>n_heads</code> <span class="type">int</span></dt><dd>n_heads (int)</dd>
+<dt><code>head_dim</code> <span class="type">int</span></dt><dd>head_dim (int)</dd>
+<dt><code>pos_off</code> <span class="type">int</span></dt><dd>pos_off (int)</dd>
+<dt><code>scale</code> <span class="type">f64</span></dt><dd>scale (f64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="f16_bits_to_f64">
+<h2><code>f16_bits_to_f64</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> f16_bits_to_f64(bits <span class="syn-type">int</span>) <span class="syn-type">f64</span></code></pre></div>
+<h3>Purpose</h3>
+<p>F16 bits to f64.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>bits</code> <span class="type">int</span></dt><dd>bit count (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>f64 — a value of this type</p>
+</article>
+<article class="api-item" id="cpu_gemm_f32">
+<h2><code>cpu_gemm_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_gemm_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, a &amp;[]<span class="syn-type">int</span>, b &amp;[]<span class="syn-type">int</span>, m <span class="syn-type">int</span>, n <span class="syn-type">int</span>, k <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu gemm f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>a</code> <span class="type">&amp;[]int</span></dt><dd>slice to operate on (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>b</code> <span class="type">&amp;[]int</span></dt><dd>slice to operate on (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>m</code> <span class="type">int</span></dt><dd>m (int)</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+<dt><code>k</code> <span class="type">int</span></dt><dd>key or index (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_gemm_f32_nt">
+<h2><code>cpu_gemm_f32_nt</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_gemm_f32_nt(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, a &amp;[]<span class="syn-type">int</span>, b &amp;[]<span class="syn-type">int</span>, m <span class="syn-type">int</span>, n <span class="syn-type">int</span>, k <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu gemm f32 nt.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>a</code> <span class="type">&amp;[]int</span></dt><dd>slice to operate on (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>b</code> <span class="type">&amp;[]int</span></dt><dd>slice to operate on (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>m</code> <span class="type">int</span></dt><dd>m (int)</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+<dt><code>k</code> <span class="type">int</span></dt><dd>key or index (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_gemm_f32_tn">
+<h2><code>cpu_gemm_f32_tn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_gemm_f32_tn(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, a &amp;[]<span class="syn-type">int</span>, b &amp;[]<span class="syn-type">int</span>, m <span class="syn-type">int</span>, n <span class="syn-type">int</span>, k <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu gemm f32 tn.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>a</code> <span class="type">&amp;[]int</span></dt><dd>slice to operate on (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>b</code> <span class="type">&amp;[]int</span></dt><dd>slice to operate on (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>m</code> <span class="type">int</span></dt><dd>m (int)</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+<dt><code>k</code> <span class="type">int</span></dt><dd>key or index (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_add_f32">
+<h2><code>cpu_add_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_add_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, a &amp;[]<span class="syn-type">int</span>, b &amp;[]<span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu add f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>a</code> <span class="type">&amp;[]int</span></dt><dd>slice to operate on (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>b</code> <span class="type">&amp;[]int</span></dt><dd>slice to operate on (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_mul_f32">
+<h2><code>cpu_mul_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_mul_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, a &amp;[]<span class="syn-type">int</span>, b &amp;[]<span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu mul f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>a</code> <span class="type">&amp;[]int</span></dt><dd>slice to operate on (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>b</code> <span class="type">&amp;[]int</span></dt><dd>slice to operate on (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_scale_f32">
+<h2><code>cpu_scale_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_scale_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, x &amp;[]<span class="syn-type">int</span>, alpha <span class="syn-type">f64</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu scale f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>x</code> <span class="type">&amp;[]int</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>alpha</code> <span class="type">f64</span></dt><dd>alpha (f64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_rmsnorm_f32">
+<h2><code>cpu_rmsnorm_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_rmsnorm_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, x &amp;[]<span class="syn-type">int</span>, w &amp;[]<span class="syn-type">int</span>, rows <span class="syn-type">int</span>, cols <span class="syn-type">int</span>, eps <span class="syn-type">f64</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu rmsnorm f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>x</code> <span class="type">&amp;[]int</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>w</code> <span class="type">&amp;[]int</span></dt><dd>writer or width (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>rows</code> <span class="type">int</span></dt><dd>rows (int)</dd>
+<dt><code>cols</code> <span class="type">int</span></dt><dd>cols (int)</dd>
+<dt><code>eps</code> <span class="type">f64</span></dt><dd>eps (f64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_softmax_f32">
+<h2><code>cpu_softmax_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_softmax_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, x &amp;[]<span class="syn-type">int</span>, rows <span class="syn-type">int</span>, cols <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu softmax f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>x</code> <span class="type">&amp;[]int</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>rows</code> <span class="type">int</span></dt><dd>rows (int)</dd>
+<dt><code>cols</code> <span class="type">int</span></dt><dd>cols (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_swiglu_f32">
+<h2><code>cpu_swiglu_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_swiglu_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, gate &amp;[]<span class="syn-type">int</span>, up &amp;[]<span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu swiglu f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>gate</code> <span class="type">&amp;[]int</span></dt><dd>gate (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>up</code> <span class="type">&amp;[]int</span></dt><dd>up (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_rope_f32">
+<h2><code>cpu_rope_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_rope_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, x &amp;[]<span class="syn-type">int</span>, seq_len <span class="syn-type">int</span>, n_heads <span class="syn-type">int</span>, head_dim <span class="syn-type">int</span>, pos_off <span class="syn-type">int</span>, theta <span class="syn-type">f64</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu rope f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>x</code> <span class="type">&amp;[]int</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>seq_len</code> <span class="type">int</span></dt><dd>seq_len (int)</dd>
+<dt><code>n_heads</code> <span class="type">int</span></dt><dd>n_heads (int)</dd>
+<dt><code>head_dim</code> <span class="type">int</span></dt><dd>head_dim (int)</dd>
+<dt><code>pos_off</code> <span class="type">int</span></dt><dd>pos_off (int)</dd>
+<dt><code>theta</code> <span class="type">f64</span></dt><dd>theta (f64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_gemv_q4_0_f32">
+<h2><code>cpu_gemv_q4_0_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_gemv_q4_0_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, x &amp;[]<span class="syn-type">int</span>, w &amp;<span class="syn-type">string</span>, rows <span class="syn-type">int</span>, cols <span class="syn-type">int</span>, m_cnt <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu gemv q4 0 f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>x</code> <span class="type">&amp;[]int</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>w</code> <span class="type">&amp;string</span></dt><dd>writer or width (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>rows</code> <span class="type">int</span></dt><dd>rows (int)</dd>
+<dt><code>cols</code> <span class="type">int</span></dt><dd>cols (int)</dd>
+<dt><code>m_cnt</code> <span class="type">int</span></dt><dd>m_cnt (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_gemv_q5_0_f32">
+<h2><code>cpu_gemv_q5_0_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_gemv_q5_0_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, x &amp;[]<span class="syn-type">int</span>, w &amp;<span class="syn-type">string</span>, rows <span class="syn-type">int</span>, cols <span class="syn-type">int</span>, m_cnt <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu gemv q5 0 f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>x</code> <span class="type">&amp;[]int</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>w</code> <span class="type">&amp;string</span></dt><dd>writer or width (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>rows</code> <span class="type">int</span></dt><dd>rows (int)</dd>
+<dt><code>cols</code> <span class="type">int</span></dt><dd>cols (int)</dd>
+<dt><code>m_cnt</code> <span class="type">int</span></dt><dd>m_cnt (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_gemv_q8_0_f32">
+<h2><code>cpu_gemv_q8_0_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_gemv_q8_0_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, x &amp;[]<span class="syn-type">int</span>, w &amp;<span class="syn-type">string</span>, rows <span class="syn-type">int</span>, cols <span class="syn-type">int</span>, m_cnt <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu gemv q8 0 f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>x</code> <span class="type">&amp;[]int</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>w</code> <span class="type">&amp;string</span></dt><dd>writer or width (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>rows</code> <span class="type">int</span></dt><dd>rows (int)</dd>
+<dt><code>cols</code> <span class="type">int</span></dt><dd>cols (int)</dd>
+<dt><code>m_cnt</code> <span class="type">int</span></dt><dd>m_cnt (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_gemv_q4_k_f32">
+<h2><code>cpu_gemv_q4_k_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_gemv_q4_k_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, x &amp;[]<span class="syn-type">int</span>, w &amp;<span class="syn-type">string</span>, rows <span class="syn-type">int</span>, cols <span class="syn-type">int</span>, m_cnt <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu gemv q4 k f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>x</code> <span class="type">&amp;[]int</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>w</code> <span class="type">&amp;string</span></dt><dd>writer or width (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>rows</code> <span class="type">int</span></dt><dd>rows (int)</dd>
+<dt><code>cols</code> <span class="type">int</span></dt><dd>cols (int)</dd>
+<dt><code>m_cnt</code> <span class="type">int</span></dt><dd>m_cnt (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_gemv_q5_k_f32">
+<h2><code>cpu_gemv_q5_k_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_gemv_q5_k_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, x &amp;[]<span class="syn-type">int</span>, w &amp;<span class="syn-type">string</span>, rows <span class="syn-type">int</span>, cols <span class="syn-type">int</span>, m_cnt <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu gemv q5 k f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>x</code> <span class="type">&amp;[]int</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>w</code> <span class="type">&amp;string</span></dt><dd>writer or width (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>rows</code> <span class="type">int</span></dt><dd>rows (int)</dd>
+<dt><code>cols</code> <span class="type">int</span></dt><dd>cols (int)</dd>
+<dt><code>m_cnt</code> <span class="type">int</span></dt><dd>m_cnt (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="cpu_gemv_q6_k_f32">
+<h2><code>cpu_gemv_q6_k_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cpu_gemv_q6_k_f32(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, x &amp;[]<span class="syn-type">int</span>, w &amp;<span class="syn-type">string</span>, rows <span class="syn-type">int</span>, cols <span class="syn-type">int</span>, m_cnt <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Cpu gemv q6 k f32.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;[]int)</dd>
+<dt><code>x</code> <span class="type">&amp;[]int</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>w</code> <span class="type">&amp;string</span></dt><dd>writer or width (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>rows</code> <span class="type">int</span></dt><dd>rows (int)</dd>
+<dt><code>cols</code> <span class="type">int</span></dt><dd>cols (int)</dd>
+<dt><code>m_cnt</code> <span class="type">int</span></dt><dd>m_cnt (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="embedding_f32">
+<h2><code>embedding_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> embedding_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, table &amp;F32Matrix, ids &amp;[]<span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Embedding f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>table</code> <span class="type">&amp;F32Matrix</span></dt><dd>table (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>ids</code> <span class="type">&amp;[]int</span></dt><dd>ids (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="argmax_f32">
+<h2><code>argmax_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> argmax_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Argmax f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="lora_add_f32">
+<h2><code>lora_add_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> lora_add_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, a &amp;F32Matrix, b &amp;F32Matrix, scale <span class="syn-type">f64</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Lora add f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>a</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>b</code> <span class="type">&amp;F32Matrix</span></dt><dd>b (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>scale</code> <span class="type">f64</span></dt><dd>scale (f64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="cross_entropy_grad_f32">
+<h2><code>cross_entropy_grad_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cross_entropy_grad_f32(dev <span class="syn-borrow">$&amp;</span>Device, dlogits <span class="syn-borrow">$&amp;</span>F32Matrix, losses <span class="syn-borrow">$&amp;</span>F32Matrix, logits &amp;F32Matrix, target_ids &amp;[]<span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Cross entropy grad f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dlogits</code> <span class="type">$&amp;F32Matrix</span></dt><dd>dlogits (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>losses</code> <span class="type">$&amp;F32Matrix</span></dt><dd>losses (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>logits</code> <span class="type">&amp;F32Matrix</span></dt><dd>logits (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>target_ids</code> <span class="type">&amp;[]int</span></dt><dd>target_ids (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="adamw_step_f32">
+<h2><code>adamw_step_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> adamw_step_f32(dev <span class="syn-borrow">$&amp;</span>Device, param <span class="syn-borrow">$&amp;</span>F32Matrix, grad &amp;F32Matrix, m_buf <span class="syn-borrow">$&amp;</span>F32Matrix, v_buf <span class="syn-borrow">$&amp;</span>F32Matrix, lr <span class="syn-type">f64</span>, beta1 <span class="syn-type">f64</span>, beta2 <span class="syn-type">f64</span>, eps <span class="syn-type">f64</span>, weight_decay <span class="syn-type">f64</span>, step <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Adamw step f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>param</code> <span class="type">$&amp;F32Matrix</span></dt><dd>param (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>grad</code> <span class="type">&amp;F32Matrix</span></dt><dd>grad (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>m_buf</code> <span class="type">$&amp;F32Matrix</span></dt><dd>m_buf (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>v_buf</code> <span class="type">$&amp;F32Matrix</span></dt><dd>v_buf (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>lr</code> <span class="type">f64</span></dt><dd>lr (f64)</dd>
+<dt><code>beta1</code> <span class="type">f64</span></dt><dd>beta1 (f64)</dd>
+<dt><code>beta2</code> <span class="type">f64</span></dt><dd>beta2 (f64)</dd>
+<dt><code>eps</code> <span class="type">f64</span></dt><dd>eps (f64)</dd>
+<dt><code>weight_decay</code> <span class="type">f64</span></dt><dd>weight_decay (f64)</dd>
+<dt><code>step</code> <span class="type">int</span></dt><dd>step (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="struct-LoRA">
+<h2><code>struct LoRA</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> LoRA {
+    <span class="syn-kw">pub</span> backend <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> in_dim <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> out_dim <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> rank <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> alpha <span class="syn-type">f64</span>
+    <span class="syn-kw">pub</span> scale <span class="syn-type">f64</span>
+    <span class="syn-kw">pub</span> step <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> a_mat F32Matrix
+    <span class="syn-kw">pub</span> b_mat F32Matrix
+    <span class="syn-kw">pub</span> closed <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating backend, in_dim, out_dim, rank, alpha.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>backend</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>in_dim</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>out_dim</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>rank</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>alpha</code> <span class="type">f64</span></dt><dd>field (f64)</dd>
+<dt><code>scale</code> <span class="type">f64</span></dt><dd>field (f64)</dd>
+<dt><code>step</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>a_mat</code> <span class="type">F32Matrix</span></dt><dd>field (F32Matrix)</dd>
+<dt><code>b_mat</code> <span class="type">F32Matrix</span></dt><dd>field (F32Matrix)</dd>
+<dt><code>closed</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+</dl>
+</article>
+<article class="api-item" id="new_lora">
+<h2><code>new_lora</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_lora(dev &amp;Device, in_dim <span class="syn-type">int</span>, out_dim <span class="syn-type">int</span>, rank_req <span class="syn-type">int</span>, alpha_req <span class="syn-type">f64</span>) LoRA</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct lora. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">&amp;Device</span></dt><dd>dev (read-only borrow; caller keeps the original; type &amp;Device)</dd>
+<dt><code>in_dim</code> <span class="type">int</span></dt><dd>in_dim (int)</dd>
+<dt><code>out_dim</code> <span class="type">int</span></dt><dd>out_dim (int)</dd>
+<dt><code>rank_req</code> <span class="type">int</span></dt><dd>rank_req (int)</dd>
+<dt><code>alpha_req</code> <span class="type">f64</span></dt><dd>alpha_req (f64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>LoRA — a value of this type</p>
+</article>
+<article class="api-item" id="-LoRA-is_closed">
+<h2><code>(&amp;LoRA) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (l &amp;LoRA) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;LoRA</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>l</code> <span class="type">&amp;LoRA</span></dt><dd>The <code>LoRA</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-LoRA-is_device_alive">
+<h2><code>(&amp;LoRA) is_device_alive</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (l &amp;LoRA) is_device_alive() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;LoRA</code>: whether it is device alive.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>l</code> <span class="type">&amp;LoRA</span></dt><dd>The <code>LoRA</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--LoRA-close">
+<h2><code>($&amp;LoRA) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (l <span class="syn-borrow">$&amp;</span>LoRA) close() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;LoRA</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>l</code> <span class="type">$&amp;LoRA</span></dt><dd>The <code>LoRA</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-LoRA-apply">
+<h2><code>(&amp;LoRA) apply</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (l &amp;LoRA) apply(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>apply</code> on <code>&amp;LoRA</code>. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>l</code> <span class="type">&amp;LoRA</span></dt><dd>The <code>LoRA</code> instance used by this call (borrow).</dd>
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--LoRA-train_step">
+<h2><code>($&amp;LoRA) train_step</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (l <span class="syn-borrow">$&amp;</span>LoRA) train_step(dev <span class="syn-borrow">$&amp;</span>Device, h_fin &amp;F32Matrix, base_logits &amp;F32Matrix, target_ids &amp;[]<span class="syn-type">int</span>, lr <span class="syn-type">f64</span>, weight_decay <span class="syn-type">f64</span>) <span class="syn-type">f64</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;LoRA</code>: train step. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>l</code> <span class="type">$&amp;LoRA</span></dt><dd>The <code>LoRA</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>h_fin</code> <span class="type">&amp;F32Matrix</span></dt><dd>h_fin (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>base_logits</code> <span class="type">&amp;F32Matrix</span></dt><dd>base_logits (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>target_ids</code> <span class="type">&amp;[]int</span></dt><dd>target_ids (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>lr</code> <span class="type">f64</span></dt><dd>lr (f64)</dd>
+<dt><code>weight_decay</code> <span class="type">f64</span></dt><dd>weight_decay (f64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>f64 — a value of this type</p>
+</article>
+<article class="api-item" id="gemm_f32">
+<h2><code>gemm_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> gemm_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, a &amp;F32Matrix, b &amp;F32Matrix) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Gemm f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>a</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>b</code> <span class="type">&amp;F32Matrix</span></dt><dd>b (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="gemm_f32_nt">
+<h2><code>gemm_f32_nt</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> gemm_f32_nt(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, a &amp;F32Matrix, b &amp;F32Matrix) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Gemm f32 nt. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>a</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>b</code> <span class="type">&amp;F32Matrix</span></dt><dd>b (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="gemm_f32_tn">
+<h2><code>gemm_f32_tn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> gemm_f32_tn(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, a &amp;F32Matrix, b &amp;F32Matrix) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Gemm f32 tn. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>a</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>b</code> <span class="type">&amp;F32Matrix</span></dt><dd>b (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="add_f32">
+<h2><code>add_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> add_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, a &amp;F32Matrix, b &amp;F32Matrix) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Add f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>a</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>b</code> <span class="type">&amp;F32Matrix</span></dt><dd>b (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="mul_f32">
+<h2><code>mul_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> mul_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, a &amp;F32Matrix, b &amp;F32Matrix) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Mul f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>a</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>b</code> <span class="type">&amp;F32Matrix</span></dt><dd>b (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="scale_f32">
+<h2><code>scale_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> scale_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, alpha <span class="syn-type">f64</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Scale f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>alpha</code> <span class="type">f64</span></dt><dd>alpha (f64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="rmsnorm_f32">
+<h2><code>rmsnorm_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> rmsnorm_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, weight &amp;F32Matrix, eps <span class="syn-type">f64</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Rmsnorm f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>weight</code> <span class="type">&amp;F32Matrix</span></dt><dd>weight (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>eps</code> <span class="type">f64</span></dt><dd>eps (f64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="softmax_f32">
+<h2><code>softmax_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> softmax_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Softmax f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="swiglu_f32">
+<h2><code>swiglu_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> swiglu_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, gate &amp;F32Matrix, up &amp;F32Matrix) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Swiglu f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>gate</code> <span class="type">&amp;F32Matrix</span></dt><dd>gate (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>up</code> <span class="type">&amp;F32Matrix</span></dt><dd>up (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="rope_f32">
+<h2><code>rope_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> rope_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, pos_offset <span class="syn-type">int</span>, head_dim <span class="syn-type">int</span>, theta <span class="syn-type">f64</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Rope f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>pos_offset</code> <span class="type">int</span></dt><dd>pos_offset (int)</dd>
+<dt><code>head_dim</code> <span class="type">int</span></dt><dd>head_dim (int)</dd>
+<dt><code>theta</code> <span class="type">f64</span></dt><dd>theta (f64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="gemv_q4_0_f32">
+<h2><code>gemv_q4_0_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> gemv_q4_0_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, w &amp;Q4Matrix) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Gemv q4 0 f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>w</code> <span class="type">&amp;Q4Matrix</span></dt><dd>writer or width (read-only borrow; caller keeps the original; type &amp;Q4Matrix)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="gemv_q5_0_f32">
+<h2><code>gemv_q5_0_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> gemv_q5_0_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, w &amp;Q5Matrix) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Gemv q5 0 f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>w</code> <span class="type">&amp;Q5Matrix</span></dt><dd>writer or width (read-only borrow; caller keeps the original; type &amp;Q5Matrix)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="gemv_q8_0_f32">
+<h2><code>gemv_q8_0_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> gemv_q8_0_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, w &amp;Q8Matrix) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Gemv q8 0 f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>w</code> <span class="type">&amp;Q8Matrix</span></dt><dd>writer or width (read-only borrow; caller keeps the original; type &amp;Q8Matrix)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="gemv_q4_k_f32">
+<h2><code>gemv_q4_k_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> gemv_q4_k_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, w &amp;Q4KMatrix) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Gemv q4 k f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>w</code> <span class="type">&amp;Q4KMatrix</span></dt><dd>writer or width (read-only borrow; caller keeps the original; type &amp;Q4KMatrix)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="gemv_q5_k_f32">
+<h2><code>gemv_q5_k_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> gemv_q5_k_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, w &amp;Q5KMatrix) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Gemv q5 k f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>w</code> <span class="type">&amp;Q5KMatrix</span></dt><dd>writer or width (read-only borrow; caller keeps the original; type &amp;Q5KMatrix)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="gemv_q6_k_f32">
+<h2><code>gemv_q6_k_f32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> gemv_q6_k_f32(dev <span class="syn-borrow">$&amp;</span>Device, dst <span class="syn-borrow">$&amp;</span>F32Matrix, x &amp;F32Matrix, w &amp;Q6KMatrix) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Gemv q6 k f32. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">$&amp;Device</span></dt><dd>dev (exclusive borrow; may modify the original; type $&amp;Device)</dd>
+<dt><code>dst</code> <span class="type">$&amp;F32Matrix</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;F32Matrix)</dd>
+<dt><code>x</code> <span class="type">&amp;F32Matrix</span></dt><dd>value (read-only borrow; caller keeps the original; type &amp;F32Matrix)</dd>
+<dt><code>w</code> <span class="type">&amp;Q6KMatrix</span></dt><dd>writer or width (read-only borrow; caller keeps the original; type &amp;Q6KMatrix)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="struct-Q4Matrix">
+<h2><code>struct Q4Matrix</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Q4Matrix {
+    <span class="syn-kw">pub</span> backend <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> n_rows <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> n_cols <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> closed <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating backend, n_rows, n_cols, closed.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>backend</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>n_rows</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>n_cols</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>closed</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-Q5Matrix">
+<h2><code>struct Q5Matrix</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Q5Matrix {
+    <span class="syn-kw">pub</span> backend <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> n_rows <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> n_cols <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> closed <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating backend, n_rows, n_cols, closed.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>backend</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>n_rows</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>n_cols</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>closed</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-Q8Matrix">
+<h2><code>struct Q8Matrix</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Q8Matrix {
+    <span class="syn-kw">pub</span> backend <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> n_rows <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> n_cols <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> closed <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating backend, n_rows, n_cols, closed.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>backend</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>n_rows</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>n_cols</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>closed</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-Q4KMatrix">
+<h2><code>struct Q4KMatrix</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Q4KMatrix {
+    <span class="syn-kw">pub</span> backend <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> n_rows <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> n_cols <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> closed <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating backend, n_rows, n_cols, closed.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>backend</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>n_rows</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>n_cols</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>closed</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-Q5KMatrix">
+<h2><code>struct Q5KMatrix</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Q5KMatrix {
+    <span class="syn-kw">pub</span> backend <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> n_rows <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> n_cols <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> closed <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating backend, n_rows, n_cols, closed.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>backend</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>n_rows</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>n_cols</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>closed</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-Q6KMatrix">
+<h2><code>struct Q6KMatrix</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Q6KMatrix {
+    <span class="syn-kw">pub</span> backend <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> n_rows <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> n_cols <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> closed <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating backend, n_rows, n_cols, closed.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>backend</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>n_rows</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>n_cols</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>closed</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+</dl>
+</article>
+<article class="api-item" id="-Device-matrix_q4_0">
+<h2><code>(&amp;Device) matrix_q4_0</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Device) matrix_q4_0(rows <span class="syn-type">int</span>, columns <span class="syn-type">int</span>) Q4Matrix</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Device</code>: matrix q4 0. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Device</span></dt><dd>The <code>Device</code> instance used by this call (borrow).</dd>
+<dt><code>rows</code> <span class="type">int</span></dt><dd>rows (int)</dd>
+<dt><code>columns</code> <span class="type">int</span></dt><dd>columns (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Q4Matrix — a value of this type</p>
+</article>
+<article class="api-item" id="-Q4Matrix-rows">
+<h2><code>(&amp;Q4Matrix) rows</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q4Matrix) rows() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>rows</code> on <code>&amp;Q4Matrix</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q4Matrix</span></dt><dd>The <code>Q4Matrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Q4Matrix-columns">
+<h2><code>(&amp;Q4Matrix) columns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q4Matrix) columns() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>columns</code> on <code>&amp;Q4Matrix</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q4Matrix</span></dt><dd>The <code>Q4Matrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Q4Matrix-is_closed">
+<h2><code>(&amp;Q4Matrix) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q4Matrix) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Q4Matrix</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q4Matrix</span></dt><dd>The <code>Q4Matrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Q4Matrix-is_device_alive">
+<h2><code>(&amp;Q4Matrix) is_device_alive</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q4Matrix) is_device_alive() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Q4Matrix</code>: whether it is device alive.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q4Matrix</span></dt><dd>The <code>Q4Matrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--Q4Matrix-write_bytes">
+<h2><code>($&amp;Q4Matrix) write_bytes</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>Q4Matrix) write_bytes(bytes &amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Q4Matrix</code>: write bytes. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">$&amp;Q4Matrix</span></dt><dd>The <code>Q4Matrix</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>bytes</code> <span class="type">&amp;string</span></dt><dd>bytes (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Q4Matrix-close">
+<h2><code>($&amp;Q4Matrix) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>Q4Matrix) close() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Q4Matrix</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">$&amp;Q4Matrix</span></dt><dd>The <code>Q4Matrix</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Device-matrix_q5_0">
+<h2><code>(&amp;Device) matrix_q5_0</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Device) matrix_q5_0(rows <span class="syn-type">int</span>, columns <span class="syn-type">int</span>) Q5Matrix</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Device</code>: matrix q5 0. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Device</span></dt><dd>The <code>Device</code> instance used by this call (borrow).</dd>
+<dt><code>rows</code> <span class="type">int</span></dt><dd>rows (int)</dd>
+<dt><code>columns</code> <span class="type">int</span></dt><dd>columns (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Q5Matrix — a value of this type</p>
+</article>
+<article class="api-item" id="-Q5Matrix-rows">
+<h2><code>(&amp;Q5Matrix) rows</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q5Matrix) rows() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>rows</code> on <code>&amp;Q5Matrix</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q5Matrix</span></dt><dd>The <code>Q5Matrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Q5Matrix-columns">
+<h2><code>(&amp;Q5Matrix) columns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q5Matrix) columns() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>columns</code> on <code>&amp;Q5Matrix</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q5Matrix</span></dt><dd>The <code>Q5Matrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Q5Matrix-is_closed">
+<h2><code>(&amp;Q5Matrix) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q5Matrix) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Q5Matrix</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q5Matrix</span></dt><dd>The <code>Q5Matrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Q5Matrix-is_device_alive">
+<h2><code>(&amp;Q5Matrix) is_device_alive</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q5Matrix) is_device_alive() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Q5Matrix</code>: whether it is device alive.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q5Matrix</span></dt><dd>The <code>Q5Matrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--Q5Matrix-write_bytes">
+<h2><code>($&amp;Q5Matrix) write_bytes</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>Q5Matrix) write_bytes(bytes &amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Q5Matrix</code>: write bytes. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">$&amp;Q5Matrix</span></dt><dd>The <code>Q5Matrix</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>bytes</code> <span class="type">&amp;string</span></dt><dd>bytes (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Q5Matrix-close">
+<h2><code>($&amp;Q5Matrix) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>Q5Matrix) close() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Q5Matrix</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">$&amp;Q5Matrix</span></dt><dd>The <code>Q5Matrix</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Device-matrix_q8_0">
+<h2><code>(&amp;Device) matrix_q8_0</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Device) matrix_q8_0(rows <span class="syn-type">int</span>, columns <span class="syn-type">int</span>) Q8Matrix</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Device</code>: matrix q8 0. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Device</span></dt><dd>The <code>Device</code> instance used by this call (borrow).</dd>
+<dt><code>rows</code> <span class="type">int</span></dt><dd>rows (int)</dd>
+<dt><code>columns</code> <span class="type">int</span></dt><dd>columns (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Q8Matrix — a value of this type</p>
+</article>
+<article class="api-item" id="-Q8Matrix-rows">
+<h2><code>(&amp;Q8Matrix) rows</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q8Matrix) rows() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>rows</code> on <code>&amp;Q8Matrix</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q8Matrix</span></dt><dd>The <code>Q8Matrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Q8Matrix-columns">
+<h2><code>(&amp;Q8Matrix) columns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q8Matrix) columns() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>columns</code> on <code>&amp;Q8Matrix</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q8Matrix</span></dt><dd>The <code>Q8Matrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Q8Matrix-is_closed">
+<h2><code>(&amp;Q8Matrix) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q8Matrix) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Q8Matrix</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q8Matrix</span></dt><dd>The <code>Q8Matrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Q8Matrix-is_device_alive">
+<h2><code>(&amp;Q8Matrix) is_device_alive</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q8Matrix) is_device_alive() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Q8Matrix</code>: whether it is device alive.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q8Matrix</span></dt><dd>The <code>Q8Matrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--Q8Matrix-write_bytes">
+<h2><code>($&amp;Q8Matrix) write_bytes</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>Q8Matrix) write_bytes(bytes &amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Q8Matrix</code>: write bytes. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">$&amp;Q8Matrix</span></dt><dd>The <code>Q8Matrix</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>bytes</code> <span class="type">&amp;string</span></dt><dd>bytes (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Q8Matrix-close">
+<h2><code>($&amp;Q8Matrix) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>Q8Matrix) close() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Q8Matrix</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">$&amp;Q8Matrix</span></dt><dd>The <code>Q8Matrix</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Device-matrix_q4_k">
+<h2><code>(&amp;Device) matrix_q4_k</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Device) matrix_q4_k(rows <span class="syn-type">int</span>, columns <span class="syn-type">int</span>) Q4KMatrix</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Device</code>: matrix q4 k. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Device</span></dt><dd>The <code>Device</code> instance used by this call (borrow).</dd>
+<dt><code>rows</code> <span class="type">int</span></dt><dd>rows (int)</dd>
+<dt><code>columns</code> <span class="type">int</span></dt><dd>columns (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Q4KMatrix — a value of this type</p>
+</article>
+<article class="api-item" id="-Q4KMatrix-rows">
+<h2><code>(&amp;Q4KMatrix) rows</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q4KMatrix) rows() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>rows</code> on <code>&amp;Q4KMatrix</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q4KMatrix</span></dt><dd>The <code>Q4KMatrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Q4KMatrix-columns">
+<h2><code>(&amp;Q4KMatrix) columns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q4KMatrix) columns() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>columns</code> on <code>&amp;Q4KMatrix</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q4KMatrix</span></dt><dd>The <code>Q4KMatrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Q4KMatrix-is_closed">
+<h2><code>(&amp;Q4KMatrix) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q4KMatrix) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Q4KMatrix</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q4KMatrix</span></dt><dd>The <code>Q4KMatrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Q4KMatrix-is_device_alive">
+<h2><code>(&amp;Q4KMatrix) is_device_alive</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q4KMatrix) is_device_alive() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Q4KMatrix</code>: whether it is device alive.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q4KMatrix</span></dt><dd>The <code>Q4KMatrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--Q4KMatrix-write_bytes">
+<h2><code>($&amp;Q4KMatrix) write_bytes</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>Q4KMatrix) write_bytes(bytes &amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Q4KMatrix</code>: write bytes. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">$&amp;Q4KMatrix</span></dt><dd>The <code>Q4KMatrix</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>bytes</code> <span class="type">&amp;string</span></dt><dd>bytes (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Q4KMatrix-close">
+<h2><code>($&amp;Q4KMatrix) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>Q4KMatrix) close() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Q4KMatrix</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">$&amp;Q4KMatrix</span></dt><dd>The <code>Q4KMatrix</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Device-matrix_q5_k">
+<h2><code>(&amp;Device) matrix_q5_k</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Device) matrix_q5_k(rows <span class="syn-type">int</span>, columns <span class="syn-type">int</span>) Q5KMatrix</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Device</code>: matrix q5 k. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Device</span></dt><dd>The <code>Device</code> instance used by this call (borrow).</dd>
+<dt><code>rows</code> <span class="type">int</span></dt><dd>rows (int)</dd>
+<dt><code>columns</code> <span class="type">int</span></dt><dd>columns (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Q5KMatrix — a value of this type</p>
+</article>
+<article class="api-item" id="-Q5KMatrix-rows">
+<h2><code>(&amp;Q5KMatrix) rows</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q5KMatrix) rows() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>rows</code> on <code>&amp;Q5KMatrix</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q5KMatrix</span></dt><dd>The <code>Q5KMatrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Q5KMatrix-columns">
+<h2><code>(&amp;Q5KMatrix) columns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q5KMatrix) columns() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>columns</code> on <code>&amp;Q5KMatrix</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q5KMatrix</span></dt><dd>The <code>Q5KMatrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Q5KMatrix-is_closed">
+<h2><code>(&amp;Q5KMatrix) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q5KMatrix) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Q5KMatrix</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q5KMatrix</span></dt><dd>The <code>Q5KMatrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Q5KMatrix-is_device_alive">
+<h2><code>(&amp;Q5KMatrix) is_device_alive</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q5KMatrix) is_device_alive() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Q5KMatrix</code>: whether it is device alive.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q5KMatrix</span></dt><dd>The <code>Q5KMatrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--Q5KMatrix-write_bytes">
+<h2><code>($&amp;Q5KMatrix) write_bytes</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>Q5KMatrix) write_bytes(bytes &amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Q5KMatrix</code>: write bytes. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">$&amp;Q5KMatrix</span></dt><dd>The <code>Q5KMatrix</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>bytes</code> <span class="type">&amp;string</span></dt><dd>bytes (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Q5KMatrix-close">
+<h2><code>($&amp;Q5KMatrix) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>Q5KMatrix) close() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Q5KMatrix</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">$&amp;Q5KMatrix</span></dt><dd>The <code>Q5KMatrix</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Device-matrix_q6_k">
+<h2><code>(&amp;Device) matrix_q6_k</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Device) matrix_q6_k(rows <span class="syn-type">int</span>, columns <span class="syn-type">int</span>) Q6KMatrix</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Device</code>: matrix q6 k. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Device</span></dt><dd>The <code>Device</code> instance used by this call (borrow).</dd>
+<dt><code>rows</code> <span class="type">int</span></dt><dd>rows (int)</dd>
+<dt><code>columns</code> <span class="type">int</span></dt><dd>columns (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Q6KMatrix — a value of this type</p>
+</article>
+<article class="api-item" id="-Q6KMatrix-rows">
+<h2><code>(&amp;Q6KMatrix) rows</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q6KMatrix) rows() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>rows</code> on <code>&amp;Q6KMatrix</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q6KMatrix</span></dt><dd>The <code>Q6KMatrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Q6KMatrix-columns">
+<h2><code>(&amp;Q6KMatrix) columns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q6KMatrix) columns() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>columns</code> on <code>&amp;Q6KMatrix</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q6KMatrix</span></dt><dd>The <code>Q6KMatrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Q6KMatrix-is_closed">
+<h2><code>(&amp;Q6KMatrix) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q6KMatrix) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Q6KMatrix</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q6KMatrix</span></dt><dd>The <code>Q6KMatrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Q6KMatrix-is_device_alive">
+<h2><code>(&amp;Q6KMatrix) is_device_alive</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;Q6KMatrix) is_device_alive() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Q6KMatrix</code>: whether it is device alive.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;Q6KMatrix</span></dt><dd>The <code>Q6KMatrix</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--Q6KMatrix-write_bytes">
+<h2><code>($&amp;Q6KMatrix) write_bytes</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>Q6KMatrix) write_bytes(bytes &amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Q6KMatrix</code>: write bytes. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">$&amp;Q6KMatrix</span></dt><dd>The <code>Q6KMatrix</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>bytes</code> <span class="type">&amp;string</span></dt><dd>bytes (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Q6KMatrix-close">
+<h2><code>($&amp;Q6KMatrix) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>Q6KMatrix) close() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Q6KMatrix</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">$&amp;Q6KMatrix</span></dt><dd>The <code>Q6KMatrix</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>

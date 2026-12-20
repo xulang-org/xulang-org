@@ -1,0 +1,916 @@
+@main
+
+fm #"github.com/xulang-org/nexus/foundation/math"
+meshes #"github.com/xulang-org/nexus/resources/mesh"
+#errors
+#math
+
+const HUG_PROF_TBL = "@4@4@4@4A*E/C><%BMFJDC:CD>G7DZ9UF4G;DX9MH*G=D<9OICG?D29UJRG;EH:(L9HJGE9'N%IEHB7YO9IAHC7KQ%HZH/7GRMH>GC7OT>GIFN86V/F<E=99WKD6CA;>XC@4@>?M"
+const PAD_TBL = "G5BZFBAAA5@7@4@4AMHVD,FB@M@R@7@4@4BRG[DPFB@O@T@7@4@4@HFTDNFB@L@P@7@4@4>RF0G+DJA)@V@7[C@4@4GEFPEK@F@G@7[C@4@4F2FFEY@G@H@7[C@4@4DTFREU@C@D@7[C@4@4"
+const LIMB_TBL = "@<H9A%A5B2A/B>@484AAGY@WA-AWA)B>@42*B6G=@M@XA?@VB>@4,4I5>C@*AMA'AA@4@4E9HZ=1@/AG@ZA;@4@4=%"
+const EXP_TBL = "@4@4?OA;@4@4@B@4@H@4@VA+@L@4@VAOA5@4@:A)A+@4?UA'A3@4?WASA3@4AA?Y@4@4@.>T@4@4@VAK@4@4@LAC@4@4@PA3"
+const PART_SPEC = "0000000111311022251204737230344:442354?6402355122366A680366A681366A682366A6834;751504;851612295121473B331344E543354J74123:5123366L788366L789366L78:366L78;4;7515248=68704;7515149;51604:<5162366<484366<485366<486366<487366G58<366G58=366G58>366G58?"
+const SDF_TBL = "DWI9@HBMB%B9@4G%IHC4C7B2C*ACFFI1E9C4B8BBA4GOH0F<AAASAG@4F6GSFPAEAWAK@BDNGYFDAAASAG@BERC4A4C*C'C4@4G4C;DCC7C9BZB%I+D*F.AAACA9@4H(E%F2AEAGA;@HFFE-EGAAACA7@H"
+
+pub struct BuiltPart {
+    pub category int
+    pub exp_kind int
+    pub material int
+    pub joint int
+    pub mesh meshes.MeshData3D
+    pub bounds fm.Aabb3
+    pub world_center fm.Vec3
+    pub explode_vec fm.Vec3
+    pub volume f64
+}
+
+pub struct BuiltScene {
+    pub variant int
+    pub parts []BuiltPart
+    pub scene_min fm.Vec3
+    pub scene_max fm.Vec3
+    pub scene_center fm.Vec3
+    pub scene_radius f64
+}
+
+pub fn tbl_f(s &string, idx int, scale f64) f64 {
+    o := idx * 2
+    << f64(((s[o] & 255) - 37) * 55 + ((s[o + 1] & 255) - 37) - 1500) * scale
+}
+
+fn clamp01(v f64) f64 {
+    if v < 0.0 { << 0.0 }
+    if v > 1.0 { << 1.0 }
+    << v
+}
+
+fn smoothstep(e0 f64, e1 f64, x f64) f64 {
+    t := clamp01((x - e0) / (e1 - e0))
+    << t * t * (3.0 - 2.0 * t)
+}
+
+fn lerp_rgba(c0 int, c1 int, t f64) int {
+    u := clamp01(t)
+    r0 := f64((c0 >> 24) & 255)
+    g0 := f64((c0 >> 16) & 255)
+    b0 := f64((c0 >> 8) & 255)
+    r1 := f64((c1 >> 24) & 255)
+    g1 := f64((c1 >> 16) & 255)
+    b1 := f64((c1 >> 8) & 255)
+    ri := int(math.floor(r0 + (r1 - r0) * u + 0.5))
+    gi := int(math.floor(g0 + (g1 - g0) * u + 0.5))
+    bi := int(math.floor(b0 + (b1 - b0) * u + 0.5))
+    << ((ri & 255) << 24) | ((gi & 255) << 16) | ((bi & 255) << 8) | 255
+}
+
+fn unit_or_z(v fm.Vec3) fm.Vec3 {
+    u := v.normalized_or_zero()
+    if u.length_sq() < 0.5 { << fm.vec3(0.0, 0.0, 1.0) }
+    << u
+}
+
+fn unit_sphere(segs int, rings int) meshes.MeshData3D {
+    << meshes.sphere_mesh_3d(1.0, segs, rings, 0xffffffff) >>> (err) {
+        << meshes.new_mesh_data_3d()
+    }
+}
+
+fn add_vtx(m $&meshes.MeshData3D, p fm.Vec3, c int, n fm.Vec3, u f64, v f64) {
+    m.vertices.push(meshes.Vertex3D{
+        position: p,
+        color: c,
+        normal: unit_or_z(n),
+        uv: fm.vec2(u, v),
+        tangent: fm.vec4(0.0, 0.0, 0.0, 0.0),
+        has_uv: true,
+        has_tangent: false
+    })
+}
+
+fn add_tri(m $&meshes.MeshData3D, a int, b int, c int) {
+    m.indices.push(a)
+    m.indices.push(b)
+    m.indices.push(c)
+}
+
+fn add_grid_tris(m $&meshes.MeshData3D, base int, rows int, segs int) {
+    stride := segs + 1
+    for r in 0:rows {
+        for s in 0:segs {
+            a := base + r * stride + s
+            b := a + stride
+            if r > 0 { add_tri(m, a, b, a + 1) }
+            if r < rows - 1 { add_tri(m, a + 1, b, b + 1) }
+        }
+    }
+}
+
+fn copy_sphere_tris(dst $&meshes.MeshData3D, src &meshes.MeshData3D, base int) {
+    for ti in 0:src.triangle_count() {
+        b := ti * 3
+        add_tri(dst, base + src.indices[b], base + src.indices[b + 1], base + src.indices[b + 2])
+    }
+}
+
+fn recompute_smooth_normals(m $&meshes.MeshData3D, segs int, rings int) {
+    nv := m.vertices.len
+    $acc := []fm.Vec3{}
+    acc.reserve(nv)
+    for _ in 0:nv { acc.push(fm.vec3(0.0, 0.0, 0.0)) }
+    nt := m.triangle_count()
+    for ti in 0:nt {
+        b := ti * 3
+        ia := m.indices[b]
+        ib := m.indices[b + 1]
+        ic := m.indices[b + 2]
+        fnorm := m.vertices[ib].position.sub(m.vertices[ia].position).cross(m.vertices[ic].position.sub(m.vertices[ia].position))
+        acc[ia] = acc[ia].add(fnorm)
+        acc[ib] = acc[ib].add(fnorm)
+        acc[ic] = acc[ic].add(fnorm)
+    }
+    stride := segs + 1
+    if stride > 1 && (rings + 1) * stride == nv {
+        for r in 0:(rings + 1) {
+            row := r * stride
+            both := acc[row].add(acc[row + segs])
+            acc[row] = both
+            acc[row + segs] = both
+        }
+        $p0 := fm.vec3(0.0, 0.0, 0.0)
+        $p1 := fm.vec3(0.0, 0.0, 0.0)
+        top_row := rings * stride
+        for s in 0:stride {
+            p0 = p0.add(acc[s])
+            p1 = p1.add(acc[top_row + s])
+        }
+        for s in 0:stride {
+            acc[s] = p0
+            acc[top_row + s] = p1
+        }
+    }
+    for vi in 0:nv {
+        n := acc[vi].normalized_or_zero()
+        if n.length_sq() > 0.5 { m.vertices[vi].normal = n }
+    }
+}
+
+fn append_ellipsoid_grad(
+    dst $&meshes.MeshData3D,
+    center fm.Vec3,
+    radii fm.Vec3,
+    rx f64,
+    ry f64,
+    rz f64,
+    segs int,
+    rings int,
+    col_lo int,
+    col_hi int,
+    sdf_side int
+) {
+    sph := unit_sphere(segs, rings)
+    rot := fm.rotation_z(rz).multiply(fm.rotation_y(ry)).multiply(fm.rotation_x(rx))
+    base := dst.vertices.len
+    for v in sph.vertices {
+        p := v.position
+        $wp := center.add(rot.transform_direction(fm.vec3(p.x * radii.x, p.y * radii.y, p.z * radii.z)))
+        $wn := fm.vec3(0.0, 1.0, 0.0)
+        if sdf_side != 0 {
+            $sm := sdf_side
+            $sd := 1.0
+            if sm < 0 {
+                sm = 0 - sm
+                sd = -1.0
+            }
+            for _ in 0:3 {
+                wn = unit_or_z(grad_sdf(sm, wp, sd, 0.0004))
+                wp = wp.sub(wn.scaled(eval_sdf(sm, sd * wp.x, wp.y, wp.z)))
+            }
+            wp = wp.add(wn.scaled(p.z * 0.00040 - 0.00008))
+        } else {
+            wn = rot.transform_direction(unit_or_z(fm.vec3(v.normal.x / radii.x, v.normal.y / radii.y, v.normal.z / radii.z)))
+        }
+        $col := col_lo
+        if col_lo != col_hi { col = lerp_rgba(col_lo, col_hi, p.y * 0.5 + 0.5) }
+        add_vtx(dst, wp, col, wn, v.uv.x, v.uv.y)
+    }
+    copy_sphere_tris(dst, &sph, base)
+}
+
+fn append_ell_tbl(
+    dst $&meshes.MeshData3D,
+    tbl &string,
+    row int,
+    origin fm.Vec3,
+    s f64,
+    side f64,
+    sdf_mode int,
+    segs int,
+    rings int,
+    col int
+) {
+    b := row * 9
+    c := origin.add(fm.vec3(side * tbl_f(tbl, b, 1.0e-4) * s, tbl_f(tbl, b + 1, 1.0e-4) * s, tbl_f(tbl, b + 2, 1.0e-4) * s))
+    r := fm.vec3(tbl_f(tbl, b + 3, 1.0e-4) * s, tbl_f(tbl, b + 4, 1.0e-4) * s, tbl_f(tbl, b + 5, 1.0e-4) * s)
+    ax := tbl_f(tbl, b + 6, 1.0e-3)
+    ay := side * tbl_f(tbl, b + 7, 1.0e-3)
+    az := side * tbl_f(tbl, b + 8, 1.0e-3)
+    $ss := sdf_mode
+    if side < 0.0 { ss = 0 - ss }
+    append_ellipsoid_grad(dst, c, r, ax, ay, az, segs, rings, col, col, ss)
+}
+
+fn ramp5(u f64, c0 int, c1 int, c2 int, c3 int, c4 int) int {
+    t := clamp01(u) * 4.0
+    if t < 1.0 { << lerp_rgba(c0, c1, t) }
+    if t < 2.0 { << lerp_rgba(c1, c2, t - 1.0) }
+    if t < 3.0 { << lerp_rgba(c2, c3, t - 2.0) }
+    << lerp_rgba(c3, c4, t - 3.0)
+}
+
+fn eval_led_color(led_side int, t f64) int {
+    if led_side < 0 {
+        << ramp5(t, 0xfa174cff, 0xfe3440ff, 0xff9908ff, 0xff522dff, 0xff174bff)
+    }
+    << ramp5(t, 0xfa1649ff, 0xfd2a51ff, 0xff5630ff, 0xff8115ff, 0xffa605ff)
+}
+
+fn emit_tube_ring(
+    dst $&meshes.MeshData3D,
+    center fm.Vec3,
+    n fm.Vec3,
+    b fm.Vec3,
+    t fm.Vec3,
+    r_ring f64,
+    n_rad f64,
+    n_ax f64,
+    segs int,
+    c_val int,
+    v_uv f64
+) {
+    two_pi := 2.0 * math.pi()
+    for s in 0:(segs + 1) {
+        th := f64(s) / f64(segs) * two_pi
+        radial := n.scaled(math.cos(th)).add(b.scaled(math.sin(th)))
+        add_vtx(dst, center.add(radial.scaled(r_ring)), c_val, radial.scaled(n_rad).add(t.scaled(n_ax)), f64(s) / f64(segs), v_uv)
+    }
+}
+
+fn append_capped_tube(
+    dst $&meshes.MeshData3D,
+    pts &[]fm.Vec3,
+    radii &[]f64,
+    segs int,
+    cap_rings int,
+    solid_col int,
+    led_side int
+) {
+    n := pts.len
+    if n < 2 { << }
+    base := dst.vertices.len
+    half_pi := math.pi() * 0.5
+    $cur_n := fm.vec3(0.0, 0.0, 1.0)
+    $rings_emitted := 0
+
+    for i in 0:n {
+        $dir := fm.vec3(0.0, 1.0, 0.0)
+        if i == 0 { dir = pts[1].sub(pts[0]).normalized_or_zero() }
+        else if i == n - 1 { dir = pts[n - 1].sub(pts[n - 2]).normalized_or_zero() }
+        else {
+            d0 := pts[i].sub(pts[i - 1]).normalized_or_zero()
+            d1 := pts[i + 1].sub(pts[i]).normalized_or_zero()
+            dir = d0.add(d1).normalized_or_zero()
+            if dir.length_sq() < 1.0e-8 { dir = d1 }
+        }
+        t := unit_or_z(dir)
+        $ref := cur_n
+        if i == 0 {
+            ref = fm.vec3(0.0, 0.0, 1.0)
+            if math.abs(t.dot(ref)) > 0.9 { ref = fm.vec3(1.0, 0.0, 0.0) }
+        } else if cur_n.sub(t.scaled(t.dot(cur_n))).length_sq() < 1.0e-8 {
+            ref = fm.vec3(0.0, 1.0, 0.0)
+            if math.abs(t.dot(ref)) > 0.9 { ref = fm.vec3(1.0, 0.0, 0.0) }
+        }
+        cur_n = unit_or_z(ref.sub(t.scaled(t.dot(ref))))
+        cur_b := unit_or_z(cur_n.cross(t))
+
+        if i == 0 {
+            $c0 := solid_col
+            if led_side != 0 { c0 = eval_led_color(led_side, 0.0) }
+            for cr in 0:cap_rings {
+                phi := (f64(cr) / f64(cap_rings)) * half_pi
+                cp := pts[0].add(t.scaled((0.0 - radii[0]) * math.cos(phi)))
+                emit_tube_ring(dst, cp, cur_n, cur_b, t, radii[0] * math.sin(phi), math.sin(phi), 0.0 - math.cos(phi), segs, c0, 0.0)
+                rings_emitted = rings_emitted + 1
+            }
+        }
+
+        u_prog := f64(i) / f64(n - 1)
+        $cm := solid_col
+        if led_side != 0 { cm = eval_led_color(led_side, u_prog) }
+        emit_tube_ring(dst, pts[i], cur_n, cur_b, t, radii[i], 1.0, 0.0, segs, cm, u_prog)
+        rings_emitted = rings_emitted + 1
+
+        if i == n - 1 {
+            $c1 := solid_col
+            if led_side != 0 { c1 = eval_led_color(led_side, 1.0) }
+            for cr in 1:(cap_rings + 1) {
+                phi := (f64(cr) / f64(cap_rings)) * half_pi
+                cp := pts[i].add(t.scaled(radii[i] * math.sin(phi)))
+                emit_tube_ring(dst, cp, cur_n, cur_b, t, radii[i] * math.cos(phi), math.cos(phi), math.sin(phi), segs, c1, 1.0)
+                rings_emitted = rings_emitted + 1
+            }
+        }
+    }
+    add_grid_tris(dst, base, rings_emitted - 1, segs)
+}
+
+fn super_p(x f64) f64 {
+    u := math.sqrt(math.abs(x))
+    u2 := math.sqrt(u)
+    r := u2 * (0.58 + 0.42 * u)
+    if x < 0.0 { << 0.0 - r }
+    << r
+}
+
+fn cradle_corner(k int, scale f64, y_off f64, z_off f64) fm.Vec3 {
+    $x := -0.0616
+    $y := 0.1165
+    $z := 0.0196
+    if k == 1 || k == 3 {
+        x = -0.0666
+        y = 0.0495
+        z = 0.0226
+    } else if k == 2 {
+        x = 0.0
+        y = 0.0205
+        z = 0.0242
+    }
+    if k >= 3 { x = 0.0 - x }
+    << fm.vec3(x * scale, y * scale + y_off, z * scale + z_off)
+}
+
+fn cradle_dir(k int, scale f64, y_off f64, z_off f64) fm.Vec3 {
+    << unit_or_z(cradle_corner(k + 1, scale, y_off, z_off).sub(cradle_corner(k, scale, y_off, z_off)))
+}
+
+fn emit_cradle_ring(
+    m $&meshes.MeshData3D,
+    cpos fm.Vec3,
+    t_in fm.Vec3,
+    t_out fm.Vec3,
+    scale f64,
+    sc f64,
+    cap_tilt f64,
+    u_arc f64,
+    y_off f64
+) {
+    bz := fm.vec3(0.0, 0.0, 1.0)
+    t_bis := unit_or_z(t_in.add(t_out))
+    rn := unit_or_z(t_bis.cross(bz))
+    rb := unit_or_z(rn.cross(t_bis))
+    cos_h := math.max(0.55, t_bis.dot(t_in))
+    rx := 0.0112 * scale
+    rz := 0.0102 * scale
+    cr_col := ramp5(u_arc, 0xf20042ff, 0xe8003dff, 0xf93212ff, 0xff8204ff, 0xf62b10ff)
+    two_pi := 2.0 * math.pi()
+    for s in 0:25 {
+        th := (f64(s) / 24.0) * two_pi
+        cs := math.cos(th)
+        sn := math.sin(th)
+        bx := super_p(cs) * rx
+        bz_s := super_p(sn) * rz
+        wp := cpos.add(rn.scaled((bx * sc) / cos_h)).add(rb.scaled(bz_s * sc))
+        nx_c := cs * math.sqrt(math.abs(cs)) / rx
+        nz_c := sn * math.sqrt(math.abs(sn)) / rz
+        rad_n := unit_or_z(rn.scaled(nx_c).add(rb.scaled(nz_c)))
+        $wn := rad_n
+        if math.abs(cap_tilt) > 1.0e-4 {
+            wn = unit_or_z(rad_n.scaled(1.0 - math.abs(cap_tilt) * 0.78).add(t_bis.scaled(cap_tilt)))
+        }
+        add_vtx(m, wp, cr_col, wn, u_arc, clamp01(((wp.y - y_off) / scale) / 0.13))
+    }
+}
+
+fn build_u_cradle(m $&meshes.MeshData3D, scale f64, y_off f64, z_off f64) {
+    p0 := cradle_corner(0, scale, y_off, z_off)
+    t0 := cradle_dir(0, scale, y_off, z_off)
+    half_pi := math.pi() * 0.5
+    $rings := 0
+
+    for ri in 0:5 {
+        frac := f64(5 - ri) / 5.0
+        phi := frac * half_pi
+        emit_cradle_ring(m, p0.sub(t0.scaled(math.sin(phi) * 0.0092 * scale)), t0, t0, scale, math.cos(phi), 0.0 - frac, 0.0, y_off)
+        rings = rings + 1
+    }
+
+    for seg in 0:4 {
+        pa := cradle_corner(seg, scale, y_off, z_off)
+        pb := cradle_corner(seg + 1, scale, y_off, z_off)
+        ts := cradle_dir(seg, scale, y_off, z_off)
+        u0 := f64(seg) * 0.25
+        u1 := u0 + 0.25
+        if seg == 0 {
+            emit_cradle_ring(m, pa, ts, ts, scale, 1.0, 0.0, u0, y_off)
+            rings = rings + 1
+        }
+
+        for sub in 0:4 {
+            uf := 0.16 + f64(sub) * (0.68 / 3.0)
+            emit_cradle_ring(m, pa.scaled(1.0 - uf).add(pb.scaled(uf)), ts, ts, scale, 1.0, 0.0, u0 + (u1 - u0) * uf, y_off)
+            rings = rings + 1
+        }
+
+        if seg == 3 {
+            emit_cradle_ring(m, pb, ts, ts, scale, 1.0, 0.0, u1, y_off)
+        } else {
+            emit_cradle_ring(m, pb, ts, cradle_dir(seg + 1, scale, y_off, z_off), scale, 1.0, 0.0, u1, y_off)
+        }
+        rings = rings + 1
+    }
+
+    p4 := cradle_corner(4, scale, y_off, z_off)
+    t3 := cradle_dir(3, scale, y_off, z_off)
+    for ri in 1:6 {
+        frac := f64(ri) / 5.0
+        phi := frac * half_pi
+        emit_cradle_ring(m, p4.add(t3.scaled(math.sin(phi) * 0.0092 * scale)), t3, t3, scale, math.cos(phi), frac, 1.0, y_off)
+        rings = rings + 1
+    }
+
+    add_grid_tris(m, 0, rings - 1, 24)
+}
+
+fn cmr(p0 f64, p1 f64, p2 f64, p3 f64, t f64) f64 {
+    t2 := t * t
+    t3 := t2 * t
+    << 0.5 * (
+        (2.0 * p1) +
+        (p2 - p0) * t +
+        (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 +
+        ((0.0 - p0) + 3.0 * p1 - 3.0 * p2 + p3) * t3
+    )
+}
+
+fn prof_cmr(tbl &string, i0 int, i1 int, i2 int, i3 int, col int, t f64) f64 {
+    << cmr(
+        tbl_f(tbl, i0 * 4 + col, 1.0e-4),
+        tbl_f(tbl, i1 * 4 + col, 1.0e-4),
+        tbl_f(tbl, i2 * 4 + col, 1.0e-4),
+        tbl_f(tbl, i3 * 4 + col, 1.0e-4),
+        t
+    )
+}
+
+fn eval_prof_tbl(tbl &string, n int, v f64, clamp_y_pos bool) fm.Vec3 {
+    $lo := 0
+    if v >= tbl_f(tbl, (n - 1) * 4, 1.0e-4) { lo = (n - 1) * 4 }
+    if v <= tbl_f(tbl, 0, 1.0e-4) || lo > 0 {
+        << fm.vec3(tbl_f(tbl, lo + 1, 1.0e-4), tbl_f(tbl, lo + 2, 1.0e-4), tbl_f(tbl, lo + 3, 1.0e-4))
+    }
+    for i in 0:(n - 1) {
+        v0 := tbl_f(tbl, i * 4, 1.0e-4)
+        v1 := tbl_f(tbl, (i + 1) * 4, 1.0e-4)
+        if v <= v1 {
+            t := clamp01((v - v0) / math.max(1.0e-9, v1 - v0))
+            $i0 := i - 1
+            if i0 < 0 { i0 = 0 }
+            $i3 := i + 2
+            if i3 >= n { i3 = n - 1 }
+            rx := math.max(0.0, prof_cmr(tbl, i0, i, i + 1, i3, 1, t))
+            $c2 := prof_cmr(tbl, i0, i, i + 1, i3, 2, t)
+            if clamp_y_pos { c2 = math.max(0.0, c2) }
+            << fm.vec3(rx, c2, prof_cmr(tbl, i0, i, i + 1, i3, 3, t))
+        }
+    }
+    << fm.vec3(0.0, 0.0, 0.0)
+}
+
+fn eval_hug_profile(y f64) fm.Vec3 {
+    << eval_prof_tbl(&HUG_PROF_TBL, 17, y, true)
+}
+
+fn sq_hug(x f64) f64 {
+    u := math.sqrt(math.abs(x))
+    r := u * (0.48 + 0.52 * u)
+    if x < 0.0 { << 0.0 - r }
+    << r
+}
+
+fn hug_head_front_z(x f64, y f64) f64 {
+    ring := eval_hug_profile(y)
+    rx := math.max(0.001, ring.x)
+    zc := 0.5 * (ring.y + ring.z)
+    rz := 0.5 * (ring.y - ring.z)
+    ax := clamp01(math.abs(x) / rx)
+    u := (-0.48 + math.sqrt(0.2304 + 2.08 * ax)) / 1.04
+    cs := u * u
+    sn := math.sqrt(clamp01(1.0 - cs * cs))
+    << zc + rz * sq_hug(sn)
+}
+
+fn eval_cheek_blush(base_col int, px f64, py f64, pz f64, hc fm.Vec3, hs f64) int {
+    front_gate := smoothstep(0.014 * hs, 0.028 * hs, pz - hc.z)
+    bx := 0.0295 * hs
+    dy := py - (hc.y - 0.0130 * hs)
+    dz := (pz - hc.z) - 0.0352 * hs
+    d2_l := (px + bx) * (px + bx) + dy * dy + 0.30 * dz * dz
+    d2_r := (px - bx) * (px - bx) + dy * dy + 0.30 * dz * dz
+    sig2 := (0.0114 * hs) * (0.0114 * hs)
+    bw := front_gate * math.max(math.exp((0.0 - d2_l) / (2.0 * sig2)), math.exp((0.0 - d2_r) / (2.0 * sig2)))
+    << lerp_rgba(base_col, 0xff7d7aff, bw * 0.86)
+}
+
+fn build_hug_head_body(m $&meshes.MeshData3D) {
+    rings := 52
+    segs := 44
+    hc := fm.vec3(0.0, 0.0890, 0.0)
+    two_pi := 2.0 * math.pi()
+
+    for r in 0:(rings + 1) {
+        $y := 0.0001 + (f64(r) / f64(rings)) * 0.1334
+        if r == 0 { y = 0.0000 }
+        if r == rings { y = 0.1335 }
+        $ring := eval_hug_profile(y)
+        if r == 0 { ring = fm.vec3(0.0, 0.0, 0.0) }
+        else if r == 1 {
+            ring = fm.vec3(0.0205, 0.0125, -0.0165)
+            y = 0.0002
+        } else if r == rings {
+            ring = fm.vec3(0.0, 0.0010, -0.0030)
+        }
+        zc := 0.5 * (ring.y + ring.z)
+        rz := 0.5 * (ring.y - ring.z)
+        for s in 0:(segs + 1) {
+            th := f64(s) / f64(segs) * two_pi
+            cs := math.cos(th)
+            sn := math.sin(th)
+            px := ring.x * sq_hug(cs)
+            $pz := 0.0
+            if r == 0 { pz = -0.002 }
+            else if r == rings { pz = -0.001 }
+            else { pz = zc + rz * sq_hug(sn) }
+
+            $col := lerp_rgba(0xf9efe2ff, 0xfffaf3ff, smoothstep(0.010, 0.085, y))
+            u_back := clamp01(0.5 - 0.5 * sn)
+            s2 := cs * cs
+            y_lo := 0.0480 - 0.0065 * u_back - 0.0060 * s2
+            y_hi := 0.0570 + 0.0075 * u_back + 0.0020 * s2
+            collar_w := smoothstep(y_lo - 0.0008, y_lo + 0.0010, y) * (1.0 - smoothstep(y_hi - 0.0010, y_hi + 0.0008, y))
+            col = lerp_rgba(col, 0x332827ff, collar_w)
+            col = eval_cheek_blush(col, px, y, pz, hc, 1.0)
+            add_vtx(m, fm.vec3(px, y, pz), col, fm.vec3(0.0, 1.0, 0.0), f64(s) / f64(segs), f64(r) / f64(rings))
+        }
+    }
+    add_grid_tris(m, 0, rings, segs)
+    recompute_smooth_normals(m, segs, rings)
+    for k in 0:3 {
+        append_ell_tbl(m, &LIMB_TBL, k, hc, 1.0, 1.0, 0, 14, 8, 0xfffaf3ff)
+    }
+    for k in 3:5 {
+        append_ell_tbl(m, &LIMB_TBL, k, hc, 1.0, -1.0, 0, 12, 7, 0xfffaf3ff)
+        append_ell_tbl(m, &LIMB_TBL, k, hc, 1.0, 1.0, 0, 12, 7, 0xfffaf3ff)
+    }
+}
+
+fn smin(a f64, b f64, k f64) f64 {
+    h := math.max(k - math.abs(a - b), 0.0) / k
+    << math.min(a, b) - h * h * k * 0.25
+}
+
+fn ell_sdf(px f64, py f64, pz f64, cx f64, cy f64, cz f64, rx f64, ry f64, rz f64) f64 {
+    qx := (px - cx) / rx
+    qy := (py - cy) / ry
+    qz := (pz - cz) / rz
+    k0 := math.sqrt(qx * qx + qy * qy + qz * qz + 1.0e-12)
+    k1 := math.sqrt((qx / rx) * (qx / rx) + (qy / ry) * (qy / ry) + (qz / rz) * (qz / rz) + 1.0e-12)
+    << k0 * (k0 - 1.0) / k1
+}
+
+fn sdf_tbl_union(start int, count int, px f64, py f64, pz f64) f64 {
+    $d := 1.0e9
+    for i in 0:count {
+        b := (start + i) * 7
+        e := ell_sdf(
+            px, py, pz,
+            tbl_f(&SDF_TBL, b, 1.0e-4), tbl_f(&SDF_TBL, b + 1, 1.0e-4), tbl_f(&SDF_TBL, b + 2, 1.0e-4),
+            tbl_f(&SDF_TBL, b + 3, 1.0e-4), tbl_f(&SDF_TBL, b + 4, 1.0e-4), tbl_f(&SDF_TBL, b + 5, 1.0e-4)
+        )
+        if i == 0 { d = e }
+        else { d = smin(d, e, tbl_f(&SDF_TBL, b + 6, 1.0e-4)) }
+    }
+    << d
+}
+
+fn toe_groove(px f64, py f64, pz f64, inv_w f64) f64 {
+    fg := smoothstep(0.026, 0.034, pz) * (1.0 - smoothstep(0.048, 0.055, py))
+    d1 := (px - 0.0374) * inv_w
+    d2 := (px - 0.0289) * inv_w
+    << fg * math.max(math.exp(0.0 - d1 * d1), math.exp(0.0 - d2 * d2))
+}
+
+fn eval_sdf(mode int, px f64, py f64, pz f64) f64 {
+    if mode == 1 {
+        d := smin(sdf_tbl_union(0, 3, px, py, pz), sdf_tbl_union(3, 3, px, py, pz), 0.0024) + 0.0014 * toe_groove(px, py, pz, 555.5)
+        palm := -0.94 * (py - 0.0368) - 0.34 * (pz - 0.0285)
+        << 0.0 - smin(0.0 - d, 0.0 - palm, 0.0022)
+    }
+    d := smin(sdf_tbl_union(6, 2, px, py, pz), sdf_tbl_union(8, 3, px, py, pz), 0.0028)
+    << 0.0 - smin(0.0 - d, 0.0344 - pz, 0.0022)
+}
+
+fn march_sdf_pt(mode int, ox f64, oy f64, oz f64, d fm.Vec3, side f64, lo_i f64, hi_i f64) fm.Vec3 {
+    $lo := lo_i
+    $hi := hi_i
+    for _ in 0:15 {
+        mid := 0.5 * (lo + hi)
+        if eval_sdf(mode, side * (ox + mid * d.x), oy + mid * d.y, oz + mid * d.z) <= 0.0 { lo = mid }
+        else { hi = mid }
+    }
+    r := 0.5 * (lo + hi)
+    << fm.vec3(ox + r * d.x, oy + r * d.y, oz + r * d.z)
+}
+
+fn grad_sdf(mode int, p fm.Vec3, side f64, eps f64) fm.Vec3 {
+    d0 := eval_sdf(mode, side * (p.x + eps), p.y - eps, p.z - eps)
+    d1 := eval_sdf(mode, side * (p.x - eps), p.y - eps, p.z + eps)
+    d2 := eval_sdf(mode, side * (p.x - eps), p.y + eps, p.z - eps)
+    d3 := eval_sdf(mode, side * (p.x + eps), p.y + eps, p.z + eps)
+    << fm.vec3(d0 - d1 - d2 + d3, (0.0 - d0) - d1 + d2 + d3, (0.0 - d0) + d1 - d2 + d3)
+}
+
+fn build_concave_ear(m $&meshes.MeshData3D, side f64, center fm.Vec3, scale f64) {
+    sph := unit_sphere(24, 14)
+    rot := fm.rotation_z(side * 0.18).multiply(fm.rotation_y(side * -0.10)).multiply(fm.rotation_x(0.05))
+    for v in sph.vertices {
+        p := v.position
+        $lz := p.z * 0.0096 * scale
+        $iw := 0.0
+        if p.z > 0.0 {
+            bowl := (1.0 - smoothstep(0.42, 0.72, math.sqrt(p.x * p.x + p.y * p.y))) * smoothstep(0.05, 0.35, p.z)
+            lz = lz - bowl * 0.0056 * scale
+            iw = bowl
+        }
+        wp := center.add(rot.transform_direction(fm.vec3(p.x * 0.0168 * scale, p.y * 0.0168 * scale, lz)))
+        add_vtx(m, wp, lerp_rgba(0x302424ff, 0x161010ff, iw), fm.vec3(0.0, 0.0, 1.0), v.uv.x, v.uv.y)
+    }
+    copy_sphere_tris(m, &sph, 0)
+    recompute_smooth_normals(m, 24, 14)
+}
+
+fn face_pt(hc fm.Vec3, dx f64, dy f64, dz f64) fm.Vec3 {
+    px := hc.x + dx
+    py := hc.y + dy
+    << fm.vec3(px, py, hug_head_front_z(px, py) + dz)
+}
+
+fn build_eye_and_led(m $&meshes.MeshData3D, side f64, is_led bool, hc fm.Vec3) {
+    cx := side * 0.0226
+    cy := hc.y + 0.0014
+    ang := side * 0.44
+    cs := math.cos(ang)
+    sn := math.sin(ang)
+
+    ka := face_pt(hc, side * 0.0242, 0.0082, 0.00160)
+    kb := face_pt(hc, side * 0.0132, 0.0008, 0.00160)
+    kc := face_pt(hc, side * 0.0242, -0.0066, 0.00160)
+
+    if is_led {
+        m0 := ka.add(kb).scaled(0.5)
+        m1 := kb.add(kc).scaled(0.5)
+        $pts := []fm.Vec3{}
+        pts.push(ka)
+        pts.push(fm.vec3(m0.x, m0.y, hug_head_front_z(m0.x, m0.y) + 0.00160))
+        pts.push(kb)
+        pts.push(fm.vec3(m1.x, m1.y, hug_head_front_z(m1.x, m1.y) + 0.00160))
+        pts.push(kc)
+        r := 0.00202
+        $rads := []f64{}
+        for i in 0:5 {
+            if i == 2 { rads.push(r * 1.06) }
+            else { rads.push(r) }
+        }
+        $led_side := -1
+        if side > 0.0 { led_side = 1 }
+        append_capped_tube(m, &pts, &rads, 10, 4, 0xffffffff, led_side)
+        for vi in 0:m.vertices.len {
+            p := m.vertices[vi].position
+            z_face := hug_head_front_z(p.x, p.y)
+            dx := p.x - cx
+            dy := p.y - cy
+            lx := dx * cs + dy * sn
+            ly := (0.0 - dx) * sn + dy * cs
+            py := ly / 0.0168
+            px := lx / (0.0132 * (1.0 - 0.12 * py))
+            pz_patch := math.sqrt(math.max(0.0, 1.0 - px * px - py * py))
+            z_patch := z_face + pz_patch * 0.0010 + 0.0005
+            dz := p.z - (z_face + 0.00160)
+            m.vertices[vi].position = fm.vec3(p.x, p.y, z_patch + 0.00004 + dz * 0.16)
+        }
+        recompute_smooth_normals(m, 10, 12)
+        <<
+    }
+
+    sph := unit_sphere(22, 14)
+    sigma := 0.0022
+    y_lo := cy - 0.010
+    for v in sph.vertices {
+        p := v.position
+        lx := p.x * 0.0132 * (1.0 - 0.12 * p.y)
+        ly := p.y * 0.0168
+        wx := cx + lx * cs - ly * sn
+        wy := cy + lx * sn + ly * cs
+        wp := fm.vec3(wx, wy, hug_head_front_z(wx, wy) + p.z * 0.0010 + 0.0005)
+        d2 := math.min(fm.point_segment_distance_sq_3d(wp, ka, kb), fm.point_segment_distance_sq_3d(wp, kb, kc))
+        spill := math.exp((0.0 - d2) / (2.0 * sigma * sigma)) * smoothstep(0.0, 0.45, p.z)
+        add_vtx(m, wp, 0x1c1516ff, fm.vec3(0.0, 0.0, 1.0), spill, clamp01((wy - y_lo) / 0.020))
+    }
+    copy_sphere_tris(m, &sph, 0)
+    recompute_smooth_normals(m, 22, 14)
+}
+
+fn build_face_sculpt(m $&meshes.MeshData3D, kind int, hc fm.Vec3) {
+    if kind == 2 {
+        c := face_pt(hc, 0.0002, -0.0204, 0.0004)
+        rd := fm.vec3(0.0036, 0.0025, 0.0022)
+        append_ellipsoid_grad(m, fm.vec3(c.x - 0.0019, c.y, c.z), rd, 0.16, 0.0, 0.12, 14, 8, 0xe86470ff, 0xfb8e96ff, 0)
+        append_ellipsoid_grad(m, fm.vec3(c.x + 0.0019, c.y, c.z), rd, 0.16, 0.0, -0.12, 14, 8, 0xe86470ff, 0xfb8e96ff, 0)
+        <<
+    }
+    sph := unit_sphere(20, 12)
+    $cy := -0.0068
+    $cz := 0.0006
+    if kind != 0 {
+        cy = -0.0183
+        cz = -0.0007
+    }
+    c := face_pt(hc, 0.0002, cy, cz)
+    for v in sph.vertices {
+        p := v.position
+        $wp := fm.vec3(0.0, 0.0, 0.0)
+        $col := 0x110d0dff
+        if kind == 0 {
+            wp = fm.vec3(c.x + p.x * 0.0074 * (1.0 + 0.25 * p.y), c.y + p.y * 0.0040, c.z + p.z * 0.0028)
+        } else {
+            $ly := p.y
+            if ly > 0.0 { ly = ly * 0.65 }
+            wp = fm.vec3(c.x + p.x * 0.0084, c.y + ly * 0.0056, c.z + p.z * 0.0025)
+            col = lerp_rgba(0x340c12ff, 0x5c1820ff, smoothstep(-0.6, 0.8, p.y))
+        }
+        add_vtx(m, wp, col, fm.vec3(0.0, 0.0, 1.0), v.uv.x, v.uv.y)
+    }
+    copy_sphere_tris(m, &sph, 0)
+    recompute_smooth_normals(m, 20, 12)
+}
+
+fn build_mouth_tube(m $&meshes.MeshData3D, kind int, hc fm.Vec3) {
+    $pts := []fm.Vec3{}
+    $rad := 0.00095
+    if kind == 0 {
+        pts.push(face_pt(hc, 0.0002, -0.0128, 0.0009))
+        pts.push(face_pt(hc, 0.0002, -0.0090, 0.0009))
+    } else if kind == 1 {
+        rad = 0.00110
+        for k in 0:9 {
+            u := f64(k - 4) / 4.0
+            au := math.abs(u)
+            dy := -0.0130 - 0.0020 * math.sin(au * math.pi()) + 0.0022 * smoothstep(0.55, 1.0, au)
+            pts.push(face_pt(hc, 0.0002 + u * 0.0118, dy, 0.0009))
+        }
+    } else {
+        rad = 0.00105
+        for i in 0:13 {
+            th := math.pi() + f64(i) / 12.0 * math.pi()
+            pts.push(face_pt(hc, 0.0002 + math.cos(th) * 0.0086, -0.0138 + math.sin(th) * 0.0098, 0.0005))
+        }
+    }
+    $rads := []f64{}
+    for _ in 0:pts.len { rads.push(rad) }
+    append_capped_tube(m, &pts, &rads, 8, 3, 0x2c1618ff, 0)
+}
+
+fn build_limb(m $&meshes.MeshData3D, is_front bool, side f64) {
+    sph := unit_sphere(28, 20)
+    $mode := 2
+    $ox := 0.0345
+    $oy := 0.0170
+    $oz := 0.0170
+    if is_front {
+        mode = 1
+        ox = 0.0330
+        oy = 0.0495
+        oz = 0.0200
+    }
+    ox = side * ox
+    for v in sph.vertices {
+        wp := march_sdf_pt(mode, ox, oy, oz, v.position, side, 0.002, 0.045)
+        wn := grad_sdf(mode, wp, side, 0.0004)
+        add_vtx(m, wp, 0x352928ff, wn, v.uv.x, v.uv.y)
+    }
+    copy_sphere_tris(m, &sph, 0)
+}
+
+fn spec_u(i int, col int) int {
+    << (PART_SPEC[i * 7 + col] & 255) - 48
+}
+
+fn build_part_mesh(b int, arg int, hc fm.Vec3, ear_l fm.Vec3, ear_r fm.Vec3) meshes.MeshData3D {
+    $m := meshes.new_mesh_data_3d()
+    $side := -1.0
+    if (arg & 1) != 0 { side = 1.0 }
+    if b == 0 {
+        build_u_cradle($&m, 1.0, 0.0, 0.0)
+    } else if b == 1 {
+        build_hug_head_body($&m)
+    } else if b == 2 {
+        build_eye_and_led($&m, side, arg >= 2, hc)
+    } else if b == 3 {
+        $ep := ear_l
+        if arg != 0 { ep = ear_r }
+        build_concave_ear($&m, side, ep, 1.10)
+    } else if b == 4 {
+        build_limb($&m, arg >= 2, side)
+    } else if b == 5 {
+        build_mouth_tube($&m, arg, hc)
+    } else if b == 6 {
+        build_face_sculpt($&m, arg, hc)
+    } else if b == 7 {
+        append_ellipsoid_grad($&m, fm.vec3(0.0, 0.0162, -0.0345), fm.vec3(0.0108, 0.0102, 0.0098), 0.0, 0.0, 0.0, 16, 10, 0x2b2221ff, 0x3b2f2eff, 0)
+    } else {
+        $pside := -1.0
+        if arg >= 8 { pside = 1.0 }
+        $row := arg & 3
+        $pmode := 2
+        if (arg & 4) != 0 {
+            row = row + 4
+            pmode = 1
+        }
+        append_ell_tbl($&m, &PAD_TBL, row, fm.vec3(0.0, 0.0, 0.0), 1.0, pside, pmode, 14, 8, 0xf48486ff)
+    }
+    << m
+}
+
+pub fn build_panda_scene(variant int) BuiltScene {
+    $parts := []BuiltPart{}
+    hc := fm.vec3(0.0, 0.0890, 0.0)
+    ear_l := fm.vec3(-0.0338, 0.1195, -0.0045)
+    ear_r := fm.vec3(0.0338, 0.1195, -0.0045)
+
+    $min_x := 1.0e9
+    $min_y := 1.0e9
+    $min_z := 1.0e9
+    $max_x := -1.0e9
+    $max_y := -1.0e9
+    $max_z := -1.0e9
+    for i in 0:35 {
+        cat := spec_u(i, 0)
+        exp_k := spec_u(i, 1)
+        mat := spec_u(i, 2)
+        joint := spec_u(i, 3)
+        b_id := spec_u(i, 5)
+        mesh := build_part_mesh(b_id, spec_u(i, 6), hc, ear_l, ear_r)
+        if mesh.vertex_count() < 3 || mesh.vertex_count() > 65535 || mesh.indices.len < 3 {
+            >> errors.new("mascot nexus: invalid part mesh")
+        }
+        b := mesh.bounds() >>>
+        if b.minimum.x < min_x { min_x = b.minimum.x }
+        if b.minimum.y < min_y { min_y = b.minimum.y }
+        if b.minimum.z < min_z { min_z = b.minimum.z }
+        if b.maximum.x > max_x { max_x = b.maximum.x }
+        if b.maximum.y > max_y { max_y = b.maximum.y }
+        if b.maximum.z > max_z { max_z = b.maximum.z }
+        sx := math.max(1.0e-9, b.maximum.x - b.minimum.x)
+        sy := math.max(1.0e-9, b.maximum.y - b.minimum.y)
+        sz := math.max(1.0e-9, b.maximum.z - b.minimum.z)
+        wc := b.minimum.add(b.maximum).scaled(0.5)
+        parts.push(BuiltPart{
+            category: cat, exp_kind: exp_k, material: mat, joint: joint, mesh: mesh,
+            bounds: b, world_center: wc, explode_vec: fm.vec3(0.0, 0.0, 0.0), volume: sx * sy * sz
+        })
+    }
+
+    s_min := fm.vec3(min_x, min_y, min_z)
+    s_max := fm.vec3(max_x, max_y, max_z)
+    s_center := s_min.add(s_max).scaled(0.5)
+    s_half := s_max.sub(s_min).scaled(0.5)
+    s_rad := math.max(0.001, s_half.length())
+
+    for i in 0:parts.len {
+        rel_x := parts[i].world_center.x - s_center.x
+        $sx := 0.0
+        if rel_x > 0.002 * s_rad { sx = 1.0 }
+        if rel_x < -0.002 * s_rad { sx = -1.0 }
+        eb := parts[i].exp_kind * 4
+        dx := sx * tbl_f(&EXP_TBL, eb, 0.01 * s_rad) + tbl_f(&EXP_TBL, eb + 1, 0.01 * s_rad)
+        parts[i].explode_vec = fm.vec3(dx, tbl_f(&EXP_TBL, eb + 2, 0.01 * s_rad), tbl_f(&EXP_TBL, eb + 3, 0.01 * s_rad))
+    }
+
+    << BuiltScene{
+        variant: variant,
+        parts: parts,
+        scene_min: s_min,
+        scene_max: s_max,
+        scene_center: s_center,
+        scene_radius: s_rad
+    }
+}

@@ -1,0 +1,34 @@
+<p class="lead">RFC 9180 Hybrid Public Key Encryption (HPKE) combining <code>DHKEM(X25519, HKDF-SHA256)</code> key encapsulation, <code>HKDF-SHA256</code> key schedule, and standard AEAD ciphers.</p>
+
+<h2>Overview</h2>
+<ul>
+    <li><strong>Cipher Suite Identifiers</strong>: Supports <code>KEM_X25519_HKDF_SHA256</code> (<code>0x0020</code>) and <code>KDF_HKDF_SHA256</code> (<code>0x0001</code>) paired with <code>AEAD_AES_128_GCM</code>, <code>AEAD_AES_256_GCM</code>, <code>AEAD_CHACHA20_POLY1305</code>, or <code>AEAD_EXPORT_ONLY</code>.</li>
+    <li><strong>All Four RFC 9180 Modes</strong>: Covers unauthenticated <code>MODE_BASE</code>, pre-shared key <code>MODE_PSK</code>, sender-authenticated <code>MODE_AUTH</code>, and combined <code>MODE_AUTH_PSK</code>.</li>
+    <li><strong>Single-Shot &amp; Multi-Message Contexts</strong>: Use <code>seal_base</code> / <code>open_base</code> for single-message encryption, or retain <code>SenderContext</code> / <code>ReceiverContext</code> for sequence-numbered multi-message AEAD streams and <code>export_secret</code> key derivation.</li>
+</ul>
+
+<h2>Examples</h2>
+
+<h3>Single-Shot HPKE Base Encryption with X25519 and ChaCha20-Poly1305</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>Example</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>crypto/hpke</span>
+
+<span class="syn-kw">fn</span> main() {
+    suite <span class="syn-flow">:=</span> hpke.new_suite(
+        hpke.KEM_X25519_HKDF_SHA256,
+        hpke.KDF_HKDF_SHA256,
+        hpke.AEAD_CHACHA20_POLY1305
+    ) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    ikm <span class="syn-flow">:=</span> <span class="syn-str">"0123456789abcdef0123456789abcdef"</span>
+    sk_r <span class="syn-flow">:=</span> hpke.derive_key_pair(&amp;ikm) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    pk_r <span class="syn-flow">:=</span> sk_r.public_key()
+
+    info <span class="syn-flow">:=</span> <span class="syn-str">"xulang-rpc-v1"</span>
+    aad <span class="syn-flow">:=</span> <span class="syn-str">"seq=1"</span>
+    plain <span class="syn-flow">:=</span> <span class="syn-str">"confidential payload"</span>
+    boxed <span class="syn-flow">:=</span> hpke.seal_base(suite, &amp;pk_r, &amp;info, &amp;aad, &amp;plain) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    opened <span class="syn-flow">:=</span> hpke.open_base(suite, &amp;boxed.enc, &amp;sk_r, &amp;info, &amp;aad, &amp;boxed.ciphertext) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    println(<span class="syn-str">"enc_len="</span> + str(boxed.enc.len) + <span class="syn-str">" match="</span> + str(opened == plain))
+}</code></pre></div>
+
+<h2>Declarations</h2>

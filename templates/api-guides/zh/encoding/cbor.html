@@ -1,0 +1,30 @@
+<p class="lead">RFC 8949 简明二进制对象表示（CBOR）编解码器：支持全部 8 大主类型、不定长字节串/文本/数组/映射解码、确定性规范编码及 JSON 互转。</p>
+
+<h2>模块概述</h2>
+<ul>
+    <li><strong>完整覆盖 8 大主类型与浮点数</strong>：支持无符号与负整数（Major 0/1）、字节串（Major 2）、UTF-8 文本（Major 3）、数组（Major 4）、键值映射（Major 5）、语义标签（Major 6）以及布尔/空值/未定义与 IEEE 754 半精度（float16）、单精度（float32）、双精度（float64）（Major 7）。</li>
+    <li><strong>RFC 8949 §4.2 确定性编码</strong>：<code>encode_deterministic</code> 使用最短整数头字节，并严格按编码后键字节串的字典序排列所有 Map 条目，满足 WebAuthn/FIDO2、COSE 及内容寻址协议的规范化签名要求。</li>
+    <li><strong>诊断记法与 JSON 桥接</strong>：内置 <code>to_diagnostic</code> 调试文本输出以及 <code>from_json</code> / <code>to_json</code> 双向结构转换（详见 <a href="/zh/api/encoding/json"><code>#encoding/json</code></a>）。</li>
+</ul>
+
+<h2>代码示例</h2>
+
+<h3>将 JSON 转换为确定性排序 CBOR 二进制并校验还原</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>示例</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>encoding/cbor</span>
+<span class="syn-import"><span class="hash">#</span>encoding/hex</span>
+
+<span class="syn-kw">fn</span> main() {
+    json_in <span class="syn-flow">:=</span> <span class="syn-str">"{\"b\":2,\"a\":[true,\"xu\"]}"</span>
+    doc <span class="syn-flow">:=</span> cbor.from_json(&amp;json_in) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    wire <span class="syn-flow">:=</span> cbor.encode_deterministic(&amp;doc) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    decoded <span class="syn-flow">:=</span> cbor.decode(&amp;wire) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    json_out <span class="syn-flow">:=</span> cbor.to_json(&amp;decoded) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    println(<span class="syn-str">"hex="</span> + hex.encode_to_string(wire + <span class="syn-str">""</span>))
+    println(<span class="syn-str">"json="</span> + json_out)
+}</code></pre></div>
+
+<h2>API 详细声明</h2>

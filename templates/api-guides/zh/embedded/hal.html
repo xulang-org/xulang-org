@@ -1,0 +1,32 @@
+<p class="lead">跨芯片嵌入式硬件抽象层（HAL）：统一定义 GPIO、SPI、I2C、UART、PWM、ADC 与延时的 <code>struct@</code> 方法集契约，并提供片选事务封装、寄存器级设备适配器及宿主回环仿真器。</p>
+
+<h2>模块概述</h2>
+<ul>
+    <li><strong>九大核心外设方法集</strong>：涵盖数字输入输出（<code>InputPin</code>、<code>OutputPin</code>、<code>StatefulOutputPin</code>）、同步串行总线（<code>SpiBus</code>、<code>I2cBus</code>）、异步串口（<code>SerialPort</code>）、脉宽调制（<code>PwmChannel</code>）、模数转换（<code>AdcChannel</code>）与阻塞延时（<code>DelaySource</code>）。</li>
+    <li><strong>零分配泛型外设适配器</strong>：<code>SpiDevice#B, CS</code> 自动管理片选拉低、传输刷新与片选释放生命周期；<code>I2cRegDevice#B</code> 提供 8/16 位大小端传感器寄存器读写与 <code>update_bits_u8</code> 读改写掩码操作。</li>
+    <li><strong>单位换算与宿主离线测试</strong>：内置 <code>set_pwm_percent</code> 占空比换算与 <code>adc_read_mv</code> 毫伏换算，随附 <code>MockPin</code>、<code>LoopbackSpiBus</code>、<code>MockI2cMemoryBus</code>、<code>LoopbackUart</code>、<code>MockPwm</code> 与 <code>MockAdc</code>，无需烧录硬件即可在宿主环境验证传感器驱动；具体芯片实现见 <a href="/zh/api/embedded/chips/esp32c3"><code>#embedded/chips/esp32c3</code></a>。</li>
+</ul>
+
+<h2>代码示例</h2>
+
+<h3>基于 I2C 寄存器适配器与 ADC 换算编写跨芯片传感器逻辑</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>示例</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>embedded/hal</span>
+
+<span class="syn-kw">fn</span> main() {
+    $bus <span class="syn-flow">:=</span> hal.new_mock_i2c_bus()
+    bus.attach_device(72) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    $sensor <span class="syn-flow">:=</span> hal.new_i2c_reg_device(bus, 72) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    _ <span class="syn-flow">:=</span> sensor.write_u8(1, 96) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> sensor.update_bits_u8(1, 7, 5) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    cfg <span class="syn-flow">:=</span> sensor.read_u8(1) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    $adc <span class="syn-flow">:=</span> hal.new_mock_adc(12, 3300, 2048)
+    mv <span class="syn-flow">:=</span> hal.adc_read_mv(<span class="syn-borrow">$&amp;</span>adc) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    println(<span class="syn-str">"reg="</span> + str(cfg) + <span class="syn-str">" adc_mv="</span> + str(mv))
+}</code></pre></div>
+
+<h2>API 详细声明</h2>

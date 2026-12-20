@@ -1,0 +1,36 @@
+<p class="lead">跨平台文件系统变更监听器：在 Linux、macOS 与 Windows 上统一监控单文件、单目录或递归目录树的创建、写入、删除、重命名与权限变更事件。</p>
+
+<h2>模块概述</h2>
+<ul>
+    <li><strong>五类位掩码事件语义</strong>：<code>Event.op</code> 通过按位或组合 <code>OP_CREATE</code>（<code>1</code>）、<code>OP_WRITE</code>（<code>2</code>）、<code>OP_REMOVE</code>（<code>4</code>）、<code>OP_RENAME</code>（<code>8</code>）与 <code>OP_CHMOD</code>（<code>16</code>）；可用 <code>event.has(mask)</code> 精确判定或用 <code>event.op_string()</code> 格式化日志。</li>
+    <li><strong>单层与递归目录监听</strong>：<code>w.add(path)</code> 监听单个文件或单层目录，<code>w.add_recursive(path)</code> 自动纳入目录树下全部子目录并在新子目录创建时自动接管跟踪。</li>
+    <li><strong>非阻塞轮询与超时等待</strong>：<code>w.poll()</code> 立即返回自上次采样以来的增量变更切片；<code>w.wait(timeout_ms)</code> 在超时窗口内等待首个文件系统事件到达，适合热重载配置与构建监听守护任务。</li>
+</ul>
+
+<h2>代码示例</h2>
+
+<h3>递归监听临时配置目录并捕获文件创建与删除事件</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>示例</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>os</span>
+<span class="syn-import"><span class="hash">#</span>os/fsnotify</span>
+
+<span class="syn-kw">fn</span> main() {
+    dir <span class="syn-flow">:=</span> os.mkdir_temp(<span class="syn-str">""</span>, <span class="syn-str">"xu-fsnotify-*"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    $w <span class="syn-flow">:=</span> fsnotify.new_watcher()
+    _ <span class="syn-flow">:=</span> w.add_recursive(dir + <span class="syn-str">""</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    target <span class="syn-flow">:=</span> dir + <span class="syn-str">"/config.yaml"</span>
+    $f <span class="syn-flow">:=</span> os.create(target + <span class="syn-str">""</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> f.write(<span class="syn-str">"port: 8080\n"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    f.close() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    evs1 <span class="syn-flow">:=</span> w.poll() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    os.remove(target + <span class="syn-str">""</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    evs2 <span class="syn-flow">:=</span> w.poll() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    _ <span class="syn-flow">:=</span> w.close()
+    os.remove_all(dir)
+    println(<span class="syn-str">"created="</span> + str(evs1.len == 1 &amp;&amp; evs1[0].has(fsnotify.OP_CREATE)) + <span class="syn-str">" removed="</span> + str(evs2.len == 1 &amp;&amp; evs2[0].has(fsnotify.OP_REMOVE)))
+}</code></pre></div>
+
+<h2>API 详细声明</h2>

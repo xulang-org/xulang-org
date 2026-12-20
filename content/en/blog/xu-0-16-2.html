@@ -1,0 +1,89 @@
+<!--title: Xu 0.16.2 Released: Phase 1–6 Optimization Batch, x86-64-v3 Codegen and the GVN Escape-Analysis Fix-->
+<!--summary: Xu 0.16.2 lands the Phase 1–6 compiler, MIR, codegen and runtime optimization batch (loop-local slice capacity reuse, 512-byte copy/zero cutoff, Windows AFD/IOCP netpoller, x86-64-v3 VEX/AVX2/FMA3/BMI2, ARM64 fcsel and Wu-Larus loop layout, generalized if-conversion, condition-aware BCE and IV-constant unrolling) and fixes an x86-64 GVN miscompile that broke the #crypto/ecdh X25519 handshake.-->
+<p class="crumb"><a href="/blog">Blog</a></p>
+<h1>Xu 0.16.2 Released: Phase 1–6 Optimization Batch, x86-64-v3 Codegen and the GVN Escape-Analysis Fix</h1>
+<p class="meta"><time datetime="2026-11-30">2026-11-30</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.16.2">Xu v0.16.2</a></p>
+
+<p>Xu 0.16.2 is officially released! This release lands the Phase 1–6 compiler, MIR, codegen and runtime optimization batch (PR #323), fixes an <code>x86-64</code> miscompile that the same batch introduced in the global value numbering pass (PR #325), and calibrates the Windows release gate for the new task-stack defaults (PR #327).</p>
+
+<p>See the <a href="/blog/xu-0-16-0">Xu 0.16.0 release notes</a> for the preceding top-of-file <code>const</code> rule and optimization Batches Q–T, and inspect the updated <a href="/docs/lang/structure">program structure guide</a>, <a href="/docs/os">OS development guide</a>, and <a href="/api">API reference</a>.</p>
+
+<h2>1. Runtime &amp; Standard Library</h2>
+<ul>
+  <li><strong>Loop-Local Slice Capacity</strong>: MIR lowering now reuses the capacity of a slice assigned inside a loop and hoists the empty-slice capacity check out of the loop body, removing a repeated allocation and a repeated branch (<code>src/xu/mir/lower.xu</code>, <code>lower_chan.xu</code>, <code>lower_fnval.xu</code>).</li>
+  <li><strong>Stack &amp; Buffer Discipline</strong>: <code>compress/lzw</code> keeps its working state in stack arrays instead of heap temporaries, <code>string_reserve</code> grows a string buffer without changing its visible length, and <code>copy_mem</code>/<code>zero_mem</code> become runtime calls once a copy exceeds 512 bytes instead of inlining an unbounded byte loop (PR #323).</li>
+  <li><strong>Windows I/O</strong>: the Windows netpoller now drives AFD/IOCP completion directly and wakes the M:N scheduler through the same <code>os/signal</code> wakeup path, so blocked network tasks and signal handlers share one wakeup mechanism (<code>src/runtime/core/host_win.xu</code>, <code>sched_netpoll.xu</code>).</li>
+</ul>
+
+<h2>2. Codegen: x86-64-v3, ARM64, Loop Layout &amp; SLP</h2>
+<ul>
+  <li><strong>x86-64-v3</strong>: added VEX-encoded <code>x86-64-v3</code> instruction selection with AVX2, FMA3 and BMI2 support, covering 128-bit FP moves, packed compares, fused multiply-add and the BMI2 shift/rotate forms (<code>src/xu/codegen/x64_base.xu</code>, <code>bits.xu</code>).</li>
+  <li><strong>ARM64</strong>: <code>fcmp dN, #0.0</code> is folded into the compare/select pair, spilled FP selects lower to <code>fcsel</code>, and the Wu-Larus loop analysis drives early-exit and backedge placement (<code>arm64_base.xu</code>, <code>opt_cfg.xu</code>).</li>
+  <li><strong>Vectorization &amp; Allocation</strong>: SLP now extracts lane groups through <code>MI_VEXTRACT</code>, and the register allocator uses the FP hints that keep vector and scalar values in their preferred registers (<code>regalloc.xu</code>, <code>opt_slp.xu</code>).</li>
+</ul>
+
+<h2>3. MIR Optimization Passes</h2>
+<ul>
+  <li><strong>Arithmetic &amp; Addressing</strong>: <code>opt_fold</code> sinks power-of-two <code>FDIV</code> and fused multiply-add, <code>opt_addr</code> reassociates indexed pointer arithmetic under a pair-count guard, and <code>opt_ifconv</code> generalizes if-conversion to nested selects, multi-select chains, floating-point compares and same-address pointer stores (PR #323).</li>
+  <li><strong>Loop Transformations</strong>: bulk slice-append loops are versioned from 1&nbsp;byte to 8&nbsp;byte steps with an inline fast path, branch elimination is now condition-aware about the upper offset bound, and IV-constant substitution fully unrolls loops with a proven trip count of up to 16, with constant folding of the induction variable and a GVN pass before dead-store elimination (PR #323).</li>
+  <li><strong>Loop Analysis</strong>: versioned-loop induction-variable dominance is cycle-free across multiple primaries, and inner version guards that are subsumed by an outer one are eliminated (PR #323).</li>
+</ul>
+
+<h2>4. Compiler Correctness: GVN Escape Analysis</h2>
+<p>The Phase 1–6 batch taught the global value numbering pass that a frame slot holding a backing-buffer pointer is disjoint from that buffer. That holds only while the slot is never aliased. As soon as a local's address escapes — its frame slot is passed to a call, stored through, or taken — a store through the buffer can land on the slot itself, and the disjointness reasoning removes a <strong>live load</strong>. On <code>x86-64</code> this miscompiled <code>#crypto/ecdh</code> and broke the X25519 handshake with <code>crypto/ecdh: bad input point</code>, failing the <em>Native macOS Intel SDK and platform seeds</em> release gate (PR #323).</p>
+<p>Xu 0.16.2 computes the set of locals whose address escapes and applies the frame-slot disjointness and slice-header rules only to slots that never escape. Buffer-owner bookkeeping is suppressed for values whose location is known, and frame-backed slice facts are pruned when the backing store is overwritten (PR #325).</p>
+
+<h2>5. Benchmarks (Verified 6-Platform <code>v0.16.2</code> Run)</h2>
+<p>Measured across all 121 canonical workloads on six platforms in <a href="https://github.com/xulang-org/bench/actions/runs/46330146722">xulang-org/bench Actions Run #46330146722</a> (Xu commit <code>eba3440c</code>, 2026-11-30), with <strong>0 Xu failures and 0 peer failures across <code>121 × 6 = 726</code> runs</strong> (<code>xu_failed_cases = 0</code>). Ratios represent <code>Xu / best peer median</code> (minimum across <code>O1</code>/<code>O2</code>/<code>O3</code> for Clang and <code>rustc</code>); lower is faster:</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Platform</th>
+      <th>Coverage</th>
+      <th>vs Clang Geomean / Median (Wins)</th>
+      <th>vs rustc Geomean / Median (Wins)</th>
+      <th>vs Go Geomean / Median (Wins)</th>
+      <th>vs Swift Geomean / Median (Wins)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>121 / 121</td><td>0.967× / 1.087× (39/116)</td><td>0.854× / 1.003× (60/120)</td><td>0.577× / 0.717× (102/121)</td><td>0.444× / 0.574× (104/116)</td></tr>
+    <tr><td>Linux ARM64</td><td>121 / 121</td><td>0.810× / 1.015× (55/116)</td><td>0.732× / 0.975× (67/120)</td><td>0.508× / 0.686× (109/121)</td><td>0.346× / 0.532× (110/114)</td></tr>
+    <tr><td>Windows ARM64</td><td>121 / 121</td><td>0.910× / 0.978× (68/116)</td><td>0.846× / 0.939× (89/120)</td><td>0.683× / 0.774× (115/121)</td><td>—</td></tr>
+    <tr><td>macOS x86_64</td><td>121 / 121</td><td>0.971× / 1.093× (48/116)</td><td>0.854× / 1.007× (59/120)</td><td>0.668× / 0.795× (85/121)</td><td>0.391× / 0.539× (99/116)</td></tr>
+    <tr><td>Linux x86_64</td><td>121 / 121</td><td>0.852× / 1.006× (55/116)</td><td>0.781× / 0.991× (68/120)</td><td>0.542× / 0.735× (98/121)</td><td>0.350× / 0.560× (100/114)</td></tr>
+    <tr><td>Windows x86_64</td><td>121 / 121</td><td>0.919× / 0.999× (59/116)</td><td>0.859× / 0.975× (70/120)</td><td>0.643× / 0.725× (102/121)</td><td>—</td></tr>
+  </tbody>
+</table></div>
+
+<p>Representative cross-domain workload medians (the parenthesis is the ratio against the best Clang <code>O1</code>/<code>O2</code>/<code>O3</code> on the same platform; the full matrix is on the <a href="/benchmarks">multi-architecture benchmark dashboard</a>):</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Workload</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>5.56 ms (1.86×)</td><td>0.37 ms (0.59×)</td><td>14.56 ms (0.96×)</td><td>4.43 ms (0.63×)</td><td>0.34 ms (0.47×)</td><td>7.03 ms (0.88×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>4.14 ms (0.38×)</td><td>0.39 ms (0.03×)</td><td>14.96 ms (0.53×)</td><td>8.86 ms (0.60×)</td><td>0.23 ms (0.04×)</td><td>7.22 ms (0.44×)</td></tr>
+    <tr><td><code>fib</code></td><td>23.01 ms (1.13×)</td><td>10.98 ms (0.86×)</td><td>25.04 ms (0.94×)</td><td>25.99 ms (0.96×)</td><td>17.64 ms (1.12×)</td><td>24.12 ms (1.00×)</td></tr>
+    <tr><td><code>matmul</code></td><td>9.31 ms (0.83×)</td><td>6.27 ms (0.70×)</td><td>20.51 ms (0.96×)</td><td>14.07 ms (0.95×)</td><td>8.06 ms (1.07×)</td><td>14.46 ms (1.00×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>14.16 ms (0.80×)</td><td>14.76 ms (1.06×)</td><td>25.99 ms (0.99×)</td><td>50.88 ms (1.18×)</td><td>15.69 ms (1.03×)</td><td>24.24 ms (0.99×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>3.89 ms (0.64×)</td><td>0.65 ms (0.37×)</td><td>15.21 ms (0.89×)</td><td>14.08 ms (1.37×)</td><td>0.60 ms (0.34×)</td><td>7.47 ms (0.82×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>5.22 ms (0.13×)</td><td>1.99 ms (0.08×)</td><td>16.10 ms (0.35×)</td><td>9.24 ms (0.18×)</td><td>1.56 ms (0.09×)</td><td>9.47 ms (0.20×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>13.74 ms (1.50×)</td><td>5.89 ms (1.20×)</td><td>20.72 ms (1.04×)</td><td>11.43 ms (1.12×)</td><td>4.85 ms (1.37×)</td><td>12.97 ms (1.13×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>24.16 ms (0.89×)</td><td>21.84 ms (1.13×)</td><td>35.67 ms (1.04×)</td><td>35.49 ms (1.10×)</td><td>23.00 ms (0.93×)</td><td>32.32 ms (0.85×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>41.25 ms (1.09×)</td><td>34.62 ms (1.28×)</td><td>47.56 ms (1.17×)</td><td>60.40 ms (1.20×)</td><td>39.84 ms (1.23×)</td><td>55.56 ms (1.29×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>17.06 ms (1.33×)</td><td>11.26 ms (1.15×)</td><td>26.05 ms (1.04×)</td><td>23.48 ms (0.50×)</td><td>7.31 ms (1.08×)</td><td>25.08 ms (1.10×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>15.22 ms</td><td>26.32 ms</td><td>48.36 ms</td><td>21.61 ms</td><td>18.68 ms</td><td>32.93 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>6. Upgrade &amp; Downloads</h2>
+<p>Upgrade compiler, standard library, and SDK tools together from the <a href="/download">Download center</a> or <a href="https://github.com/xulang-org/xu/releases/tag/v0.16.2">GitHub Releases v0.16.2</a>, and verify <a href="https://github.com/xulang-org/xu/releases/download/v0.16.2/SHA256SUMS">SHA256SUMS</a>. This release changes no language syntax and no module manifest contract, so existing programs continue to compile unchanged; rebuild the toolchain as a whole so the compiler, standard library and SDK tools stay in sync.</p>

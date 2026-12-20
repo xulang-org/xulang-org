@@ -1,0 +1,96 @@
+<!--title: Xu 0.17.0 Released: Layered Compiler, P0–P3 Evolution, xu introspect & XuOS Targets-->
+<!--summary: Xu 0.17.0 brings a layered DAG compiler with parallel codegen, @obligation/@tap, xu introspect, --diag-format=json, xuos targets, and f32 FP regalloc.-->
+<p class="crumb"><a href="/blog">Blog</a></p>
+<h1>Xu 0.17.0 Released: Layered Compiler, P0–P3 Evolution, <code>xu introspect</code> &amp; XuOS Targets</h1>
+<p class="meta"><time datetime="2026-12-04">2026-12-04</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.17.0">Xu v0.17.0</a></p>
+
+<p>Xu 0.17.0 is now available! This major milestone restructures the compiler into an explicit DAG module hierarchy with parallel per-function codegen, delivers P0–P3 compiler evolution (guarded recurrence folding, <code>@obligation</code> linear resource contracts, on-demand stub pruning, static <code>@tap</code> hooks, and layout-specialized <code>encoding/json</code>), introduces structured JSON diagnostics alongside <code>xu introspect</code> and <code>xu-lsp 0.2.0</code>, adds native <code>xuos-x64</code>/<code>xuos-arm64</code> <code>.xex</code> targets, and speeds up <code>f32</code> FP register allocation and <code>ServeMux</code> HTTP routing.</p>
+
+<p>Explore the updated <a href="/docs/start">documentation</a> and <a href="/api">API reference</a>, or review the previous <a href="/blog/xu-0-16-8">Xu 0.16.8 release notes</a>.</p>
+
+<h2>1. Layered Compiler Architecture &amp; Parallel Codegen</h2>
+<ul>
+  <li><strong>Enforced DAG Compiler Layers</strong>: Splits the compiler into clean layered modules (<code>src/xu/{span,sym,token,rtabi,ast,lexer,parser,typeenv,types,borrow,checker,mir,lower,opt,mc,codegen,obj,driver}/</code>), splits all <code>&gt;2000</code>-line compiler, stdlib, runtime, and LSP files into same-package modules, modularizes the build into <code>mk/*.mk</code>, and enforces layer/equivalence/benchmark gates via <code>scripts/check_compiler_layers.py</code>, <code>scripts/tools/equiv_oracle.py</code>, and <code>scripts/bench/bench_compiler.py</code>.</li>
+  <li><strong>Parallel Per-Function Codegen</strong>: Compiles independent functions concurrently via <code>-j N</code> / <code>XU_JOBS=N</code> (<code>src/xu/driver/par_codegen.xu</code>) while interning MIR instruction symbol strings per function.</li>
+</ul>
+
+<h2>2. Proof-Driven Optimizations, Linear Obligations &amp; Static Aspects (P0–P3)</h2>
+<ul>
+  <li><strong>Guarded Recurrence Folding &amp; Stub Pruning</strong>: Adds proof-driven guarded integer recurrence folding (<code>src/xu/opt/opt_recurrence.xu</code>) and on-demand vec/atomic/symtab stub pruning verified against an 8-backend <code>validate_mir_target_constraints</code> fail-loud matrix (<code>src/xu/driver/driver_build.xu</code>).</li>
+  <li><strong>Linear Resource Contracts (<code>@obligation</code>)</strong>: Enforces compile-time consumption of linear resources across every control-flow branch via value-receiver discharger methods (<code>src/xu/checker/scope_move.xu</code>), failing with diagnostic <code>XU024</code> if unconsumed.</li>
+  <li><strong>Zero-Overhead Static <code>@tap(enter, exit)</code> &amp; Specialized JSON Marshaling</strong>: Attaches static instrumentation hooks without runtime dispatch overhead, and generates layout-specialized <code>encoding/json</code> encoders (<code>src/xu/lower/lower_json_spec.xu</code>, <code>src/encoding/json/encode.xu</code>).</li>
+</ul>
+
+<h2>3. Diagnostics, Purity Analysis, <code>xu introspect</code> &amp; <code>xu-lsp 0.2.0</code></h2>
+<ul>
+  <li><strong>Registered Codes &amp; JSON Diagnostics</strong>: Assigns canonical codes <code>XU001</code>–<code>XU099</code> and <code>XUW01</code>–<code>XUW99</code> across lexer, type, borrow, obligation, and safety passes, exposed via <code>xu check --diag-format=json</code>.</li>
+  <li><strong>Purity &amp; Single-Thread Concurrency Flood</strong>: Performs bottom-up call-graph purity analysis and top-down single-thread concurrency propagation (<code>src/xu/checker/diag.xu</code>), while guarding the pure-call GVN fast path against <code>.sret</code> and non-scalar ABI writes (<code>src/xu/opt/opt_gvn.xu</code>).</li>
+  <li><strong>Compiler-Backed <code>xu introspect</code> &amp; <code>xu-lsp 0.2.0</code></strong>: Adds <code>xu introspect</code> (<code>--hover</code>, <code>--def</code>, <code>--complete</code>, and resident <code>--jsonl</code> mode) to power <code>xu-lsp 0.2.0</code> with JSON diagnostics, hover tooltips preserving source doc comments and purity metadata, go-to-definition, and contextual completion.</li>
+</ul>
+
+<h2>4. XuOS Native Targets &amp; Safety/Debug Tooling</h2>
+<ul>
+  <li><strong>XuOS Targets &amp; <code>.xex</code> Executables</strong>: Adds <code>--target=xuos-x64</code> and <code>--target=xuos-arm64</code> emitting SHA-256 integrity-verified <code>.xex</code> binaries (<code>src/xu/obj/xex.xu</code>), paired with XuCore VFS/<code>sleep</code>/<code>pread</code>/<code>pwrite</code>/<code>munmap</code> syscalls (<code>src/runtime/core/host_xuos.xu</code>).</li>
+  <li><strong><code>XU_DEBUG_FREE=reuse</code> &amp; <code>@prototype</code> Gate</strong>: Adds immediate slab-reuse poison hazard detection under <code>XU_DEBUG_FREE=reuse</code>, alongside module-level <code>@prototype</code> release gating (requires <code>--debug-build</code> when reachable).</li>
+</ul>
+
+<h2>5. Codegen &amp; Standard Library Performance</h2>
+<ul>
+  <li><strong>ARM64 &amp; x86-64 <code>f32</code> FP Register Allocation</strong>: Allocates <code>f32</code> scalar values directly in floating-point registers across ARM64 and x86-64 backends while preserving strict IEEE-754 two-step rounding parity across both architectures.</li>
+  <li><strong>Precompiled <code>net/http</code> <code>ServeMux</code> Trees</strong>: Compiles registered routes into a segment prefix decision tree (<code>src/net/http/mux.xu</code>) for fast request dispatch.</li>
+</ul>
+
+<h2>6. Six-Platform Cross-Language Benchmarks</h2>
+<p>Measured across all 123 canonical workloads on six platforms in <a href="https://github.com/xulang-org/bench/actions/runs/47438602381">xulang-org/bench Actions Run #47438602381</a> (Xu commit <code>fb58ab4a</code>, 2026-12-04), with <strong>0 Xu failures and 0 peer failures across <code>123 × 6 = 738</code> runs</strong> (<code>xu_failed_cases = 0</code>). Ratios represent <code>Xu / best peer median</code> (minimum across <code>O1</code>/<code>O2</code>/<code>O3</code> for Clang and <code>rustc</code>); lower is faster:</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Platform</th>
+      <th>Coverage</th>
+      <th>vs Clang Geomean / Median (Wins)</th>
+      <th>vs rustc Geomean / Median (Wins)</th>
+      <th>vs Go Geomean / Median (Wins)</th>
+      <th>vs Swift Geomean / Median (Wins)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>123 / 123</td><td>0.880× / 1.037× (47/118)</td><td>0.796× / 0.987× (68/122)</td><td>0.520× / 0.707× (117/123)</td><td>0.383× / 0.552× (111/118)</td></tr>
+    <tr><td>Linux ARM64</td><td>123 / 123</td><td>0.758× / 0.991× (66/118)</td><td>0.682× / 0.964× (79/122)</td><td>0.455× / 0.677× (115/123)</td><td>0.325× / 0.491× (109/114)</td></tr>
+    <tr><td>Windows ARM64</td><td>123 / 123</td><td>0.891× / 0.984× (70/118)</td><td>0.812× / 0.938× (98/122)</td><td>0.630× / 0.764× (118/123)</td><td>—</td></tr>
+    <tr><td>macOS x86_64</td><td>123 / 123</td><td>0.891× / 1.005× (58/118)</td><td>0.788× / 0.971× (68/122)</td><td>0.583× / 0.754× (99/123)</td><td>0.339× / 0.530× (106/118)</td></tr>
+    <tr><td>Linux x86_64</td><td>123 / 123</td><td>0.759× / 1.000× (59/118)</td><td>0.714× / 0.981× (67/122)</td><td>0.466× / 0.716× (107/123)</td><td>0.319× / 0.494× (106/114)</td></tr>
+    <tr><td>Windows x86_64</td><td>123 / 123</td><td>0.859× / 1.002× (58/118)</td><td>0.798× / 0.974× (73/122)</td><td>0.582× / 0.727× (115/123)</td><td>—</td></tr>
+  </tbody>
+</table></div>
+
+<p>Representative cross-domain workload medians (the parenthesis is the ratio against the best Clang <code>O1</code>/<code>O2</code>/<code>O3</code> on the same platform; the full matrix is on the <a href="/benchmarks">multi-architecture benchmark dashboard</a>):</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Workload</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>3.35 ms (1.19×)</td><td>0.35 ms (0.61×)</td><td>14.64 ms (0.96×)</td><td>9.29 ms (1.09×)</td><td>0.19 ms (0.43×)</td><td>5.34 ms (0.91×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>2.95 ms (0.33×)</td><td>0.40 ms (0.03×)</td><td>14.08 ms (0.53×)</td><td>7.91 ms (0.48×)</td><td>0.25 ms (0.04×)</td><td>5.58 ms (0.45×)</td></tr>
+    <tr><td><code>fib</code></td><td>2.13 ms (0.11×)</td><td>0.42 ms (0.03×)</td><td>13.13 ms (0.52×)</td><td>7.74 ms (0.37×)</td><td>0.23 ms (0.02×)</td><td>5.44 ms (0.27×)</td></tr>
+    <tr><td><code>matmul</code></td><td>10.78 ms (1.23×)</td><td>6.83 ms (0.76×)</td><td>18.76 ms (0.91×)</td><td>19.05 ms (0.98×)</td><td>4.48 ms (0.79×)</td><td>11.78 ms (1.00×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>9.79 ms (1.20×)</td><td>13.14 ms (0.98×)</td><td>24.65 ms (0.94×)</td><td>48.72 ms (0.96×)</td><td>14.59 ms (1.02×)</td><td>10.90 ms (1.00×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>2.77 ms (0.66×)</td><td>0.62 ms (0.37×)</td><td>15.62 ms (0.93×)</td><td>10.23 ms (1.12×)</td><td>0.50 ms (0.34×)</td><td>7.30 ms (0.79×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>4.79 ms (0.21×)</td><td>1.83 ms (0.07×)</td><td>15.21 ms (0.33×)</td><td>7.20 ms (0.12×)</td><td>1.46 ms (0.09×)</td><td>6.80 ms (0.18×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>9.04 ms (1.31×)</td><td>6.13 ms (1.23×)</td><td>20.31 ms (1.06×)</td><td>18.20 ms (1.27×)</td><td>6.67 ms (1.42×)</td><td>8.21 ms (1.11×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>23.85 ms (1.08×)</td><td>22.17 ms (1.13×)</td><td>34.50 ms (1.00×)</td><td>34.78 ms (0.99×)</td><td>26.36 ms (0.93×)</td><td>21.87 ms (0.86×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>32.64 ms (1.09×)</td><td>30.81 ms (1.11×)</td><td>43.96 ms (1.10×)</td><td>75.54 ms (1.07×)</td><td>36.73 ms (1.13×)</td><td>42.37 ms (1.13×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>18.02 ms (1.38×)</td><td>11.13 ms (1.12×)</td><td>28.91 ms (1.19×)</td><td>36.39 ms (0.58×)</td><td>7.15 ms (1.05×)</td><td>18.30 ms (1.06×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>23.32 ms</td><td>21.23 ms</td><td>36.13 ms</td><td>28.18 ms</td><td>19.01 ms</td><td>14.11 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>7. Upgrade &amp; Downloads</h2>
+<p>Upgrade compiler, standard library, and SDK tools together from the <a href="/download">Download center</a> or <a href="https://github.com/xulang-org/xu/releases/tag/v0.17.0">GitHub Releases v0.17.0</a>, and verify <a href="https://github.com/xulang-org/xu/releases/download/v0.17.0/SHA256SUMS">SHA256SUMS</a>. Public API changes remain strictly additive — no documented API is removed.</p>

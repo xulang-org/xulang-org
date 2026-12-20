@@ -1,0 +1,97 @@
+<!--title: Xu 0.18.1 Released: ${name} Interpolation, Precision Borrows, --fast Profile, Structured Concurrency, Comptime Reflection & Optimizer Soundness-->
+<!--summary: Xu 0.18.1 introduces ${name} string interpolation with literal $, path-sensitive disjoint struct borrows, Opt#&T ref enums, --fast dev builds, slice drop reuse, split_mut ([$]T), xu.scope, sync.Shared#T, comptime field reflection, @acquire/@release FFI contracts, Z3 MIR verification, 0.17.2 SIMD/audio highlights, and dominator bounds-check soundness fixes.-->
+<p class="crumb"><a href="/blog">Blog</a></p>
+<h1>Xu 0.18.1 Released: <code>${name}</code> Interpolation, Precision Borrows, <code>--fast</code> Builds &amp; Structured Concurrency</h1>
+<p class="meta"><time datetime="2026-12-08">2026-12-08</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.1">Xu v0.18.1</a></p>
+
+<p>Xu 0.18.1 is now available! Superseding the unpublished 0.18.0 cut, this release ships all 0.18 language, borrow-checker, fast-dev, structured concurrency, compile-time reflection, FFI obligation, and SMT verification capabilities—alongside cumulative 0.17.2 SIMD/jump-table/audio improvements since the 0.17.1 site update and an optimizer dominator soundness fix preserving outer loop bounds checks.</p>
+
+<p>Explore the updated <a href="/docs/start">documentation</a>, <a href="/api">API reference</a>, and <a href="/benchmarks">six-platform benchmark explorer</a>, or review the previous <a href="/blog/xu-0-17-1">Xu 0.17.1 release notes</a>.</p>
+
+<h2>1. Breaking — <code>${name}</code> String Interpolation &amp; Literal <code>$</code></h2>
+<ul>
+  <li><strong>Explicit Braced Interpolation</strong>: Switched string interpolation from <code>$name</code> / <code>$$</code> to <code>${identifier}</code> (<code>src/xu/parser/parser.xu</code>, <code>src/xu/parser/expressions.xu</code>).</li>
+  <li><strong>Bare <code>$</code> Preserved as Literal</strong>: Unbraced <code>$</code> tokens (<code>$</code>, <code>$$</code>, <code>$1</code>, <code>$name</code>, <code>$(cmd)</code>, <code>CONOUT$</code>) remain literal <code>$</code>; <code>\$</code> escapes <code>$</code> (so <code>\${name}</code> yields literal <code>${name}</code>), while malformed <code>${...}</code> forms fail parsing cleanly.</li>
+  <li><strong>Non-Interpolating Contexts</strong>: Raw backtick strings, <code>const</code> initializers, <code>match</code> string patterns, and <code>static_assert</code> messages never interpolate.</li>
+</ul>
+
+<h2>2. Borrow Checking Precision, Loop Fixed-Point &amp; Structured Diagnostics</h2>
+<ul>
+  <li><strong>Path-Sensitive Disjoint Field Borrows &amp; Struct Ref-Field Rebinding</strong>: Added 64-ary path encoding in <code>src/xu/borrow/path.xu</code> to allow concurrent disjoint borrows across distinct struct subfields (<code>$&amp;o.sub.x</code> alongside <code>$&amp;o.sub.y</code>), tracked struct literal reference fields by index for M162 NLL rebinding, respected explicit callee return lifetimes when filtering M156 call loans, and upgraded multi-parameter <code>expr_ref_origin</code> provenance.</li>
+  <li><strong>Ref-Payload Enums &amp; Loop Back-Edge Fixed-Point</strong>: Enabled <code>Opt#&amp;T</code> / <code>Opt#$&amp;T</code> reference-bearing enum returns and pattern bindings, and added Kleene fixed-point loop back-edge borrow analysis with path widening (<code>src/xu/borrow/loop.xu</code>).</li>
+  <li><strong>Structured JSON Diagnostics</strong>: Extended <code>--diag-format=json</code> (<code>src/xu/typeenv/diag_json.xu</code>) with <code>summary</code>, <code>related_spans</code> (<code>borrow_start</code>, <code>borrow_last_use</code>), <code>notes</code>, and <code>help</code> arrays alongside soft lex/parse diagnostics for <code>xu check</code> and resident <code>xu introspect --jsonl</code>.</li>
+</ul>
+
+<h2>3. Fast Dev Profile (<code>--fast</code>), Drop Reuse &amp; Structured Concurrency</h2>
+<ul>
+  <li><strong><code>--fast</code> / <code>XU_FAST_DEV=1</code> Profile</strong>: Added single-pass linear register allocation (<code>src/xu/codegen/regalloc_fast.xu</code>), lightweight mid-end <code>opt.pm_run_fast</code>, and isolated <code>fn_cache</code> keys across <code>xu run</code>, <code>xu build</code>, and <code>xu test</code>.</li>
+  <li><strong>Slice Drop Reuse &amp; Affine Rematerialization</strong>: Extended Perceus-inspired in-place buffer reuse to owned slices <code>[]T</code> (<code>src/xu/opt/opt_drop_reuse.xu</code>) and added affine <code>base + imm</code> rematerialization across high-pressure loops (<code>src/xu/codegen/regalloc_remat.xu</code>).</li>
+  <li><strong><code>split_mut</code> (<code>[$]T</code>), <code>xu.scope</code> &amp; <code>sync.Shared#T</code></strong>: Added zero-copy disjoint mutable slice partitions via non-owning <code>[$]T</code> views, lexical <code>xu.scope { ... }</code> structured coroutine borrowing, and immutable atomic RC handles <a href="/api/sync#struct-Shared-T"><code>sync.Shared#T</code></a>.</li>
+</ul>
+
+<h2>4. Comptime Field Reflection, FFI Obligations, Stdlib &amp; Tooling</h2>
+<ul>
+  <li><strong>Compile-Time Reflection &amp; Linear FFI Contracts</strong>: Added monomorphization-time <code>if const</code>, <code>for const</code>, <code>@fields(T)</code>, and typed accessors (<code>field_get</code>, <code>field_get_mut</code>, <code>field_set</code>) lowered into straight-line MIR, alongside <code>@acquire</code> / <code>@release</code> FFI annotations checked with <code>@obligation</code> and emitted in C11 <code>xu cbind</code> headers.</li>
+  <li><strong>Stdlib, Audio/GPU, XACP &amp; IDE</strong>: Delivered cumulative <a href="/api/audio/stream"><code>#audio/stream</code></a>, GPU texture arrays, <code>regexp</code> Unicode classes, NUL-delimited <code>os.entries</code> / <code>os.dir_fs.read_dir</code> / <code>os.remove_all</code> (keeping <code>os.read_dir</code>/<code>os.listdir</code> <code>\n</code>-delimited), multi-byte UTF-8 CSV delimiters, JSON arena &amp; stream container sync, full <code>xu test</code> harness execution, function-scoped LSP rename, XACP <code>ui.wait_for</code> + Windows output capture fallbacks, and <code>--desktop --xacp [--xacp-port PORT]</code> packaging.</li>
+</ul>
+
+<h2>5. Offline Z3 MIR Verifier &amp; Optimizer Soundness Fixes</h2>
+<ul>
+  <li><strong>Offline Z3 Equivalence Verifier &amp; Optimizer Hardening</strong>: Added <code>scripts/tools/mir_smt_verify.py</code> (<code>QF_BV</code> equivalence checking between <code>--no-opt</code> and default/<code>--fast</code>), fixed <code>opt_divc</code> dead-instruction unlinking and overflow-guarded non-negative <code>BIN_ADD</code>/<code>BIN_MUL</code> propagation, and includes cumulative 0.17.2 jump-table dispatch, 4x32 SIMD, and <code>f64x2</code> SLP FMA optimizations.</li>
+  <li><strong>0.18.1 Dominator Entry-Block Soundness Fix</strong>: Fixed <code>block_dom</code> (<code>src/xu/opt/opt_loop.xu</code>) and <code>licm_dom</code> (<code>src/xu/opt/opt_licm.xu</code>) so non-entry blocks (<code>d != 0</code>) never falsely claim dominance over entry block <code>bb0</code> and <code>TKIND_SWITCH</code> successors are traversed, preventing <code>opt_post_ifconv_ver_bce</code> from dropping outer <code>ver_guard</code> bounds checks (caught and guarded by new regression test <code>R14_nested_ver_guard_bb0_task_poll_oob</code>).</li>
+</ul>
+
+<h2>6. Six-Platform Cross-Language Benchmarks</h2>
+<p>Measured across all 153 canonical workloads on six platforms in <a href="https://github.com/xulang-org/bench/actions/runs/47991132624">xulang-org/bench Actions Run #47991132624</a> (Xu commit <code>aba164bf</code>, 2026-12-08), with <strong>0 Xu failures and 0 peer failures across <code>153 × 6 = 918</code> runs</strong> (<code>xu_failed_cases = 0</code>). Ratios represent <code>Xu / best peer median</code> (minimum across <code>O1</code>/<code>O2</code>/<code>O3</code> for Clang and <code>rustc</code>); lower is faster:</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Platform</th>
+      <th>Coverage</th>
+      <th>vs Clang Geomean / Median (Wins)</th>
+      <th>vs rustc Geomean / Median (Wins)</th>
+      <th>vs Go Geomean / Median (Wins)</th>
+      <th>vs Swift Geomean / Median (Wins)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>153 / 153</td><td>0.927× / 1.068× (55/146)</td><td>0.820× / 0.981× (79/152)</td><td>0.538× / 0.688× (141/153)</td><td>0.412× / 0.567× (139/146)</td></tr>
+    <tr><td>Linux ARM64</td><td>153 / 153</td><td>0.777× / 0.992× (76/146)</td><td>0.699× / 0.939× (100/152)</td><td>0.466× / 0.690× (148/153)</td><td>0.335× / 0.509× (139/142)</td></tr>
+    <tr><td>Windows ARM64</td><td>153 / 153</td><td>0.899× / 0.985× (88/146)</td><td>0.819× / 0.940× (130/152)</td><td>0.640× / 0.766× (151/153)</td><td>—</td></tr>
+    <tr><td>macOS x86_64</td><td>153 / 153</td><td>0.879× / 1.016× (69/146)</td><td>0.773× / 0.951× (93/152)</td><td>0.586× / 0.726× (132/153)</td><td>0.327× / 0.445× (137/146)</td></tr>
+    <tr><td>Linux x86_64</td><td>153 / 153</td><td>0.806× / 1.018× (70/146)</td><td>0.733× / 0.983× (86/152)</td><td>0.496× / 0.738× (138/153)</td><td>0.344× / 0.551× (133/142)</td></tr>
+    <tr><td>Windows x86_64</td><td>153 / 153</td><td>0.895× / 1.006× (68/146)</td><td>0.804× / 0.959× (95/152)</td><td>0.588× / 0.730× (138/153)</td><td>—</td></tr>
+  </tbody>
+</table></div>
+
+<p>Representative cross-domain workload medians (the parenthesis is the ratio against the best Clang <code>O1</code>/<code>O2</code>/<code>O3</code> on the same platform; the full matrix is on the <a href="/benchmarks">multi-architecture benchmark dashboard</a>):</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Workload</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>4.46 ms (1.30×)</td><td>0.36 ms (0.55×)</td><td>10.19 ms (1.01×)</td><td>9.08 ms (0.95×)</td><td>0.20 ms (0.43×)</td><td>7.72 ms (0.95×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>3.53 ms (0.33×)</td><td>0.18 ms (0.02×)</td><td>14.54 ms (0.53×)</td><td>7.42 ms (0.63×)</td><td>0.29 ms (0.04×)</td><td>7.95 ms (0.45×)</td></tr>
+    <tr><td><code>fib</code></td><td>3.33 ms (0.15×)</td><td>0.17 ms (0.02×)</td><td>14.28 ms (0.54×)</td><td>8.26 ms (0.35×)</td><td>0.34 ms (0.02×)</td><td>8.27 ms (0.32×)</td></tr>
+    <tr><td><code>matmul</code></td><td>9.56 ms (1.04×)</td><td>6.06 ms (0.69×)</td><td>14.56 ms (1.02×)</td><td>11.47 ms (0.85×)</td><td>4.84 ms (0.70×)</td><td>14.22 ms (0.84×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>6.72 ms (0.41×)</td><td>5.06 ms (0.36×)</td><td>19.13 ms (0.74×)</td><td>13.86 ms (0.32×)</td><td>5.84 ms (0.27×)</td><td>11.72 ms (0.70×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>6.70 ms (1.50×)</td><td>0.66 ms (0.36×)</td><td>15.06 ms (0.92×)</td><td>9.32 ms (1.06×)</td><td>0.58 ms (0.33×)</td><td>7.80 ms (0.84×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>4.35 ms (0.17×)</td><td>1.24 ms (0.07×)</td><td>15.61 ms (0.34×)</td><td>8.11 ms (0.13×)</td><td>1.88 ms (0.08×)</td><td>10.11 ms (0.20×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>8.81 ms (1.11×)</td><td>5.68 ms (1.15×)</td><td>20.09 ms (1.02×)</td><td>11.66 ms (1.17×)</td><td>4.42 ms (1.24×)</td><td>12.92 ms (1.03×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>23.79 ms (1.06×)</td><td>20.62 ms (1.07×)</td><td>34.61 ms (1.00×)</td><td>31.33 ms (0.96×)</td><td>22.10 ms (0.90×)</td><td>33.64 ms (0.92×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>31.35 ms (0.96×)</td><td>26.18 ms (0.96×)</td><td>41.34 ms (1.01×)</td><td>42.00 ms (0.86×)</td><td>46.46 ms (1.03×)</td><td>47.66 ms (1.07×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>11.74 ms (0.93×)</td><td>10.55 ms (1.08×)</td><td>24.16 ms (0.99×)</td><td>43.51 ms (0.94×)</td><td>11.74 ms (1.16×)</td><td>18.63 ms (1.06×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>15.75 ms</td><td>21.91 ms</td><td>42.56 ms</td><td>20.55 ms</td><td>10.51 ms</td><td>55.10 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>7. Upgrade &amp; Downloads</h2>
+<p>Upgrade compiler, standard library, and SDK tools together from the <a href="/download">Download center</a> or <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.1">GitHub Releases v0.18.1</a>, and verify <a href="https://github.com/xulang-org/xu/releases/download/v0.18.1/SHA256SUMS">SHA256SUMS</a>. Migrate unbraced <code>"$name"</code> string interpolations to <code>"${name}"</code> (or bare <code>$1</code> / <code>$var</code> literals as-is); public APIs remain additive.</p>

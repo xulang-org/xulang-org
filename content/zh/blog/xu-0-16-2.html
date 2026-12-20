@@ -1,0 +1,89 @@
+<!--title: Xu 0.16.2 发布 · 阶段 1–6 优化批次、x86-64-v3 代码生成与 GVN 逃逸分析修正-->
+<!--summary: Xu 0.16.2 落地阶段 1–6 编译器、MIR、代码生成与运行时优化批次（循环内切片容量复用、512 字节 copy/zero 阈值、Windows AFD/IOCP netpoller、x86-64-v3 VEX/AVX2/FMA3/BMI2、ARM64 fcsel 与 Wu-Larus 循环布局、广义 if-conversion、条件感知 BCE 与 IV 常量全展开），并修复一处破坏 #crypto/ecdh X25519 握手的 x86-64 GVN 误编译。-->
+<p class="crumb"><a href="/blog">博客</a></p>
+<h1>Xu 0.16.2 发布 · 阶段 1–6 优化批次、x86-64-v3 代码生成与 GVN 逃逸分析修正</h1>
+<p class="meta"><time datetime="2026-11-30">2026-11-30</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.16.2">Xu v0.16.2</a></p>
+
+<p>Xu 0.16.2 正式发布！本版本落地阶段 1–6 编译器、MIR、代码生成与运行时优化批次（PR #323），修复该批次在全局值编号（GVN）Pass 中引入的一处 <code>x86-64</code> 误编译（PR #325），并按新的任务栈默认行为校准 Windows 发布门禁（PR #327）。</p>
+
+<p>有关上一版本的文件顶层 <code>const</code> 约束与优化批次 Q–T，见 <a href="/blog/xu-0-16-0">Xu 0.16.0 发布说明</a>。最新语法与模块参考见<a href="/docs/lang/structure">程序结构指南</a>、<a href="/docs/os">操作系统研发指南</a>与 <a href="/api">API 文档</a>。</p>
+
+<h2>1. 运行时与标准库</h2>
+<ul>
+  <li><strong>循环内切片容量复用</strong>：MIR lowering 复用循环内赋值切片的容量，并把空切片容量检查提升出循环体，去掉重复分配与重复分支（<code>src/xu/mir/lower.xu</code>、<code>lower_chan.xu</code>、<code>lower_fnval.xu</code>）。</li>
+  <li><strong>栈与缓冲纪律</strong>：<code>compress/lzw</code> 用栈数组保存工作状态而不再分配堆临时对象，<code>string_reserve</code> 在不改变可见长度的前提下扩容字符串缓冲，<code>copy_mem</code>/<code>zero_mem</code> 在单次复制超过 512 字节后改走运行时调用，而不是内联无界字节循环（PR #323）。</li>
+  <li><strong>Windows I/O</strong>：Windows netpoller 直接驱动 AFD/IOCP 完成事件，并通过同一条 <code>os/signal</code> 唤醒路径唤醒 M:N 调度器，使阻塞的网络任务与信号处理共享同一套唤醒机制（<code>src/runtime/core/host_win.xu</code>、<code>sched_netpoll.xu</code>）。</li>
+</ul>
+
+<h2>2. 代码生成：x86-64-v3、ARM64、循环布局与 SLP</h2>
+<ul>
+  <li><strong>x86-64-v3</strong>：新增 VEX 编码的 <code>x86-64-v3</code> 指令选择，支持 AVX2、FMA3 与 BMI2，覆盖 128 位浮点搬移、打包比较、融合乘加以及 BMI2 的移位/旋转形式（<code>src/xu/codegen/x64_base.xu</code>、<code>bits.xu</code>）。</li>
+  <li><strong>ARM64</strong>：<code>fcmp dN, #0.0</code> 折叠进比较/选择指令对，溢出浮点选择下降为 <code>fcsel</code>，Wu-Larus 循环分析驱动提前退出与回边布局（<code>arm64_base.xu</code>、<code>opt_cfg.xu</code>）。</li>
+  <li><strong>向量化与寄存器分配</strong>：SLP 通过 <code>MI_VEXTRACT</code> 抽取通道组，寄存器分配器使用 FP 提示让向量值与标量值停留在各自偏好的寄存器（<code>regalloc.xu</code>、<code>opt_slp.xu</code>）。</li>
+</ul>
+
+<h2>3. MIR 优化 Pass</h2>
+<ul>
+  <li><strong>算术与寻址</strong>：<code>opt_fold</code> 下沉 2 的幂 <code>FDIV</code> 与融合乘加，<code>opt_addr</code> 在 pair 数量守卫下重结合索引指针运算，<code>opt_ifconv</code> 把 if-conversion 推广到嵌套 select、多路 select 链、浮点比较与同地址指针存储（PR #323）。</li>
+  <li><strong>循环变换</strong>：批量切片追加循环按 1 字节到 8 字节分步版本化并内联快路径，分支消除对上界偏移条件感知，IV 常量替换对已证明循环次数不超过 16 的循环做完全展开，并折叠归纳变量、在死存储消除前补一次 GVN（PR #323）。</li>
+  <li><strong>循环分析</strong>：版本化循环的归纳变量支配关系在多主场景下无环，被外层版本守卫覆盖的内层版本守卫被消除（PR #323）。</li>
+</ul>
+
+<h2>4. 编译器正确性：GVN 逃逸分析</h2>
+<p>阶段 1–6 批次让全局值编号 Pass 认为"持有 backing buffer 指针的栈槽与该缓冲区内存不重叠"。这一结论只在栈槽从不被别名时成立。一旦局部变量的地址发生逃逸（栈槽被传入调用、被间接写入或被取地址），通过缓冲区的写就可能落到该栈槽自身，于是"不重叠"推断会删除一次<strong>仍然有效的 load</strong>。在 <code>x86-64</code> 上这会误编译 <code>#crypto/ecdh</code>，导致 X25519 握手报 <code>crypto/ecdh: bad input point</code>，并使 <em>Native macOS Intel SDK and platform seeds</em> 发布门禁失败（PR #323）。</p>
+<p>Xu 0.16.2 会计算地址发生逃逸的局部变量集合，并且只对从不逃逸的栈槽应用栈槽不重叠与切片头规则；对位置已知的值不再记录 buffer owner，并在 backing store 被覆盖时清除基于栈的切片事实（PR #325）。</p>
+
+<h2>5. 跨语言基准横测（六大平台 <code>v0.16.2</code> 实测验收）</h2>
+<p>下表基于 <a href="https://github.com/xulang-org/bench/actions/runs/46330146722">xulang-org/bench Actions Run #46330146722</a>（Xu 提交 <code>eba3440c</code>，2026-11-30）六大平台完整实测数据，全部 <code>121 × 6 = 726</code> 项 Xu 用例 <strong>0 失败</strong>，对比语言实现同样 <strong>0 失败</strong>（<code>xu_failed_cases = 0</code>）。比率为 <code>Xu / 对手最佳（Clang/rustc 取 O1/O2/O3 最小值）</code>，数值越小越快：</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>目标平台</th>
+      <th>完整用例</th>
+      <th>vs Clang 几何均值 / 中位（胜出）</th>
+      <th>vs rustc 几何均值 / 中位（胜出）</th>
+      <th>vs Go 几何均值 / 中位（胜出）</th>
+      <th>vs Swift 几何均值 / 中位（胜出）</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>121 / 121</td><td>0.967× / 1.087× (39/116)</td><td>0.854× / 1.003× (60/120)</td><td>0.577× / 0.717× (102/121)</td><td>0.444× / 0.574× (104/116)</td></tr>
+    <tr><td>Linux ARM64</td><td>121 / 121</td><td>0.810× / 1.015× (55/116)</td><td>0.732× / 0.975× (67/120)</td><td>0.508× / 0.686× (109/121)</td><td>0.346× / 0.532× (110/114)</td></tr>
+    <tr><td>Windows ARM64</td><td>121 / 121</td><td>0.910× / 0.978× (68/116)</td><td>0.846× / 0.939× (89/120)</td><td>0.683× / 0.774× (115/121)</td><td>—</td></tr>
+    <tr><td>macOS x86_64</td><td>121 / 121</td><td>0.971× / 1.093× (48/116)</td><td>0.854× / 1.007× (59/120)</td><td>0.668× / 0.795× (85/121)</td><td>0.391× / 0.539× (99/116)</td></tr>
+    <tr><td>Linux x86_64</td><td>121 / 121</td><td>0.852× / 1.006× (55/116)</td><td>0.781× / 0.991× (68/120)</td><td>0.542× / 0.735× (98/121)</td><td>0.350× / 0.560× (100/114)</td></tr>
+    <tr><td>Windows x86_64</td><td>121 / 121</td><td>0.919× / 0.999× (59/116)</td><td>0.859× / 0.975× (70/120)</td><td>0.643× / 0.725× (102/121)</td><td>—</td></tr>
+  </tbody>
+</table></div>
+
+<p>跨领域代表性工作负载实测中位耗时（括号内为相对同平台最优 Clang O1/O2/O3 比率，详见<a href="/benchmarks">全量多架构横测看板</a>）：</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>工作负载</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>5.56 ms (1.86×)</td><td>0.37 ms (0.59×)</td><td>14.56 ms (0.96×)</td><td>4.43 ms (0.63×)</td><td>0.34 ms (0.47×)</td><td>7.03 ms (0.88×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>4.14 ms (0.38×)</td><td>0.39 ms (0.03×)</td><td>14.96 ms (0.53×)</td><td>8.86 ms (0.60×)</td><td>0.23 ms (0.04×)</td><td>7.22 ms (0.44×)</td></tr>
+    <tr><td><code>fib</code></td><td>23.01 ms (1.13×)</td><td>10.98 ms (0.86×)</td><td>25.04 ms (0.94×)</td><td>25.99 ms (0.96×)</td><td>17.64 ms (1.12×)</td><td>24.12 ms (1.00×)</td></tr>
+    <tr><td><code>matmul</code></td><td>9.31 ms (0.83×)</td><td>6.27 ms (0.70×)</td><td>20.51 ms (0.96×)</td><td>14.07 ms (0.95×)</td><td>8.06 ms (1.07×)</td><td>14.46 ms (1.00×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>14.16 ms (0.80×)</td><td>14.76 ms (1.06×)</td><td>25.99 ms (0.99×)</td><td>50.88 ms (1.18×)</td><td>15.69 ms (1.03×)</td><td>24.24 ms (0.99×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>3.89 ms (0.64×)</td><td>0.65 ms (0.37×)</td><td>15.21 ms (0.89×)</td><td>14.08 ms (1.37×)</td><td>0.60 ms (0.34×)</td><td>7.47 ms (0.82×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>5.22 ms (0.13×)</td><td>1.99 ms (0.08×)</td><td>16.10 ms (0.35×)</td><td>9.24 ms (0.18×)</td><td>1.56 ms (0.09×)</td><td>9.47 ms (0.20×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>13.74 ms (1.50×)</td><td>5.89 ms (1.20×)</td><td>20.72 ms (1.04×)</td><td>11.43 ms (1.12×)</td><td>4.85 ms (1.37×)</td><td>12.97 ms (1.13×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>24.16 ms (0.89×)</td><td>21.84 ms (1.13×)</td><td>35.67 ms (1.04×)</td><td>35.49 ms (1.10×)</td><td>23.00 ms (0.93×)</td><td>32.32 ms (0.85×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>41.25 ms (1.09×)</td><td>34.62 ms (1.28×)</td><td>47.56 ms (1.17×)</td><td>60.40 ms (1.20×)</td><td>39.84 ms (1.23×)</td><td>55.56 ms (1.29×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>17.06 ms (1.33×)</td><td>11.26 ms (1.15×)</td><td>26.05 ms (1.04×)</td><td>23.48 ms (0.50×)</td><td>7.31 ms (1.08×)</td><td>25.08 ms (1.10×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>15.22 ms</td><td>26.32 ms</td><td>48.36 ms</td><td>21.61 ms</td><td>18.68 ms</td><td>32.93 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>6. 升级与下载</h2>
+<p>请从<a href="/download">下载中心</a>或 <a href="https://github.com/xulang-org/xu/releases/tag/v0.16.2">GitHub Releases v0.16.2</a> 升级编译器、标准库与 SDK 工具链，并用 <a href="https://github.com/xulang-org/xu/releases/download/v0.16.2/SHA256SUMS">SHA256SUMS</a> 校验。本版本不涉及语言语法与模块清单契约变更，既有程序无需修改即可继续编译；请整体重建工具链，保持编译器、标准库与 SDK 工具版本一致。</p>

@@ -1,0 +1,1197 @@
+<!--title: #github.com/xulang-org/packages/neo4j-->
+<p class="crumb">API</p>
+<h1><code>#github.com/xulang-org/packages/neo4j</code></h1>
+<!--xu-api-version: 0.19.2-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">import: <code>neo4j #github.com/xulang-org/packages/neo4j</code></p>
+<p class="meta">counts: 6 functions, 67 methods, 5 types, 4 constants, 0 method sets</p>
+<p class="lead">Neo4j Graph Database Native Client for Xu Communicates directly with Neo4j via HTTP Cypher Transactional API.</p>
+<p class="note">github.com/xulang-org/packages · <a href="/docs/packages">Install and use</a></p>
+<p><a href="#examples">Examples</a> · <a href="#api-declarations">API declarations</a></p>
+<section class="api-examples" id="examples">
+<h2>Examples</h2>
+<p>These sources come from the official examples repository and can be copied or downloaded. Run them with a local Xu SDK in the complete project; network, database, and desktop examples require the corresponding services or assets.</p>
+<details class="api-example" id="example-304808feb0c7" open>
+<summary><code>41_standalone_neo4j/main.xu</code></summary>
+<p class="meta">Required SDK: Xu 0.19.0 · <a href="https://github.com/xulang-org/examples/tree/1a10e07caffc8037d57371a561e1bc43a3bf47ad/41_standalone_neo4j">Complete project</a> · <a href="/api-examples/sources/41_standalone_neo4j/main.xu" download>Download source</a></p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre tabindex="0" aria-label="41_standalone_neo4j/main.xu"><code class="language-xu">@main
+
+neo4j <span class="syn-import"><span class="hash">#</span>github</span>.com/xulang-org/packages/neo4j
+<span class="syn-import"><span class="hash">#</span>errors</span>
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> verify_neo4j_pool() {
+    println(<span class="syn-str">"--- 1. Testing Neo4j Connection Pool ---"</span>)
+    $p <span class="syn-flow">:=</span> neo4j.open_pool(<span class="syn-str">"http://127.0.0.1:7474"</span>, <span class="syn-str">"neo4j"</span>, <span class="syn-str">"secret123"</span>, <span class="syn-str">"neo4j"</span>, 5)
+
+    <span class="syn-cmt">// 1. Connection Reuse</span>
+    fd1 <span class="syn-flow">:=</span> p.get_conn()
+    println(<span class="syn-str">"   Borrow 1 fd: "</span> + str(fd1))
+    p.put_conn(fd1)
+
+    fd2 <span class="syn-flow">:=</span> p.get_conn()
+    println(<span class="syn-str">"   Borrow 2 (after return) fd: "</span> + str(fd2))
+    <span class="syn-kw">if</span> fd1 == fd2 {
+        println(<span class="syn-str">"   [PASS] Connection reused successfully (fd "</span> + str(fd1) + <span class="syn-str">" == "</span> + str(fd2) + <span class="syn-str">")"</span>)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [WARN] Different fd allocated: "</span> + str(fd1) + <span class="syn-str">" vs "</span> + str(fd2))
+    }
+
+    <span class="syn-cmt">// 2. Multi-connection concurrent borrow</span>
+    fd3 <span class="syn-flow">:=</span> p.get_conn()
+    println(<span class="syn-str">"   Borrow 3 (concurrently) fd: "</span> + str(fd3))
+    <span class="syn-kw">if</span> fd2 != fd3 {
+        println(<span class="syn-str">"   [PASS] Concurrently allocated distinct fds ("</span> + str(fd2) + <span class="syn-str">" != "</span> + str(fd3) + <span class="syn-str">")"</span>)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [FAIL] Expected distinct fds for concurrent connections!"</span>)
+    }
+    p.put_conn(fd2)
+    p.put_conn(fd3)
+
+    p.close()
+    println(<span class="syn-str">"   [PASS] Neo4j Pool closed cleanly."</span>)
+}
+
+<span class="syn-kw">fn</span> verify_neo4j_cypher_crud() {
+    println(<span class="syn-str">"\n--- 2. Testing Neo4j Cypher Graph CRUD ---"</span>)
+    $p <span class="syn-flow">:=</span> neo4j.open_pool(<span class="syn-str">"http://127.0.0.1:7474"</span>, <span class="syn-str">"neo4j"</span>, <span class="syn-str">"secret123"</span>, <span class="syn-str">"neo4j"</span>, 5)
+
+    <span class="syn-cmt">// 1. Clean existing test nodes</span>
+    p.execute(<span class="syn-str">"MATCH (n:Person) DETACH DELETE n"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [NOTE] Clean test nodes: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Cleaned pre-existing test data."</span>)
+
+    <span class="syn-cmt">// 2. Create Node</span>
+    c1 <span class="syn-flow">:=</span> <span class="syn-str">"CREATE (a:Person {name: 'Alice', role: 'Engineer', age: 30}) RETURN a.name, a.role"</span>
+    res1 <span class="syn-flow">:=</span> p.execute(c1) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Create Alice node failed: "</span> + err.msg())
+        p.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Created Node Alice: "</span> + res1)
+
+    <span class="syn-cmt">// 3. Create another Node</span>
+    c2 <span class="syn-flow">:=</span> <span class="syn-str">"CREATE (b:Person {name: 'Bob', role: 'Architect', age: 35}) RETURN b.name, b.role"</span>
+    res2 <span class="syn-flow">:=</span> p.execute(c2) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Create Bob node failed: "</span> + err.msg())
+        p.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Created Node Bob: "</span> + res2)
+
+    <span class="syn-cmt">// 4. Create Relationship (Graph Edge)</span>
+    c3 <span class="syn-flow">:=</span> <span class="syn-str">"MATCH (a:Person {name: 'Alice'}), (b:Person {name: 'Bob'}) CREATE (a)-[r:COLLABORATES_WITH {project: 'Xu'}]-&gt;(b) RETURN type(r)"</span>
+    res3 <span class="syn-flow">:=</span> p.execute(c3) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Create Relationship failed: "</span> + err.msg())
+        p.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Created Relationship COLLABORATES_WITH: "</span> + res3)
+
+    <span class="syn-cmt">// 5. Query Graph Match</span>
+    c4 <span class="syn-flow">:=</span> <span class="syn-str">"MATCH (a:Person)-[r:COLLABORATES_WITH]-&gt;(b:Person) RETURN a.name, type(r), b.name"</span>
+    res4 <span class="syn-flow">:=</span> p.execute(c4) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Query Graph failed: "</span> + err.msg())
+        p.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Query Graph Traversal Result: "</span> + res4)
+
+    <span class="syn-cmt">// 6. Detach Delete &amp; Cleanup</span>
+    del_res2 <span class="syn-flow">:=</span> p.execute(<span class="syn-str">"MATCH (n:Person) DETACH DELETE n"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Cleanup failed: "</span> + err.msg())
+        p.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Cleaned up graph test data."</span>)
+
+    p.close()
+}
+
+<span class="syn-kw">fn</span> main() {
+    println(<span class="syn-str">"=== Xu Neo4j Graph Database Native Driver Verification ===\n"</span>)
+    verify_neo4j_pool()
+    verify_neo4j_cypher_crud()
+    println(<span class="syn-str">"\n[NEO4J VERIFICATION 100% COMPLETED]"</span>)
+}</code></pre></div>
+</details>
+</section>
+<h2 id="api-declarations">API declarations</h2>
+<article class="api-item" id="open">
+<h2><code>open</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> open(endpoint <span class="syn-type">string</span>, user <span class="syn-type">string</span>, pass <span class="syn-type">string</span>, db <span class="syn-type">string</span>) Neo4jClient</code></pre></div>
+<h3>Purpose</h3>
+<p>Open resource or establish connection.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint (string)</dd>
+<dt><code>user</code> <span class="type">string</span></dt><dd>user (string)</dd>
+<dt><code>pass</code> <span class="type">string</span></dt><dd>pass (string)</dd>
+<dt><code>db</code> <span class="type">string</span></dt><dd>db (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Neo4jClient — a value of this type</p>
+</article>
+<article class="api-item" id="const-MAX_REQUEST_BODY_BYTES">
+<h2><code>const MAX_REQUEST_BODY_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_REQUEST_BODY_BYTES = 16777216</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_REQUEST_BODY_BYTES</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="struct-Neo4jClient">
+<h2><code>struct Neo4jClient</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Neo4jClient {
+    <span class="syn-kw">pub</span> host <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> port <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> secure <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> user <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> password <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> database <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> auth_header <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> timeout_ns <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> max_retries <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> tls_insecure_skip_verify <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> tls_server_name <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> tls_root_ca_pem <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> tls_cert_pem <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> tls_key_pem <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Neo4j Client session maintaining connection and operations.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>host</code> <span class="type">string</span></dt><dd>host</dd>
+<dt><code>port</code> <span class="type">int</span></dt><dd>port</dd>
+<dt><code>secure</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+<dt><code>user</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>password</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>database</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>auth_header</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>timeout_ns</code> <span class="type">int</span></dt><dd>timeout in nanoseconds</dd>
+<dt><code>max_retries</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>tls_insecure_skip_verify</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+<dt><code>tls_server_name</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>tls_root_ca_pem</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>tls_cert_pem</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>tls_key_pem</code> <span class="type">string</span></dt><dd>field (string)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-CypherStatement">
+<h2><code>struct CypherStatement</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> CypherStatement {
+    <span class="syn-kw">pub</span> statement <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> params_json <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating statement, params_json.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>statement</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>params_json</code> <span class="type">string</span></dt><dd>field (string)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-CypherResult">
+<h2><code>struct CypherResult</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> CypherResult {
+    <span class="syn-kw">pub</span> columns []<span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> rows [][]<span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> raw_json <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating columns, rows, raw_json.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>columns</code> <span class="type">[]string</span></dt><dd>field ([]string)</dd>
+<dt><code>rows</code> <span class="type">[][]string</span></dt><dd>field ([][]string)</dd>
+<dt><code>raw_json</code> <span class="type">string</span></dt><dd>field (string)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-Transaction">
+<h2><code>struct Transaction</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Transaction {
+    <span class="syn-kw">pub</span> client Neo4jClient
+    <span class="syn-kw">pub</span> tx_id <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> closed <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating client, tx_id, closed.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>client</code> <span class="type">Neo4jClient</span></dt><dd>field (Neo4jClient)</dd>
+<dt><code>tx_id</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>closed</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+</dl>
+</article>
+<article class="api-item" id="-Neo4jClient-clone_client">
+<h2><code>(&amp;Neo4jClient) clone_client</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Neo4jClient) clone_client() Neo4jClient</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Neo4jClient</code>: clone client.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>Neo4jClient — a value of this type</p>
+</article>
+<article class="api-item" id="--Neo4jClient-set_insecure_skip_verify">
+<h2><code>($&amp;Neo4jClient) set_insecure_skip_verify</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Neo4jClient) set_insecure_skip_verify(skip <span class="syn-type">bool</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Neo4jClient</code>: set insecure skip verify.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>skip</code> <span class="type">bool</span></dt><dd>skip (bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Neo4jClient-set_tls_pem">
+<h2><code>($&amp;Neo4jClient) set_tls_pem</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Neo4jClient) set_tls_pem(root_ca_pem <span class="syn-type">string</span>, cert_pem <span class="syn-type">string</span>, key_pem <span class="syn-type">string</span>, insecure_skip_verify <span class="syn-type">bool</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Neo4jClient</code>: set tls pem.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>root_ca_pem</code> <span class="type">string</span></dt><dd>root_ca_pem (string)</dd>
+<dt><code>cert_pem</code> <span class="type">string</span></dt><dd>cert_pem (string)</dd>
+<dt><code>key_pem</code> <span class="type">string</span></dt><dd>key_pem (string)</dd>
+<dt><code>insecure_skip_verify</code> <span class="type">bool</span></dt><dd>insecure_skip_verify (bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Neo4jClient-idle_connections">
+<h2><code>(&amp;Neo4jClient) idle_connections</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Neo4jClient) idle_connections() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Neo4jClient</code>: idle connections.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Neo4jClient-close">
+<h2><code>(&amp;Neo4jClient) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Neo4jClient) close() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Neo4jClient</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="new_client">
+<h2><code>new_client</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_client(endpoint <span class="syn-type">string</span>, user <span class="syn-type">string</span>, pass <span class="syn-type">string</span>, db <span class="syn-type">string</span>) Neo4jClient</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct client.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint (string)</dd>
+<dt><code>user</code> <span class="type">string</span></dt><dd>user (string)</dd>
+<dt><code>pass</code> <span class="type">string</span></dt><dd>pass (string)</dd>
+<dt><code>db</code> <span class="type">string</span></dt><dd>db (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Neo4jClient — a value of this type</p>
+</article>
+<article class="api-item" id="parse_cypher_results">
+<h2><code>parse_cypher_results</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> parse_cypher_results(body &amp;<span class="syn-type">string</span>) []CypherResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Parse as cypher results. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>body</code> <span class="type">&amp;string</span></dt><dd>body (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]CypherResult — slice result</p>
+</article>
+<article class="api-item" id="Neo4jClient-execute">
+<h2><code>(Neo4jClient) execute</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c Neo4jClient) execute(stmt <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Neo4jClient</code>: apply data context to template and execute rendering. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (value receiver).</dd>
+<dt><code>stmt</code> <span class="type">string</span></dt><dd>stmt (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="Neo4jClient-execute_params">
+<h2><code>(Neo4jClient) execute_params</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c Neo4jClient) execute_params(stmt <span class="syn-type">string</span>, params_json <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Neo4jClient</code>: execute params. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (value receiver).</dd>
+<dt><code>stmt</code> <span class="type">string</span></dt><dd>stmt (string)</dd>
+<dt><code>params_json</code> <span class="type">string</span></dt><dd>params_json (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="Neo4jClient-execute_on_fd">
+<h2><code>(Neo4jClient) execute_on_fd</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c Neo4jClient) execute_on_fd(fd <span class="syn-type">int</span>, stmt <span class="syn-type">string</span>, keep_alive <span class="syn-type">bool</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Neo4jClient</code>: execute on fd. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (value receiver).</dd>
+<dt><code>fd</code> <span class="type">int</span></dt><dd>file descriptor (int)</dd>
+<dt><code>stmt</code> <span class="type">string</span></dt><dd>stmt (string)</dd>
+<dt><code>keep_alive</code> <span class="type">bool</span></dt><dd>keep_alive (bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="Neo4jClient-query">
+<h2><code>(Neo4jClient) query</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c Neo4jClient) query(stmt <span class="syn-type">string</span>, params_json <span class="syn-type">string</span>) CypherResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>query</code> on <code>Neo4jClient</code>. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (value receiver).</dd>
+<dt><code>stmt</code> <span class="type">string</span></dt><dd>stmt (string)</dd>
+<dt><code>params_json</code> <span class="type">string</span></dt><dd>params_json (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>CypherResult — a value of this type</p>
+</article>
+<article class="api-item" id="Neo4jClient-execute_batch">
+<h2><code>(Neo4jClient) execute_batch</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c Neo4jClient) execute_batch(stmts []CypherStatement) []CypherResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Neo4jClient</code>: execute batch. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (value receiver).</dd>
+<dt><code>stmts</code> <span class="type">[]CypherStatement</span></dt><dd>stmts ([]CypherStatement)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]CypherResult — slice result</p>
+</article>
+<article class="api-item" id="Neo4jClient-begin_tx">
+<h2><code>(Neo4jClient) begin_tx</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c Neo4jClient) begin_tx() Transaction</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Neo4jClient</code>: begin tx. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>Transaction — a value of this type</p>
+</article>
+<article class="api-item" id="-Transaction-is_closed">
+<h2><code>(&amp;Transaction) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (tx &amp;Transaction) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Transaction</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>tx</code> <span class="type">&amp;Transaction</span></dt><dd>The <code>Transaction</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--Transaction-execute">
+<h2><code>($&amp;Transaction) execute</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (tx <span class="syn-borrow">$&amp;</span>Transaction) execute(stmt <span class="syn-type">string</span>, params_json <span class="syn-type">string</span>) CypherResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Transaction</code>: apply data context to template and execute rendering. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>tx</code> <span class="type">$&amp;Transaction</span></dt><dd>The <code>Transaction</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>stmt</code> <span class="type">string</span></dt><dd>stmt (string)</dd>
+<dt><code>params_json</code> <span class="type">string</span></dt><dd>params_json (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>CypherResult — a value of this type</p>
+</article>
+<article class="api-item" id="--Transaction-commit">
+<h2><code>($&amp;Transaction) commit</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (tx <span class="syn-borrow">$&amp;</span>Transaction) commit() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>commit</code> on <code>$&amp;Transaction</code>. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>tx</code> <span class="type">$&amp;Transaction</span></dt><dd>The <code>Transaction</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--Transaction-rollback">
+<h2><code>($&amp;Transaction) rollback</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (tx <span class="syn-borrow">$&amp;</span>Transaction) rollback() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>rollback</code> on <code>$&amp;Transaction</code>. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>tx</code> <span class="type">$&amp;Transaction</span></dt><dd>The <code>Transaction</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="const-ENCODING_GZIP">
+<h2><code>const ENCODING_GZIP</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> ENCODING_GZIP = <span class="syn-str">"gzip"</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>ENCODING_GZIP</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-ENCODING_ZSTD">
+<h2><code>const ENCODING_ZSTD</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> ENCODING_ZSTD = <span class="syn-str">"zstd"</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>ENCODING_ZSTD</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-ENCODING_LZ4">
+<h2><code>const ENCODING_LZ4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> ENCODING_LZ4 = <span class="syn-str">"lz4"</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>ENCODING_LZ4</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="compress_cypher_payload">
+<h2><code>compress_cypher_payload</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> compress_cypher_payload(payload &amp;<span class="syn-type">string</span>, encoding <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Compress cypher payload. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>payload</code> <span class="type">&amp;string</span></dt><dd>payload (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>encoding</code> <span class="type">string</span></dt><dd>encoding (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="Neo4jClient-execute_batch_compressed">
+<h2><code>(Neo4jClient) execute_batch_compressed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c Neo4jClient) execute_batch_compressed(stmts []CypherStatement, encoding <span class="syn-type">string</span>) []CypherResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Neo4jClient</code>: execute batch compressed. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (value receiver).</dd>
+<dt><code>stmts</code> <span class="type">[]CypherStatement</span></dt><dd>stmts ([]CypherStatement)</dd>
+<dt><code>encoding</code> <span class="type">string</span></dt><dd>encoding (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]CypherResult — slice result</p>
+</article>
+<article class="api-item" id="Neo4jClient-execute_batch_lz4">
+<h2><code>(Neo4jClient) execute_batch_lz4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c Neo4jClient) execute_batch_lz4(stmts []CypherStatement) []CypherResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Neo4jClient</code>: execute batch lz4. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (value receiver).</dd>
+<dt><code>stmts</code> <span class="type">[]CypherStatement</span></dt><dd>stmts ([]CypherStatement)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]CypherResult — slice result</p>
+</article>
+<article class="api-item" id="Neo4jClient-query_compressed">
+<h2><code>(Neo4jClient) query_compressed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c Neo4jClient) query_compressed(stmt <span class="syn-type">string</span>, params_json <span class="syn-type">string</span>, encoding <span class="syn-type">string</span>) CypherResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Neo4jClient</code>: query compressed. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (value receiver).</dd>
+<dt><code>stmt</code> <span class="type">string</span></dt><dd>stmt (string)</dd>
+<dt><code>params_json</code> <span class="type">string</span></dt><dd>params_json (string)</dd>
+<dt><code>encoding</code> <span class="type">string</span></dt><dd>encoding (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>CypherResult — a value of this type</p>
+</article>
+<article class="api-item" id="Neo4jClient-query_lz4">
+<h2><code>(Neo4jClient) query_lz4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c Neo4jClient) query_lz4(stmt <span class="syn-type">string</span>, params_json <span class="syn-type">string</span>) CypherResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>Neo4jClient</code>: query lz4. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (value receiver).</dd>
+<dt><code>stmt</code> <span class="type">string</span></dt><dd>stmt (string)</dd>
+<dt><code>params_json</code> <span class="type">string</span></dt><dd>params_json (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>CypherResult — a value of this type</p>
+</article>
+<article class="api-item" id="--Transaction-execute_lz4">
+<h2><code>($&amp;Transaction) execute_lz4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (tx <span class="syn-borrow">$&amp;</span>Transaction) execute_lz4(stmt <span class="syn-type">string</span>, params_json <span class="syn-type">string</span>) CypherResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Transaction</code>: execute lz4. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>tx</code> <span class="type">$&amp;Transaction</span></dt><dd>The <code>Transaction</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>stmt</code> <span class="type">string</span></dt><dd>stmt (string)</dd>
+<dt><code>params_json</code> <span class="type">string</span></dt><dd>params_json (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>CypherResult — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-execute_batch_compressed">
+<h2><code>(&amp;Pool) execute_batch_compressed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) execute_batch_compressed(stmts []CypherStatement, encoding <span class="syn-type">string</span>) []CypherResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: execute batch compressed. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>stmts</code> <span class="type">[]CypherStatement</span></dt><dd>stmts ([]CypherStatement)</dd>
+<dt><code>encoding</code> <span class="type">string</span></dt><dd>encoding (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]CypherResult — slice result</p>
+</article>
+<article class="api-item" id="-Pool-execute_batch_lz4">
+<h2><code>(&amp;Pool) execute_batch_lz4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) execute_batch_lz4(stmts []CypherStatement) []CypherResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: execute batch lz4. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>stmts</code> <span class="type">[]CypherStatement</span></dt><dd>stmts ([]CypherStatement)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]CypherResult — slice result</p>
+</article>
+<article class="api-item" id="-Pool-query_compressed">
+<h2><code>(&amp;Pool) query_compressed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) query_compressed(stmt <span class="syn-type">string</span>, params_json <span class="syn-type">string</span>, encoding <span class="syn-type">string</span>) CypherResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: query compressed. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>stmt</code> <span class="type">string</span></dt><dd>stmt (string)</dd>
+<dt><code>params_json</code> <span class="type">string</span></dt><dd>params_json (string)</dd>
+<dt><code>encoding</code> <span class="type">string</span></dt><dd>encoding (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>CypherResult — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-query_lz4">
+<h2><code>(&amp;Pool) query_lz4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) query_lz4(stmt <span class="syn-type">string</span>, params_json <span class="syn-type">string</span>) CypherResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: query lz4. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>stmt</code> <span class="type">string</span></dt><dd>stmt (string)</dd>
+<dt><code>params_json</code> <span class="type">string</span></dt><dd>params_json (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>CypherResult — a value of this type</p>
+</article>
+<article class="api-item" id="struct-Pool">
+<h2><code>struct Pool</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Pool {
+    <span class="syn-kw">pub</span> client Neo4jClient
+    <span class="syn-kw">pub</span> state <span class="syn-kw">chan</span> pool.State
+    <span class="syn-kw">pub</span> max_idle <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Neo4j Connection pool manager scheduling reusable socket connections.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>client</code> <span class="type">Neo4jClient</span></dt><dd>field (Neo4jClient)</dd>
+<dt><code>state</code> <span class="type">chan pool.State</span></dt><dd>field (channel; type chan pool.State)</dd>
+<dt><code>max_idle</code> <span class="type">int</span></dt><dd>field (int)</dd>
+</dl>
+</article>
+<article class="api-item" id="new_pool">
+<h2><code>new_pool</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_pool(endpoint <span class="syn-type">string</span>, user <span class="syn-type">string</span>, pass <span class="syn-type">string</span>, db <span class="syn-type">string</span>, max_idle <span class="syn-type">int</span>) Pool</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct pool.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint (string)</dd>
+<dt><code>user</code> <span class="type">string</span></dt><dd>user (string)</dd>
+<dt><code>pass</code> <span class="type">string</span></dt><dd>pass (string)</dd>
+<dt><code>db</code> <span class="type">string</span></dt><dd>db (string)</dd>
+<dt><code>max_idle</code> <span class="type">int</span></dt><dd>max_idle (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Pool — a value of this type</p>
+</article>
+<article class="api-item" id="open_pool">
+<h2><code>open_pool</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> open_pool(endpoint <span class="syn-type">string</span>, user <span class="syn-type">string</span>, pass <span class="syn-type">string</span>, db <span class="syn-type">string</span>, max_idle <span class="syn-type">int</span>) Pool</code></pre></div>
+<h3>Purpose</h3>
+<p>Open pool.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint (string)</dd>
+<dt><code>user</code> <span class="type">string</span></dt><dd>user (string)</dd>
+<dt><code>pass</code> <span class="type">string</span></dt><dd>pass (string)</dd>
+<dt><code>db</code> <span class="type">string</span></dt><dd>db (string)</dd>
+<dt><code>max_idle</code> <span class="type">int</span></dt><dd>max_idle (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Pool — a value of this type</p>
+<p><a href="#example-304808feb0c7">See usage example</a></p>
+</article>
+<article class="api-item" id="--Pool-set_insecure_skip_verify">
+<h2><code>($&amp;Pool) set_insecure_skip_verify</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Pool) set_insecure_skip_verify(skip <span class="syn-type">bool</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Pool</code>: set insecure skip verify.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>skip</code> <span class="type">bool</span></dt><dd>skip (bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Pool-set_tls_pem">
+<h2><code>($&amp;Pool) set_tls_pem</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Pool) set_tls_pem(root_ca_pem <span class="syn-type">string</span>, cert_pem <span class="syn-type">string</span>, key_pem <span class="syn-type">string</span>, insecure_skip_verify <span class="syn-type">bool</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Pool</code>: set tls pem.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>root_ca_pem</code> <span class="type">string</span></dt><dd>root_ca_pem (string)</dd>
+<dt><code>cert_pem</code> <span class="type">string</span></dt><dd>cert_pem (string)</dd>
+<dt><code>key_pem</code> <span class="type">string</span></dt><dd>key_pem (string)</dd>
+<dt><code>insecure_skip_verify</code> <span class="type">bool</span></dt><dd>insecure_skip_verify (bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Pool-is_closed">
+<h2><code>(&amp;Pool) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Pool-plain_idle_count">
+<h2><code>(&amp;Pool) plain_idle_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) plain_idle_count() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: plain idle count.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-tls_idle_count">
+<h2><code>(&amp;Pool) tls_idle_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) tls_idle_count() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: tls idle count.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-idle_count">
+<h2><code>(&amp;Pool) idle_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) idle_count() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: idle count.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-set_idle_ttl_ns">
+<h2><code>(&amp;Pool) set_idle_ttl_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) set_idle_ttl_ns(ttl_ns <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: set idle ttl ns.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>ttl_ns</code> <span class="type">int</span></dt><dd>ttl_ns (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Pool-idle_ttl_ns">
+<h2><code>(&amp;Pool) idle_ttl_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) idle_ttl_ns() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: idle ttl ns.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-evict_expired">
+<h2><code>(&amp;Pool) evict_expired</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) evict_expired() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: evict expired.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-seed_fd">
+<h2><code>(&amp;Pool) seed_fd</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) seed_fd(fd <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: seed fd. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>fd</code> <span class="type">int</span></dt><dd>file descriptor (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-seed_tls_conn">
+<h2><code>(&amp;Pool) seed_tls_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) seed_tls_conn(conn transport.Conn) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: seed tls connection. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>conn</code> <span class="type">transport.Conn</span></dt><dd>conn (transport.Conn)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-get">
+<h2><code>(&amp;Pool) get</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) get() Neo4jClient</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>get</code> on <code>&amp;Pool</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>Neo4jClient — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-dup">
+<h2><code>(&amp;Pool) dup</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) dup() Pool</code></pre></div>
+<h3>Purpose</h3>
+<p>Create and return a duplicate object holding independent state.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>Pool — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-get_conn">
+<h2><code>(&amp;Pool) get_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) get_conn() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: read conn.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-put_conn">
+<h2><code>(&amp;Pool) put_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) put_conn(fd <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: put connection.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>fd</code> <span class="type">int</span></dt><dd>file descriptor (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Pool-discard_conn">
+<h2><code>(&amp;Pool) discard_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) discard_conn(fd <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: discard connection.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>fd</code> <span class="type">int</span></dt><dd>file descriptor (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Pool-execute">
+<h2><code>(&amp;Pool) execute</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) execute(stmt <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: apply data context to template and execute rendering. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>stmt</code> <span class="type">string</span></dt><dd>stmt (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="-Pool-execute_params">
+<h2><code>(&amp;Pool) execute_params</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) execute_params(stmt <span class="syn-type">string</span>, params_json <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: execute params. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>stmt</code> <span class="type">string</span></dt><dd>stmt (string)</dd>
+<dt><code>params_json</code> <span class="type">string</span></dt><dd>params_json (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="-Pool-query">
+<h2><code>(&amp;Pool) query</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) query(stmt <span class="syn-type">string</span>, params_json <span class="syn-type">string</span>) CypherResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>query</code> on <code>&amp;Pool</code>. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>stmt</code> <span class="type">string</span></dt><dd>stmt (string)</dd>
+<dt><code>params_json</code> <span class="type">string</span></dt><dd>params_json (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>CypherResult — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-execute_batch">
+<h2><code>(&amp;Pool) execute_batch</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) execute_batch(stmts []CypherStatement) []CypherResult</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: execute batch. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>stmts</code> <span class="type">[]CypherStatement</span></dt><dd>stmts ([]CypherStatement)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]CypherResult — slice result</p>
+</article>
+<article class="api-item" id="-Pool-begin_tx">
+<h2><code>(&amp;Pool) begin_tx</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) begin_tx() Transaction</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: begin tx. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>Transaction — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-close">
+<h2><code>(&amp;Pool) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) close()</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Neo4jClient-set_timeout_ns">
+<h2><code>($&amp;Neo4jClient) set_timeout_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Neo4jClient) set_timeout_ns(ns <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Neo4jClient</code>: set timeout ns.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>ns</code> <span class="type">int</span></dt><dd>ns (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Neo4jClient-set_max_retries">
+<h2><code>($&amp;Neo4jClient) set_max_retries</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Neo4jClient) set_max_retries(n <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Neo4jClient</code>: set max retries.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Neo4jClient-set_tls_server_name">
+<h2><code>($&amp;Neo4jClient) set_tls_server_name</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Neo4jClient) set_tls_server_name(name <span class="syn-type">string</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Neo4jClient</code>: set tls server name.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>name</code> <span class="type">string</span></dt><dd>name (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Neo4jClient-set_idle_ttl_ns">
+<h2><code>(&amp;Neo4jClient) set_idle_ttl_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Neo4jClient) set_idle_ttl_ns(ttl_ns <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Neo4jClient</code>: set idle ttl ns.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (borrow).</dd>
+<dt><code>ttl_ns</code> <span class="type">int</span></dt><dd>ttl_ns (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Neo4jClient-idle_ttl_ns">
+<h2><code>(&amp;Neo4jClient) idle_ttl_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Neo4jClient) idle_ttl_ns() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Neo4jClient</code>: idle ttl ns.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Neo4jClient-evict_expired">
+<h2><code>(&amp;Neo4jClient) evict_expired</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Neo4jClient) evict_expired() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Neo4jClient</code>: evict expired.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Neo4jClient-set_ping_on_borrow">
+<h2><code>(&amp;Neo4jClient) set_ping_on_borrow</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Neo4jClient) set_ping_on_borrow(enable <span class="syn-type">bool</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Neo4jClient</code>: set ping on borrow.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (borrow).</dd>
+<dt><code>enable</code> <span class="type">bool</span></dt><dd>enable (bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Neo4jClient-ping_on_borrow">
+<h2><code>(&amp;Neo4jClient) ping_on_borrow</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Neo4jClient) ping_on_borrow() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Neo4jClient</code>: ping on borrow.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="Neo4jClient-ping">
+<h2><code>(Neo4jClient) ping</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c Neo4jClient) ping() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Send a ping heartbeat request to verify connection liveness.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Neo4jClient-is_closed">
+<h2><code>(&amp;Neo4jClient) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Neo4jClient) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Neo4jClient</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Neo4jClient-probe_http">
+<h2><code>(&amp;Neo4jClient) probe_http</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Neo4jClient) probe_http() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Neo4jClient</code>: probe http.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Neo4jClient-seed_conn">
+<h2><code>(&amp;Neo4jClient) seed_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Neo4jClient) seed_conn(conn transport.Conn) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Neo4jClient</code>: seed connection. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Neo4jClient</span></dt><dd>The <code>Neo4jClient</code> instance used by this call (borrow).</dd>
+<dt><code>conn</code> <span class="type">transport.Conn</span></dt><dd>conn (transport.Conn)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Pool-set_tls_server_name">
+<h2><code>($&amp;Pool) set_tls_server_name</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>Pool) set_tls_server_name(name <span class="syn-type">string</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Pool</code>: set tls server name.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>name</code> <span class="type">string</span></dt><dd>name (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Pool-set_ping_on_borrow">
+<h2><code>(&amp;Pool) set_ping_on_borrow</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) set_ping_on_borrow(enable <span class="syn-type">bool</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: set ping on borrow.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>enable</code> <span class="type">bool</span></dt><dd>enable (bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Pool-ping_on_borrow">
+<h2><code>(&amp;Pool) ping_on_borrow</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) ping_on_borrow() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: ping on borrow.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Pool-set_timeout_ns">
+<h2><code>(&amp;Pool) set_timeout_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) set_timeout_ns(ns <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: set timeout ns.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>ns</code> <span class="type">int</span></dt><dd>ns (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Pool-timeout_ns">
+<h2><code>(&amp;Pool) timeout_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) timeout_ns() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: timeout ns.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-set_max_retries">
+<h2><code>(&amp;Pool) set_max_retries</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) set_max_retries(n <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: set max retries.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Pool-max_retries">
+<h2><code>(&amp;Pool) max_retries</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) max_retries() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: max retries.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Pool-ping">
+<h2><code>(&amp;Pool) ping</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) ping() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Send a ping heartbeat request to verify connection liveness.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-Pool-probe_http">
+<h2><code>(&amp;Pool) probe_http</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) probe_http() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Pool</code>: probe http.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>The <code>Pool</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>

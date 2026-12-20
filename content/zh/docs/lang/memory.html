@@ -1,0 +1,224 @@
+<!--title: 内存模型-->
+<p class="crumb"><a href="/docs/start">文档</a> / 语言</p>
+<h1>内存模型</h1>
+<p>Xu 采用所有权推断与确定性的作用域清理，不使用垃圾收集器。每个 owning 值同一时刻只有一个所有者；借用提供临时访问权，不转移所有权。这些规则不等于证明外部代码或原生宿主资源不会泄漏。</p>
+<p>下列示例均使用官方 SDK v{{xu_version}} 检查。每个代码块单独保存为一个 <code>.xu</code> 文件；完整程序使用 <code>xu check</code>，仅含函数的示例使用 <code>xu check --lib</code>。下列诊断均为实际编译器输出的子串。含 <code>fn main</code> 的程序可运行；文件示例须用本机 SDK。</p>
+<table>
+<tr><th>写法</th><th>权限 / 生命周期</th></tr>
+<tr><td>按值传递 owning <code>string</code> / <code>[]T</code></td><td>转移所有权，原绑定不再可用。</td></tr>
+<tr><td><code>&amp;x</code></td><td>共享只读访问；多个共享借用可以共存。</td></tr>
+<tr><td>先声明 <code>$x</code>，再取 <code>$&amp;x</code></td><td>可写绑定，再取得独占可写访问权。</td></tr>
+<tr><td><code>*r</code></td><td>通过引用读取标量；写入须有独占引用。</td></tr>
+<tr><td><code>*raw T</code> 裸指针</td><td>底层硬件契约；仅允许在 <code>unsafe</code> 块内解引用，跳过借用检查。</td></tr>
+</table>
+<p><code>int</code> 等标量按值复制。Channel 值是指向同一个运行时信道的共享句柄，传递信道不会消耗发送方的句柄。借用与发送的边界见<a href="/docs/lang/concurrency">并发</a>。</p>
+
+<h2 id="move">Move：使用新的所有者</h2>
+<p>赋值、按值传参、返回值、写入 owning 槽都会转移 owning 值。Move 后应使用目标绑定；只有 API 明确提供复制操作时才进行克隆。</p>
+<pre id="move-pass"><code class="language-xu">@main
+
+fn main() int {
+    text := &quot;owned&quot;
+    next := text
+    println(next)
+    &lt;&lt; 0
+}</code></pre>
+<p><strong>预期 xu check：通过。</strong> <code>xu run</code> 输出（逐行）：<code>owned</code>.</p>
+<pre id="move-fail" class="xu-local-only"><code class="language-xu">@main
+
+fn bad() {
+    text := &quot;owned&quot;
+    next := text
+    println(text)
+    println(next)
+}</code></pre>
+<p><strong>预期 xu check --lib：失败，诊断包含</strong> <code>use of moved value &#x27;text&#x27;</code>.</p>
+
+<h2 id="shared">共享：读取时不改变所有者</h2>
+<p>共享引用可以共存。共享借用存活期间，不能修改、move 或独占借用所有者。借用可以在最后一次使用后结束，不必等到外层作用域结束：下例的赋值位于两次读取之后。</p>
+<pre id="shared-pass"><code class="language-xu">@main
+
+fn main() int {
+    $value := 1
+    first := &amp;value
+    second := &amp;value
+    println(*first + *second)
+    value = 2
+    println(value)
+    &lt;&lt; 0
+}</code></pre>
+<p><strong>预期 xu check：通过。</strong> <code>xu run</code> 输出（逐行）：<code>2 / 2</code>.</p>
+<pre id="shared-fail" class="xu-local-only"><code class="language-xu">@main
+
+fn bad() {
+    $value := 1
+    view := &amp;value
+    value = 2
+    println(*view)
+}</code></pre>
+<p><strong>预期 xu check --lib：失败，诊断包含</strong> <code>cannot assign to &#x27;value&#x27; because it is borrowed</code>.</p>
+
+<h2 id="exclusive">独占：同一时刻只有一个写者</h2>
+<p>用 <code>$value</code> 声明可写所有者，再取 <code>$&amp;value</code>。独占借用存活期间排斥对所有者的其他访问。写者最后一次使用后可以再共享读取；两个重叠的写者会被拒绝。</p>
+<pre id="exclusive-pass"><code class="language-xu">@main
+
+fn main() int {
+    $value := 1
+    writer := $&amp;value
+    *writer = 2
+    println(*writer)
+    view := &amp;value
+    println(*view)
+    &lt;&lt; 0
+}</code></pre>
+<p><strong>预期 xu check：通过。</strong> <code>xu run</code> 输出（逐行）：<code>2 / 2</code>.</p>
+<pre id="exclusive-fail" class="xu-local-only"><code class="language-xu">@main
+
+fn bad() {
+    $value := 1
+    first := $&amp;value
+    second := $&amp;value
+    println(*first)
+    println(*second)
+}</code></pre>
+<p><strong>预期 xu check --lib：失败，诊断包含</strong> <code>cannot borrow &#x27;value&#x27; as mutable because it is also borrowed</code>.</p>
+
+<h2 id="scope-release">作用域释放：所有者结束，借用不能逃逸</h2>
+<p>普通 owned 值离开作用域时释放，正常返回也会清理；move 会转移清理责任。<code>os.File</code> 等带编译器管理 drop 钩子的资源类型会兜底关闭资源。若需要观察关闭错误，应显式调用 <code>File.close()</code>；兜底清理会忽略关闭错误。</p>
+<p><strong>仅限本机 SDK。</strong> 此程序会在当前目录创建 <code>scope-release.txt</code>。<code>write_once</code> 通过借用写文件，本地文件所有者在函数返回时清理。</p>
+<pre id="scope-pass" class="xu-local-only"><code class="language-xu">@main
+
+#os
+fn write_once() int {
+    file := os.create(&quot;scope-release.txt&quot;) &gt;&gt;&gt;
+    file.write(&quot;scope&quot;) &gt;&gt;&gt;
+    &lt;&lt; 0
+}
+fn main() int {
+    write_once() &gt;&gt;&gt; (err) {
+        println(err.msg())
+        &lt;&lt; 1
+    }
+    println(&quot;scope ended&quot;)
+    &lt;&lt; 0
+}</code></pre>
+<p><strong>预期 xu check：通过。</strong> <code>xu run</code> 输出（逐行）：<code>scope ended</code>.</p>
+<p>返回引用必须关联某个借用输入，不能指向返回时结束的局部值；即使函数另有一个引用参数，也不能返回该局部值的引用。</p>
+<pre id="scope-fail" class="xu-local-only"><code class="language-xu">@main
+
+fn dangling(seed &amp;int) &amp;int {
+    value := 1
+    &lt;&lt; &amp;value
+}</code></pre>
+<p><strong>预期 xu check --lib：失败，诊断包含</strong> <code>cannot return a reference to local data</code>.</p>
+
+<h2 id="native-dispose">原生句柄：遵守显式 dispose 契约</h2>
+<p>Xu 值的作用域清理不能替代所有原生资源 API。例如，调用方不再需要 <code>ui/draw.Surface</code> 时必须显式 dispose，包括错误与取消路径。已接受的帧在 dispose 后仍持有不可变像素；释放调用方句柄不会抹去已接受的帧。</p>
+<p><strong>原生集成片段，无浏览器运行按钮。</strong> 对宿主提供的有效 surface，应传播 dispose 错误。Dispose 会更新句柄，因此此辅助函数需要独占访问。</p>
+<pre id="dispose-pass" class="xu-local-only"><code class="language-xu">@main
+
+#ui/draw
+fn retire(surface $&amp;draw.Surface) int {
+    &lt;&lt; surface.dispose() &gt;&gt;&gt;
+}</code></pre>
+<p><strong>预期 xu check --lib：通过。</strong></p>
+<p>共享引用不能调用这个可写方法：</p>
+<pre id="dispose-fail" class="xu-local-only"><code class="language-xu">@main
+
+#ui/draw
+fn retire(surface &amp;draw.Surface) int {
+    &lt;&lt; surface.dispose() &gt;&gt;&gt;
+}</code></pre>
+<p><strong>预期 xu check --lib：失败，诊断包含</strong> <code>through a shared reference</code>.</p>
+<p>漏掉 dispose 不一定编译失败：<code>xu check</code> 不是原生泄漏检测器。<strong>待验：</strong> 此辅助函数已做类型检查，但尚未在真实原生渲染器上运行分配与释放，也未实跑错误 / 取消清理路径。</p>
+<p>宿主调度器的协程栈与信道元数据另有进程级生命周期策略；离开作用域不代表所有运行时分配立即回收。FFI 调用方还须遵守各外部 API 的所有权契约。</p>
+
+<h2 id="unsafe-hardware">底层硬件契约：裸指针 (*raw T) 与 unsafe 隔离</h2>
+<p>常规业务代码严格遵循隐式所有权推导与借用检查，零 GC 且无显式生命周期标注。而在底层 5% 的操作系统内核、设备驱动与 MMIO 寄存器交互中，Xu 通过显式隔离的硬件契约提供零妥协的微架构控制：</p>
+<ul>
+  <li><strong>裸指针 <code>*raw T</code></strong>：允许从物理整型地址强转构造（如 <code>base as *raw u32</code>），支持指针算术与比较运算符（<code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>）；</li>
+  <li><strong><code>unsafe { … }</code> 隔离块</strong>：解引用裸指针（读 <code>*p</code> 或写 <code>*p = val</code>）必须置于显式 <code>unsafe</code> 块内；未置于 <code>unsafe</code> 会触发编译期拒止。借用推导图完全跳过裸指针；</li>
+  <li><strong>Volatile 易失访存屏障</strong>：内建 <code>volatile_read(ptr)</code> 与 <code>volatile_write(ptr, val)</code>，严密防范死存储消除（DSE）与循环不变量外提（LICM），确保硬件寄存器读写准确直达总线；</li>
+  <li><strong>精确对齐与紧凑布局</strong>：<code>@repr("C", align: 4096)</code> 保证页表物理页面对齐，<code>@repr("C", packed)</code> 消除网络包头与控制块内部填充。</li>
+</ul>
+<pre id="unsafe-pass"><code class="language-xu">@main
+
+fn mmio_write(reg_addr usize, val u32) {
+    p := reg_addr as *raw u32
+    unsafe {
+        *p = val
+    }
+}
+
+fn main() int {
+    $buf: [4]u8
+    ptr := (&amp;buf[0]) as *raw u8
+    unsafe {
+        *ptr = 42
+    }
+    println(buf[0])
+    &lt;&lt; 0
+}</code></pre>
+<p><strong>预期 xu check：通过。</strong> <code>xu run</code> 输出：<code>42</code>.</p>
+
+<h2 id="obligations-and-guards">线性契约（<code>@obligation</code>）、复用检测与 <code>@prototype</code> 发布门禁（0.17.0+）</h2>
+<p>Xu <code>0.17.0+</code> 在原有零 GC 所有权推断之上新增编译期线性资源核验、分配器复用检测以及发布构建门禁：</p>
+<ul>
+  <li><strong>编译期线性契约（<code>@obligation</code>）：</strong>对 <code>struct</code> 标注 <code>@obligation</code> 后，其实例必须在所有控制流路径上被按值接收者消费方法显式核销；遗漏消费或仅在部分分支消费将在编译期报错（诊断码 <code>XU024</code>）。</li>
+  <li><strong>分配器复用检测（<code>XU_DEBUG_FREE</code>）：</strong>使用 <code>--debug-build</code> 或设置 <code>XU_DEBUG_FREE=1</code> 会毒化并隔离已释放堆块；设置 <code>XU_DEBUG_FREE=reuse</code> 则在保留即刻 slab 复用的同时写入毒化字节，用于压测暴露悬空复用隐患。</li>
+  <li><strong>实验模块发布门禁（<code>@prototype</code>）：</strong>在模块头声明 <code>@prototype</code> 的包及任何传递依赖该包的入口在默认发布构建中会被拒绝，仅当显式传入 <code>--debug-build</code> 时允许编译。</li>
+</ul>
+<pre id="obligation-pass" class="xu-local-only"><code class="language-xu">@main
+
+@obligation
+struct Lease {
+    id int
+}
+
+fn (l Lease) release() {
+    lid := l.id
+    println(&quot;released lease #${lid}&quot;)
+}
+
+fn main() int {
+    lease := Lease{id: 7}
+    lease.release()
+    &lt;&lt; 0
+}</code></pre>
+<p><strong>预期 xu check：通过。</strong> <code>xu run</code> 输出：<code>released lease #7</code>；若遗漏 <code>lease.release()</code> 将触发 <code>XU024</code> 编译错误。</p>
+
+<h2 id="borrow-precision-0-18">路径敏感字段借用、引用枚举与切片原地复用（0.18.0 / 0.18.1+）</h2>
+<ul>
+  <li><strong>路径敏感不相交字段借用与重绑定：</strong>通过 64 进制路径编码允许同一结构体不同子字段并发独占/共享借用（如 <code>$&amp;o.sub.x</code> 与 <code>$&amp;o.sub.y</code>），支持结构体字面量引用字段索引级追踪，并按被调函数显式返回生命周期过滤无关借用约束。</li>
+  <li><strong>引用载荷枚举与循环回边固定点分析：</strong>允许 <code>Opt#&amp;T</code> / <code>Opt#$&amp;T</code> 引用载荷枚举返回与模式绑定，并在循环回边引入带路径拓宽的 Kleene 固定点借用收敛。</li>
+  <li><strong>非拥有可变视图（<code>[$]T</code> / <code>split_mut</code>）与切片原地复用：</strong>通过 <code>split_mut</code> 对切片做零拷贝不相交可变分区；通过 Perceus 启发式 <code>opt_drop_reuse</code> 原地复用已死亡拥有型切片缓冲；<code>@acquire</code>/<code>@release</code> FFI 资源契约接入线性义务检查与 <code>xu cbind</code>。</li>
+</ul>
+<pre id="disjoint-split-pass" class="xu-local-only"><code class="language-xu">@main
+
+struct Metrics {
+    hits int
+    misses int
+}
+
+fn main() int {
+    $m := Metrics{hits: 10, misses: 2}
+    h := $&amp;m.hits
+    ms := $&amp;m.misses
+    *h += 5
+    *ms += 1
+    hits := m.hits
+    misses := m.misses
+    println(&quot;hits=${hits} misses=${misses}&quot;)
+
+    $data := [1, 2, 3, 4]
+    $sp := data.split_mut(2)
+    sp.left[0] += 10
+    sp.right[1] += 20
+    d0 := data[0]
+    d3 := data[3]
+    println(&quot;split=${d0},${d3}&quot;)
+    &lt;&lt; 0
+}</code></pre>
+<p><strong>预期 xu check：通过。</strong> <code>xu run</code> 输出：<code>hits=15 misses=3</code>，随后 <code>split=11,24</code>。</p>
+
+<p><a href="/api/os">OS API</a> · <a href="/api/io">I/O API</a> · <a href="/api/ui/draw">绘图 API</a> · <a href="/docs/lang/concurrency">并发</a></p>

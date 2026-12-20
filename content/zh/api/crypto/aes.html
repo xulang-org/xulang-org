@@ -1,0 +1,319 @@
+<!--title: #crypto/aes-->
+<p class="crumb">API</p>
+<h1><code>#crypto/aes</code></h1>
+<!--xu-api-version: 0.19.2-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">导入方式: <code>#crypto/aes</code></p>
+<p class="meta">公开 API: 3 函数, 12 方法, 1 类型, 1 常量, 0 方法集</p>
+<p class="lead">FIPS-197 AES 高级加密标准（AES-128 / AES-192 / AES-256）单块加密。多分组与工作模式（CBC / CTR / GCM）见 <code>#crypto/cipher</code>。</p>
+
+<h2>模块概述</h2>
+<p><code>#crypto/aes</code> 实现了国家标准与工业通用的 AES（Rijndael）对称分组加密算法。支持 128 位、192 位与 256 位密钥长度，具体实现取决于编译目标与后端：</p>
+<ul>
+    <li><strong>密钥与轮数规格</strong>：
+        <ul>
+            <li><strong>AES-128</strong>：密钥长度 16 字节（128 位），10 轮加密。</li>
+            <li><strong>AES-192</strong>：密钥长度 24 字节（192 位），12 轮加密。</li>
+            <li><strong>AES-256</strong>：密钥长度 32 字节（256 位），14 轮加密。</li>
+        </ul>
+    </li>
+    <li><strong>分组长度</strong>：固定为 16 字节（128 位），即 <code>const BLOCK_SIZE = 16</code>。</li>
+    <li><strong>硬件加速</strong>：可用性取决于编译目标与后端。<code>Cipher.hw_accel</code> 表示当前密码器是否使用硬件加速；CPU 支持相关指令不代表当前实现一定启用。</li>
+    <li><strong>工作模式与流扩展</strong>：本包专职处理严格的 16 字节底层单块加解密。处理变长明文时，请配合标准库 <a href="/zh/api/crypto/cipher"><code>#crypto/cipher</code></a>：
+        <ul>
+            <li><strong>CBC 模式</strong>：支持 PKCS#7 自动填充（<code>cipher.encrypt_cbc_pkcs7</code> / <code>cipher.decrypt_cbc_pkcs7</code>）。</li>
+            <li><strong>CTR 模式</strong>：基于计数器的流加密（<code>cipher.encrypt_ctr</code> / <code>cipher.decrypt_ctr</code>）。</li>
+        </ul>
+    </li>
+</ul>
+
+<h2>代码示例</h2>
+
+<h3>1. 单块 AES-128 基础加解密</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>示例</span></div><pre><code><span class="syn-prep">@main</span>
+<span class="syn-prep">#crypto/aes</span>
+
+<span class="syn-kw">fn</span> main() <span class="syn-type">int</span> {
+    <span class="syn-comment">// 16 字节密钥（AES-128）</span>
+    key := <span class="syn-str">"0123456789abcdef"</span>
+    c := aes.new_cipher(&amp;key) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"初始化失败: "</span> + err.msg())
+        <span class="syn-kw">&lt;&lt;</span> <span class="syn-num">1</span>
+    }
+
+    <span class="syn-comment">// 单块明文必须正好 16 字节</span>
+    block := <span class="syn-str">"16_bytes_secret!"</span>
+    enc := c.encrypt(&amp;block) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"加密失败: "</span> + err.msg())
+        <span class="syn-kw">&lt;&lt;</span> <span class="syn-num">1</span>
+    }
+
+    dec := c.decrypt(&amp;enc) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"解密失败: "</span> + err.msg())
+        <span class="syn-kw">&lt;&lt;</span> <span class="syn-num">1</span>
+    }
+    assert(dec == block)
+    println(<span class="syn-str">"单块加解密验证成功"</span>)
+    <span class="syn-kw">&lt;&lt;</span> <span class="syn-num">0</span>
+}</code></pre></div>
+
+<h3>2. 搭配 <code>#crypto/cipher</code> 进行变长 AES-CBC + PKCS#7 填充加密</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>示例</span></div><pre><code><span class="syn-prep">@main</span>
+<span class="syn-prep">#crypto/aes</span>
+<span class="syn-prep">#crypto/cipher</span>
+
+<span class="syn-kw">fn</span> main() <span class="syn-type">int</span> {
+    key := <span class="syn-str">"my-secret-key-16"</span> <span class="syn-comment">// 16 字节密钥</span>
+    iv := <span class="syn-str">"1234567890123456"</span>  <span class="syn-comment">// 16 字节初始向量</span>
+    c := aes.new_cipher(&amp;key) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-kw">&lt;&lt;</span> <span class="syn-num">1</span> }
+
+    <span class="syn-comment">// 任意长度的业务数据（自动 PKCS#7 填充并分块加密）</span>
+    msg := <span class="syn-str">"Xu systems language provides supersonic native AES encryption."</span>
+    enc := cipher.encrypt_cbc_pkcs7(&amp;c, &amp;iv, &amp;msg) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-kw">&lt;&lt;</span> <span class="syn-num">1</span> }
+    dec := cipher.decrypt_cbc_pkcs7(&amp;c, &amp;iv, &amp;enc) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-kw">&lt;&lt;</span> <span class="syn-num">1</span> }
+
+    assert(dec == msg)
+    println(<span class="syn-str">"CBC PKCS#7 解密还原成功"</span>)
+    <span class="syn-kw">&lt;&lt;</span> <span class="syn-num">0</span>
+}</code></pre></div>
+
+<h2>API 详细声明</h2>
+<article class="api-item" id="const-BLOCK_SIZE">
+<h2><code>const BLOCK_SIZE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> BLOCK_SIZE = 16</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>BLOCK_SIZE</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="struct-Cipher">
+<h2><code>struct Cipher</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Cipher {
+    <span class="syn-kw">pub</span> nr <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> rk []<span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> sbox []<span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> inv []<span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> te []<span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> td []<span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> erk []<span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> drk []<span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> hw_accel <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> rk_bytes <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> drk_bytes <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>Aes 密码算法的分组或流式加解密上下文。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>nr</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>rk</code> <span class="type">[]int</span></dt><dd>字段（[]int）</dd>
+<dt><code>sbox</code> <span class="type">[]int</span></dt><dd>字段（[]int）</dd>
+<dt><code>inv</code> <span class="type">[]int</span></dt><dd>字段（[]int）</dd>
+<dt><code>te</code> <span class="type">[]int</span></dt><dd>字段（[]int）</dd>
+<dt><code>td</code> <span class="type">[]int</span></dt><dd>字段（[]int）</dd>
+<dt><code>erk</code> <span class="type">[]int</span></dt><dd>字段（[]int）</dd>
+<dt><code>drk</code> <span class="type">[]int</span></dt><dd>字段（[]int）</dd>
+<dt><code>hw_accel</code> <span class="type">bool</span></dt><dd>字段（bool）</dd>
+<dt><code>rk_bytes</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>drk_bytes</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+</dl>
+</article>
+<article class="api-item" id="new_cipher">
+<h2><code>new_cipher</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_cipher(key &amp;<span class="syn-type">string</span>) Cipher</code></pre></div>
+<h3>用途</h3>
+<p>构造 cipher。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>key</code> <span class="type">&amp;string</span></dt><dd>键（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>Cipher — 该类型的值</p>
+</article>
+<article class="api-item" id="-Cipher-block_size">
+<h2><code>(&amp;Cipher) block_size</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Cipher) block_size() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Cipher</code> 上的操作：块尺寸。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Cipher</span></dt><dd>本次调用使用的 <code>Cipher</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Cipher-key_size">
+<h2><code>(&amp;Cipher) key_size</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Cipher) key_size() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Cipher</code> 上的操作：键尺寸。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Cipher</span></dt><dd>本次调用使用的 <code>Cipher</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Cipher-encrypt_arr2_fast">
+<h2><code>(&amp;Cipher) encrypt_arr2_fast</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Cipher) encrypt_arr2_fast(dst2 <span class="syn-borrow">$&amp;</span>[2]<span class="syn-type">int</span>, src2 &amp;[2]<span class="syn-type">int</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Cipher</code> 上的操作：执行 encrypt arr2 fast 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Cipher</span></dt><dd>本次调用使用的 <code>Cipher</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>dst2</code> <span class="type">$&amp;[2]int</span></dt><dd>dst2（独占借用，可修改原值；类型 $&amp;[2]int）</dd>
+<dt><code>src2</code> <span class="type">&amp;[2]int</span></dt><dd>src2（只读借用，调用方仍持有原值；类型 &amp;[2]int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-Cipher-ctr_xor_hw_raw">
+<h2><code>(&amp;Cipher) ctr_xor_hw_raw</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Cipher) ctr_xor_hw_raw(iv_ctr2 <span class="syn-borrow">$&amp;</span>[2]<span class="syn-type">int</span>, dst_ptr <span class="syn-type">int</span>, src_ptr <span class="syn-type">int</span>, nbytes <span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Cipher</code> 上的操作：执行 ctr xor hw raw 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Cipher</span></dt><dd>本次调用使用的 <code>Cipher</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>iv_ctr2</code> <span class="type">$&amp;[2]int</span></dt><dd>iv_ctr2（独占借用，可修改原值；类型 $&amp;[2]int）</dd>
+<dt><code>dst_ptr</code> <span class="type">int</span></dt><dd>dst_ptr（int）</dd>
+<dt><code>src_ptr</code> <span class="type">int</span></dt><dd>src_ptr（int）</dd>
+<dt><code>nbytes</code> <span class="type">int</span></dt><dd>nbytes（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="ghash_hw_supported">
+<h2><code>ghash_hw_supported</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> ghash_hw_supported() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 ghash hw supported 操作。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="ghash_hw_blocks_raw">
+<h2><code>ghash_hw_blocks_raw</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> ghash_hw_blocks_raw(state2 <span class="syn-borrow">$&amp;</span>[2]<span class="syn-type">int</span>, h2 &amp;[2]<span class="syn-type">int</span>, data_ptr <span class="syn-type">int</span>, blocks16 <span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 ghash hw blocks raw 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>state2</code> <span class="type">$&amp;[2]int</span></dt><dd>state2（独占借用，可修改原值；类型 $&amp;[2]int）</dd>
+<dt><code>h2</code> <span class="type">&amp;[2]int</span></dt><dd>h2（只读借用，调用方仍持有原值；类型 &amp;[2]int）</dd>
+<dt><code>data_ptr</code> <span class="type">int</span></dt><dd>data_ptr（int）</dd>
+<dt><code>blocks16</code> <span class="type">int</span></dt><dd>blocks16（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-Cipher-encrypt_hw_into">
+<h2><code>(&amp;Cipher) encrypt_hw_into</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Cipher) encrypt_hw_into(out <span class="syn-borrow">$&amp;</span><span class="syn-type">string</span>, src &amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Cipher</code> 上的操作：执行 encrypt hw into 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Cipher</span></dt><dd>本次调用使用的 <code>Cipher</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>out</code> <span class="type">$&amp;string</span></dt><dd>out（独占借用，可修改原值；类型 $&amp;string）</dd>
+<dt><code>src</code> <span class="type">&amp;string</span></dt><dd>源数据（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Cipher-encrypt_arr16">
+<h2><code>(&amp;Cipher) encrypt_arr16</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Cipher) encrypt_arr16(dst <span class="syn-borrow">$&amp;</span>[16]<span class="syn-type">int</span>, src &amp;[16]<span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Cipher</code> 上的操作：加密arr16。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Cipher</span></dt><dd>本次调用使用的 <code>Cipher</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>dst</code> <span class="type">$&amp;[16]int</span></dt><dd>目标（独占借用，可修改原值；类型 $&amp;[16]int）</dd>
+<dt><code>src</code> <span class="type">&amp;[16]int</span></dt><dd>源数据（只读借用，调用方仍持有原值；类型 &amp;[16]int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Cipher-encrypt">
+<h2><code>(&amp;Cipher) encrypt</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Cipher) encrypt(src &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Cipher</code> 上的操作：加密。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Cipher</span></dt><dd>本次调用使用的 <code>Cipher</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>src</code> <span class="type">&amp;string</span></dt><dd>源数据（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="-Cipher-encrypt_block">
+<h2><code>(&amp;Cipher) encrypt_block</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Cipher) encrypt_block(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, src &amp;[]<span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Cipher</code> 上的操作：加密块。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Cipher</span></dt><dd>本次调用使用的 <code>Cipher</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>目标（独占借用，可修改原值；类型 $&amp;[]int）</dd>
+<dt><code>src</code> <span class="type">&amp;[]int</span></dt><dd>源数据（只读借用，调用方仍持有原值；类型 &amp;[]int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-Cipher-decrypt_hw_into">
+<h2><code>(&amp;Cipher) decrypt_hw_into</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Cipher) decrypt_hw_into(out <span class="syn-borrow">$&amp;</span><span class="syn-type">string</span>, src &amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Cipher</code> 上的操作：执行 decrypt hw into 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Cipher</span></dt><dd>本次调用使用的 <code>Cipher</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>out</code> <span class="type">$&amp;string</span></dt><dd>out（独占借用，可修改原值；类型 $&amp;string）</dd>
+<dt><code>src</code> <span class="type">&amp;string</span></dt><dd>源数据（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Cipher-decrypt_arr16">
+<h2><code>(&amp;Cipher) decrypt_arr16</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Cipher) decrypt_arr16(dst <span class="syn-borrow">$&amp;</span>[16]<span class="syn-type">int</span>, src &amp;[16]<span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Cipher</code> 上的操作：解密arr16。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Cipher</span></dt><dd>本次调用使用的 <code>Cipher</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>dst</code> <span class="type">$&amp;[16]int</span></dt><dd>目标（独占借用，可修改原值；类型 $&amp;[16]int）</dd>
+<dt><code>src</code> <span class="type">&amp;[16]int</span></dt><dd>源数据（只读借用，调用方仍持有原值；类型 &amp;[16]int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Cipher-decrypt">
+<h2><code>(&amp;Cipher) decrypt</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Cipher) decrypt(src &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Cipher</code> 上的操作：解密。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Cipher</span></dt><dd>本次调用使用的 <code>Cipher</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>src</code> <span class="type">&amp;string</span></dt><dd>源数据（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="-Cipher-decrypt_block">
+<h2><code>(&amp;Cipher) decrypt_block</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Cipher) decrypt_block(dst <span class="syn-borrow">$&amp;</span>[]<span class="syn-type">int</span>, src &amp;[]<span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Cipher</code> 上的操作：解密块。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Cipher</span></dt><dd>本次调用使用的 <code>Cipher</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>dst</code> <span class="type">$&amp;[]int</span></dt><dd>目标（独占借用，可修改原值；类型 $&amp;[]int）</dd>
+<dt><code>src</code> <span class="type">&amp;[]int</span></dt><dd>源数据（只读借用，调用方仍持有原值；类型 &amp;[]int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>

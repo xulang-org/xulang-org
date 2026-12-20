@@ -1,0 +1,102 @@
+<!--title: Xu 0.19.2 Released: Nim-Inspired Evolution, Three-Pillar Verification, @pcc Supersonic Stdlib, R55–R64 & Optimizer Hotfix-->
+<!--summary: Xu 0.19.2 delivers the full 0.19.1 feature cycle—Nim-inspired 3-stage compiler evolution, Three-Pillar formal verification & MC byte diffing, @pcc supersonic LZ4/Zlib/AES-GCM/ChaCha20-Poly1305, Optimizer R55–R64 & 3-axis slimming—plus the opt_const_stack_arr soundness hotfix verified with 966/966 passing six-platform benchmarks.-->
+<p class="crumb"><a href="/blog">Blog</a></p>
+<h1>Xu 0.19.2 Released: Nim-Inspired Compiler Evolution, Three-Pillar Verification, <code>@pcc</code> Supersonic Stdlib &amp; Six-Platform Benchmarks</h1>
+<p class="meta"><time datetime="2026-12-19">2026-12-19</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.19.2">Xu v0.19.2</a></p>
+
+<p>Xu 0.19.2 delivers the complete <strong>Xu 0.19.1</strong> feature cycle together with the <strong>Xu 0.19.2</strong> optimizer soundness hotfix. During post-release six-platform benchmarking of <code>v0.19.1</code>, the full cross-language suite caught a dead-store cleanup bug in <code>opt_const_stack_arr.xu</code> affecting <code>jpeg_dct_rle</code>; fixing it in <code>v0.19.2</code> brought all six platforms back to <strong>161/161 passing workloads (966/966 total runs, zero failures)</strong>.</p>
+
+<p>Explore the updated <a href="/docs/start">documentation</a>, <a href="/api">API reference</a>, and <a href="/benchmarks">six-platform benchmark explorer</a>, or review the <a href="/blog/xu-0-19-0">Xu 0.19.0 release notes</a>.</p>
+
+<h2>1. Compiler, Verification, Standard Library &amp; Optimizer Highlights</h2>
+<ul>
+  <li><strong>Nim-Inspired Compiler Evolution (Stages 1–3)</strong>:
+    <ul>
+      <li><em>Stage 1 (Incremental &amp; Parallel Frontend)</em>: Adds binary user-package AST cache (<code>.xuast</code>/<code>.xub</code>, XUPA v6, <code>XU_NO_USER_CACHE=1</code>) preserving <code>@prototype</code> constraint checks, deterministic parallel multi-file package parsing (<code>par_parse_pkg_files</code>, <code>XU_NO_PAR_PARSE=1</code>), typed public interface summaries (<code>.xui</code>, XUIF v1) with early cutoff (<code>iface_cutoffs=N/M</code>), and generalized <code>--ic</code>/<code>--fast</code> user-package function-level caching (<code>XUFC v7</code>), alongside CLI help and shell completion updates for <code>--ic</code>, <code>--plugin</code>, <code>XU_IC</code>/<code>XU_PLUGIN</code>, and <code>--size-aggressive</code>.</li>
+      <li><em>Stage 2 (<code>strictNotNil</code> Path Facts &amp; Comptime Reflection)</em>: Adds 4-state path-fact and alias tracking (<code>PF_UNREACHABLE</code>/<code>PF_EMPTY</code>/<code>PF_SAFE</code>/<code>PF_MAYBE</code>) with static lint rules <code>XL009</code> (unguarded nullable pointer dereference) and <code>XL010</code> (provably redundant null/empty check), multi-hop non-zero field guards with prefix-precise invalidation, struct field <code>@tag("...")</code> / <code>f.tag</code> / <code>field_tag(T, i)</code>, and <code>enum</code> reflection (<code>for const v in @variants(E)</code>, <code>variant_count</code>, <code>variant_name</code>, <code>variant_payload_count</code>, <code>variant_disc</code>).</li>
+      <li><em>Stage 3 (Typed IR Plugins &amp; <code>=sink</code> Reuse)</em>: Adds deterministic post-typecheck Typed IR JSON export (<code>xu introspect --typed-ir</code>, JSONL <code>{"cmd":"typed_ir"}</code>), repeatable <code>--plugin &lt;path&gt;</code> / <code>XU_PLUGIN</code> execution with full second-pass type/borrow re-verification and cache isolation, and explicit <code>=sink</code> in-place overwrite reuse (<code>dst = ~src</code>, <code>dst = src[lo:hi]</code>) for owning <code>string</code> and POD slices (<code>XU_NO_SINK_REUSE=1</code>).</li>
+    </ul>
+  </li>
+  <li><strong>Three-Pillar Formal Verification &amp; Machine-Code Byte Audit</strong>: Adds in-compiler single-pass MIR pass translation validation (<code>src/xu/opt/opt_pass_tv.xu</code>, covering GVN and BCE) paired with Z3 <code>QF_ABV</code> semantic verification (<code>scripts/test_pass_translation_verify.py</code>), plus an emitted machine-code byte differential verifier (<code>scripts/tools/mc_diff_verify.py</code>, <code>scripts/test_mc_diff_verify.py</code>) across ARM64, x86-64, and Wasm32+SIMD128 <code>.text</code>/<code>.wasm</code> output. All 6 high-assurance suites are unified under <code>scripts/verify_formal_pillars.py</code> and wired into <code>scripts/hardening_gate.sh</code>.</li>
+  <li><strong>Verified (<code>@pcc</code> <code>XUPCC001</code>) &amp; Supersonic Standard Library</strong>: Ships <code>@pcc</code>-certified supersonic <code>compress/lz4</code> (<code>fast.xu</code>, <code>verified.xu</code>) and <code>compress/zlib</code> / <code>compress/flate</code> (<code>verified.xu</code>, zero-allocation <code>deflate_framed_into</code> and <code>zlib_stamp_frame_inplace</code>, plus restored package-local <code>push_u32_be</code> in <code>src/compress/zlib/stream.xu</code> with whole-package <code>xu check</code> and multi-block/empty <code>zlib.copy_stream</code> Python interop regression checks); ships <code>@pcc</code>-certified 4/8-way hardware-pipelined AES-GCM with 4-block Karatsuba GHASH (<code>src/crypto/cipher/gcm_verified.xu</code>, <code>src/xu/codegen/aes.xu</code>) and verified 4-way NEON / 2-way SSE2 <code>crypto/chacha20poly1305</code> &amp; XChaCha20 (<code>src/crypto/chacha20poly1305/verified.xu</code>, <code>src/crypto/poly1305/mod.xu</code>, <code>src/runtime/core/host_crypto_sw.xu</code>).</li>
+  <li><strong>Optimizer Rounds (<code>R55</code>–<code>R64</code>) &amp; 3-Axis Slimming</strong>: Lands non-recursive counted-IV interval lookup above depth 4, intra-block dead ARM64 spill-store elimination, struct-slice field narrowing ordering / constant byte offsets / power-of-2 shift strides (<code>shl &gt;= 3</code>), generalized struct-slice VRP BCE for cursor locals / rotated IVs / compound unsigned guards, branchless <code>trip &lt;= 4</code> constant-trip full unrolling, sparse loop jump-table density &amp; bitmask-guard peeling (<code>opt_jtab.xu</code>), CRC32/AES serial-shift bit-algebra (<code>opt_bit_algebra.xu</code>), ARM64 redundant same-block <code>cmp</code>/<code>cmn</code>/<code>tst</code> elimination &amp; <code>dead_out</code> fix, and constant stack-array load folding (<code>opt_const_stack_arr.xu</code>). Executes 3-axis slimming: removes 4 dead opt passes and 0-caller legacy helpers while consolidating shared helpers into <code>src/xu/opt/opt_mir_util.xu</code> (<code>-1,914</code> net lines in <code>src/xu/</code>, <code>-82 KB</code> on <code>bin/xu</code>); gates ARM64/x64 task/HW/atomic stubs &amp; <code>__xu_symtab</code> on demand with post-opt DFE and <code>--size-aggressive</code> (<code>hello</code> <code>__text</code> <code>-54.1%</code>, <code>aes128</code>/<code>aes256</code> file <code>-33.0%</code>); adds ARM64 prologue/epilogue/call-site and block-level <code>stp</code>/<code>ldp</code> pairing plus redundant <code>mov</code> peepholes; and adds the paired guard suite <code>scripts/test_opt_guards.py</code> (9/9 guards).</li>
+  <li><strong>Soundness Fixes &amp; 0.19.2 <code>opt_const_stack_arr</code> Hotfix</strong>: Hardens SLP non-escaping address provenance across dynamic offsets with <code>MI_STORE_LOCAL</code> invalidation (<code>opt_slp.xu</code>, <code>opt_slp_la.xu</code>), fixes leaf-inliner <code>scope_id</code> remapping (<code>opt_inline.xu</code>), gates automatic <code>@pcc</code> verification on <code>pcc_opt_scalar</code> (<code>use_ra &amp;&amp; !eff_fast</code> on scalar-optimized targets, keeping <code>--fast</code> and targets like <code>linux-loongarch64</code>/<code>linux-riscv64</code> clean while preserving explicit <code>--emit-pcc</code> / <code>XU_VERIFY_PCC=1</code>), and adds <code>fo_color_fallback_local</code> O(N) block-local spill-slot reuse for oversized functions (<code>frame_opt.xu</code>). In <strong>0.19.2</strong>, fixes <code>csa_fold_and_cleanup</code> in <code>src/xu/opt/opt_const_stack_arr.xu</code> so untracked derived pointers (<code>MI_BIN</code> <code>base + var</code> dynamic-offset accesses, out-of-range offsets, untracked <code>MI_COPY</code>), direct <code>MI_LOAD_LOCAL</code> reads, and block-terminator references mark <code>has_live_read</code>, hardens Step 3 <code>t_derived_ok</code> escape propagation to 16 iterations with explicit convergence fallback, and adds mixed constant + dynamic read-only stack-array regression coverage (<code>r62_mixed_dyn</code>) in <code>scripts/test_opt_guards.py</code>.</li>
+</ul>
+
+<h2>2. Six-Platform Cross-Language Benchmarks</h2>
+<p>Measured across 161 canonical workloads on 6 platforms in <a href="https://github.com/xulang-org/bench/actions/runs/50522794237">xulang-org/bench Actions Run #50522794237</a> (Xu commit <code>3a175174</code>, 2026-12-19), with <strong>0 Xu failures and 0 peer failures across <code>161 × 6 = 966</code> runs</strong> (<code>xu_failed_cases = 0</code>). Ratios represent <code>Xu / best peer median</code> (minimum across <code>O1</code>/<code>O2</code>/<code>O3</code> for Clang and <code>rustc</code>); lower is faster. To avoid mixing heterogeneous cohorts, the primary summary reports the <strong>Core Single-Threaded Isomorphic</strong> cohort separately from the full-suite total:</p>
+<h3>Core Single-Threaded Isomorphic Cohort (Primary)</h3>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Platform</th>
+      <th>Coverage</th>
+      <th>vs Clang Geomean / Median (Wins)</th>
+      <th>vs Clang++ Geomean / Median (Wins)</th>
+      <th>vs rustc Geomean / Median (Wins)</th>
+      <th>vs Go Geomean / Median (Wins)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>148 / 161</td><td>0.913× / 0.984× (78/148)</td><td>0.920× / 0.987× (80/148)</td><td>0.843× / 0.904× (100/148)</td><td>0.534× / 0.626× (143/148)</td></tr>
+    <tr><td>Linux ARM64</td><td>148 / 161</td><td>0.850× / 0.954× (98/148)</td><td>0.802× / 0.906× (112/148)</td><td>0.785× / 0.861× (120/148)</td><td>0.506× / 0.596× (145/148)</td></tr>
+    <tr><td>Windows ARM64</td><td>148 / 161</td><td>0.895× / 0.964× (102/148)</td><td>0.874× / 0.959× (112/148)</td><td>0.828× / 0.897× (138/148)</td><td>0.639× / 0.726× (146/148)</td></tr>
+    <tr><td>macOS x86_64</td><td>148 / 161</td><td>0.871× / 0.927× (97/148)</td><td>0.908× / 0.953× (89/148)</td><td>0.797× / 0.853× (117/148)</td><td>0.569× / 0.659× (135/148)</td></tr>
+    <tr><td>Linux x86_64</td><td>148 / 161</td><td>0.881× / 0.971× (83/148)</td><td>0.845× / 0.930× (94/148)</td><td>0.823× / 0.910× (98/148)</td><td>0.534× / 0.624× (136/148)</td></tr>
+    <tr><td>Windows x86_64</td><td>148 / 161</td><td>0.903× / 0.960× (90/148)</td><td>0.869× / 0.981× (86/148)</td><td>0.835× / 0.908× (112/148)</td><td>0.608× / 0.683× (142/148)</td></tr>
+  </tbody>
+</table></div>
+<h3>Full Suite Reference (All Measured Workloads)</h3>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Platform</th>
+      <th>Coverage</th>
+      <th>vs Clang Geomean / Median (Wins)</th>
+      <th>vs Clang++ Geomean / Median (Wins)</th>
+      <th>vs rustc Geomean / Median (Wins)</th>
+      <th>vs Go Geomean / Median (Wins)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>161 / 161</td><td>0.902× / 0.983× (83/157)</td><td>0.904× / 0.987× (87/161)</td><td>0.830× / 0.911× (107/161)</td><td>0.547× / 0.640× (153/161)</td></tr>
+    <tr><td>Linux ARM64</td><td>161 / 161</td><td>0.829× / 0.953× (106/157)</td><td>0.777× / 0.898× (124/161)</td><td>0.771× / 0.861× (131/161)</td><td>0.514× / 0.598× (155/161)</td></tr>
+    <tr><td>Windows ARM64</td><td>161 / 161</td><td>0.881× / 0.960× (110/157)</td><td>0.853× / 0.958× (123/161)</td><td>0.817× / 0.902× (150/161)</td><td>0.642× / 0.725× (159/161)</td></tr>
+    <tr><td>macOS x86_64</td><td>161 / 161</td><td>0.853× / 0.927× (102/157)</td><td>0.876× / 0.955× (95/161)</td><td>0.772× / 0.856× (125/161)</td><td>0.578× / 0.662× (147/161)</td></tr>
+    <tr><td>Linux x86_64</td><td>161 / 161</td><td>0.852× / 0.967× (89/157)</td><td>0.805× / 0.905× (104/161)</td><td>0.798× / 0.907× (106/161)</td><td>0.538× / 0.635× (146/161)</td></tr>
+    <tr><td>Windows x86_64</td><td>161 / 161</td><td>0.887× / 0.953× (95/157)</td><td>0.843× / 0.977× (94/161)</td><td>0.823× / 0.908× (120/161)</td><td>0.612× / 0.677× (155/161)</td></tr>
+  </tbody>
+</table></div>
+<p>Note on cohorts separated from Core Single-Threaded (fairness v2): the 9 AES benchmarks now run symmetric pure-software byte algebra inside the Core cohort; stdlib crypto (<code>sha256_chain</code>/<code>md5_chain</code>, using ARM64 hardware SHA-256), microbenchmarks (<code>startup</code>, <code>fib</code>, <code>loop_sum</code>, <code>method_sum</code> with anti-folding runtime bounds), and concurrency benchmarks (Xu M:N cooperative coroutines vs Go goroutines, Rust OS <code>std::thread</code>/thread pools, and C pthreads/Win32 threads) are reported separately so Core geometric means reflect pure single-threaded isomorphic code.</p>
+
+<p>Representative cross-domain workload medians (the parenthesis is the ratio against the best Clang <code>O1</code>/<code>O2</code>/<code>O3</code> on the same platform; the full matrix is on the <a href="/benchmarks">multi-architecture benchmark dashboard</a>):</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Workload</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>2.79 ms (0.80×)</td><td>0.17 ms (0.47×)</td><td>13.50 ms (0.95×)</td><td>4.28 ms (0.95×)</td><td>0.33 ms (0.46×)</td><td>7.19 ms (1.22×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>10.58 ms (0.97×)</td><td>11.94 ms (0.98×)</td><td>21.80 ms (0.95×)</td><td>10.44 ms (0.78×)</td><td>5.53 ms (0.73×)</td><td>12.93 ms (0.78×)</td></tr>
+    <tr><td><code>fib</code></td><td>19.70 ms (0.85×)</td><td>13.05 ms (1.00×)</td><td>26.20 ms (0.95×)</td><td>30.93 ms (1.46×)</td><td>17.55 ms (1.45×)</td><td>30.50 ms (1.22×)</td></tr>
+    <tr><td><code>matmul</code></td><td>6.26 ms (0.64×)</td><td>4.71 ms (0.54×)</td><td>17.57 ms (0.84×)</td><td>9.46 ms (0.68×)</td><td>4.71 ms (0.60×)</td><td>11.03 ms (0.88×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>6.02 ms (0.45×)</td><td>3.00 ms (0.31×)</td><td>19.42 ms (0.77×)</td><td>10.02 ms (0.30×)</td><td>3.87 ms (0.31×)</td><td>10.81 ms (0.65×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>5.94 ms (1.13×)</td><td>0.39 ms (0.27×)</td><td>16.02 ms (0.86×)</td><td>11.19 ms (1.37×)</td><td>0.44 ms (0.30×)</td><td>7.95 ms (0.82×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>15.57 ms (0.59×)</td><td>10.21 ms (0.57×)</td><td>20.20 ms (0.62×)</td><td>38.71 ms (0.68×)</td><td>28.20 ms (1.19×)</td><td>35.28 ms (0.91×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>5.90 ms (0.92×)</td><td>4.87 ms (1.00×)</td><td>19.61 ms (0.98×)</td><td>8.81 ms (0.95×)</td><td>2.98 ms (0.91×)</td><td>13.91 ms (1.08×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>23.84 ms (1.16×)</td><td>20.24 ms (1.06×)</td><td>35.11 ms (1.02×)</td><td>28.02 ms (0.93×)</td><td>17.93 ms (0.76×)</td><td>31.83 ms (0.82×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>33.91 ms (0.91×)</td><td>24.81 ms (0.91×)</td><td>38.85 ms (0.99×)</td><td>38.40 ms (0.85×)</td><td>36.26 ms (0.96×)</td><td>39.59 ms (1.04×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>11.00 ms (1.01×)</td><td>9.44 ms (0.97×)</td><td>15.99 ms (0.85×)</td><td>38.46 ms (0.84×)</td><td>10.33 ms (1.03×)</td><td>17.59 ms (1.04×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>18.14 ms</td><td>33.02 ms</td><td>45.61 ms</td><td>19.96 ms</td><td>5.93 ms</td><td>16.05 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>3. Upgrade &amp; Downloads</h2>
+<p><code>Xu 0.19.2</code> supersedes <code>v0.19.1</code> and is recommended for all users. Upgrade compiler, standard library, and SDK tools together from the <a href="/download">Download center</a> or <a href="https://github.com/xulang-org/xu/releases/tag/v0.19.2">GitHub Releases v0.19.2</a>, and verify <a href="https://github.com/xulang-org/xu/releases/download/v0.19.2/SHA256SUMS">SHA256SUMS</a>.</p>

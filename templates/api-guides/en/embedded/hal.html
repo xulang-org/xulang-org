@@ -1,0 +1,32 @@
+<p class="lead">Chip-agnostic Embedded Hardware Abstraction Layer (HAL): defines <code>struct@</code> method-set contracts for GPIO, SPI, I2C, UART, PWM, ADC, and delays alongside chip-select transaction wrappers, register adapters, and host-side mocks.</p>
+
+<h2>Overview</h2>
+<ul>
+    <li><strong>Nine Core Peripheral Method Sets</strong>: Covers digital I/O (<code>InputPin</code>, <code>OutputPin</code>, <code>StatefulOutputPin</code>), synchronous buses (<code>SpiBus</code>, <code>I2cBus</code>), serial ports (<code>SerialPort</code>), pulse-width modulation (<code>PwmChannel</code>), analog-to-digital conversion (<code>AdcChannel</code>), and delays (<code>DelaySource</code>).</li>
+    <li><strong>Generic Peripheral Adapters</strong>: <code>SpiDevice#B, CS</code> manages chip-select assertion, bus flushing, and deassertion automatically; <code>I2cRegDevice#B</code> provides 8/16-bit big/little-endian register access and <code>update_bits_u8</code> bitmask updates.</li>
+    <li><strong>Unit Helpers &amp; Host Simulation</strong>: Ships <code>set_pwm_percent</code>, <code>adc_read_mv</code>, and deterministic host-side mocks (<code>MockPin</code>, <code>LoopbackSpiBus</code>, <code>MockI2cMemoryBus</code>, <code>LoopbackUart</code>, <code>MockPwm</code>, <code>MockAdc</code>) so sensor drivers can be tested on desktop before targeting <a href="/api/embedded/chips/esp32c3"><code>#embedded/chips/esp32c3</code></a>.</li>
+</ul>
+
+<h2>Examples</h2>
+
+<h3>I2C Register Manipulation and Millivolt ADC Reading</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>Example</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>embedded/hal</span>
+
+<span class="syn-kw">fn</span> main() {
+    $bus <span class="syn-flow">:=</span> hal.new_mock_i2c_bus()
+    bus.attach_device(72) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    $sensor <span class="syn-flow">:=</span> hal.new_i2c_reg_device(bus, 72) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    _ <span class="syn-flow">:=</span> sensor.write_u8(1, 96) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> sensor.update_bits_u8(1, 7, 5) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    cfg <span class="syn-flow">:=</span> sensor.read_u8(1) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    $adc <span class="syn-flow">:=</span> hal.new_mock_adc(12, 3300, 2048)
+    mv <span class="syn-flow">:=</span> hal.adc_read_mv(<span class="syn-borrow">$&amp;</span>adc) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    println(<span class="syn-str">"reg="</span> + str(cfg) + <span class="syn-str">" adc_mv="</span> + str(mv))
+}</code></pre></div>
+
+<h2>Declarations</h2>

@@ -1,0 +1,1389 @@
+<!--title: #github.com/xulang-org/packages/llm_metal-->
+<p class="crumb">API</p>
+<h1><code>#github.com/xulang-org/packages/llm_metal</code></h1>
+<!--xu-api-version: 0.19.2-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">导入方式: <code>llm_metal #github.com/xulang-org/packages/llm_metal</code></p>
+<p class="meta">公开 API: 46 函数, 24 方法, 10 类型, 29 常量, 0 方法集</p>
+<p class="lead"><code>github.com/xulang-org/packages/llm_metal</code> 面向 Apple Silicon 的端到端 Metal GPU 大模型推理与 LoRA 微调引擎，支持 GGUF / Safetensors 权重加载、K-Quant SIMD GEMV、PagedAttention KV 缓存、流式 UTF-8 解码与本地 LoRA 训练。</p>
+
+<h2>模块概述</h2>
+<ul>
+    <li><strong>权重加载与共享</strong>：直接将 <code>GGUF</code> 与 <code>Safetensors</code> 权重加载至 Metal GPU 显存（<code>load_gguf</code>、<code>load_safetensors</code>、<code>load_model</code>），并可通过 <code>share_model</code>（<code>SharedMetalModel</code>）在并发请求间安全共享只读权重。</li>
+    <li><strong>分页 KV 缓存与流式输出</strong>：提供连续 <code>MetalKVCache</code> 与分页 <code>MetalPagedKVCache</code> 推理（<code>generate_paged</code>）、对话模板拼接（<code>format_chat_prompt</code>）以及多字节字符安全的 <code>Utf8StreamDecoder</code>。</li>
+    <li><strong>端侧 LoRA 与音频语言模型</strong>：支持通过 <code>new_lora</code> 与 <code>train_lora_step</code> 进行本地 LoRA 微调，或通过 <code>prefill_embeddings_logits</code> 接入多模态及 <code>voice_tts</code> 语音合成流水线。</li>
+</ul>
+
+<h2>导入方式</h2>
+<div class="code-block-wrapper xu-local-only"><pre><code>llm_metal #github.com/xulang-org/packages/llm_metal</code></pre></div>
+
+<h2>API 详细声明</h2>
+<p class="note">github.com/xulang-org/packages · <a href="/zh/docs/packages">安装与使用</a></p>
+<article class="api-item" id="struct-MetalKVCache">
+<h2><code>struct MetalKVCache</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> MetalKVCache {
+    <span class="syn-kw">pub</span> max_seq <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> pos <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> closed <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 max_seq、pos、closed 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>max_seq</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>pos</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>closed</code> <span class="type">bool</span></dt><dd>字段（bool）</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-MetalPagedKVCache">
+<h2><code>struct MetalPagedKVCache</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> MetalPagedKVCache {
+    <span class="syn-kw">pub</span> max_seq <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> block_size <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> max_blocks <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> pos <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> closed <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 max_seq、block_size、max_blocks、pos、closed 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>max_seq</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>block_size</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>max_blocks</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>pos</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>closed</code> <span class="type">bool</span></dt><dd>字段（bool）</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-MetalLoRA">
+<h2><code>struct MetalLoRA</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> MetalLoRA {
+    <span class="syn-kw">pub</span> rank <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> alpha <span class="syn-type">f64</span>
+    <span class="syn-kw">pub</span> scale <span class="syn-type">f64</span>
+    <span class="syn-kw">pub</span> step <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> a_mat metal.F32Matrix
+    <span class="syn-kw">pub</span> b_mat metal.F32Matrix
+    <span class="syn-kw">pub</span> closed <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 rank、alpha、scale、step、a_mat 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>rank</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>alpha</code> <span class="type">f64</span></dt><dd>字段（f64）</dd>
+<dt><code>scale</code> <span class="type">f64</span></dt><dd>字段（f64）</dd>
+<dt><code>step</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>a_mat</code> <span class="type">metal.F32Matrix</span></dt><dd>字段（metal.F32Matrix）</dd>
+<dt><code>b_mat</code> <span class="type">metal.F32Matrix</span></dt><dd>字段（metal.F32Matrix）</dd>
+<dt><code>closed</code> <span class="type">bool</span></dt><dd>字段（bool）</dd>
+</dl>
+</article>
+<article class="api-item" id="new_kv_cache">
+<h2><code>new_kv_cache</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_kv_cache(m &amp;MetalModel, max_seq_req <span class="syn-type">int</span>) MetalKVCache</code></pre></div>
+<h3>用途</h3>
+<p>构造 kv cache。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>max_seq_req</code> <span class="type">int</span></dt><dd>max_seq_req（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MetalKVCache — 该类型的值</p>
+</article>
+<article class="api-item" id="-MetalKVCache-is_closed">
+<h2><code>(&amp;MetalKVCache) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (kv &amp;MetalKVCache) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MetalKVCache</code> 上的操作：判断是否 closed。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>kv</code> <span class="type">&amp;MetalKVCache</span></dt><dd>本次调用使用的 <code>MetalKVCache</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="--MetalKVCache-reset">
+<h2><code>($&amp;MetalKVCache) reset</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (kv <span class="syn-borrow">$&amp;</span>MetalKVCache) reset()</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;MetalKVCache</code> 上的操作：清空内部状态，可再写入或读取。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>本次调用使用的 <code>MetalKVCache</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="--MetalKVCache-truncate">
+<h2><code>($&amp;MetalKVCache) truncate</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (kv <span class="syn-borrow">$&amp;</span>MetalKVCache) truncate(new_pos <span class="syn-type">int</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;MetalKVCache</code> 上的操作：截断。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>本次调用使用的 <code>MetalKVCache</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>new_pos</code> <span class="type">int</span></dt><dd>new_pos（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="--MetalKVCache-close">
+<h2><code>($&amp;MetalKVCache) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (kv <span class="syn-borrow">$&amp;</span>MetalKVCache) close() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;MetalKVCache</code> 上的操作：关闭资源。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>本次调用使用的 <code>MetalKVCache</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="lookup_token_embeddings">
+<h2><code>lookup_token_embeddings</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> lookup_token_embeddings(m &amp;MetalModel, ids &amp;[]<span class="syn-type">int</span>) []<span class="syn-type">f32</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 lookup token embeddings 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>ids</code> <span class="type">&amp;[]int</span></dt><dd>ids（只读借用，调用方仍持有原值；类型 &amp;[]int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]f32 — 切片结果</p>
+</article>
+<article class="api-item" id="prefill_embeddings_logits">
+<h2><code>prefill_embeddings_logits</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> prefill_embeddings_logits(m &amp;MetalModel, kv <span class="syn-borrow">$&amp;</span>MetalKVCache, embeds_flat &amp;[]<span class="syn-type">f32</span>, seq_len <span class="syn-type">int</span>) []<span class="syn-type">f32</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 prefill embeddings logits 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>kv（独占借用，可修改原值；类型 $&amp;MetalKVCache）</dd>
+<dt><code>embeds_flat</code> <span class="type">&amp;[]f32</span></dt><dd>embeds_flat（只读借用，调用方仍持有原值；类型 &amp;[]f32）</dd>
+<dt><code>seq_len</code> <span class="type">int</span></dt><dd>seq_len（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]f32 — 切片结果</p>
+</article>
+<article class="api-item" id="format_chat_prefix">
+<h2><code>format_chat_prefix</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> format_chat_prefix(m &amp;MetalModel, system_prompt &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>格式化为 chat prefix。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>system_prompt</code> <span class="type">&amp;string</span></dt><dd>system_prompt（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="format_chat_turn_delta">
+<h2><code>format_chat_turn_delta</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> format_chat_turn_delta(m &amp;MetalModel, user_prompt &amp;<span class="syn-type">string</span>, has_system_prefix <span class="syn-type">bool</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>格式化为 chat turn delta。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>user_prompt</code> <span class="type">&amp;string</span></dt><dd>user_prompt（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+<dt><code>has_system_prefix</code> <span class="type">bool</span></dt><dd>has_system_prefix（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="format_chat_prompt">
+<h2><code>format_chat_prompt</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> format_chat_prompt(m &amp;MetalModel, system_prompt &amp;<span class="syn-type">string</span>, user_prompt &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>格式化为 chat prompt。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>system_prompt</code> <span class="type">&amp;string</span></dt><dd>system_prompt（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+<dt><code>user_prompt</code> <span class="type">&amp;string</span></dt><dd>user_prompt（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="is_valid_utf8_piece">
+<h2><code>is_valid_utf8_piece</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> is_valid_utf8_piece(s &amp;<span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>判断是否 valid utf8 piece。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>源字符串（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="struct-Utf8StreamDecoder">
+<h2><code>struct Utf8StreamDecoder</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Utf8StreamDecoder {
+
+}</code></pre></div>
+<h3>用途</h3>
+<p><code>Utf8StreamDecoder</code> 上下文或状态结构体。</p>
+<h3>公开字段</h3>
+<p class="api-none">此类型没有公开字段。</p>
+</article>
+<article class="api-item" id="new_utf8_stream_decoder">
+<h2><code>new_utf8_stream_decoder</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_utf8_stream_decoder() Utf8StreamDecoder</code></pre></div>
+<h3>用途</h3>
+<p>构造 utf8 stream decoder。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>Utf8StreamDecoder — 该类型的值</p>
+</article>
+<article class="api-item" id="-Utf8StreamDecoder-pending_bytes">
+<h2><code>(&amp;Utf8StreamDecoder) pending_bytes</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Utf8StreamDecoder) pending_bytes() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Utf8StreamDecoder</code> 上的操作：执行 pending bytes 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Utf8StreamDecoder</span></dt><dd>本次调用使用的 <code>Utf8StreamDecoder</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--Utf8StreamDecoder-push">
+<h2><code>($&amp;Utf8StreamDecoder) push</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d <span class="syn-borrow">$&amp;</span>Utf8StreamDecoder) push(piece &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Utf8StreamDecoder</code> 上的操作：压入。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">$&amp;Utf8StreamDecoder</span></dt><dd>本次调用使用的 <code>Utf8StreamDecoder</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>piece</code> <span class="type">&amp;string</span></dt><dd>piece（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="--Utf8StreamDecoder-flush">
+<h2><code>($&amp;Utf8StreamDecoder) flush</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d <span class="syn-borrow">$&amp;</span>Utf8StreamDecoder) flush() <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Utf8StreamDecoder</code> 上的操作：刷出缓冲。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">$&amp;Utf8StreamDecoder</span></dt><dd>本次调用使用的 <code>Utf8StreamDecoder</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="const-MAX_GENERATE_TOKENS">
+<h2><code>const MAX_GENERATE_TOKENS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_GENERATE_TOKENS = 65536</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_GENERATE_TOKENS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="forward_token_argmax">
+<h2><code>forward_token_argmax</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> forward_token_argmax(m &amp;MetalModel, kv <span class="syn-borrow">$&amp;</span>MetalKVCache, token <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 forward token argmax 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>kv（独占借用，可修改原值；类型 $&amp;MetalKVCache）</dd>
+<dt><code>token</code> <span class="type">int</span></dt><dd>token（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="forward_token_logits">
+<h2><code>forward_token_logits</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> forward_token_logits(m &amp;MetalModel, kv <span class="syn-borrow">$&amp;</span>MetalKVCache, token <span class="syn-type">int</span>) []<span class="syn-type">f32</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 forward token logits 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>kv（独占借用，可修改原值；类型 $&amp;MetalKVCache）</dd>
+<dt><code>token</code> <span class="type">int</span></dt><dd>token（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]f32 — 切片结果</p>
+</article>
+<article class="api-item" id="prefill_tokens">
+<h2><code>prefill_tokens</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> prefill_tokens(m &amp;MetalModel, kv <span class="syn-borrow">$&amp;</span>MetalKVCache, tokens &amp;[]<span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 prefill tokens 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>kv（独占借用，可修改原值；类型 $&amp;MetalKVCache）</dd>
+<dt><code>tokens</code> <span class="type">&amp;[]int</span></dt><dd>tokens（只读借用，调用方仍持有原值；类型 &amp;[]int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="prefill_tokens_logits">
+<h2><code>prefill_tokens_logits</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> prefill_tokens_logits(m &amp;MetalModel, kv <span class="syn-borrow">$&amp;</span>MetalKVCache, tokens &amp;[]<span class="syn-type">int</span>) []<span class="syn-type">f32</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 prefill tokens logits 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>kv（独占借用，可修改原值；类型 $&amp;MetalKVCache）</dd>
+<dt><code>tokens</code> <span class="type">&amp;[]int</span></dt><dd>tokens（只读借用，调用方仍持有原值；类型 &amp;[]int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]f32 — 切片结果</p>
+</article>
+<article class="api-item" id="generate">
+<h2><code>generate</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> generate(m &amp;MetalModel, prompt_ids &amp;[]<span class="syn-type">int</span>, max_gen <span class="syn-type">int</span>) []<span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>生成。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>prompt_ids</code> <span class="type">&amp;[]int</span></dt><dd>prompt_ids（只读借用，调用方仍持有原值；类型 &amp;[]int）</dd>
+<dt><code>max_gen</code> <span class="type">int</span></dt><dd>max_gen（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]int — 切片结果</p>
+</article>
+<article class="api-item" id="decode_tokens">
+<h2><code>decode_tokens</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decode_tokens(m &amp;MetalModel, ids &amp;[]<span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>解码 tokens 数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>ids</code> <span class="type">&amp;[]int</span></dt><dd>ids（只读借用，调用方仍持有原值；类型 &amp;[]int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="load_gguf_mmap">
+<h2><code>load_gguf_mmap</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> load_gguf_mmap(path <span class="syn-type">string</span>, max_seq_override <span class="syn-type">int</span>) MetalModel</code></pre></div>
+<h3>用途</h3>
+<p>执行 load gguf mmap 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>path</code> <span class="type">string</span></dt><dd>文件系统路径（string）</dd>
+<dt><code>max_seq_override</code> <span class="type">int</span></dt><dd>max_seq_override（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MetalModel — 该类型的值</p>
+</article>
+<article class="api-item" id="load_gguf">
+<h2><code>load_gguf</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> load_gguf(path <span class="syn-type">string</span>, max_seq_override <span class="syn-type">int</span>) MetalModel</code></pre></div>
+<h3>用途</h3>
+<p>执行 load gguf 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>path</code> <span class="type">string</span></dt><dd>文件系统路径（string）</dd>
+<dt><code>max_seq_override</code> <span class="type">int</span></dt><dd>max_seq_override（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MetalModel — 该类型的值</p>
+</article>
+<article class="api-item" id="--MetalModel-close">
+<h2><code>($&amp;MetalModel) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>MetalModel) close() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;MetalModel</code> 上的操作：关闭资源。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">$&amp;MetalModel</span></dt><dd>本次调用使用的 <code>MetalModel</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="const-MAX_GGUF_TENSORS">
+<h2><code>const MAX_GGUF_TENSORS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_GGUF_TENSORS = 65536</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_GGUF_TENSORS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_GGUF_KV_PAIRS">
+<h2><code>const MAX_GGUF_KV_PAIRS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_GGUF_KV_PAIRS = 65536</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_GGUF_KV_PAIRS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_GGUF_STRING_BYTES">
+<h2><code>const MAX_GGUF_STRING_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_GGUF_STRING_BYTES = 16777216</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_GGUF_STRING_BYTES</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_GGUF_ARRAY_DEPTH">
+<h2><code>const MAX_GGUF_ARRAY_DEPTH</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_GGUF_ARRAY_DEPTH = 4</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_GGUF_ARRAY_DEPTH</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_VOCAB_TOKENS">
+<h2><code>const MAX_VOCAB_TOKENS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_VOCAB_TOKENS = 1048576</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_VOCAB_TOKENS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_BPE_MERGES">
+<h2><code>const MAX_BPE_MERGES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_BPE_MERGES = 2097152</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_BPE_MERGES</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_SAFETENSORS_HEADER_BYTES">
+<h2><code>const MAX_SAFETENSORS_HEADER_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_SAFETENSORS_HEADER_BYTES = 67108864</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_SAFETENSORS_HEADER_BYTES</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_SAFETENSORS_TENSORS">
+<h2><code>const MAX_SAFETENSORS_TENSORS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_SAFETENSORS_TENSORS = 65536</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_SAFETENSORS_TENSORS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_MODEL_DIM">
+<h2><code>const MAX_MODEL_DIM</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_MODEL_DIM = 65536</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_MODEL_DIM</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_MODEL_HIDDEN_DIM">
+<h2><code>const MAX_MODEL_HIDDEN_DIM</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_MODEL_HIDDEN_DIM = 262144</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_MODEL_HIDDEN_DIM</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_MODEL_LAYERS">
+<h2><code>const MAX_MODEL_LAYERS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_MODEL_LAYERS = 1024</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_MODEL_LAYERS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_MODEL_SEQ_LEN">
+<h2><code>const MAX_MODEL_SEQ_LEN</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_MODEL_SEQ_LEN = 262144</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_MODEL_SEQ_LEN</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_TENSOR_ELEMENTS">
+<h2><code>const MAX_TENSOR_ELEMENTS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_TENSOR_ELEMENTS = 536870912</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_TENSOR_ELEMENTS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_LORA_RANK">
+<h2><code>const MAX_LORA_RANK</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_LORA_RANK = 4096</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_LORA_RANK</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_TOKENIZE_INPUT_BYTES">
+<h2><code>const MAX_TOKENIZE_INPUT_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_TOKENIZE_INPUT_BYTES = 4194304</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_TOKENIZE_INPUT_BYTES</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_BPE_CHUNK_BYTES">
+<h2><code>const MAX_BPE_CHUNK_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_BPE_CHUNK_BYTES = 1024</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_BPE_CHUNK_BYTES</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="check_gguf_header_counts">
+<h2><code>check_gguf_header_counts</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> check_gguf_header_counts(n_tensors <span class="syn-type">int</span>, n_kv <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 check gguf header counts 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>n_tensors</code> <span class="type">int</span></dt><dd>n_tensors（int）</dd>
+<dt><code>n_kv</code> <span class="type">int</span></dt><dd>n_kv（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="check_gguf_array_count">
+<h2><code>check_gguf_array_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> check_gguf_array_count(cnt <span class="syn-type">int</span>, limit <span class="syn-type">int</span>, label <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 check gguf array count 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>cnt</code> <span class="type">int</span></dt><dd>cnt（int）</dd>
+<dt><code>limit</code> <span class="type">int</span></dt><dd>limit（int）</dd>
+<dt><code>label</code> <span class="type">string</span></dt><dd>label（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="mul_tensor_dim_checked">
+<h2><code>mul_tensor_dim_checked</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> mul_tensor_dim_checked(cur <span class="syn-type">int</span>, d <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 mul tensor dim checked 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>cur</code> <span class="type">int</span></dt><dd>cur（int）</dd>
+<dt><code>d</code> <span class="type">int</span></dt><dd>d（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="align_gguf_data_base">
+<h2><code>align_gguf_data_base</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> align_gguf_data_base(pos <span class="syn-type">int</span>, align_in <span class="syn-type">int</span>, total <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 align gguf data base 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>pos</code> <span class="type">int</span></dt><dd>pos（int）</dd>
+<dt><code>align_in</code> <span class="type">int</span></dt><dd>align_in（int）</dd>
+<dt><code>total</code> <span class="type">int</span></dt><dd>total（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="check_model_hyperparams">
+<h2><code>check_model_hyperparams</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> check_model_hyperparams(dim <span class="syn-type">int</span>, hidden_dim <span class="syn-type">int</span>, n_layers <span class="syn-type">int</span>, n_heads <span class="syn-type">int</span>, n_kv_heads <span class="syn-type">int</span>, head_dim <span class="syn-type">int</span>, vocab_size <span class="syn-type">int</span>, max_seq <span class="syn-type">int</span>, rope_theta <span class="syn-type">f64</span>, eps <span class="syn-type">f64</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 check model hyperparams 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>dim</code> <span class="type">int</span></dt><dd>dim（int）</dd>
+<dt><code>hidden_dim</code> <span class="type">int</span></dt><dd>hidden_dim（int）</dd>
+<dt><code>n_layers</code> <span class="type">int</span></dt><dd>n_layers（int）</dd>
+<dt><code>n_heads</code> <span class="type">int</span></dt><dd>n_heads（int）</dd>
+<dt><code>n_kv_heads</code> <span class="type">int</span></dt><dd>n_kv_heads（int）</dd>
+<dt><code>head_dim</code> <span class="type">int</span></dt><dd>head_dim（int）</dd>
+<dt><code>vocab_size</code> <span class="type">int</span></dt><dd>vocab_size（int）</dd>
+<dt><code>max_seq</code> <span class="type">int</span></dt><dd>max_seq（int）</dd>
+<dt><code>rope_theta</code> <span class="type">f64</span></dt><dd>rope_theta（f64）</dd>
+<dt><code>eps</code> <span class="type">f64</span></dt><dd>eps（f64）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="check_kv_seq_bounds">
+<h2><code>check_kv_seq_bounds</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> check_kv_seq_bounds(max_seq <span class="syn-type">int</span>, block_size <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 check kv seq bounds 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>max_seq</code> <span class="type">int</span></dt><dd>max_seq（int）</dd>
+<dt><code>block_size</code> <span class="type">int</span></dt><dd>block_size（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="gguf_byte_size">
+<h2><code>gguf_byte_size</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> gguf_byte_size(gtype <span class="syn-type">int</span>, n_elems <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 gguf byte size 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>gtype</code> <span class="type">int</span></dt><dd>gtype（int）</dd>
+<dt><code>n_elems</code> <span class="type">int</span></dt><dd>n_elems（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="validate_gguf_file">
+<h2><code>validate_gguf_file</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> validate_gguf_file(path <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 validate gguf file 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>path</code> <span class="type">string</span></dt><dd>文件系统路径（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="validate_safetensors_file">
+<h2><code>validate_safetensors_file</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> validate_safetensors_file(path <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 validate safetensors file 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>path</code> <span class="type">string</span></dt><dd>文件系统路径（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="new_lora">
+<h2><code>new_lora</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_lora(m &amp;MetalModel, rank_req <span class="syn-type">int</span>, alpha_req <span class="syn-type">f64</span>) MetalLoRA</code></pre></div>
+<h3>用途</h3>
+<p>构造 lora。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>rank_req</code> <span class="type">int</span></dt><dd>rank_req（int）</dd>
+<dt><code>alpha_req</code> <span class="type">f64</span></dt><dd>alpha_req（f64）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MetalLoRA — 该类型的值</p>
+</article>
+<article class="api-item" id="-MetalLoRA-is_closed">
+<h2><code>(&amp;MetalLoRA) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (l &amp;MetalLoRA) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MetalLoRA</code> 上的操作：判断是否 closed。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>l</code> <span class="type">&amp;MetalLoRA</span></dt><dd>本次调用使用的 <code>MetalLoRA</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="--MetalLoRA-close">
+<h2><code>($&amp;MetalLoRA) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (l <span class="syn-borrow">$&amp;</span>MetalLoRA) close() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;MetalLoRA</code> 上的操作：关闭资源。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>l</code> <span class="type">$&amp;MetalLoRA</span></dt><dd>本次调用使用的 <code>MetalLoRA</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="forward_token_lora_argmax">
+<h2><code>forward_token_lora_argmax</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> forward_token_lora_argmax(m &amp;MetalModel, kv <span class="syn-borrow">$&amp;</span>MetalKVCache, lora &amp;MetalLoRA, token <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 forward token lora argmax 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>kv（独占借用，可修改原值；类型 $&amp;MetalKVCache）</dd>
+<dt><code>lora</code> <span class="type">&amp;MetalLoRA</span></dt><dd>lora（只读借用，调用方仍持有原值；类型 &amp;MetalLoRA）</dd>
+<dt><code>token</code> <span class="type">int</span></dt><dd>token（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="train_lora_step">
+<h2><code>train_lora_step</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> train_lora_step(m &amp;MetalModel, lora <span class="syn-borrow">$&amp;</span>MetalLoRA, input_ids &amp;[]<span class="syn-type">int</span>, target_ids &amp;[]<span class="syn-type">int</span>, lr <span class="syn-type">f64</span>, weight_decay <span class="syn-type">f64</span>) <span class="syn-type">f64</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 train lora step 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>lora</code> <span class="type">$&amp;MetalLoRA</span></dt><dd>lora（独占借用，可修改原值；类型 $&amp;MetalLoRA）</dd>
+<dt><code>input_ids</code> <span class="type">&amp;[]int</span></dt><dd>input_ids（只读借用，调用方仍持有原值；类型 &amp;[]int）</dd>
+<dt><code>target_ids</code> <span class="type">&amp;[]int</span></dt><dd>target_ids（只读借用，调用方仍持有原值；类型 &amp;[]int）</dd>
+<dt><code>lr</code> <span class="type">f64</span></dt><dd>lr（f64）</dd>
+<dt><code>weight_decay</code> <span class="type">f64</span></dt><dd>weight_decay（f64）</dd>
+</dl>
+<h3>返回值</h3>
+<p>f64 — 该类型的值</p>
+</article>
+<article class="api-item" id="struct-SharedMetalModel">
+<h2><code>struct SharedMetalModel</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> SharedMetalModel {
+    <span class="syn-kw">pub</span> cfg MetalConfig
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 cfg 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>cfg</code> <span class="type">MetalConfig</span></dt><dd>字段（MetalConfig）</dd>
+</dl>
+</article>
+<article class="api-item" id="-MetalModel-is_closed">
+<h2><code>(&amp;MetalModel) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;MetalModel) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MetalModel</code> 上的操作：判断是否 closed。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>本次调用使用的 <code>MetalModel</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-MetalModel-inflight_count">
+<h2><code>(&amp;MetalModel) inflight_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;MetalModel) inflight_count() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MetalModel</code> 上的操作：执行 inflight count 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>本次调用使用的 <code>MetalModel</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="share_model">
+<h2><code>share_model</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> share_model(m MetalModel) SharedMetalModel</code></pre></div>
+<h3>用途</h3>
+<p>执行 share model 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">MetalModel</span></dt><dd>m（MetalModel）</dd>
+</dl>
+<h3>返回值</h3>
+<p>SharedMetalModel — 该类型的值</p>
+</article>
+<article class="api-item" id="-SharedMetalModel-dup">
+<h2><code>(&amp;SharedMetalModel) dup</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedMetalModel) dup() SharedMetalModel</code></pre></div>
+<h3>用途</h3>
+<p>创建并返回持有独立状态或底层的副本对象。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedMetalModel</span></dt><dd>本次调用使用的 <code>SharedMetalModel</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>SharedMetalModel — 该类型的值</p>
+</article>
+<article class="api-item" id="-SharedMetalModel-is_closed">
+<h2><code>(&amp;SharedMetalModel) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedMetalModel) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;SharedMetalModel</code> 上的操作：判断是否 closed。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedMetalModel</span></dt><dd>本次调用使用的 <code>SharedMetalModel</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-SharedMetalModel-inflight_count">
+<h2><code>(&amp;SharedMetalModel) inflight_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedMetalModel) inflight_count() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;SharedMetalModel</code> 上的操作：执行 inflight count 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedMetalModel</span></dt><dd>本次调用使用的 <code>SharedMetalModel</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--SharedMetalModel-close">
+<h2><code>($&amp;SharedMetalModel) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s <span class="syn-borrow">$&amp;</span>SharedMetalModel) close() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;SharedMetalModel</code> 上的操作：关闭资源。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;SharedMetalModel</span></dt><dd>本次调用使用的 <code>SharedMetalModel</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-SharedMetalModel-new_kv_cache">
+<h2><code>(&amp;SharedMetalModel) new_kv_cache</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedMetalModel) new_kv_cache(max_seq_req <span class="syn-type">int</span>) MetalKVCache</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;SharedMetalModel</code> 上的操作：构造 kv cache。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedMetalModel</span></dt><dd>本次调用使用的 <code>SharedMetalModel</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>max_seq_req</code> <span class="type">int</span></dt><dd>max_seq_req（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MetalKVCache — 该类型的值</p>
+</article>
+<article class="api-item" id="-SharedMetalModel-new_paged_kv_cache">
+<h2><code>(&amp;SharedMetalModel) new_paged_kv_cache</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedMetalModel) new_paged_kv_cache(max_seq_req <span class="syn-type">int</span>, block_size_req <span class="syn-type">int</span>) MetalPagedKVCache</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;SharedMetalModel</code> 上的操作：构造 paged kv cache。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedMetalModel</span></dt><dd>本次调用使用的 <code>SharedMetalModel</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>max_seq_req</code> <span class="type">int</span></dt><dd>max_seq_req（int）</dd>
+<dt><code>block_size_req</code> <span class="type">int</span></dt><dd>block_size_req（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MetalPagedKVCache — 该类型的值</p>
+</article>
+<article class="api-item" id="-SharedMetalModel-forward_token_argmax">
+<h2><code>(&amp;SharedMetalModel) forward_token_argmax</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedMetalModel) forward_token_argmax(kv <span class="syn-borrow">$&amp;</span>MetalKVCache, token <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;SharedMetalModel</code> 上的操作：执行 forward token argmax 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedMetalModel</span></dt><dd>本次调用使用的 <code>SharedMetalModel</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>kv（独占借用，可修改原值；类型 $&amp;MetalKVCache）</dd>
+<dt><code>token</code> <span class="type">int</span></dt><dd>token（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-SharedMetalModel-forward_token_paged_argmax">
+<h2><code>(&amp;SharedMetalModel) forward_token_paged_argmax</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedMetalModel) forward_token_paged_argmax(kv <span class="syn-borrow">$&amp;</span>MetalPagedKVCache, token <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;SharedMetalModel</code> 上的操作：执行 forward token paged argmax 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedMetalModel</span></dt><dd>本次调用使用的 <code>SharedMetalModel</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalPagedKVCache</span></dt><dd>kv（独占借用，可修改原值；类型 $&amp;MetalPagedKVCache）</dd>
+<dt><code>token</code> <span class="type">int</span></dt><dd>token（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-SharedMetalModel-generate">
+<h2><code>(&amp;SharedMetalModel) generate</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedMetalModel) generate(prompt_ids &amp;[]<span class="syn-type">int</span>, max_gen <span class="syn-type">int</span>) []<span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;SharedMetalModel</code> 上的操作：生成。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedMetalModel</span></dt><dd>本次调用使用的 <code>SharedMetalModel</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>prompt_ids</code> <span class="type">&amp;[]int</span></dt><dd>prompt_ids（只读借用，调用方仍持有原值；类型 &amp;[]int）</dd>
+<dt><code>max_gen</code> <span class="type">int</span></dt><dd>max_gen（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]int — 切片结果</p>
+</article>
+<article class="api-item" id="new_paged_kv_cache">
+<h2><code>new_paged_kv_cache</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_paged_kv_cache(m &amp;MetalModel, max_seq_req <span class="syn-type">int</span>, block_size_req <span class="syn-type">int</span>) MetalPagedKVCache</code></pre></div>
+<h3>用途</h3>
+<p>构造 paged kv cache。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>max_seq_req</code> <span class="type">int</span></dt><dd>max_seq_req（int）</dd>
+<dt><code>block_size_req</code> <span class="type">int</span></dt><dd>block_size_req（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MetalPagedKVCache — 该类型的值</p>
+</article>
+<article class="api-item" id="-MetalPagedKVCache-is_closed">
+<h2><code>(&amp;MetalPagedKVCache) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (kv &amp;MetalPagedKVCache) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MetalPagedKVCache</code> 上的操作：判断是否 closed。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>kv</code> <span class="type">&amp;MetalPagedKVCache</span></dt><dd>本次调用使用的 <code>MetalPagedKVCache</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="--MetalPagedKVCache-reset">
+<h2><code>($&amp;MetalPagedKVCache) reset</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (kv <span class="syn-borrow">$&amp;</span>MetalPagedKVCache) reset()</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;MetalPagedKVCache</code> 上的操作：清空内部状态，可再写入或读取。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>kv</code> <span class="type">$&amp;MetalPagedKVCache</span></dt><dd>本次调用使用的 <code>MetalPagedKVCache</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="--MetalPagedKVCache-close">
+<h2><code>($&amp;MetalPagedKVCache) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (kv <span class="syn-borrow">$&amp;</span>MetalPagedKVCache) close() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;MetalPagedKVCache</code> 上的操作：关闭资源。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>kv</code> <span class="type">$&amp;MetalPagedKVCache</span></dt><dd>本次调用使用的 <code>MetalPagedKVCache</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="forward_token_paged_argmax">
+<h2><code>forward_token_paged_argmax</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> forward_token_paged_argmax(m &amp;MetalModel, kv <span class="syn-borrow">$&amp;</span>MetalPagedKVCache, token <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 forward token paged argmax 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalPagedKVCache</span></dt><dd>kv（独占借用，可修改原值；类型 $&amp;MetalPagedKVCache）</dd>
+<dt><code>token</code> <span class="type">int</span></dt><dd>token（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="generate_paged">
+<h2><code>generate_paged</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> generate_paged(m &amp;MetalModel, prompt_ids &amp;[]<span class="syn-type">int</span>, max_gen <span class="syn-type">int</span>, block_size <span class="syn-type">int</span>) []<span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 generate paged 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>prompt_ids</code> <span class="type">&amp;[]int</span></dt><dd>prompt_ids（只读借用，调用方仍持有原值；类型 &amp;[]int）</dd>
+<dt><code>max_gen</code> <span class="type">int</span></dt><dd>max_gen（int）</dd>
+<dt><code>block_size</code> <span class="type">int</span></dt><dd>block_size（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]int — 切片结果</p>
+</article>
+<article class="api-item" id="load_safetensors_mmap">
+<h2><code>load_safetensors_mmap</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> load_safetensors_mmap(path <span class="syn-type">string</span>, max_seq_override <span class="syn-type">int</span>) MetalModel</code></pre></div>
+<h3>用途</h3>
+<p>执行 load safetensors mmap 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>path</code> <span class="type">string</span></dt><dd>文件系统路径（string）</dd>
+<dt><code>max_seq_override</code> <span class="type">int</span></dt><dd>max_seq_override（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MetalModel — 该类型的值</p>
+</article>
+<article class="api-item" id="load_safetensors">
+<h2><code>load_safetensors</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> load_safetensors(path <span class="syn-type">string</span>, max_seq_override <span class="syn-type">int</span>) MetalModel</code></pre></div>
+<h3>用途</h3>
+<p>执行 load safetensors 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>path</code> <span class="type">string</span></dt><dd>文件系统路径（string）</dd>
+<dt><code>max_seq_override</code> <span class="type">int</span></dt><dd>max_seq_override（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MetalModel — 该类型的值</p>
+</article>
+<article class="api-item" id="load_model_mmap">
+<h2><code>load_model_mmap</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> load_model_mmap(path <span class="syn-type">string</span>, max_seq_override <span class="syn-type">int</span>) MetalModel</code></pre></div>
+<h3>用途</h3>
+<p>执行 load model mmap 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>path</code> <span class="type">string</span></dt><dd>文件系统路径（string）</dd>
+<dt><code>max_seq_override</code> <span class="type">int</span></dt><dd>max_seq_override（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MetalModel — 该类型的值</p>
+</article>
+<article class="api-item" id="load_model">
+<h2><code>load_model</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> load_model(path <span class="syn-type">string</span>, max_seq_override <span class="syn-type">int</span>) MetalModel</code></pre></div>
+<h3>用途</h3>
+<p>执行 load model 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>path</code> <span class="type">string</span></dt><dd>文件系统路径（string）</dd>
+<dt><code>max_seq_override</code> <span class="type">int</span></dt><dd>max_seq_override（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MetalModel — 该类型的值</p>
+</article>
+<article class="api-item" id="struct-SampleConfig">
+<h2><code>struct SampleConfig</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> SampleConfig {
+    <span class="syn-kw">pub</span> temperature <span class="syn-type">f64</span>
+    <span class="syn-kw">pub</span> top_k <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> top_p <span class="syn-type">f64</span>
+    <span class="syn-kw">pub</span> repeat_penalty <span class="syn-type">f64</span>
+    <span class="syn-kw">pub</span> seed <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> allowed_min_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> allowed_max_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> allowed_eos_id <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>Llm_metal 配置参数与选项集合。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>temperature</code> <span class="type">f64</span></dt><dd>字段（f64）</dd>
+<dt><code>top_k</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>top_p</code> <span class="type">f64</span></dt><dd>字段（f64）</dd>
+<dt><code>repeat_penalty</code> <span class="type">f64</span></dt><dd>字段（f64）</dd>
+<dt><code>seed</code> <span class="type">int</span></dt><dd>随机种子</dd>
+<dt><code>allowed_min_id</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>allowed_max_id</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>allowed_eos_id</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+</dl>
+</article>
+<article class="api-item" id="default_sample_config">
+<h2><code>default_sample_config</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> default_sample_config() SampleConfig</code></pre></div>
+<h3>用途</h3>
+<p>执行 default sample config 操作。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>SampleConfig — 该类型的值</p>
+</article>
+<article class="api-item" id="sample_logits">
+<h2><code>sample_logits</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> sample_logits(logits &amp;[]<span class="syn-type">f32</span>, recent &amp;[]<span class="syn-type">int</span>, cfg &amp;SampleConfig, step <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 sample logits 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>logits</code> <span class="type">&amp;[]f32</span></dt><dd>logits（只读借用，调用方仍持有原值；类型 &amp;[]f32）</dd>
+<dt><code>recent</code> <span class="type">&amp;[]int</span></dt><dd>recent（只读借用，调用方仍持有原值；类型 &amp;[]int）</dd>
+<dt><code>cfg</code> <span class="type">&amp;SampleConfig</span></dt><dd>cfg（只读借用，调用方仍持有原值；类型 &amp;SampleConfig）</dd>
+<dt><code>step</code> <span class="type">int</span></dt><dd>step（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="generate_stream_with_kv">
+<h2><code>generate_stream_with_kv</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> generate_stream_with_kv(m &amp;MetalModel, kv <span class="syn-borrow">$&amp;</span>MetalKVCache, prompt_ids &amp;[]<span class="syn-type">int</span>, max_gen <span class="syn-type">int</span>, cfg &amp;SampleConfig, on_token <span class="syn-kw">fn</span>(<span class="syn-type">int</span>) <span class="syn-type">bool</span>) []<span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 generate stream with kv 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>kv（独占借用，可修改原值；类型 $&amp;MetalKVCache）</dd>
+<dt><code>prompt_ids</code> <span class="type">&amp;[]int</span></dt><dd>prompt_ids（只读借用，调用方仍持有原值；类型 &amp;[]int）</dd>
+<dt><code>max_gen</code> <span class="type">int</span></dt><dd>max_gen（int）</dd>
+<dt><code>cfg</code> <span class="type">&amp;SampleConfig</span></dt><dd>cfg（只读借用，调用方仍持有原值；类型 &amp;SampleConfig）</dd>
+<dt><code>on_token</code> <span class="type">fn(int) bool</span></dt><dd>on_token（函数值；类型 fn(int) bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]int — 切片结果</p>
+</article>
+<article class="api-item" id="generate_stream">
+<h2><code>generate_stream</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> generate_stream(m &amp;MetalModel, prompt_ids &amp;[]<span class="syn-type">int</span>, max_gen <span class="syn-type">int</span>, cfg &amp;SampleConfig, on_token <span class="syn-kw">fn</span>(<span class="syn-type">int</span>) <span class="syn-type">bool</span>) []<span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>生成流。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>prompt_ids</code> <span class="type">&amp;[]int</span></dt><dd>prompt_ids（只读借用，调用方仍持有原值；类型 &amp;[]int）</dd>
+<dt><code>max_gen</code> <span class="type">int</span></dt><dd>max_gen（int）</dd>
+<dt><code>cfg</code> <span class="type">&amp;SampleConfig</span></dt><dd>cfg（只读借用，调用方仍持有原值；类型 &amp;SampleConfig）</dd>
+<dt><code>on_token</code> <span class="type">fn(int) bool</span></dt><dd>on_token（函数值；类型 fn(int) bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]int — 切片结果</p>
+</article>
+<article class="api-item" id="generate_text_stream">
+<h2><code>generate_text_stream</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> generate_text_stream(m &amp;MetalModel, kv <span class="syn-borrow">$&amp;</span>MetalKVCache, delta_prompt &amp;<span class="syn-type">string</span>, max_gen <span class="syn-type">int</span>, cfg &amp;SampleConfig, on_text <span class="syn-kw">fn</span>(<span class="syn-type">string</span>) <span class="syn-type">bool</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>生成文本流。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>kv（独占借用，可修改原值；类型 $&amp;MetalKVCache）</dd>
+<dt><code>delta_prompt</code> <span class="type">&amp;string</span></dt><dd>delta_prompt（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+<dt><code>max_gen</code> <span class="type">int</span></dt><dd>max_gen（int）</dd>
+<dt><code>cfg</code> <span class="type">&amp;SampleConfig</span></dt><dd>cfg（只读借用，调用方仍持有原值；类型 &amp;SampleConfig）</dd>
+<dt><code>on_text</code> <span class="type">fn(string) bool</span></dt><dd>on_text（函数值；类型 fn(string) bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="generate_sampled">
+<h2><code>generate_sampled</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> generate_sampled(m &amp;MetalModel, prompt_ids &amp;[]<span class="syn-type">int</span>, max_gen <span class="syn-type">int</span>, cfg &amp;SampleConfig) []<span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 generate sampled 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>prompt_ids</code> <span class="type">&amp;[]int</span></dt><dd>prompt_ids（只读借用，调用方仍持有原值；类型 &amp;[]int）</dd>
+<dt><code>max_gen</code> <span class="type">int</span></dt><dd>max_gen（int）</dd>
+<dt><code>cfg</code> <span class="type">&amp;SampleConfig</span></dt><dd>cfg（只读借用，调用方仍持有原值；类型 &amp;SampleConfig）</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]int — 切片结果</p>
+</article>
+<article class="api-item" id="const-TEMPLATE_RAW">
+<h2><code>const TEMPLATE_RAW</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> TEMPLATE_RAW = 0</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>TEMPLATE_RAW</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-TEMPLATE_CHATML">
+<h2><code>const TEMPLATE_CHATML</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> TEMPLATE_CHATML = 1</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>TEMPLATE_CHATML</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-TEMPLATE_LLAMA3">
+<h2><code>const TEMPLATE_LLAMA3</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> TEMPLATE_LLAMA3 = 2</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>TEMPLATE_LLAMA3</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-TEMPLATE_GEMMA">
+<h2><code>const TEMPLATE_GEMMA</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> TEMPLATE_GEMMA = 3</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>TEMPLATE_GEMMA</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-TEMPLATE_MISTRAL">
+<h2><code>const TEMPLATE_MISTRAL</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> TEMPLATE_MISTRAL = 4</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>TEMPLATE_MISTRAL</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="is_eos_token">
+<h2><code>is_eos_token</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> is_eos_token(m &amp;MetalModel, tok <span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>判断是否 eos token。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>tok</code> <span class="type">int</span></dt><dd>tok（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="encode_text">
+<h2><code>encode_text</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> encode_text(m &amp;MetalModel, input_raw &amp;<span class="syn-type">string</span>) []<span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>编码 text 数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>input_raw</code> <span class="type">&amp;string</span></dt><dd>input_raw（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]int — 切片结果</p>
+</article>
+<article class="api-item" id="decode_token_piece">
+<h2><code>decode_token_piece</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decode_token_piece(m &amp;MetalModel, tid <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>解码 token piece 数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>tid</code> <span class="type">int</span></dt><dd>tid（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="decode_tokens_text">
+<h2><code>decode_tokens_text</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decode_tokens_text(m &amp;MetalModel, ids &amp;[]<span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>解码 tokens text 数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;MetalModel）</dd>
+<dt><code>ids</code> <span class="type">&amp;[]int</span></dt><dd>ids（只读借用，调用方仍持有原值；类型 &amp;[]int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="const-WT_F32">
+<h2><code>const WT_F32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> WT_F32 = 0</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>WT_F32</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-WT_Q4_0">
+<h2><code>const WT_Q4_0</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> WT_Q4_0 = 2</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>WT_Q4_0</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-WT_Q5_0">
+<h2><code>const WT_Q5_0</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> WT_Q5_0 = 6</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>WT_Q5_0</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-WT_Q8_0">
+<h2><code>const WT_Q8_0</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> WT_Q8_0 = 8</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>WT_Q8_0</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-WT_Q4_K">
+<h2><code>const WT_Q4_K</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> WT_Q4_K = 12</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>WT_Q4_K</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-WT_Q5_K">
+<h2><code>const WT_Q5_K</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> WT_Q5_K = 13</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>WT_Q5_K</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-WT_Q6_K">
+<h2><code>const WT_Q6_K</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> WT_Q6_K = 14</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>WT_Q6_K</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="struct-MetalConfig">
+<h2><code>struct MetalConfig</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> MetalConfig {
+    <span class="syn-kw">pub</span> arch <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> dim <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> hidden_dim <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> n_layers <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> n_heads <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> n_kv_heads <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> vocab_size <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> max_seq_len <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> head_dim <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> q_dim <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> kv_dim <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> rope_theta <span class="syn-type">f64</span>
+    <span class="syn-kw">pub</span> rope_interleaved <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> eps <span class="syn-type">f64</span>
+    <span class="syn-kw">pub</span> tied_output <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> bos_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> eos_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> tok_model <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> is_gpt2_tok <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> chat_template <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> chat_template_kind <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> eos_ids []<span class="syn-type">int</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>Llm_metal 配置参数与选项集合。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>arch</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>dim</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>hidden_dim</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>n_layers</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>n_heads</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>n_kv_heads</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>vocab_size</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>max_seq_len</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>head_dim</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>q_dim</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>kv_dim</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>rope_theta</code> <span class="type">f64</span></dt><dd>字段（f64）</dd>
+<dt><code>rope_interleaved</code> <span class="type">bool</span></dt><dd>字段（bool）</dd>
+<dt><code>eps</code> <span class="type">f64</span></dt><dd>字段（f64）</dd>
+<dt><code>tied_output</code> <span class="type">bool</span></dt><dd>字段（bool）</dd>
+<dt><code>bos_id</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>eos_id</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>tok_model</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>is_gpt2_tok</code> <span class="type">bool</span></dt><dd>字段（bool）</dd>
+<dt><code>chat_template</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>chat_template_kind</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>eos_ids</code> <span class="type">[]int</span></dt><dd>字段（[]int）</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-GpuWeightRef">
+<h2><code>struct GpuWeightRef</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> GpuWeightRef {
+    <span class="syn-kw">pub</span> kind <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> idx <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> rows <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> cols <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 kind、idx、rows、cols 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>kind</code> <span class="type">int</span></dt><dd>类型标签</dd>
+<dt><code>idx</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>rows</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>cols</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-MetalLayerWeights">
+<h2><code>struct MetalLayerWeights</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> MetalLayerWeights {
+    <span class="syn-kw">pub</span> attn_norm_idx <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> wq GpuWeightRef
+    <span class="syn-kw">pub</span> wk GpuWeightRef
+    <span class="syn-kw">pub</span> wv GpuWeightRef
+    <span class="syn-kw">pub</span> wo GpuWeightRef
+    <span class="syn-kw">pub</span> bq_idx <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> bk_idx <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> bv_idx <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> q_norm_idx <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> k_norm_idx <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> ffn_norm_idx <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> wg GpuWeightRef
+    <span class="syn-kw">pub</span> wu GpuWeightRef
+    <span class="syn-kw">pub</span> wd GpuWeightRef
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 attn_norm_idx、wq、wk、wv、wo 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>attn_norm_idx</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>wq</code> <span class="type">GpuWeightRef</span></dt><dd>字段（GpuWeightRef）</dd>
+<dt><code>wk</code> <span class="type">GpuWeightRef</span></dt><dd>字段（GpuWeightRef）</dd>
+<dt><code>wv</code> <span class="type">GpuWeightRef</span></dt><dd>字段（GpuWeightRef）</dd>
+<dt><code>wo</code> <span class="type">GpuWeightRef</span></dt><dd>字段（GpuWeightRef）</dd>
+<dt><code>bq_idx</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>bk_idx</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>bv_idx</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>q_norm_idx</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>k_norm_idx</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>ffn_norm_idx</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>wg</code> <span class="type">GpuWeightRef</span></dt><dd>字段（GpuWeightRef）</dd>
+<dt><code>wu</code> <span class="type">GpuWeightRef</span></dt><dd>字段（GpuWeightRef）</dd>
+<dt><code>wd</code> <span class="type">GpuWeightRef</span></dt><dd>字段（GpuWeightRef）</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-MetalModel">
+<h2><code>struct MetalModel</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> MetalModel {
+    <span class="syn-kw">pub</span> dev metal.Device
+    <span class="syn-kw">pub</span> cfg MetalConfig
+    <span class="syn-kw">pub</span> vocab []<span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> vocab_map map[<span class="syn-type">string</span>]<span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> bpe_merges map[<span class="syn-type">string</span>]<span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> embed_table metal.F32Matrix
+    <span class="syn-kw">pub</span> norm_idx <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> lm_head GpuWeightRef
+    <span class="syn-kw">pub</span> layers []MetalLayerWeights
+    <span class="syn-kw">pub</span> f32_mats []metal.F32Matrix
+    <span class="syn-kw">pub</span> q4_mats []metal.Q4Matrix
+    <span class="syn-kw">pub</span> q5_mats []metal.Q5Matrix
+    <span class="syn-kw">pub</span> q8_mats []metal.Q8Matrix
+    <span class="syn-kw">pub</span> q4k_mats []metal.Q4KMatrix
+    <span class="syn-kw">pub</span> q5k_mats []metal.Q5KMatrix
+    <span class="syn-kw">pub</span> q6k_mats []metal.Q6KMatrix
+    <span class="syn-kw">pub</span> closed <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 dev、cfg、vocab、vocab_map、bpe_merges 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">metal.Device</span></dt><dd>字段（metal.Device）</dd>
+<dt><code>cfg</code> <span class="type">MetalConfig</span></dt><dd>字段（MetalConfig）</dd>
+<dt><code>vocab</code> <span class="type">[]string</span></dt><dd>字段（[]string）</dd>
+<dt><code>vocab_map</code> <span class="type">map[string]int</span></dt><dd>字段（map[string]int）</dd>
+<dt><code>bpe_merges</code> <span class="type">map[string]int</span></dt><dd>字段（map[string]int）</dd>
+<dt><code>embed_table</code> <span class="type">metal.F32Matrix</span></dt><dd>字段（metal.F32Matrix）</dd>
+<dt><code>norm_idx</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>lm_head</code> <span class="type">GpuWeightRef</span></dt><dd>字段（GpuWeightRef）</dd>
+<dt><code>layers</code> <span class="type">[]MetalLayerWeights</span></dt><dd>字段（[]MetalLayerWeights）</dd>
+<dt><code>f32_mats</code> <span class="type">[]metal.F32Matrix</span></dt><dd>字段（[]metal.F32Matrix）</dd>
+<dt><code>q4_mats</code> <span class="type">[]metal.Q4Matrix</span></dt><dd>字段（[]metal.Q4Matrix）</dd>
+<dt><code>q5_mats</code> <span class="type">[]metal.Q5Matrix</span></dt><dd>字段（[]metal.Q5Matrix）</dd>
+<dt><code>q8_mats</code> <span class="type">[]metal.Q8Matrix</span></dt><dd>字段（[]metal.Q8Matrix）</dd>
+<dt><code>q4k_mats</code> <span class="type">[]metal.Q4KMatrix</span></dt><dd>字段（[]metal.Q4KMatrix）</dd>
+<dt><code>q5k_mats</code> <span class="type">[]metal.Q5KMatrix</span></dt><dd>字段（[]metal.Q5KMatrix）</dd>
+<dt><code>q6k_mats</code> <span class="type">[]metal.Q6KMatrix</span></dt><dd>字段（[]metal.Q6KMatrix）</dd>
+<dt><code>closed</code> <span class="type">bool</span></dt><dd>字段（bool）</dd>
+</dl>
+</article>

@@ -1,0 +1,110 @@
+name: Cloudflare Pages
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  repository_dispatch:
+    types: [subsite-deployed]
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cf-pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Sync live ecosystem manifests and federated search
+        run: python3 scripts/sync-ecosystem.py --fetch-live --write-snapshot
+      - name: Test static site
+        run: make check
+      - name: Resolve the selected official SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/resolve-xu-release.py --version "$(cat VERSION)" --github-env "$GITHUB_ENV"
+      - name: Install the published native SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p build/xu-sdk
+          gh release download "v$XU_RELEASE_VERSION" --repo xulang-org/xu \
+            --pattern "$XU_SDK_ARCHIVE" --dir build/xu-sdk
+          cd build/xu-sdk
+          printf '%s  %s\n' "$XU_SDK_SHA256" "$XU_SDK_ARCHIVE" | sha256sum --check
+          tar -xzf "$XU_SDK_ARCHIVE"
+          test "$(cat "xu-v$XU_RELEASE_VERSION/VERSION")" = "$XU_RELEASE_VERSION"
+          echo "XU_ROOT=$GITHUB_WORKSPACE/build/xu-sdk/xu-v$XU_RELEASE_VERSION" >> "$GITHUB_ENV"
+      - name: Verify the website installer with the released SDK
+        run: python3 scripts/check-online-installer.py --sdk-root "$XU_ROOT"
+      - name: Verify function-local API examples
+        run: python3 scripts/check-api-examples.py --xu "$XU_ROOT/bin/xu"
+      - name: Generate API from the same released SDK
+        run: make api XU_PACKAGES_ROOT="$XU_ROOT/packages"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install pinned WASM optimizer
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Checkout Nexus Engine for procedural 3D mascot
+        uses: actions/checkout@v4
+        with:
+          repository: xulang-org/nexus
+          ref: main
+          path: build/nexus
+      - name: Compile playground runtime with Xu
+        run: ./scripts/build-playground.sh
+      - name: Test Xu playground execution
+        run: make check-playground
+      - name: Build static site
+        run: python3 scripts/build-static.py --base-path "" --xu-version "$XU_RELEASE_VERSION" --require-playground
+      - name: Upload built site artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xulang-org-dist
+          path: dist
+          retention-days: 7
+
+  deploy:
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Download built site artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: xulang-org-dist
+          path: dist
+      - name: Check Cloudflare credentials
+        id: cf
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Deploy to Cloudflare Pages
+        if: ${{ steps.cf.outputs.enabled == 'true' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=xulang-org --branch=${{ github.ref_name }}

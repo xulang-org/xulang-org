@@ -1,0 +1,1148 @@
+@main
+
+fm #"github.com/xulang-org/nexus/foundation/math"
+meshes #"github.com/xulang-org/nexus/resources/mesh"
+scene #"github.com/xulang-org/nexus/scene"
+#errors
+#math
+#os
+
+const MAGIC_XUN1 = 0x314e5558
+const MAGIC_XUS1 = 0x31535558
+const MAGIC_XUG1 = 0x31475558
+const MAGIC_XUF1 = 0x31465558
+
+const MAX_PARTS = 64
+const MAX_STDIN_BYTES = 65536
+
+const META_HEADER_BYTES = 60
+const META_PART_BYTES = 40
+const SIM_HEADER_BYTES = 104
+const SIM_PART_BYTES = 144
+const STEP_CMD_BYTES = 72
+const PICK_CMD_BYTES = 32
+const FRAME_HEADER_BYTES = 176
+const FRAME_PART_BYTES = 112
+const JOINT_COUNT = 29
+const VERTEX_STRIDE = 44
+const FRAME_JOINTS_BYTES = 1856
+
+const DEFAULT_FOV = 0.68
+const PRESET_TBL = "@4@>E%@4E[@@E*@4AA@PE4@4@<@:BZ@J?K?QD/?R"
+
+fn rd_u32(raw &string, off int) int {
+    << (raw[off] & 255) | ((raw[off + 1] & 255) << 8) | ((raw[off + 2] & 255) << 16) | ((raw[off + 3] & 255) << 24)
+}
+
+fn rd_i32(raw &string, off int) int {
+    u := rd_u32(raw, off)
+    if u >= 2147483648 { << u - 4294967296 }
+    << u
+}
+
+fn rd_f32(raw &string, off int) f64 {
+    << math.float32_from_bits(rd_u32(raw, off))
+}
+
+fn rd_vec3(raw &string, off int) fm.Vec3 {
+    << fm.vec3(rd_f32(raw, off), rd_f32(raw, off + 4), rd_f32(raw, off + 8))
+}
+
+fn rd_vec4(raw &string, off int) fm.Vec4 {
+    << fm.vec4(rd_f32(raw, off), rd_f32(raw, off + 4), rd_f32(raw, off + 8), rd_f32(raw, off + 12))
+}
+
+fn rd_mat4(raw &string, off int) fm.Mat4 {
+    << fm.Mat4{
+        c0: rd_vec4(raw, off),
+        c1: rd_vec4(raw, off + 16),
+        c2: rd_vec4(raw, off + 32),
+        c3: rd_vec4(raw, off + 48)
+    }
+}
+
+fn make_bytes(n int) []int {
+    $b := []int{}
+    b.reserve(n)
+    for _ in 0:n { b.push(0) }
+    << b
+}
+
+fn bytes_to_string(b &[]int) string {
+    $out := make_string(b.len)
+    for i in 0:b.len { out[i] = b[i] & 255 }
+    << out
+}
+
+fn put_u16_le(b $&[]int, off int, val int) {
+    b[off] = val & 255
+    b[off + 1] = (val >> 8) & 255
+}
+
+fn put_u32_le(b $&[]int, off int, val int) {
+    b[off] = val & 255
+    b[off + 1] = (val >> 8) & 255
+    b[off + 2] = (val >> 16) & 255
+    b[off + 3] = (val >> 24) & 255
+}
+
+fn put_f32_le(b $&[]int, off int, val f64) {
+    $safe := val
+    if safe != safe || safe > 1.0e30 || safe < -1.0e30 { safe = 0.0 }
+    put_u32_le(b, off, math.float32_bits(safe))
+}
+
+fn revz_col(v fm.Vec4) fm.Vec4 {
+    << fm.vec4(v.x, v.y, v.w - 2.0 * v.z, v.w)
+}
+
+fn put_vec3_le(b $&[]int, off int, v fm.Vec3) {
+    put_f32_le(b, off, v.x)
+    put_f32_le(b, off + 4, v.y)
+    put_f32_le(b, off + 8, v.z)
+}
+
+fn put_mat4_le(b $&[]int, off int, m fm.Mat4) {
+    put_m4_raw(b, off, m.c0.x, m.c0.y, m.c0.z, m.c1.x, m.c1.y, m.c1.z, m.c2.x, m.c2.y, m.c2.z, m.c3.x, m.c3.y, m.c3.z)
+    put_f32_le(b, off + 12, m.c0.w)
+    put_f32_le(b, off + 28, m.c1.w)
+    put_f32_le(b, off + 44, m.c2.w)
+    put_f32_le(b, off + 60, m.c3.w)
+}
+
+fn put_normal_mat3_le(b $&[]int, off int, m fm.Mat4) {
+    put_f32_le(b, off, m.c0.x)
+    put_f32_le(b, off + 4, m.c0.y)
+    put_f32_le(b, off + 8, m.c0.z)
+    put_f32_le(b, off + 12, m.c1.x)
+    put_f32_le(b, off + 16, m.c1.y)
+    put_f32_le(b, off + 20, m.c1.z)
+    put_f32_le(b, off + 24, m.c2.x)
+    put_f32_le(b, off + 28, m.c2.y)
+    put_f32_le(b, off + 32, m.c2.z)
+}
+
+fn clamp_f64(v f64, lo f64, hi f64) f64 {
+    if v < lo { << lo }
+    if v > hi { << hi }
+    << v
+}
+
+fn wrap_angle_diff(target f64, current f64) f64 {
+    two_pi := 2.0 * math.pi()
+    $diff := target - current
+    while diff > math.pi() { diff = diff - two_pi }
+    while diff < (0.0 - math.pi()) { diff = diff + two_pi }
+    << diff
+}
+
+fn write_all_stdout(packet &string) int {
+    $written := 0
+    while written < packet.len {
+        chunk := (*packet)[written:packet.len]
+        n := os.fd_write(1, chunk) >>>
+        if n <= 0 { >> errors.new("mascot wasm: short stdout write") }
+        written = written + n
+    }
+    << 0
+}
+
+fn read_all_stdin(expected int) string {
+    if expected < 1 || expected > MAX_STDIN_BYTES {
+        >> errors.new("mascot wasm: invalid stdin byte count")
+    }
+    $out := make_string(expected)
+    $got := 0
+    while got < expected {
+        rem := expected - got
+        chunk := os.fd_read(0, rem) >>>
+        if chunk.len <= 0 { >> errors.new("mascot wasm: unexpected EOF on stdin") }
+        for i in 0:chunk.len { out[got + i] = chunk[i] }
+        got = got + chunk.len
+    }
+    << out
+}
+
+fn put_m4_raw(
+    b $&[]int,
+    off int,
+    r00 f64,
+    r10 f64,
+    r20 f64,
+    r01 f64,
+    r11 f64,
+    r21 f64,
+    r02 f64,
+    r12 f64,
+    r22 f64,
+    tx f64,
+    ty f64,
+    tz f64
+) {
+    put_f32_le(b, off, r00)
+    put_f32_le(b, off + 4, r10)
+    put_f32_le(b, off + 8, r20)
+    put_f32_le(b, off + 16, r01)
+    put_f32_le(b, off + 20, r11)
+    put_f32_le(b, off + 24, r21)
+    put_f32_le(b, off + 32, r02)
+    put_f32_le(b, off + 36, r12)
+    put_f32_le(b, off + 40, r22)
+    put_f32_le(b, off + 48, tx)
+    put_f32_le(b, off + 52, ty)
+    put_f32_le(b, off + 56, tz)
+    put_f32_le(b, off + 60, 1.0)
+}
+
+fn put_rot_piv(
+    b $&[]int, off int,
+    r00 f64, r10 f64, r20 f64,
+    r01 f64, r11 f64, r21 f64,
+    r02 f64, r12 f64, r22 f64,
+    px f64, py f64, pz f64,
+    bx f64, by f64, bz f64
+) {
+    put_m4_raw(
+        b, off,
+        r00, r10, r20, r01, r11, r21, r02, r12, r22,
+        px - (r00 * bx + r01 * by + r02 * bz),
+        py - (r10 * bx + r11 * by + r12 * bz),
+        pz - (r20 * bx + r21 * by + r22 * bz)
+    )
+}
+
+fn put_joint_zyx(
+    b $&[]int,
+    jfo int,
+    j int,
+    px f64,
+    py f64,
+    pz f64,
+    rx_in f64,
+    ry_in f64,
+    rz_in f64,
+    sx_in f64,
+    sy_in f64,
+    sz_in f64,
+    fade f64,
+    bx f64,
+    by f64,
+    bz f64
+) {
+    rx := rx_in * fade
+    ry := ry_in * fade
+    rz := rz_in * fade
+    sx := 1.0 + (sx_in - 1.0) * fade
+    sy := 1.0 + (sy_in - 1.0) * fade
+    sz := 1.0 + (sz_in - 1.0) * fade
+    ca := math.cos(rx)
+    sa := math.sin(rx)
+    cb := math.cos(ry)
+    sb := math.sin(ry)
+    cg := math.cos(rz)
+    sg := math.sin(rz)
+    put_rot_piv(
+        b, jfo + j * 64,
+        (cg * cb) * sx, (sg * cb) * sx, (0.0 - sb) * sx,
+        (cg * sb * sa - sg * ca) * sy, (sg * sb * sa + cg * ca) * sy, (cb * sa) * sy,
+        (cg * sb * ca + sg * sa) * sz, (sg * sb * ca - cg * sa) * sz, (cb * ca) * sz,
+        bx + (px - bx) * fade, by + (py - by) * fade, bz + (pz - bz) * fade,
+        bx, by, bz
+    )
+}
+
+fn put_joint_leg_3d(
+    b $&[]int,
+    jfo int,
+    j int,
+    px f64,
+    py f64,
+    pz f64,
+    cx_in f64,
+    sx_in f64,
+    cg_in f64,
+    sg_in f64,
+    sxy_in f64,
+    sz_in f64,
+    fade f64,
+    bx f64,
+    by f64,
+    bz f64
+) {
+    $cx := 1.0 + (cx_in - 1.0) * fade
+    $sx := sx_in * fade
+    inv_x := 1.0 / math.max(1.0e-6, math.sqrt(cx * cx + sx * sx))
+    cx = cx * inv_x
+    sx = sx * inv_x
+
+    $cg := 1.0 + (cg_in - 1.0) * fade
+    $sg := sg_in * fade
+    inv_g := 1.0 / math.max(1.0e-6, math.sqrt(cg * cg + sg * sg))
+    cg = cg * inv_g
+    sg = sg * inv_g
+
+    sxy := 1.0 + (sxy_in - 1.0) * fade
+    sz := 1.0 + (sz_in - 1.0) * fade
+
+    put_rot_piv(
+        b, jfo + j * 64,
+        cg * sxy, sg * sxy, 0.0,
+        (0.0 - sg) * cx * sxy, cg * cx * sxy, sx * sxy,
+        sg * sx * sz, (0.0 - cg) * sx * sz, cx * sz,
+        bx + (px - bx) * fade, by + (py - by) * fade, bz + (pz - bz) * fade,
+        bx, by, bz
+    )
+}
+
+fn write_run_joints(
+    out $&[]int,
+    jfo int,
+    pose_blend f64,
+    explode_cur f64,
+    anim_time f64,
+    gait_clock f64,
+    breathing_amp f64,
+    anim_mode int
+) {
+    fade := math.max(0.0, math.min(1.0, pose_blend * math.max(0.0, 1.0 - explode_cur)))
+    s0 := 1.0 + 0.32 * fade
+    put_m4_raw(out, jfo, s0, 0.0, 0.0, 0.0, s0, 0.0, 0.0, 0.0, s0, 0.0, -0.0130 * fade, -0.130 * fade)
+    if fade < 1.0e-5 {
+        for j in 1:JOINT_COUNT {
+            put_m4_raw(out, jfo + j * 64, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0)
+        }
+        <<
+    }
+
+    two_pi := 2.0 * math.pi()
+    half_pi := 0.5 * math.pi()
+    phase := gait_clock * (two_pi / 0.70)
+    is_trot := anim_mode == 1
+
+    $pel_dx := 0.0
+    $ch_dx := 0.0
+    $pel_dz := 0.0
+    $ch_dz := 0.0
+    $pel_dy := 0.0
+    $ch_dy := 0.0
+    $pel_rx := 0.0
+    $ch_rx := 0.0
+    $pel_ry := 0.0
+    $pel_rz := 0.0
+    $hd_rx := 0.0
+    $hd_rz := 0.0
+    $ear_rx := 0.0
+    $ear_rz := 0.0
+    $tail_rx := 0.0
+    $tail_ry := 0.0
+    $sp_str := 1.0
+
+    if is_trot {
+        body_dy := -0.0020 * math.sin(2.0 * phase - 0.45)
+        pel_dy = body_dy
+        ch_dy = 0.90 * body_dy
+        body_rx := 0.030 * math.sin(2.0 * phase - 0.35)
+        pel_rx = body_rx
+        ch_rx = 0.80 * body_rx
+        sp_str = 1.0 + 0.030 * math.sin(2.0 * phase - 0.35)
+        pel_dx = -0.0018 * math.sin(phase + 0.35)
+        ch_dx = 0.0 - pel_dx
+        pel_dz = -0.0018 * math.sin(2.0 * phase - 0.35)
+        ch_dz = 0.0018 * math.sin(2.0 * phase - 0.35)
+        pel_ry = -0.090 * math.cos(phase - 0.20)
+        pel_rz = 0.085 * math.sin(phase + 0.25)
+        hd_rx = 0.065 + 0.045 * math.sin(2.0 * phase - 0.35)
+        hd_rz = 0.065 * math.sin(phase + 0.15)
+        ear_rx = 0.130 * math.sin(2.0 * phase - 1.1)
+        ear_rz = 0.080 * math.sin(2.0 * phase - 1.1)
+        tail_rx = 0.12 + 0.16 * math.sin(2.0 * phase - 0.2)
+        tail_ry = -0.22 * math.sin(phase - 0.3)
+    } else {
+        br := (math.sin(anim_time * 2.1) * 0.5 + 0.5) * breathing_amp
+        ch_dy = 0.0014 * br
+        pel_dy = 0.0008 * br
+        hd_rx = 0.065 - 0.020 * br
+        tail_ry = 0.08 * math.sin(anim_time * 2.1) * breathing_amp
+    }
+
+    put_joint_zyx(out, jfo, 1, pel_dx, 0.0445 + pel_dy, -0.0280 + pel_dz, 1.50 + pel_rx, pel_ry, pel_rz, 1.08, 1.32 * sp_str, 0.94, fade, 0.0, 0.0160, 0.0)
+    put_joint_zyx(out, jfo, 2, 0.0, 0.0480 + 0.5 * (pel_dy + ch_dy), -0.0070, 1.48 + 0.75 * pel_rx, 0.12 * pel_ry, 0.15 * pel_rz, 1.15, 1.38 * sp_str, 0.98, fade, 0.0, 0.0320, 0.0)
+    put_joint_zyx(out, jfo, 3, ch_dx, 0.0505 + ch_dy, 0.0125 + ch_dz, 1.35 + ch_rx, 0.0 - pel_ry, 0.0 - pel_rz, 1.10, 1.28 * sp_str, 0.94, fade, 0.0, 0.0460, 0.0)
+
+    nk_rx := 0.45 + 0.55 * ch_rx + 0.35 * hd_rx
+    nk_ry := -0.45 * pel_ry
+    nk_rz := -0.50 * pel_rz + 0.45 * hd_rz
+    put_joint_zyx(out, jfo, 4, 0.88 * ch_dx, 0.0535 + ch_dy, 0.0325 + ch_dz, nk_rx, nk_ry, nk_rz, 0.90, 0.72, 0.70, fade, 0.0, 0.0560, 0.0)
+
+    hd_py := 0.0725 + ch_dy - 0.0025 * math.sin(hd_rx)
+    hd_pz := 0.0485 + ch_dz + 0.0120 * (math.cos(hd_rx) - 1.0)
+    hd_px := 0.80 * ch_dx - 0.0120 * math.sin(nk_ry)
+    put_joint_zyx(out, jfo, 5, hd_px, hd_py, hd_pz, hd_rx, -0.45 * pel_ry, hd_rz - 0.50 * pel_rz, 0.80, 0.80, 0.80, fade, 0.0, 0.0890, 0.0)
+
+    put_joint_zyx(out, jfo, 6, pel_dx, 0.0435 + pel_dy, -0.0485 + pel_dz, -0.25 + pel_rx + tail_rx, pel_ry + tail_ry, pel_rz, 0.84, 0.84, 0.84, fade, 0.0, 0.0162, -0.0345)
+
+    for si in 0:2 {
+        $ej := 7
+        $es := -1.0
+        if si != 0 {
+            ej = 18
+            es = 1.0
+        }
+        put_joint_zyx(out, jfo, ej, hd_px, hd_py, hd_pz, hd_rx + ear_rx, -0.45 * pel_ry, hd_rz + (0.0 - es) * ear_rz - 0.50 * pel_rz, 0.80, 0.80, 0.80, fade, 0.0, 0.0890, 0.0)
+    }
+
+    for leg in 0:4 {
+        is_front := leg == 0 || leg == 2
+        $side := -1.0
+        if leg >= 2 { side = 1.0 }
+        $base_j := 8
+        if leg == 1 { base_j = 13 }
+        else if leg == 2 { base_j = 19 }
+        else if leg == 3 { base_j = 24 }
+        $ph_off := 0.0
+        if leg == 1 || leg == 2 { ph_off = math.pi() }
+        leg_ph := phase + ph_off
+
+        $bx_foot := side * 0.0265
+        $bz_foot := -0.0270
+        $sh_x := side * 0.0235 + pel_dx
+        $sh_y := 0.0435 + pel_dy
+        $sh_z := -0.0255 + pel_dz
+        $l_base := 0.0200
+        $bend_sign := 1.0
+        $ik_y_off := 0.0089
+        $ik_z_off := -0.0012
+        $base_paw_ang := half_pi
+        $b_paw_x := side * 0.0360
+        $b_paw_y := 0.0185
+        $b_paw_z := 0.0344
+        $b_arm_x0 := side * 0.0320
+        $b_arm_x1 := side * 0.0380
+        $b_arm_y := 0.0170
+        $b_arm_z0 := -0.0040
+        $b_arm_step := 0.0070
+        $limb_sz := 1.15
+        if is_front {
+            bx_foot = side * 0.0255
+            bz_foot = 0.0255
+            sh_x = side * 0.0225 + ch_dx
+            sh_y = 0.0460 + ch_dy
+            sh_z = 0.0210 + ch_dz
+            l_base = 0.0220
+            bend_sign = -1.0
+            ik_y_off = 0.0070
+            ik_z_off = -0.0100
+            base_paw_ang = -0.347
+            b_paw_x = side * 0.0326
+            b_paw_y = 0.0376
+            b_paw_z = 0.0242
+            b_arm_x0 = side * 0.0280
+            b_arm_x1 = side * 0.0340
+            b_arm_y = 0.0500
+            b_arm_z0 = -0.0040
+            b_arm_step = 0.0050
+            limb_sz = 1.35
+        }
+
+        $paw_x := bx_foot - side * 0.0022
+        $paw_y := 0.0005
+        $paw_z := bz_foot
+        $paw_rx := 0.0
+        if is_trot {
+            if is_front { sh_z = sh_z + 0.0020 * math.cos(leg_ph - 0.35) }
+            else { sh_z = sh_z - 0.0016 * math.cos(leg_ph - 0.35) }
+
+            cyc := leg_ph / two_pi
+            u := cyc - math.floor(cyc)
+            if u < 0.48 {
+                s := u / 0.48
+                paw_z = bz_foot + 0.0135 - 0.0270 * s
+            } else {
+                s := (u - 0.48) / 0.52
+                s2 := s * s
+                s3 := s2 * s
+                m_end := -0.0290
+                dz_sw := (2.0 * s3 - 3.0 * s2 + 1.0) * (-0.0135) + (s3 - 2.0 * s2 + s) * m_end + (-2.0 * s3 + 3.0 * s2) * 0.0135 + (s3 - s2) * m_end
+                paw_z = bz_foot + dz_sw
+                sn := math.sin(s * math.pi())
+                lift := sn * sn * (1.20 - 0.30 * s)
+                paw_y = 0.0005 + 0.0110 * lift
+                paw_x = bx_foot + side * (-0.0022 + 0.0030 * sn * sn)
+                paw_rx = 0.02 * sn * (1.0 - s)
+            }
+        }
+
+        ik_x := paw_x
+        ik_y := paw_y + ik_y_off
+        ik_z := paw_z + ik_z_off
+
+        dz := ik_z - sh_z
+        dy := sh_y - ik_y
+        dist := math.sqrt(dy * dy + dz * dz)
+        l_eff := math.max(l_base, 0.503 * dist)
+        d := clamp_f64(dist, 0.012, 2.0 * l_eff - 0.0004)
+        inv_d := 1.0 / math.max(1.0e-6, dist)
+        h := math.sqrt(math.max(0.0, l_eff * l_eff - 0.25 * d * d))
+        el_y := 0.5 * (sh_y + ik_y) + bend_sign * h * (dz * inv_d)
+        el_z := 0.5 * (sh_z + ik_z) + bend_sign * h * (dy * inv_d)
+
+        lu := math.max(1.0e-6, math.sqrt((sh_y - el_y) * (sh_y - el_y) + (el_z - sh_z) * (el_z - sh_z)))
+        cu := (sh_y - el_y) / lu
+        su := (el_z - sh_z) / lu
+        ll := math.max(1.0e-6, math.sqrt((el_y - ik_y) * (el_y - ik_y) + (ik_z - el_z) * (ik_z - el_z)))
+        cl := (el_y - ik_y) / ll
+        sl := (ik_z - el_z) / ll
+        lm := math.max(1.0e-6, math.sqrt((cu + cl) * (cu + cl) + (su + sl) * (su + sl)))
+        cm := (cu + cl) / lm
+        sm := (su + sl) / lm
+
+        cp := math.cos(base_paw_ang + paw_rx)
+        sp := math.sin(base_paw_ang + paw_rx)
+
+        dx_l := ik_x - sh_x
+        dy_l := math.max(0.010, sh_y - ik_y)
+        inv_lxy := 1.0 / math.sqrt(dx_l * dx_l + dy_l * dy_l)
+        cg := dy_l * inv_lxy
+        sg := dx_l * inv_lxy
+        limb_str := limb_sz * clamp_f64(dist / 0.036, 0.88, 1.15)
+
+        for k in 0:5 {
+            $bx_k := b_paw_x
+            $by_k := b_paw_y
+            $bz_k := b_paw_z
+            $tx := paw_x
+            $ty := paw_y
+            $tz := paw_z
+            $cx := cp
+            $sx := sp
+            $cg_k := 1.0
+            $sg_k := 0.0
+            $sxy_k := 0.86
+            $sz_k := 0.86
+            if k < 4 {
+                frac := f64(k) / 4.0
+                bx_k = b_arm_x0 + (b_arm_x1 - b_arm_x0) * frac
+                by_k = b_arm_y
+                bz_k = b_arm_z0 + f64(k) * b_arm_step
+                tx = sh_x + dx_l * frac
+                cg_k = cg
+                sg_k = sg
+                sxy_k = 0.90
+                sz_k = limb_str
+                if k == 0 {
+                    ty = sh_y
+                    tz = sh_z
+                    cx = su
+                    sx = cu
+                } else if k == 1 {
+                    ty = 0.5 * (sh_y + el_y)
+                    tz = 0.5 * (sh_z + el_z)
+                    cx = su
+                    sx = cu
+                } else if k == 2 {
+                    ty = el_y
+                    tz = el_z
+                    cx = sm
+                    sx = cm
+                } else {
+                    ty = 0.5 * (el_y + ik_y)
+                    tz = 0.5 * (el_z + ik_z)
+                    cx = sl
+                    sx = cl
+                }
+            }
+            put_joint_leg_3d(out, jfo, base_j + k, tx, ty, tz, cx, sx, cg_k, sg_k, sxy_k, sz_k, fade, bx_k, by_k, bz_k)
+        }
+    }
+}
+
+fn compute_part_world_mat(
+    buf &string,
+    po int,
+    explode_cur f64,
+    anim_time f64,
+    breathing_amp f64,
+    pose_blend f64
+) fm.Mat4 {
+    exp_v := rd_vec3(buf, po + 88).scaled(explode_cur)
+    idle_fade := math.max(0.0, 1.0 - explode_cur) * breathing_amp * math.max(0.0, 1.0 - pose_blend)
+    $c := 1.0
+    $s := 0.0
+    $tx := exp_v.x
+    $ty := exp_v.y
+    if idle_fade > 1.0e-5 {
+        cx := rd_f32(buf, 8)
+        sr := rd_f32(buf, 20)
+        fy := rd_f32(buf, 24)
+        ang := math.sin(anim_time * 1.9) * 0.028 * idle_fade
+        bob := (math.sin(anim_time * 3.8) * 0.5 + 0.5) * 0.012 * sr * idle_fade
+        c = math.cos(ang)
+        s = math.sin(ang)
+        tx = c * (exp_v.x - cx) - s * (exp_v.y - fy) + cx
+        ty = s * (exp_v.x - cx) + c * (exp_v.y - fy) + fy + bob
+    }
+    << fm.Mat4{
+        c0: fm.vec4(c, s, 0.0, 0.0),
+        c1: fm.vec4(0.0 - s, c, 0.0, 0.0),
+        c2: fm.vec4(0.0, 0.0, 1.0, 0.0),
+        c3: fm.vec4(tx, ty, exp_v.z, 1.0)
+    }
+}
+
+fn do_build_scene(variant int) int {
+    $use_var := 0
+    if variant == 1 { use_var = 1 }
+
+    built := build_panda_scene(use_var) >>>
+    part_count := built.parts.len
+
+    $geom_len := 4
+    $vtx_offsets := []int{}
+    $idx_offsets := []int{}
+    $tot_verts := 0
+    $tot_tris := 0
+    for i in 0:part_count {
+        pt := &built.parts[i]
+        vc := pt.mesh.vertex_count()
+        ic := pt.mesh.indices.len
+        vtx_offsets.push(geom_len)
+        geom_len = geom_len + vc * VERTEX_STRIDE
+        idx_offsets.push(geom_len)
+        idx_bytes := ic * 2
+        geom_len = geom_len + idx_bytes + ((4 - (idx_bytes % 4)) % 4)
+        tot_verts = tot_verts + vc
+        tot_tris = tot_tris + (ic / 3)
+    }
+
+    meta_len := META_HEADER_BYTES + part_count * META_PART_BYTES
+    sim_len := SIM_HEADER_BYTES + part_count * SIM_PART_BYTES
+    $pkt := make_bytes(16 + meta_len + sim_len + geom_len)
+
+    // XUN1 16-byte header
+    put_u32_le($&pkt, 0, MAGIC_XUN1)
+    put_u32_le($&pkt, 4, meta_len)
+    put_u32_le($&pkt, 8, sim_len)
+    put_u32_le($&pkt, 12, geom_len)
+
+    // Binary SceneMeta (60 bytes) + PartMeta (40 bytes * part_count)
+    mo := 16
+    put_u32_le($&pkt, mo, use_var)
+    put_u32_le($&pkt, mo + 4, part_count)
+    put_u32_le($&pkt, mo + 8, 14)
+    put_u32_le($&pkt, mo + 12, tot_verts)
+    put_u32_le($&pkt, mo + 16, tot_tris)
+    put_vec3_le($&pkt, mo + 20, built.scene_min)
+    put_vec3_le($&pkt, mo + 32, built.scene_max)
+    put_vec3_le($&pkt, mo + 44, built.scene_center)
+    put_f32_le($&pkt, mo + 56, built.scene_radius)
+    for i in 0:part_count {
+        pt := &built.parts[i]
+        pmo := mo + META_HEADER_BYTES + i * META_PART_BYTES
+        put_u32_le($&pkt, pmo, pt.category)
+        put_u32_le($&pkt, pmo + 4, pt.material)
+        put_u32_le($&pkt, pmo + 8, pt.joint)
+        put_u32_le($&pkt, pmo + 12, pt.mesh.vertex_count())
+        put_u32_le($&pkt, pmo + 16, pt.mesh.indices.len)
+        put_u32_le($&pkt, pmo + 20, vtx_offsets[i])
+        put_u32_le($&pkt, pmo + 24, idx_offsets[i])
+        put_vec3_le($&pkt, pmo + 28, pt.world_center)
+    }
+
+    // XUS1 SimState
+    so := 16 + meta_len
+    init_dist := built.scene_radius * 2.65
+    put_u32_le($&pkt, so, MAGIC_XUS1)
+    put_u32_le($&pkt, so + 4, part_count)
+    put_vec3_le($&pkt, so + 8, built.scene_center)
+    put_f32_le($&pkt, so + 20, built.scene_radius)
+    put_f32_le($&pkt, so + 24, built.scene_min.y)
+    for k in 0:2 {
+        co := so + 28 + k * 44
+        put_f32_le($&pkt, co, 0.24)
+        put_f32_le($&pkt, co + 4, 0.14)
+        put_f32_le($&pkt, co + 8, init_dist)
+        put_vec3_le($&pkt, co + 12, built.scene_center)
+    }
+    put_u32_le($&pkt, so + 96, use_var)
+    $init_pose := 0.0
+    if use_var == 1 { init_pose = 1.0 }
+    put_f32_le($&pkt, so + SIM_HEADER_BYTES, init_pose)
+
+    for i in 0:part_count {
+        po := so + SIM_HEADER_BYTES + i * SIM_PART_BYTES
+        pt := &built.parts[i]
+        put_vec3_le($&pkt, po + 64, pt.bounds.minimum)
+        put_vec3_le($&pkt, po + 76, pt.bounds.maximum)
+        put_vec3_le($&pkt, po + 88, pt.explode_vec)
+        put_u32_le($&pkt, po + 100, pt.category)
+        put_u32_le($&pkt, po + 104, pt.mesh.vertex_count())
+        put_u32_le($&pkt, po + 108, pt.mesh.triangle_count())
+        put_f32_le($&pkt, po + 112, pt.volume)
+        put_vec3_le($&pkt, po + 116, pt.world_center)
+        put_u32_le($&pkt, po + 128, pt.joint)
+    }
+
+    // XUG1 Geometry Blob
+    go := so + sim_len
+    put_u32_le($&pkt, go, MAGIC_XUG1)
+    for i in 0:part_count {
+        pt := &built.parts[i]
+        $vo := go + vtx_offsets[i]
+        for vi in 0:pt.mesh.vertices.len {
+            v := &pt.mesh.vertices[vi]
+            put_vec3_le($&pkt, vo, v.position)
+            put_vec3_le($&pkt, vo + 12, v.normal)
+            put_f32_le($&pkt, vo + 24, v.uv.x)
+            put_f32_le($&pkt, vo + 28, v.uv.y)
+            c := v.color
+            pkt[vo + 32] = (c >> 24) & 255
+            pkt[vo + 33] = (c >> 16) & 255
+            pkt[vo + 34] = (c >> 8) & 255
+            pkt[vo + 35] = c & 255
+            $j0 := pt.joint
+            $j1 := 0
+            $w0 := 255
+            if i == 1 || i == 4 || i == 5 || i == 15 || i == 16 {
+                if i == 1 {
+                    vy := v.position.y
+                    if vy <= 0.016 {
+                        j0 = 1
+                    } else if vy >= 0.062 {
+                        j0 = 5
+                    } else {
+                        $t := 0.0
+                        if vy < 0.032 {
+                            j0 = 1
+                            t = (vy - 0.016) / 0.016
+                        } else if vy < 0.046 {
+                            j0 = 2
+                            t = (vy - 0.032) / 0.014
+                        } else if vy < 0.056 {
+                            j0 = 3
+                            t = (vy - 0.046) / 0.010
+                        } else {
+                            j0 = 4
+                            t = (vy - 0.056) / 0.006
+                        }
+                        j1 = j0 + 1
+                        w0 = int(math.floor((1.0 - t * t * (3.0 - 2.0 * t)) * 255.0 + 0.5))
+                    }
+                } else {
+                    base_j := pt.joint - 2
+                    if i == 4 || i == 15 {
+                        if v.position.z >= 0.016 {
+                            j0 = base_j + 4
+                        } else {
+                            u := clamp_f64((v.position.z + 0.004) / 0.020, 0.0, 1.0) * 4.0
+                            idx := int(math.floor(u))
+                            if idx >= 4 {
+                                j0 = base_j + 4
+                            } else {
+                                j0 = base_j + idx
+                                j1 = j0 + 1
+                                w0 = int(math.floor((1.0 - (u - f64(idx))) * 255.0 + 0.5))
+                            }
+                        }
+                    } else {
+                        if v.position.z >= 0.024 {
+                            j0 = base_j + 4
+                        } else {
+                            u := clamp_f64((v.position.z + 0.004) / 0.028, 0.0, 1.0) * 4.0
+                            idx := int(math.floor(u))
+                            if idx >= 4 {
+                                j0 = base_j + 4
+                            } else {
+                                j0 = base_j + idx
+                                j1 = j0 + 1
+                                w0 = int(math.floor((1.0 - (u - f64(idx))) * 255.0 + 0.5))
+                            }
+                        }
+                    }
+                }
+            }
+            pkt[vo + 36] = j0 & 255
+            pkt[vo + 37] = j1 & 255
+            pkt[vo + 40] = w0 & 255
+            pkt[vo + 41] = (255 - w0) & 255
+            vo = vo + VERTEX_STRIDE
+        }
+        $io := go + idx_offsets[i]
+        for idx in pt.mesh.indices {
+            put_u16_le($&pkt, io, idx)
+            io = io + 2
+        }
+    }
+
+    pkt_str := bytes_to_string(&pkt)
+    << write_all_stdout(&pkt_str) >>>
+}
+
+pub fn mascot_build_scene(variant int) int {
+    << do_build_scene(variant) >>> (err) {
+        eprintln(err.msg())
+        << -1
+    }
+}
+
+fn do_step(input_len int) int {
+    if input_len < SIM_HEADER_BYTES + STEP_CMD_BYTES {
+        >> errors.new("mascot wasm: step input too short")
+    }
+    buf := read_all_stdin(input_len) >>>
+    magic := rd_u32(&buf, 0)
+    part_count := rd_u32(&buf, 4)
+    if magic != MAGIC_XUS1 || part_count < 1 || part_count > MAX_PARTS {
+        >> errors.new("mascot wasm: invalid XUS1 state")
+    }
+    sim_len := SIM_HEADER_BYTES + part_count * SIM_PART_BYTES
+    if input_len != sim_len + STEP_CMD_BYTES {
+        >> errors.new("mascot wasm: step packet size mismatch")
+    }
+
+    scene_c := rd_vec3(&buf, 8)
+    scene_r := rd_f32(&buf, 20)
+
+    $yaw := rd_f32(&buf, 28)
+    $pitch := rd_f32(&buf, 32)
+    $distance := rd_f32(&buf, 36)
+    $target := rd_vec3(&buf, 40)
+    $vel_yaw := rd_f32(&buf, 52)
+    $vel_pitch := rd_f32(&buf, 56)
+    $explode_cur := rd_f32(&buf, 60)
+    $anim_time := rd_f32(&buf, 64)
+    $preset_active := rd_u32(&buf, 68)
+    $goal_yaw := rd_f32(&buf, 72)
+    $goal_pitch := rd_f32(&buf, 76)
+    $goal_dist := rd_f32(&buf, 80)
+    $goal_t := rd_vec3(&buf, 84)
+    variant := rd_u32(&buf, 96)
+    $gait_clock := rd_f32(&buf, 100)
+    $pose_blend := rd_f32(&buf, SIM_HEADER_BYTES)
+
+    co := sim_len
+    dt := clamp_f64(rd_f32(&buf, co), 0.0, 0.05)
+    $aspect := rd_f32(&buf, co + 4)
+    if aspect <= 0.05 || math.is_nan(aspect) { aspect = 1.5 }
+    orbit_dx := rd_f32(&buf, co + 8)
+    orbit_dy := rd_f32(&buf, co + 12)
+    pan_dx := rd_f32(&buf, co + 16)
+    pan_dy := rd_f32(&buf, co + 20)
+    zoom_delta := rd_f32(&buf, co + 24)
+    explode_target := clamp_f64(rd_f32(&buf, co + 28), 0.0, 1.5)
+    turntable_speed := rd_f32(&buf, co + 32)
+    breathing_amp := clamp_f64(rd_f32(&buf, co + 36), 0.0, 2.0)
+    hidden_cat_mask := rd_u32(&buf, co + 40)
+    hidden_part_mask := rd_u32(&buf, co + 44)
+    selected_part := rd_i32(&buf, co + 48)
+    hovered_part := rd_i32(&buf, co + 52)
+    preset_cmd := rd_u32(&buf, co + 56)
+    dragging := rd_u32(&buf, co + 60)
+    anim_mode := rd_u32(&buf, co + 64)
+    anim_speed := clamp_f64(rd_f32(&buf, co + 68), 0.0, 4.0)
+
+    min_dist := scene_r * 0.75
+    max_dist := scene_r * 8.0
+
+    if preset_cmd >= 1 && preset_cmd <= 5 {
+        preset_active = 1
+        vel_yaw = 0.0
+        vel_pitch = 0.0
+        pb := (preset_cmd - 1) * 4
+        goal_yaw = tbl_f(&PRESET_TBL, pb, 0.01)
+        if preset_cmd == 2 { goal_yaw = math.pi() }
+        goal_pitch = tbl_f(&PRESET_TBL, pb + 1, 0.01)
+        goal_dist = scene_r * tbl_f(&PRESET_TBL, pb + 2, 0.01)
+        goal_t = fm.vec3(scene_c.x, scene_c.y + scene_r * tbl_f(&PRESET_TBL, pb + 3, 0.01), scene_c.z)
+    }
+
+    has_manual := math.abs(orbit_dx) > 1.0e-6 || math.abs(orbit_dy) > 1.0e-6 ||
+        math.abs(pan_dx) > 1.0e-6 || math.abs(pan_dy) > 1.0e-6 || math.abs(zoom_delta) > 1.0e-6
+    if has_manual || dragging != 0 { preset_active = 0 }
+
+    if math.abs(orbit_dx) > 1.0e-6 || math.abs(orbit_dy) > 1.0e-6 {
+        d_yaw := (0.0 - orbit_dx) * 0.0075
+        d_pitch := orbit_dy * 0.0075
+        yaw = yaw + d_yaw
+        pitch = pitch + d_pitch
+        vel_yaw = d_yaw
+        vel_pitch = d_pitch
+    } else if dragging == 0 && preset_active == 0 {
+        decay := math.exp((0.0 - 9.0) * dt)
+        if math.abs(vel_yaw) > 1.0e-5 || math.abs(vel_pitch) > 1.0e-5 {
+            yaw = yaw + vel_yaw
+            pitch = pitch + vel_pitch
+            vel_yaw = vel_yaw * decay
+            vel_pitch = vel_pitch * decay
+        } else {
+            vel_yaw = 0.0
+            vel_pitch = 0.0
+            if math.abs(turntable_speed) > 1.0e-5 { yaw = yaw + turntable_speed * dt }
+        }
+    }
+
+    pitch = clamp_f64(pitch, -1.42, 1.42)
+    cp0 := math.cos(pitch)
+    back0 := fm.vec3(cp0 * math.sin(yaw), math.sin(pitch), cp0 * math.cos(yaw))
+    right0 := fm.vec3(back0.z, 0.0, 0.0 - back0.x).normalized_or_zero()
+    up0 := back0.cross(right0)
+
+    if math.abs(pan_dx) > 1.0e-6 || math.abs(pan_dy) > 1.0e-6 {
+        pan_scale := distance * 0.0018
+        target = target.add(right0.scaled((0.0 - pan_dx) * pan_scale)).add(up0.scaled(pan_dy * pan_scale))
+    }
+
+    if math.abs(zoom_delta) > 1.0e-6 {
+        distance = distance * math.exp(clamp_f64(zoom_delta, -400.0, 400.0) * 0.0014)
+    }
+
+    if preset_active != 0 {
+        alpha := 1.0 - math.exp((0.0 - 10.0) * math.max(0.016, dt))
+        dyaw := wrap_angle_diff(goal_yaw, yaw)
+        dpitch := goal_pitch - pitch
+        ddist := goal_dist - distance
+        yaw = yaw + dyaw * alpha
+        pitch = pitch + dpitch * alpha
+        distance = distance + ddist * alpha
+        target = target.add(goal_t.sub(target).scaled(alpha))
+        if math.abs(dyaw) < 0.002 && math.abs(dpitch) < 0.002 && math.abs(ddist) < 0.001 * scene_r {
+            yaw = goal_yaw
+            pitch = goal_pitch
+            distance = goal_dist
+            target = goal_t
+            preset_active = 0
+        }
+    }
+    pitch = clamp_f64(pitch, -1.42, 1.42)
+    distance = clamp_f64(distance, min_dist, max_dist)
+
+    two_pi := 2.0 * math.pi()
+    while yaw > math.pi() { yaw = yaw - two_pi }
+    while yaw < (0.0 - math.pi()) { yaw = yaw + two_pi }
+
+    exp_alpha := 1.0 - math.exp((0.0 - 12.0) * math.max(0.008, dt))
+    explode_cur = explode_cur + (explode_target - explode_cur) * exp_alpha
+    if math.abs(explode_target - explode_cur) < 0.0005 { explode_cur = explode_target }
+    anim_time = anim_time + dt
+    $pose_target := 0.0
+    if anim_mode == 1 || anim_mode == 3 { pose_target = 1.0 }
+    else if anim_mode == 0 && variant == 1 { pose_target = 1.0 }
+    pose_alpha := 1.0 - math.exp((0.0 - 9.0) * math.max(0.008, dt))
+    pose_blend = pose_blend + (pose_target - pose_blend) * pose_alpha
+    if math.abs(pose_target - pose_blend) < 0.001 { pose_blend = pose_target }
+    if anim_mode == 1 { gait_clock = gait_clock + dt * anim_speed }
+    led_pulse := 1.0 + 0.16 * math.sin(anim_time * 3.4)
+
+    cp := math.cos(pitch)
+    back := fm.vec3(cp * math.sin(yaw), math.sin(pitch), cp * math.cos(yaw))
+    eye := target.add(back.scaled(distance))
+
+    $cam := scene.new_camera_3d()
+    cam.position = eye
+    cam.target = target
+    cam.up = fm.vec3(0.0, 1.0, 0.0)
+    cam.vertical_fov = DEFAULT_FOV
+    cam.near = math.max(0.0005, scene_r * 0.04)
+    cam.far = math.max(cam.near * 100.0, distance + scene_r * 8.0)
+
+    view_mat := scene.look_at_3d(cam.position, cam.target, cam.up) >>>
+    vp_rev := cam.view_projection(aspect) >>>
+    view_proj := fm.Mat4{
+        c0: revz_col(vp_rev.c0),
+        c1: revz_col(vp_rev.c1),
+        c2: revz_col(vp_rev.c2),
+        c3: revz_col(vp_rev.c3)
+    }
+
+    frame_len := FRAME_HEADER_BYTES + part_count * FRAME_PART_BYTES + FRAME_JOINTS_BYTES
+    $out := make_bytes(sim_len + frame_len)
+    for i in 0:sim_len { out[i] = buf[i] & 255 }
+
+    put_f32_le($&out, 28, yaw)
+    put_f32_le($&out, 32, pitch)
+    put_f32_le($&out, 36, distance)
+    put_vec3_le($&out, 40, target)
+    put_f32_le($&out, 52, vel_yaw)
+    put_f32_le($&out, 56, vel_pitch)
+    put_f32_le($&out, 60, explode_cur)
+    put_f32_le($&out, 64, anim_time)
+    put_u32_le($&out, 68, preset_active)
+    put_f32_le($&out, 72, goal_yaw)
+    put_f32_le($&out, 76, goal_pitch)
+    put_f32_le($&out, 80, goal_dist)
+    put_vec3_le($&out, 84, goal_t)
+    put_f32_le($&out, 100, gait_clock)
+    put_f32_le($&out, SIM_HEADER_BYTES, pose_blend)
+
+    $vis_verts := 0
+    $vis_tris := 0
+    fo := sim_len
+    for i in 0:part_count {
+        po := SIM_HEADER_BYTES + i * SIM_PART_BYTES
+        cat := rd_u32(&buf, po + 100)
+        vcnt := rd_u32(&buf, po + 104)
+        tcnt := rd_u32(&buf, po + 108)
+
+        cat_hidden := ((hidden_cat_mask >> cat) & 1) != 0
+        part_hidden := (i < 31) && (((hidden_part_mask >> i) & 1) != 0)
+        $vis := 1.0
+        if cat_hidden || part_hidden {
+            vis = 0.0
+        } else {
+            vis_verts = vis_verts + vcnt
+            vis_tris = vis_tris + tcnt
+        }
+
+        $hl := 0.0
+        if i == selected_part { hl = 1.0 }
+        else if i == hovered_part { hl = 0.45 }
+
+        w_mat := compute_part_world_mat(&buf, po, explode_cur, anim_time, breathing_amp, pose_blend)
+        exp_v := rd_vec3(&buf, po + 88)
+        pfo := fo + FRAME_HEADER_BYTES + i * FRAME_PART_BYTES
+        put_f32_le($&out, pfo, vis)
+        put_f32_le($&out, pfo + 4, hl)
+        put_mat4_le($&out, pfo + 8, w_mat)
+        put_normal_mat3_le($&out, pfo + 72, w_mat)
+        put_f32_le($&out, pfo + 108, exp_v.length() * explode_cur)
+    }
+
+    jfo := fo + FRAME_HEADER_BYTES + part_count * FRAME_PART_BYTES
+    write_run_joints($&out, jfo, pose_blend, explode_cur, anim_time, gait_clock, breathing_amp, anim_mode)
+
+    put_u32_le($&out, fo, MAGIC_XUF1)
+    put_u32_le($&out, fo + 4, part_count)
+    put_mat4_le($&out, fo + 8, view_proj)
+    put_mat4_le($&out, fo + 72, view_mat)
+    put_vec3_le($&out, fo + 136, eye)
+    put_f32_le($&out, fo + 148, led_pulse)
+    put_f32_le($&out, fo + 152, yaw)
+    put_f32_le($&out, fo + 156, pitch)
+    put_f32_le($&out, fo + 160, distance)
+    put_f32_le($&out, fo + 164, explode_cur)
+    put_u32_le($&out, fo + 168, vis_verts)
+    put_u32_le($&out, fo + 172, vis_tris)
+
+    out_str := bytes_to_string(&out)
+    << write_all_stdout(&out_str) >>>
+}
+
+pub fn mascot_step(input_len int) int {
+    << do_step(input_len) >>> (err) {
+        eprintln(err.msg())
+        << -1
+    }
+}
+
+fn do_pick(input_len int) int {
+    if input_len < SIM_HEADER_BYTES + PICK_CMD_BYTES {
+        >> errors.new("mascot wasm: pick input too short")
+    }
+    buf := read_all_stdin(input_len) >>>
+    magic := rd_u32(&buf, 0)
+    part_count := rd_u32(&buf, 4)
+    if magic != MAGIC_XUS1 || part_count < 1 || part_count > MAX_PARTS {
+        >> errors.new("mascot wasm: invalid XUS1 in pick")
+    }
+    sim_len := SIM_HEADER_BYTES + part_count * SIM_PART_BYTES
+    if input_len != sim_len + PICK_CMD_BYTES {
+        >> errors.new("mascot wasm: pick packet size mismatch")
+    }
+
+    scene_r := rd_f32(&buf, 20)
+    yaw := rd_f32(&buf, 28)
+    pitch := rd_f32(&buf, 32)
+    distance := rd_f32(&buf, 36)
+    target := rd_vec3(&buf, 40)
+    explode_cur := rd_f32(&buf, 60)
+    anim_time := rd_f32(&buf, 64)
+    gait_clock := rd_f32(&buf, 100)
+
+    poff := sim_len
+    ndc_x := rd_f32(&buf, poff)
+    ndc_y := rd_f32(&buf, poff + 4)
+    $aspect := rd_f32(&buf, poff + 8)
+    if aspect <= 0.05 || math.is_nan(aspect) { aspect = 1.5 }
+    hidden_cat_mask := rd_u32(&buf, poff + 12)
+    hidden_part_mask := rd_u32(&buf, poff + 16)
+    breathing_amp := clamp_f64(rd_f32(&buf, poff + 20), 0.0, 2.0)
+    anim_mode := rd_u32(&buf, poff + 24)
+
+    cp := math.cos(pitch)
+    back := fm.vec3(cp * math.sin(yaw), math.sin(pitch), cp * math.cos(yaw))
+    right := fm.vec3(back.z, 0.0, 0.0 - back.x).normalized_or_zero()
+    up := back.cross(right)
+    eye := target.add(back.scaled(distance))
+
+    tan_half := math.tan(DEFAULT_FOV * 0.5)
+    ray_dir := back.neg().add(right.scaled(ndc_x * aspect * tan_half)).add(up.scaled(ndc_y * tan_half)).normalized_or_zero()
+    if ray_dir.length_sq() < 1.0e-18 { << 9999 }
+
+    pose_blend := rd_f32(&buf, SIM_HEADER_BYTES)
+    $jstr := ""
+    if pose_blend > 0.001 {
+        $jbuf := make_bytes(FRAME_JOINTS_BYTES)
+        write_run_joints($&jbuf, 0, pose_blend, explode_cur, anim_time, gait_clock, breathing_amp, anim_mode)
+        jstr = bytes_to_string(&jbuf)
+    }
+    $best_part := 9999
+    $best_score := 1.0e18
+
+    for i in 0:part_count {
+        po := SIM_HEADER_BYTES + i * SIM_PART_BYTES
+        cat := rd_u32(&buf, po + 100)
+        if ((hidden_cat_mask >> cat) & 1) != 0 { -> }
+        if i < 31 && (((hidden_part_mask >> i) & 1) != 0) { -> }
+
+        lmin := rd_vec3(&buf, po + 64)
+        lmax := rd_vec3(&buf, po + 76)
+        vol := rd_f32(&buf, po + 112)
+        joint := rd_u32(&buf, po + 128)
+
+        $w_mat := compute_part_world_mat(&buf, po, explode_cur, anim_time, breathing_amp, pose_blend)
+        if pose_blend > 0.001 && joint >= 0 && joint < JOINT_COUNT {
+            w_mat = w_mat.multiply(rd_mat4(&jstr, joint * 64))
+        }
+        inv_m := w_mat.affine_inverse() >>>
+        local_orig := inv_m.transform_point(eye)
+        local_dir := inv_m.transform_direction(ray_dir)
+        if local_dir.length_sq() < 1.0e-18 { -> }
+        local_ray := fm.ray3d(local_orig, local_dir) >>>
+        box := fm.aabb3(lmin, lmax) >>>
+        hit := fm.ray_aabb_intersect(local_ray, box)
+        if hit.hit {
+            if cat == 0 {
+                nx := (hit.point.x - lmin.x) / math.max(1.0e-6, lmax.x - lmin.x)
+                ny := (hit.point.y - lmin.y) / math.max(1.0e-6, lmax.y - lmin.y)
+                if nx > 0.18 && nx < 0.82 && ny > 0.24 { -> }
+            }
+            t_world := w_mat.transform_point(hit.point).sub(eye).length()
+            vol_ratio := vol / math.max(1.0e-12, scene_r * scene_r * scene_r)
+            $bias := 0.0
+            if vol_ratio < 0.02 { bias = -0.14 * scene_r }
+            else if vol_ratio < 0.08 { bias = -0.06 * scene_r }
+            score := t_world + bias
+            if score < best_score {
+                best_score = score
+                best_part = i
+            }
+        }
+    }
+    << best_part
+}
+
+pub fn mascot_pick(input_len int) int {
+    << do_pick(input_len) >>> (err) {
+        eprintln(err.msg())
+        << -1
+    }
+}
+
+fn main() int {
+    if os.argv().len > 1000 {
+        r0 := mascot_build_scene(0)
+        r1 := mascot_step(0)
+        r2 := mascot_pick(0)
+        << r0 + r1 + r2
+    }
+    << 0
+}

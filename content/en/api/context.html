@@ -1,0 +1,752 @@
+<!--title: #context-->
+<p class="crumb">API</p>
+<h1><code>#context</code></h1>
+<!--xu-api-version: 0.19.2-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">import: <code>#context</code></p>
+<p class="meta">counts: 15 functions, 7 methods, 3 types, 0 constants, 0 method sets</p>
+<p class="lead">Carry cancellation, deadlines and string key-value pairs between tasks. Wait on Context.done for cancellation; retain the returned Cancel and call cancel when a task must end early.</p>
+<p><a href="#examples">Examples</a> · <a href="#api-declarations">API declarations</a></p>
+<section class="api-examples" id="examples">
+<h2>Examples</h2>
+<p>These sources come from the official examples repository and can be copied or downloaded. Run them with a local Xu SDK in the complete project; network, database, and desktop examples require the corresponding services or assets.</p>
+<details class="api-example" id="example-9ec3ead30624" open>
+<summary><code>34_standalone_postgres/main.xu</code></summary>
+<p class="meta">Required SDK: Xu 0.19.0 · <a href="https://github.com/xulang-org/examples/tree/1a10e07caffc8037d57371a561e1bc43a3bf47ad/34_standalone_postgres">Complete project</a> · <a href="/api-examples/sources/34_standalone_postgres/main.xu" download>Download source</a></p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre tabindex="0" aria-label="34_standalone_postgres/main.xu"><code class="language-xu">@main
+
+postgres <span class="syn-import"><span class="hash">#</span>github</span>.com/xulang-org/packages/postgres
+<span class="syn-import"><span class="hash">#</span>database/sql/driver</span>
+<span class="syn-import"><span class="hash">#</span>context</span>
+
+<span class="syn-kw">fn</span> verify_postgres_live() {
+    println(<span class="syn-str">"--- Testing Native Postgres Driver Wire Protocol ---"</span>)
+    dsn <span class="syn-flow">:=</span> <span class="syn-str">"postgres://zicq:zicq@127.0.0.1:5432/xu_demo?sslmode=disable"</span>
+    $conn <span class="syn-flow">:=</span> postgres.open(dsn)
+
+    <span class="syn-cmt">// 1. Ping</span>
+    err <span class="syn-flow">:=</span> conn.ping()
+    <span class="syn-kw">if</span> err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Ping failed: "</span> + err)
+        conn.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Postgres Ping succeeded."</span>)
+
+    <span class="syn-cmt">// 2. Exec DDL</span>
+    r1 <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"DROP TABLE IF EXISTS xu_heroes;"</span>, []driver.NamedValue{})
+    <span class="syn-kw">if</span> r1.err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Drop table error: "</span> + r1.err)
+        conn.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    r2 <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"CREATE TABLE xu_heroes (id INTEGER PRIMARY KEY, name VARCHAR(50), power INTEGER);"</span>, []driver.NamedValue{})
+    <span class="syn-kw">if</span> r2.err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Create table error: "</span> + r2.err)
+        conn.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Table 'xu_heroes' created."</span>)
+
+    <span class="syn-cmt">// 3. Exec DML Insert</span>
+    $args1 <span class="syn-flow">:=</span> []driver.NamedValue{}
+    args1.push(driver.NamedValue{ordinal: 1, name: <span class="syn-str">""</span>, value: 1})
+    args1.push(driver.NamedValue{ordinal: 2, name: <span class="syn-str">""</span>, value: <span class="syn-str">"Ironman"</span>})
+    args1.push(driver.NamedValue{ordinal: 3, name: <span class="syn-str">""</span>, value: 100})
+    r3 <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"INSERT INTO xu_heroes (id, name, power) VALUES ($1, $2, $3);"</span>, args1)
+    <span class="syn-kw">if</span> r3.err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Insert error: "</span> + r3.err)
+        conn.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Hero inserted (rows="</span> + str(r3.rows_affected) + <span class="syn-str">")."</span>)
+
+    <span class="syn-cmt">// 4. Query</span>
+    $q_args <span class="syn-flow">:=</span> []driver.NamedValue{}
+    q_args.push(driver.NamedValue{ordinal: 1, name: <span class="syn-str">""</span>, value: 1})
+    rows <span class="syn-flow">:=</span> conn.query(<span class="syn-str">"SELECT id, name, power FROM xu_heroes WHERE id = $1;"</span>, q_args)
+    <span class="syn-kw">if</span> rows.err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Query error: "</span> + rows.err)
+        conn.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Query executed, columns count: "</span> + str(rows.columns.len))
+    $i <span class="syn-flow">:=</span> 0
+    <span class="syn-kw">while</span> i &lt; rows.columns.len {
+        println(<span class="syn-str">"      Col["</span> + str(i) + <span class="syn-str">"]: "</span> + rows.columns[i])
+        i = i + 1
+    }
+    println(<span class="syn-str">"   Total cells retrieved: "</span> + str(rows.cells.len))
+    $j <span class="syn-flow">:=</span> 0
+    <span class="syn-kw">while</span> j &lt; rows.cells.len {
+        println(<span class="syn-str">"      Cell["</span> + str(j) + <span class="syn-str">"]: "</span> + rows.cells[j])
+        j = j + 1
+    }
+
+    <span class="syn-cmt">// 5. Transaction</span>
+    println(<span class="syn-str">"   Testing Transaction Commit..."</span>)
+    $tx <span class="syn-flow">:=</span> conn.begin()
+    $args2 <span class="syn-flow">:=</span> []driver.NamedValue{}
+    args2.push(driver.NamedValue{ordinal: 1, name: <span class="syn-str">""</span>, value: 2})
+    args2.push(driver.NamedValue{ordinal: 2, name: <span class="syn-str">""</span>, value: <span class="syn-str">"Thor"</span>})
+    args2.push(driver.NamedValue{ordinal: 3, name: <span class="syn-str">""</span>, value: 200})
+    tx_res <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"INSERT INTO xu_heroes (id, name, power) VALUES ($1, $2, $3);"</span>, args2)
+    <span class="syn-kw">if</span> tx_res.err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Tx insert error: "</span> + tx_res.err)
+    }
+    tx_err <span class="syn-flow">:=</span> tx.commit()
+    <span class="syn-kw">if</span> tx_err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Tx commit error: "</span> + tx_err)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [PASS] Transaction committed."</span>)
+    }
+
+    <span class="syn-cmt">// 6. Reset session</span>
+    ctx <span class="syn-flow">:=</span> context.background()
+    reset_err <span class="syn-flow">:=</span> conn.reset_session(&amp;ctx)
+    <span class="syn-kw">if</span> reset_err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Reset session error: "</span> + reset_err)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [PASS] Reset session completed."</span>)
+    }
+
+    <span class="syn-cmt">// 7. Close</span>
+    close_err <span class="syn-flow">:=</span> conn.close()
+    <span class="syn-kw">if</span> close_err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Close error: "</span> + close_err)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [PASS] Connection closed cleanly."</span>)
+    }
+}
+
+<span class="syn-kw">fn</span> verify_postgres_pool() {
+    println(<span class="syn-str">"\n--- Testing Native Postgres Connection Pool ---"</span>)
+    dsn <span class="syn-flow">:=</span> <span class="syn-str">"postgres://zicq:zicq@127.0.0.1:5432/xu_demo?sslmode=disable"</span>
+    $pool <span class="syn-flow">:=</span> postgres.open_pool(dsn + <span class="syn-str">""</span>, 5, 2)
+
+    pool.ping() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool ping error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Postgres Pool ping succeeded."</span>)
+
+    <span class="syn-cmt">// 1. DDL</span>
+    pool.exec(<span class="syn-str">"DROP TABLE IF EXISTS xu_pool_users;"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Drop table error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    pool.exec(<span class="syn-str">"CREATE TABLE xu_pool_users (id INTEGER PRIMARY KEY, name VARCHAR(50), balance INTEGER);"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Create table error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Pool created table xu_pool_users."</span>)
+
+    <span class="syn-cmt">// 2. Concurrency / multiple inserts</span>
+    $i <span class="syn-flow">:=</span> 1
+    <span class="syn-kw">while</span> i &lt;= 5 {
+        pool.exec(<span class="syn-str">"INSERT INTO xu_pool_users (id, name, balance) VALUES ($1, $2, $3);"</span>, i, <span class="syn-str">"User_"</span> + str(i), i * 100) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+            println(<span class="syn-str">"   [FAIL] Insert row error: "</span> + err.msg())
+            <span class="syn-flow">&lt;&lt;</span>
+        }
+        i = i + 1
+    }
+    println(<span class="syn-str">"   [PASS] Concurrently inserted 5 rows across pooled connections."</span>)
+
+    <span class="syn-cmt">// 3. Query</span>
+    $rows <span class="syn-flow">:=</span> pool.query(<span class="syn-str">"SELECT id, name, balance FROM xu_pool_users ORDER BY id;"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool query error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    $count <span class="syn-flow">:=</span> 0
+    <span class="syn-kw">while</span> rows.next() {
+        vals <span class="syn-flow">:=</span> rows.take() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+            println(<span class="syn-str">"   [FAIL] rows.take error: "</span> + err.msg())
+            <span class="syn-flow">&lt;&lt;</span>
+        }
+        uid <span class="syn-flow">:=</span> vals[0] as <span class="syn-type">int</span>
+        uname <span class="syn-flow">:=</span> vals[1] as <span class="syn-type">string</span>
+        ubal <span class="syn-flow">:=</span> vals[2] as <span class="syn-type">int</span>
+        println(<span class="syn-str">"      Row["</span> + str(count) + <span class="syn-str">"]: id="</span> + str(uid) + <span class="syn-str">", name="</span> + uname + <span class="syn-str">", bal="</span> + str(ubal))
+        count = count + 1
+    }
+    rows.close()
+    <span class="syn-kw">if</span> count == 5 {
+        println(<span class="syn-str">"   [PASS] Pool query verified 5 rows."</span>)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [FAIL] Row count mismatch: "</span> + str(count))
+    }
+
+    <span class="syn-cmt">// 4. Transaction via Pool</span>
+    $tx <span class="syn-flow">:=</span> pool.begin() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool begin tx error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    tx.exec(<span class="syn-str">"INSERT INTO xu_pool_users (id, name, balance) VALUES ($1, $2, $3);"</span>, 6, <span class="syn-str">"User_6"</span>, 600) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Tx insert error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    tx.commit() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Tx commit error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Transaction committed via pool."</span>)
+
+    <span class="syn-cmt">// 5. Cleanup &amp; Close</span>
+    pool.exec(<span class="syn-str">"DROP TABLE IF EXISTS xu_pool_users;"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Cleanup table error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    pool.close() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool close error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Postgres Pool closed cleanly."</span>)
+}
+
+<span class="syn-kw">fn</span> main() {
+    println(<span class="syn-str">"=== Xu PostgreSQL Native Driver Verification ===\n"</span>)
+    verify_postgres_live()
+    verify_postgres_pool()
+    println(<span class="syn-str">"\n[POSTGRES VERIFICATION 100% COMPLETED]"</span>)
+}</code></pre></div>
+</details>
+<details class="api-example" id="example-92a7fbcc4612">
+<summary><code>35_standalone_mysql/main.xu</code></summary>
+<p class="meta">Required SDK: Xu 0.19.0 · <a href="https://github.com/xulang-org/examples/tree/1a10e07caffc8037d57371a561e1bc43a3bf47ad/35_standalone_mysql">Complete project</a> · <a href="/api-examples/sources/35_standalone_mysql/main.xu" download>Download source</a></p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre tabindex="0" aria-label="35_standalone_mysql/main.xu"><code class="language-xu">@main
+
+mysql <span class="syn-import"><span class="hash">#</span>github</span>.com/xulang-org/packages/mysql
+<span class="syn-import"><span class="hash">#</span>database/sql/driver</span>
+<span class="syn-import"><span class="hash">#</span>context</span>
+
+<span class="syn-kw">fn</span> verify_mysql_live() {
+    println(<span class="syn-str">"--- Testing Native MySQL/MariaDB Driver Wire Protocol ---"</span>)
+    dsn <span class="syn-flow">:=</span> <span class="syn-str">"root:root@tcp(127.0.0.1:3306)/xu_demo?tls=false"</span>
+    $conn <span class="syn-flow">:=</span> mysql.open(dsn)
+
+    <span class="syn-cmt">// 1. Ping</span>
+    err <span class="syn-flow">:=</span> conn.ping()
+    <span class="syn-kw">if</span> err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Ping failed: "</span> + err)
+        conn.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] MySQL/MariaDB Ping succeeded."</span>)
+
+    <span class="syn-cmt">// 2. Exec DDL</span>
+    r1 <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"DROP TABLE IF EXISTS xu_developers;"</span>, []driver.NamedValue{})
+    <span class="syn-kw">if</span> r1.err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Drop table error: "</span> + r1.err)
+        conn.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    r2 <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"CREATE TABLE xu_developers (id INT PRIMARY KEY, name VARCHAR(50), commits INT);"</span>, []driver.NamedValue{})
+    <span class="syn-kw">if</span> r2.err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Create table error: "</span> + r2.err)
+        conn.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Table 'xu_developers' created."</span>)
+
+    <span class="syn-cmt">// 3. Exec DML Insert</span>
+    $args1 <span class="syn-flow">:=</span> []driver.NamedValue{}
+    args1.push(driver.NamedValue{ordinal: 1, name: <span class="syn-str">""</span>, value: 1})
+    args1.push(driver.NamedValue{ordinal: 2, name: <span class="syn-str">""</span>, value: <span class="syn-str">"Antigravity"</span>})
+    args1.push(driver.NamedValue{ordinal: 3, name: <span class="syn-str">""</span>, value: 500})
+    r3 <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"INSERT INTO xu_developers (id, name, commits) VALUES (?, ?, ?);"</span>, args1)
+    <span class="syn-kw">if</span> r3.err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Insert error: "</span> + r3.err)
+        conn.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Developer inserted (rows="</span> + str(r3.rows_affected) + <span class="syn-str">")."</span>)
+
+    <span class="syn-cmt">// 4. Query</span>
+    $q_args <span class="syn-flow">:=</span> []driver.NamedValue{}
+    q_args.push(driver.NamedValue{ordinal: 1, name: <span class="syn-str">""</span>, value: 1})
+    rows <span class="syn-flow">:=</span> conn.query(<span class="syn-str">"SELECT id, name, commits FROM xu_developers WHERE id = ?;"</span>, q_args)
+    <span class="syn-kw">if</span> rows.err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Query error: "</span> + rows.err)
+        conn.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Query executed, columns count: "</span> + str(rows.columns.len))
+    $i <span class="syn-flow">:=</span> 0
+    <span class="syn-kw">while</span> i &lt; rows.columns.len {
+        println(<span class="syn-str">"      Col["</span> + str(i) + <span class="syn-str">"]: "</span> + rows.columns[i])
+        i = i + 1
+    }
+    println(<span class="syn-str">"   Total cells retrieved: "</span> + str(rows.cells.len))
+    $j <span class="syn-flow">:=</span> 0
+    <span class="syn-kw">while</span> j &lt; rows.cells.len {
+        println(<span class="syn-str">"      Cell["</span> + str(j) + <span class="syn-str">"]: "</span> + rows.cells[j])
+        j = j + 1
+    }
+
+    <span class="syn-cmt">// 5. Transaction</span>
+    println(<span class="syn-str">"   Testing Transaction Commit..."</span>)
+    $tx <span class="syn-flow">:=</span> conn.begin()
+    $args2 <span class="syn-flow">:=</span> []driver.NamedValue{}
+    args2.push(driver.NamedValue{ordinal: 1, name: <span class="syn-str">""</span>, value: 2})
+    args2.push(driver.NamedValue{ordinal: 2, name: <span class="syn-str">""</span>, value: <span class="syn-str">"XuArchitect"</span>})
+    args2.push(driver.NamedValue{ordinal: 3, name: <span class="syn-str">""</span>, value: 1000})
+    tx_res <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"INSERT INTO xu_developers (id, name, commits) VALUES (?, ?, ?);"</span>, args2)
+    <span class="syn-kw">if</span> tx_res.err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Tx insert error: "</span> + tx_res.err)
+    }
+    tx_err <span class="syn-flow">:=</span> tx.commit()
+    <span class="syn-kw">if</span> tx_err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Tx commit error: "</span> + tx_err)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [PASS] Transaction committed."</span>)
+    }
+
+    <span class="syn-cmt">// 6. Reset session</span>
+    ctx <span class="syn-flow">:=</span> context.background()
+    reset_err <span class="syn-flow">:=</span> conn.reset_session(&amp;ctx)
+    <span class="syn-kw">if</span> reset_err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Reset session error: "</span> + reset_err)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [PASS] Reset session completed."</span>)
+    }
+
+    <span class="syn-cmt">// 7. Close</span>
+    close_err <span class="syn-flow">:=</span> conn.close()
+    <span class="syn-kw">if</span> close_err.len &gt; 0 {
+        println(<span class="syn-str">"   [FAIL] Close error: "</span> + close_err)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [PASS] Connection closed cleanly."</span>)
+    }
+}
+
+<span class="syn-kw">fn</span> verify_mysql_pool() {
+    println(<span class="syn-str">"\n--- Testing Native MySQL/MariaDB Connection Pool ---"</span>)
+    dsn <span class="syn-flow">:=</span> <span class="syn-str">"root:root@tcp(127.0.0.1:3306)/xu_demo?tls=false"</span>
+    $pool <span class="syn-flow">:=</span> mysql.open_pool(dsn + <span class="syn-str">""</span>, 5, 2)
+
+    pool.ping() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool ping error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] MySQL Pool ping succeeded."</span>)
+
+    <span class="syn-cmt">// 1. DDL</span>
+    pool.exec(<span class="syn-str">"DROP TABLE IF EXISTS xu_pool_orders;"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Drop table error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    pool.exec(<span class="syn-str">"CREATE TABLE xu_pool_orders (id INT PRIMARY KEY, title VARCHAR(50), amount INT);"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Create table error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Pool created table xu_pool_orders."</span>)
+
+    <span class="syn-cmt">// 2. Concurrency / multiple inserts</span>
+    $i <span class="syn-flow">:=</span> 1
+    <span class="syn-kw">while</span> i &lt;= 5 {
+        pool.exec(<span class="syn-str">"INSERT INTO xu_pool_orders (id, title, amount) VALUES (?, ?, ?);"</span>, i, <span class="syn-str">"Order_"</span> + str(i), i * 150) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+            println(<span class="syn-str">"   [FAIL] Insert row error: "</span> + err.msg())
+            <span class="syn-flow">&lt;&lt;</span>
+        }
+        i = i + 1
+    }
+    println(<span class="syn-str">"   [PASS] Concurrently inserted 5 rows across pooled connections."</span>)
+
+    <span class="syn-cmt">// 3. Query</span>
+    $rows <span class="syn-flow">:=</span> pool.query(<span class="syn-str">"SELECT id, title, amount FROM xu_pool_orders ORDER BY id;"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool query error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    $count <span class="syn-flow">:=</span> 0
+    <span class="syn-kw">while</span> rows.next() {
+        vals <span class="syn-flow">:=</span> rows.take() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+            println(<span class="syn-str">"   [FAIL] rows.take error: "</span> + err.msg())
+            <span class="syn-flow">&lt;&lt;</span>
+        }
+        oid <span class="syn-flow">:=</span> vals[0] as <span class="syn-type">int</span>
+        otitle <span class="syn-flow">:=</span> vals[1] as <span class="syn-type">string</span>
+        oamt <span class="syn-flow">:=</span> vals[2] as <span class="syn-type">int</span>
+        println(<span class="syn-str">"      Row["</span> + str(count) + <span class="syn-str">"]: id="</span> + str(oid) + <span class="syn-str">", title="</span> + otitle + <span class="syn-str">", amount="</span> + str(oamt))
+        count = count + 1
+    }
+    rows.close()
+    <span class="syn-kw">if</span> count == 5 {
+        println(<span class="syn-str">"   [PASS] Pool query verified 5 rows."</span>)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [FAIL] Row count mismatch: "</span> + str(count))
+    }
+
+    <span class="syn-cmt">// 4. Transaction via Pool</span>
+    $tx <span class="syn-flow">:=</span> pool.begin() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool begin tx error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    tx.exec(<span class="syn-str">"INSERT INTO xu_pool_orders (id, title, amount) VALUES (?, ?, ?);"</span>, 6, <span class="syn-str">"Order_6"</span>, 900) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Tx insert error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    tx.commit() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Tx commit error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Transaction committed via pool."</span>)
+
+    <span class="syn-cmt">// 5. Cleanup &amp; Close</span>
+    pool.exec(<span class="syn-str">"DROP TABLE IF EXISTS xu_pool_orders;"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Cleanup table error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    pool.close() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool close error: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] MySQL Pool closed cleanly."</span>)
+}
+
+<span class="syn-kw">fn</span> main() {
+    println(<span class="syn-str">"=== Xu MySQL / MariaDB Native Driver Verification ===\n"</span>)
+    verify_mysql_live()
+    verify_mysql_pool()
+    println(<span class="syn-str">"\n[MYSQL VERIFICATION 100% COMPLETED]"</span>)
+}</code></pre></div>
+</details>
+</section>
+<h2 id="api-declarations">API declarations</h2>
+<article class="api-item" id="struct-Context">
+<h2><code>struct Context</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Context {
+    <span class="syn-kw">pub</span> done <span class="syn-kw">chan</span> <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> deadline_ns <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> keys []<span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> vals []<span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating done, deadline_ns, keys, vals.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>done</code> <span class="type">chan int</span></dt><dd>field (channel; type chan int)</dd>
+<dt><code>deadline_ns</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>keys</code> <span class="type">[]string</span></dt><dd>field ([]string)</dd>
+<dt><code>vals</code> <span class="type">[]string</span></dt><dd>field ([]string)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-Cancel">
+<h2><code>struct Cancel</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Cancel {
+    <span class="syn-kw">pub</span> ctx Context
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating ctx.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>ctx</code> <span class="type">Context</span></dt><dd>field (Context)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-CancelHandle">
+<h2><code>struct CancelHandle</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> CancelHandle {
+    <span class="syn-kw">pub</span> done <span class="syn-kw">chan</span> <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating done.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>done</code> <span class="type">chan int</span></dt><dd>field (channel; type chan int)</dd>
+</dl>
+</article>
+<article class="api-item" id="background">
+<h2><code>background</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> background() Context</code></pre></div>
+<h3>Purpose</h3>
+<p>Create an independent context with no deadline or automatic cancellation.</p>
+<h3>Parameters</h3>
+<p class="api-none">No arguments are required.</p>
+<h3>Returns</h3>
+<p>A new <code>Context</code> with deadline <code>0</code>, no values and an open <code>done</code> channel.</p>
+<p><a href="#example-9ec3ead30624">See usage example</a></p>
+</article>
+<article class="api-item" id="todo">
+<h2><code>todo</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> todo() Context</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute todo.</p>
+<h3>Parameters</h3>
+<p class="api-none">No arguments are required.</p>
+<h3>Returns</h3>
+<p>Context — a value of this type</p>
+</article>
+<article class="api-item" id="-Context-has_cancel">
+<h2><code>(&amp;Context) has_cancel</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Context) has_cancel() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Context</code>: whether it has cancel.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Context</span></dt><dd>The <code>Context</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="with_cancel">
+<h2><code>with_cancel</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> with_cancel() Cancel</code></pre></div>
+<h3>Purpose</h3>
+<p>Create an independent, manually cancellable context; retain the handle to cancel it when the task ends.</p>
+<h3>Parameters</h3>
+<p class="api-none">No arguments are required.</p>
+<h3>Returns</h3>
+<p>A <code>Cancel</code> containing <code>ctx</code> and cancellation control; it takes no parent context.</p>
+</article>
+<article class="api-item" id="--Cancel-cancel">
+<h2><code>($&amp;Cancel) cancel</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Cancel) cancel()</code></pre></div>
+<h3>Purpose</h3>
+<p>Signal cancellation by closing this handle&#x27;s <code>ctx.done</code>, releasing tasks waiting on that channel.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Cancel</span></dt><dd>The <code>Cancel</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>No return value; repeated calls do not close the channel twice.</p>
+</article>
+<article class="api-item" id="--Cancel-cancel_with_cause">
+<h2><code>($&amp;Cancel) cancel_with_cause</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Cancel) cancel_with_cause(reason <span class="syn-type">string</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Cancel</code>: cancel with cause.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Cancel</span></dt><dd>The <code>Cancel</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>reason</code> <span class="type">string</span></dt><dd>reason (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-Cancel-handle">
+<h2><code>(&amp;Cancel) handle</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Cancel) handle() CancelHandle</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>handle</code> on <code>&amp;Cancel</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Cancel</span></dt><dd>The <code>Cancel</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>CancelHandle — a value of this type</p>
+</article>
+<article class="api-item" id="CancelHandle-cancel">
+<h2><code>(CancelHandle) cancel</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (h CancelHandle) cancel()</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>cancel</code> on <code>CancelHandle</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>h</code> <span class="type">CancelHandle</span></dt><dd>The <code>CancelHandle</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="CancelHandle-cancel_with_cause">
+<h2><code>(CancelHandle) cancel_with_cause</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (h CancelHandle) cancel_with_cause(reason <span class="syn-type">string</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>CancelHandle</code>: cancel with cause.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>h</code> <span class="type">CancelHandle</span></dt><dd>The <code>CancelHandle</code> instance used by this call (value receiver).</dd>
+<dt><code>reason</code> <span class="type">string</span></dt><dd>reason (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="with_cancel_parent">
+<h2><code>with_cancel_parent</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> with_cancel_parent(parent &amp;Context) Cancel</code></pre></div>
+<h3>Purpose</h3>
+<p>Derive a cancellable child whose cancellation follows its parent.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>parent</code> <span class="type">&amp;Context</span></dt><dd>Parent context; its string values and deadline are copied, and its cancellation channel is observed.</dd>
+</dl>
+<h3>Returns</h3>
+<p>A <code>Cancel</code> controlling the child. Cancelling the child does not cancel its parent.</p>
+</article>
+<article class="api-item" id="with_cancel_cause">
+<h2><code>with_cancel_cause</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> with_cancel_cause(parent &amp;Context) Cancel</code></pre></div>
+<h3>Purpose</h3>
+<p>Derive a new value with cancel cause.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>parent</code> <span class="type">&amp;Context</span></dt><dd>parent (read-only borrow; caller keeps the original; type &amp;Context)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Cancel — a value of this type</p>
+</article>
+<article class="api-item" id="with_timeout_parent">
+<h2><code>with_timeout_parent</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> with_timeout_parent(parent &amp;Context, timeout_ns <span class="syn-type">int</span>) Cancel</code></pre></div>
+<h3>Purpose</h3>
+<p>Derive a new value with timeout parent.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>parent</code> <span class="type">&amp;Context</span></dt><dd>parent (read-only borrow; caller keeps the original; type &amp;Context)</dd>
+<dt><code>timeout_ns</code> <span class="type">int</span></dt><dd>timeout in nanoseconds (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Cancel — a value of this type</p>
+</article>
+<article class="api-item" id="with_deadline_parent">
+<h2><code>with_deadline_parent</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> with_deadline_parent(parent &amp;Context, deadline_ns <span class="syn-type">int</span>) Cancel</code></pre></div>
+<h3>Purpose</h3>
+<p>Derive a new value with deadline parent.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>parent</code> <span class="type">&amp;Context</span></dt><dd>parent (read-only borrow; caller keeps the original; type &amp;Context)</dd>
+<dt><code>deadline_ns</code> <span class="type">int</span></dt><dd>deadline_ns (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Cancel — a value of this type</p>
+</article>
+<article class="api-item" id="with_timeout">
+<h2><code>with_timeout</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> with_timeout(timeout_ns <span class="syn-type">int</span>) Cancel</code></pre></div>
+<h3>Purpose</h3>
+<p>Create an independent context that cancels after a duration, or earlier through its cancel handle.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>timeout_ns</code> <span class="type">int</span></dt><dd>Duration from now in nanoseconds; <code>1_000_000_000</code> is one second. Negative durations are treated as zero.</dd>
+</dl>
+<h3>Returns</h3>
+<p>A <code>Cancel</code> containing the deadline and cancellation handle.</p>
+<h3>Usage notes</h3><ul>
+<li>A coroutine sends the timeout signal; a zero duration does not guarantee that the channel is already closed on return.</li>
+</ul>
+</article>
+<article class="api-item" id="with_deadline">
+<h2><code>with_deadline</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> with_deadline(deadline_ns <span class="syn-type">int</span>) Cancel</code></pre></div>
+<h3>Purpose</h3>
+<p>Create an independent context that cancels at an absolute deadline.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>deadline_ns</code> <span class="type">int</span></dt><dd>Absolute nanosecond timestamp using the same clock as <code>now_ns()</code>, not a duration from now.</dd>
+</dl>
+<h3>Returns</h3>
+<p>A <code>Cancel</code> with this deadline; a past timestamp schedules immediate cancellation.</p>
+</article>
+<article class="api-item" id="Context-deadline">
+<h2><code>(Context) deadline</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c Context) deadline() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Read the stored deadline without waiting or changing cancellation state.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">Context</span></dt><dd>The <code>Context</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>Absolute nanosecond deadline, or <code>0</code> for a <code>background</code> or <code>without_cancel</code> context.</p>
+</article>
+<article class="api-item" id="err">
+<h2><code>err</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> err(c &amp;Context) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Check cancellation and expiry, returning normally only while work may continue.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Context</span></dt><dd>Context to check.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Returns <code>0</code> while active; cancellation and expiry throw instead of returning a status code.</p>
+<h3>Error handling</h3><ul>
+<li>Throws <code>context canceled</code> on cancellation or <code>context deadline exceeded</code> after the deadline.</li>
+</ul>
+</article>
+<article class="api-item" id="cause">
+<h2><code>cause</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cause(c &amp;Context) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Return the wrapped cause text.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Context</span></dt><dd>byte or character code (read-only borrow; caller keeps the original; type &amp;Context)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="clone_context">
+<h2><code>clone_context</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> clone_context(c &amp;Context) Context</code></pre></div>
+<h3>Purpose</h3>
+<p>Clone context.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Context</span></dt><dd>byte or character code (read-only borrow; caller keeps the original; type &amp;Context)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Context — a value of this type</p>
+</article>
+<article class="api-item" id="with_value">
+<h2><code>with_value</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> with_value(parent &amp;Context, key <span class="syn-type">string</span>, val <span class="syn-type">string</span>) Context</code></pre></div>
+<h3>Purpose</h3>
+<p>Attach a string key-value pair, such as a request identifier, for downstream calls.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>parent</code> <span class="type">&amp;Context</span></dt><dd>Parent whose cancellation channel, deadline and existing values are inherited without modifying it.</dd>
+<dt><code>key</code> <span class="type">string</span></dt><dd>Case-sensitive string key; a newer value shadows an existing key.</dd>
+<dt><code>val</code> <span class="type">string</span></dt><dd>String value to store.</dd>
+</dl>
+<h3>Returns</h3>
+<p>A new <code>Context</code> with the added value and shared parent cancellation.</p>
+</article>
+<article class="api-item" id="value">
+<h2><code>value</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> value(c &amp;Context, key <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Read a string value, choosing the most recently added value for a repeated key.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Context</span></dt><dd>Context containing the values.</dd>
+<dt><code>key</code> <span class="type">string</span></dt><dd>Exact, case-sensitive key to find.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Stored string, including a legitimately empty string.</p>
+<h3>Error handling</h3><ul>
+<li>A missing key throws <code>context: no value</code>; handle this to distinguish absence from an empty value.</li>
+</ul>
+<h3>Call example</h3><p>Read a value and handle a missing key</p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre><code class="language-xu">@main
+<span class="syn-import"><span class="hash">#</span>context</span>
+
+<span class="syn-kw">fn</span> main() {
+    base <span class="syn-flow">:=</span> context.background()
+    request <span class="syn-flow">:=</span> context.with_value(&amp;base, <span class="syn-str">"request_id"</span>, <span class="syn-str">"req-42"</span>)
+    value <span class="syn-flow">:=</span> context.value(&amp;request, <span class="syn-str">"request_id"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(value)
+    _ <span class="syn-flow">:=</span> context.value(&amp;request, <span class="syn-str">"missing"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+}
+</code></pre></div>
+<p>Expected output:</p><pre><samp>req-42
+context: no value
+</samp></pre>
+</article>
+<article class="api-item" id="without_cancel">
+<h2><code>without_cancel</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> without_cancel(parent &amp;Context) Context</code></pre></div>
+<h3>Purpose</h3>
+<p>Copy string values into a context independent of its parent&#x27;s cancellation and deadline.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>parent</code> <span class="type">&amp;Context</span></dt><dd>Source of values; its cancellation channel and deadline are not carried into the result.</dd>
+</dl>
+<h3>Returns</h3>
+<p>A new <code>Context</code> with deadline <code>0</code> and an independent open cancellation channel.</p>
+</article>

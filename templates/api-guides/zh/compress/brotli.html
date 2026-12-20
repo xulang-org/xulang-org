@@ -1,0 +1,34 @@
+<p class="lead">RFC 7932 Brotli 无损压缩与解压缩算法纯 Xu 实现：内置规范前缀码、上下文建模、122,784 字节 RFC 静态字典及 121 种词形变换，并提供泛型流式包装器。</p>
+
+<h2>模块概述</h2>
+<ul>
+    <li><strong>完整 RFC 7932 解码管线</strong>：支持未压缩与压缩元块（Meta-Block）、简单与复杂规范 Huffman 前缀码、字面量上下文模式（LSB6 / MSB6 / UTF8 / Signed）、距离环缓冲区及完整静态字典变换；<code>decompress_limit</code> 提供最大解压字节数上限以防御压缩炸弹。</li>
+    <li><strong>多级 LZ77 + 前缀码压缩器</strong>：<code>compress</code> 与 <code>compress_level(src, level)</code>（等级 <code>0..11</code>）根据等级自适应选择直通块或哈希链 LZ77 匹配与霍夫曼编码，输出完全符合 RFC 7932 标准帧的字节流。</li>
+    <li><strong>泛型流式读写接口</strong>：<code>StreamEncoder#W</code> 与 <code>StreamDecoder#R</code> 对接 <a href="/zh/api/io"><code>#io</code></a> 的 <code>StreamWriter</code> / <code>StreamReader</code>，适合 HTTP <code>Content-Encoding: br</code> 报文流与大文件管道传输。</li>
+</ul>
+
+<h2>代码示例</h2>
+
+<h3>内存块等级压缩与基于 io.Buffer 的流式 Brotli 编解码</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>示例</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>compress/brotli</span>
+<span class="syn-import"><span class="hash">#</span>io</span>
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> main() {
+    unit <span class="syn-flow">:=</span> <span class="syn-str">"Xu native Brotli RFC 7932 stream codec! "</span>
+    plain <span class="syn-flow">:=</span> strings.repeat(&amp;unit, 16)
+    packed <span class="syn-flow">:=</span> brotli.compress_level(&amp;plain, 6) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    restored <span class="syn-flow">:=</span> brotli.decompress(&amp;packed) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    $enc <span class="syn-flow">:=</span> brotli.new_stream_encoder_level(io.buffer(), 4) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> enc.write_str(<span class="syn-str">"stream-"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> enc.write_str(<span class="syn-str">"roundtrip"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> enc.close() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    stream_wire <span class="syn-flow">:=</span> enc.inner().bytes()
+    $dec <span class="syn-flow">:=</span> brotli.new_stream_decoder(io.cursor(stream_wire)) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    out <span class="syn-flow">:=</span> dec.read_n(64) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    println(<span class="syn-str">"match="</span> + str(restored == plain) + <span class="syn-str">" smaller="</span> + str(packed.len &lt; plain.len) + <span class="syn-str">" stream="</span> + out)
+}</code></pre></div>
+
+<h2>API 详细声明</h2>

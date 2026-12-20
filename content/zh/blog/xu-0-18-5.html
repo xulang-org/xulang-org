@@ -1,0 +1,97 @@
+<!--title: Xu 0.18.5 发布 · 标准库与 SIMD 算法升级、MIR R18–R31、优化器与 wasm32 修复及 161×6 全量横测-->
+<!--summary: Xu 0.18.5 汇聚 0.18.3、0.18.4 与 0.18.5 全部升级：标准库扩展与 16 槽 SIMD SwissTable/排序/串搜索升级、MIR R18–R31、后端 Phases 20–31、XuOS v0.50–v0.57、R16–R18 健全性门禁与 wasm32 MI_NOP 降级修复，并附六大平台全部 161 项基准测试全量通过数据（966/966 次运行）。-->
+<p class="crumb"><a href="/blog">博客</a></p>
+<h1>Xu 0.18.5 发布 · 标准库与 SIMD 算法升级、MIR R18–R31 与六平台全量横测</h1>
+<p class="meta"><time datetime="2026-12-13">2026-12-13</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.5">Xu v0.18.5</a></p>
+
+<p>Xu 0.18.5 完整汇聚 <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.3">Xu 0.18.3</a>、<a href="https://github.com/xulang-org/xu/releases/tag/v0.18.4">Xu 0.18.4</a> 与 <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.5">Xu 0.18.5</a> 的标准库扩展、核心算法、编译器优化与健全性修复成果，并同步六大平台全部 161 项跨语言基准负载全量实测结果。</p>
+
+<p>欢迎查阅更新后的<a href="/docs/start">文档中心</a>、<a href="/api">API 文档</a>与<a href="/benchmarks">六平台基准对比页</a>，或回顾上一版本的 <a href="/blog/xu-0-18-2">Xu 0.18.2 发布说明</a>。</p>
+
+<h2>1. 标准库、优化器与健全性亮点（0.18.3–0.18.5）</h2>
+<ul>
+  <li><strong>标准库扩展与核心算法升级</strong>：新增 <code>database/sqlite</code>（<code>options.xu</code>、<code>recovery.xu</code>）、<code>encoding/protobuf</code>、<code>log/trace</code>、<code>net/dns</code>、<code>net/oauth2</code>（OIDC/JWKS、PKCE 与令牌源）、<code>os/atomic</code>、<code>time/cron</code>、<code>net/pool</code> TTL 淘汰、<code>net/smtp</code> MIME 编码及 <code>encoding/json</code> arena 编码器。将 <code>runtime/core/map</code> SwissTable 探测升级为 <strong>16 槽原生 SIMD</strong>（ARM64 NEON、x86-64 SSE2 及标量 SWAR 回退）与 128-bit 折叠乘法哈希；<code>strings</code> 搜索升级为稀有字节对 SIMD + Two-Way <code>O(n)</code>；<code>sort</code> 升级为无分支 BlockQuicksort（<code>pdqsort</code>）；<code>index/suffixarray</code> 升级为 <code>O(n)</code> SA-IS。</li>
+  <li><strong>MIR 中端 R18–R31 与后端 Phases 20–31</strong>：合入多块内存 GVN、旋转 push-slice 融合、栈上竞技场提升、SWAR/子区间边界检查消除、不相交 DSE、64-bit 字节聚合宽加载（<code>opt_byte_gather</code>）、符合 <code>QF_BV</code> 的仿射区间跳转线程化（<code>opt_jump_thread</code>）、冷错误路径外提以及 <code>TKIND_SWITCH</code> 活跃区间分裂，协同 ARM64、x64 AVX/BMI2/SSE4.2、RV32 与 Thumb 后端优化。</li>
+  <li><strong>目标发射器、XuOS 与网络运行时</strong>：升级 PE 堆排序重定位、ELF 开放寻址符号查找、页对齐 Mach-O BSS 与 Linux static-PIE 只读 <code>PT_LOAD</code>，扩展 XuOS v0.50–v0.57 VFS/系统调用底座与零堆 NIST/RFC 密码原语，新增 HTTP 零拷贝请求交接与 Windows 持久化 WSAPoll + 回环 UDP 唤醒 <code>EventSet</code>。</li>
+  <li><strong>编译器、WebAssembly 与运行时健全性修复（<code>0.18.4</code> / <code>0.18.5</code>）</strong>：修复逃逸单元素 <code>.s1cell</code> 切片栈提升（<code>R16</code>）、将仿射重物质化基址寄存器约束为被调用者保存通用寄存器（<code>R17</code>）、修复 <code>opt_loop_jam</code> 中内外层循环头归纳变量重映射与发射前支配校验同时保留 4 行向量加载共享（<code>R18</code>）；在 <code>wasm_base.xu</code>（<code>wasm_instr</code>）中显式跳过 <code>opt_dce</code> 之后 CFG 相邻比较折叠留下的 <code>mir.MI_NOP</code>，避免误生成 <code>unreachable</code> 运行时陷阱（<code>0.18.5</code>，全面打通浏览器 Playground 与交互式 WASM 构建）；并修复原生 <code>wasm32</code> <code>MI_SELECT</code> 与 Windows <code>Poller</code> 等待行为。</li>
+</ul>
+
+<h2>2. 六大平台跨语言基准横测</h2>
+<p>在 <code>Xu v0.18.4</code>（commit <code>bfaf8efc</code>，原生 ARM64 / x86_64 代码生成与 <code>Xu v0.18.5</code> 完全一致）下于 6 大平台对全部 161 项标准工作负载完成实测（<a href="https://github.com/xulang-org/bench/actions/runs/49130472766">xulang-org/bench Actions Run #49130472766</a>，2026-12-13），<strong>Xu 与对手全量通过，合计 <code>161 × 6 = 966</code> 次运行</strong>（<code>xu_failed_cases = 0</code>）。倍率口径为 <code>Xu / 对手最佳中位数</code>（Clang 与 <code>rustc</code> 取 <code>O1</code>/<code>O2</code>/<code>O3</code> 最小值），越小越快。为避免混合不同可比性口径，下文将<strong>单线程同构核心队列</strong>与全量基准分别列出：</p>
+<h3>核心单线程同构队列（主口径）</h3>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>平台</th>
+      <th>覆盖</th>
+      <th>vs Clang 几何均值 / 中位数（胜出）</th>
+      <th>vs rustc 几何均值 / 中位数（胜出）</th>
+      <th>vs Go 几何均值 / 中位数（胜出）</th>
+      <th>vs Swift 几何均值 / 中位数（胜出）</th>
+      <th>vs Zig 几何均值 / 中位数（胜出）</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>148 / 161</td><td>1.003× / 1.047× (59/148)</td><td>0.921× / 0.974× (77/148)</td><td>0.582× / 0.667× (140/148)</td><td>0.463× / 0.593× (137/148)</td><td>0.829× / 0.853× (10/15)</td></tr>
+    <tr><td>Linux ARM64</td><td>148 / 161</td><td>0.912× / 0.972× (84/148)</td><td>0.840× / 0.923× (111/148)</td><td>0.541× / 0.636× (143/148)</td><td>0.401× / 0.516× (145/146)</td><td>0.901× / 1.019× (7/15)</td></tr>
+    <tr><td>Windows ARM64</td><td>148 / 161</td><td>0.943× / 0.988× (80/148)</td><td>0.873× / 0.931× (120/148)</td><td>0.673× / 0.754× (144/148)</td><td>—</td><td>0.949× / 0.995× (8/15)</td></tr>
+    <tr><td>macOS x86_64</td><td>148 / 161</td><td>0.952× / 1.003× (73/148)</td><td>0.854× / 0.915× (100/148)</td><td>0.618× / 0.706× (130/148)</td><td>0.366× / 0.509× (139/148)</td><td>0.863× / 1.062× (7/15)</td></tr>
+    <tr><td>Linux x86_64</td><td>148 / 161</td><td>0.927× / 1.015× (70/148)</td><td>0.875× / 0.959× (86/148)</td><td>0.566× / 0.679× (137/148)</td><td>0.409× / 0.614× (138/146)</td><td>0.918× / 1.033× (6/15)</td></tr>
+    <tr><td>Windows x86_64</td><td>148 / 161</td><td>0.932× / 0.995× (77/148)</td><td>0.857× / 0.938× (104/148)</td><td>0.625× / 0.722× (142/148)</td><td>—</td><td>1.004× / 1.040× (5/15)</td></tr>
+  </tbody>
+</table></div>
+<h3>全量基准参考（含非同构对照与微基准）</h3>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>平台</th>
+      <th>覆盖</th>
+      <th>vs Clang 几何均值 / 中位数（胜出）</th>
+      <th>vs rustc 几何均值 / 中位数（胜出）</th>
+      <th>vs Go 几何均值 / 中位数（胜出）</th>
+      <th>vs Swift 几何均值 / 中位数（胜出）</th>
+      <th>vs Zig 几何均值 / 中位数（胜出）</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>161 / 161</td><td>0.982× / 1.040× (63/157)</td><td>0.903× / 0.970× (85/161)</td><td>0.591× / 0.684× (150/161)</td><td>0.457× / 0.593× (142/154)</td><td>0.834× / 0.871× (12/18)</td></tr>
+    <tr><td>Linux ARM64</td><td>161 / 161</td><td>0.884× / 0.962× (92/157)</td><td>0.813× / 0.917× (122/161)</td><td>0.542× / 0.638× (154/161)</td><td>0.399× / 0.516× (149/150)</td><td>0.889× / 0.978× (10/18)</td></tr>
+    <tr><td>Windows ARM64</td><td>161 / 161</td><td>0.928× / 0.987× (86/157)</td><td>0.860× / 0.934× (131/161)</td><td>0.675× / 0.754× (157/161)</td><td>—</td><td>0.929× / 0.963× (11/18)</td></tr>
+    <tr><td>macOS x86_64</td><td>161 / 161</td><td>0.933× / 1.005× (77/157)</td><td>0.838× / 0.916× (105/161)</td><td>0.628× / 0.707× (141/161)</td><td>0.364× / 0.519× (144/154)</td><td>0.836× / 0.950× (10/18)</td></tr>
+    <tr><td>Linux x86_64</td><td>161 / 161</td><td>0.895× / 1.012× (76/157)</td><td>0.839× / 0.955× (94/161)</td><td>0.564× / 0.677× (148/161)</td><td>0.405× / 0.608× (142/150)</td><td>0.900× / 1.025× (8/18)</td></tr>
+    <tr><td>Windows x86_64</td><td>161 / 161</td><td>0.916× / 0.995× (83/157)</td><td>0.841× / 0.925× (114/161)</td><td>0.626× / 0.720× (153/161)</td><td>—</td><td>0.998× / 1.046× (6/18)</td></tr>
+  </tbody>
+</table></div>
+<p>队列分层说明（fairness v2）：9 项 AES 测试已整改回对称纯软件字节代数并纳入核心单线程同构队列；标准库密码学（<code>sha256_chain</code>/<code>md5_chain</code>，ARM64 上调用硬件 SHA-256 指令）、微基准（<code>startup</code>、<code>fib</code>、<code>loop_sum</code>、<code>method_sum</code>，已加入防折叠运行时上界）以及并发测试（Xu M:N 协作式微协程对比 Go goroutine、Rust OS <code>std::thread</code>/线程池与 C pthreads/Win32 线程）均与核心队列单列统计，使主汇总表纯正反映单线程同构代码性能。</p>
+
+<p>各领域代表性工作负载中位数（括号内为同平台最佳 Clang <code>O1</code>/<code>O2</code>/<code>O3</code> 的倍率；完整矩阵见<a href="/benchmarks">多架构基准看板</a>）：</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>工作负载</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>3.73 ms (0.97×)</td><td>0.38 ms (0.54×)</td><td>13.98 ms (0.95×)</td><td>7.95 ms (1.13×)</td><td>0.20 ms (0.45×)</td><td>5.46 ms (0.88×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>10.86 ms (1.08×)</td><td>11.59 ms (0.86×)</td><td>22.25 ms (0.98×)</td><td>14.07 ms (0.77×)</td><td>5.47 ms (0.72×)</td><td>14.50 ms (0.84×)</td></tr>
+    <tr><td><code>fib</code></td><td>25.90 ms (1.01×)</td><td>13.34 ms (1.03×)</td><td>21.03 ms (1.01×)</td><td>26.11 ms (1.37×)</td><td>14.68 ms (1.21×)</td><td>31.04 ms (1.24×)</td></tr>
+    <tr><td><code>matmul</code></td><td>5.80 ms (0.66×)</td><td>4.72 ms (0.54×)</td><td>17.89 ms (0.87×)</td><td>13.53 ms (0.76×)</td><td>3.99 ms (0.58×)</td><td>8.97 ms (0.82×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>6.02 ms (0.75×)</td><td>5.44 ms (0.37×)</td><td>17.97 ms (0.76×)</td><td>16.00 ms (0.37×)</td><td>3.57 ms (0.31×)</td><td>12.59 ms (0.48×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>3.02 ms (0.83×)</td><td>0.66 ms (0.36×)</td><td>11.65 ms (0.90×)</td><td>12.17 ms (0.99×)</td><td>0.44 ms (0.31×)</td><td>7.66 ms (0.81×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>29.80 ms (1.14×)</td><td>31.60 ms (1.20×)</td><td>35.31 ms (1.04×)</td><td>71.68 ms (1.07×)</td><td>37.24 ms (1.58×)</td><td>56.06 ms (1.19×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>9.06 ms (1.10×)</td><td>5.36 ms (1.09×)</td><td>16.01 ms (0.98×)</td><td>10.64 ms (1.17×)</td><td>2.81 ms (0.93×)</td><td>12.64 ms (1.07×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>23.39 ms (1.06×)</td><td>20.60 ms (1.04×)</td><td>29.13 ms (1.01×)</td><td>28.16 ms (0.90×)</td><td>17.11 ms (0.81×)</td><td>31.17 ms (0.82×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>41.15 ms (1.03×)</td><td>26.36 ms (0.96×)</td><td>40.82 ms (1.02×)</td><td>42.71 ms (0.92×)</td><td>34.25 ms (1.03×)</td><td>50.97 ms (1.02×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>13.10 ms (0.95×)</td><td>10.50 ms (1.06×)</td><td>18.70 ms (0.97×)</td><td>44.12 ms (0.92×)</td><td>11.38 ms (1.13×)</td><td>22.51 ms (1.02×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>26.30 ms</td><td>39.79 ms</td><td>45.68 ms</td><td>122.98 ms</td><td>7.32 ms</td><td>16.40 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>3. 升级与下载</h2>
+<p><code>Xu 0.18.5</code> 与 <code>Xu 0.18.x</code> 语法及标准库 API 完全兼容。请前往<a href="/download">下载中心</a>或 <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.5">GitHub Releases v0.18.5</a> 同步更新编译器、标准库与 SDK 工具链，并校验 <a href="https://github.com/xulang-org/xu/releases/download/v0.18.5/SHA256SUMS">SHA256SUMS</a>。</p>

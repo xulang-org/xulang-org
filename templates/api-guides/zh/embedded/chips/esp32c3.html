@@ -1,0 +1,32 @@
+<p class="lead">ESP32-C3（32 位 RISC-V 单核无线 SoC）外设寄存器地址映射与实现 <a href="/zh/api/embedded/hal"><code>#embedded/hal</code></a> 契约的 GPIO、IO_MUX、UART0 及 LEDC PWM 驱动。</p>
+
+<h2>模块概述</h2>
+<ul>
+    <li><strong>真实物理基址映射</strong>：完整导出 <code>GPIO_BASE</code>（<code>0x60004000</code>）、<code>IO_MUX_BASE</code>（<code>0x60009000</code>）、<code>UART0_BASE</code>（<code>0x60000000</code>）、<code>I2C0_BASE</code>（<code>0x60013000</code>）、<code>LEDC_BASE</code>（<code>0x60019000</code>）与 <code>SPI2_BASE</code>（<code>0x60024000</code>）及原子置位/清零寄存器偏移（<code>W1TS</code> / <code>W1TC</code>）。</li>
+    <li><strong>双栖编译目标</strong>：使用 <code>--target=riscv32imac-none --profile=freestanding</code> 编译时直接发射对物理外设地址的 volatile MMIO 读写；在 macOS/Linux/Windows 宿主环境运行时自动启用内存寄存器映像仿真（<code>RegSpace</code>）。</li>
+    <li><strong>无缝对接通用 HAL</strong>：<code>GpioPin</code> 实现 <code>InputPin</code> / <code>OutputPin</code> / <code>StatefulOutputPin</code>，<code>UartPort</code> 实现 <code>SerialPort</code>，<code>LedcChannel</code> 实现 <code>PwmChannel</code>，可直接接入任何基于 <code>#embedded/hal</code> 编写的传感器或执行器驱动。</li>
+</ul>
+
+<h2>代码示例</h2>
+
+<h3>配置 ESP32-C3 GPIO 输出翻转与 10 位 LEDC PWM 通道</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>示例</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>embedded/hal</span>
+<span class="syn-import"><span class="hash">#</span>embedded/chips/esp32c3</span>
+
+<span class="syn-kw">fn</span> main() {
+    $led <span class="syn-flow">:=</span> esp32c3.new_gpio_pin(esp32c3.new_reg_space(), 8, esp32c3.MODE_OUTPUT) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    _ <span class="syn-flow">:=</span> led.set_high() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    high_ok <span class="syn-flow">:=</span> led.is_set_high()
+    _ <span class="syn-flow">:=</span> led.toggle() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    $pwm <span class="syn-flow">:=</span> esp32c3.new_ledc_channel(esp32c3.new_reg_space(), 0, 10) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> pwm.enable() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> hal.set_pwm_percent(<span class="syn-borrow">$&amp;</span>pwm, 50) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    println(<span class="syn-str">"high="</span> + str(high_ok) + <span class="syn-str">" low="</span> + str(led.is_low()) + <span class="syn-str">" duty="</span> + str(pwm.current_duty()))
+}</code></pre></div>
+
+<h2>API 详细声明</h2>

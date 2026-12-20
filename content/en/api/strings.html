@@ -1,0 +1,1808 @@
+<!--title: #strings-->
+<p class="crumb">API</p>
+<h1><code>#strings</code></h1>
+<!--xu-api-version: 0.19.2-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">import: <code>#strings</code></p>
+<p class="meta">counts: 61 functions, 43 methods, 8 types, 0 constants, 0 method sets</p>
+<h2 id="quickstart">Split and join text</h2>
+<p>Use <code>strings</code> to trim text, split it into fields and join the result.</p>
+<p>The input is borrowed by <code>trim_space</code> and <code>split</code>; their results are owned values.</p>
+<p>Save the complete program as <code>main.xu</code> and run <code>xu run main.xu</code> locally.</p>
+<div class="code-block-wrapper xu-local-only"><pre><code class="language-xu">@main
+#strings
+
+fn main() {
+    raw := "  xu,docs  "
+    clean := strings.trim_space(&amp;raw)
+    parts := strings.split(&amp;clean, ",")
+    println(strings.join(parts, " / "))
+}</code></pre></div>
+<p>Expected output: <code>xu / docs</code>.</p>
+<p><a href="#examples">Examples</a> · <a href="#api-declarations">API declarations</a></p>
+<section class="api-examples" id="examples">
+<h2>Examples</h2>
+<p>These sources come from the official examples repository and can be copied or downloaded. Run them with a local Xu SDK in the complete project; network, database, and desktop examples require the corresponding services or assets.</p>
+<details class="api-example" id="example-121c185475e9" open>
+<summary><code>22_standalone_sqlite/main.xu</code></summary>
+<p class="meta">Required SDK: Xu 0.19.0 · <a href="https://github.com/xulang-org/examples/tree/1a10e07caffc8037d57371a561e1bc43a3bf47ad/22_standalone_sqlite">Complete project</a> · <a href="/api-examples/sources/22_standalone_sqlite/main.xu" download>Download source</a></p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre tabindex="0" aria-label="22_standalone_sqlite/main.xu"><code class="language-xu">@main
+
+<span class="syn-import"><span class="hash">#</span>database/sql/driver</span>
+sqlite <span class="syn-import"><span class="hash">#</span>github</span>.com/xulang-org/packages/sqlite
+<span class="syn-import"><span class="hash">#</span>os</span>
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> remove_if_exists(p <span class="syn-type">string</span>) {
+    os.remove(p) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+}
+
+<span class="syn-kw">fn</span> main() <span class="syn-type">int</span> {
+    println(<span class="syn-str">"=== SQLite Standalone Library Integration Test ==="</span>)
+
+    db_file <span class="syn-flow">:=</span> <span class="syn-str">"/tmp/xu_sqlite_test.db"</span>
+    remove_if_exists(strings.clone(&amp;db_file))
+
+    <span class="syn-cmt">// 1. 打开数据库连接</span>
+    conn <span class="syn-flow">:=</span> sqlite.open(strings.clone(&amp;db_file))
+
+    <span class="syn-cmt">// 2. 建表</span>
+    schema <span class="syn-flow">:=</span> <span class="syn-str">"CREATE TABLE IF NOT EXISTS developers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, age INT, salary REAL, active INT);"</span>
+    res1 <span class="syn-flow">:=</span> conn.exec(schema, []driver.NamedValue{})
+    <span class="syn-kw">if</span> res1.err.len &gt; 0 {
+        println(<span class="syn-str">"CREATE TABLE error: "</span> + res1.err)
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    println(<span class="syn-str">"1. Schema created successfully."</span>)
+
+    <span class="syn-cmt">// 3. 参数化插入记录</span>
+    $args1 <span class="syn-flow">:=</span> []driver.NamedValue{}
+    args1.push(driver.NamedValue{name: <span class="syn-str">"name"</span>, ordinal: 1, value: <span class="syn-str">"Ada Lovelace"</span>})
+    args1.push(driver.NamedValue{name: <span class="syn-str">"age"</span>, ordinal: 2, value: 36})
+    args1.push(driver.NamedValue{name: <span class="syn-str">"salary"</span>, ordinal: 3, value: 125000.5})
+    args1.push(driver.NamedValue{name: <span class="syn-str">"active"</span>, ordinal: 4, value: true})
+
+    res_ins1 <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"INSERT INTO developers (name, age, salary, active) VALUES (?, ?, ?, ?);"</span>, args1)
+    <span class="syn-kw">if</span> res_ins1.err.len &gt; 0 {
+        println(<span class="syn-str">"INSERT 1 error: "</span> + res_ins1.err)
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    println(<span class="syn-str">"2. Inserted developer 1, id="</span> + str(res_ins1.last_insert_id) + <span class="syn-str">", rows_affected="</span> + str(res_ins1.rows_affected))
+
+    <span class="syn-cmt">// 4. 第二条记录插入</span>
+    $args2 <span class="syn-flow">:=</span> []driver.NamedValue{}
+    args2.push(driver.NamedValue{name: <span class="syn-str">"name"</span>, ordinal: 1, value: <span class="syn-str">"Alan Turing"</span>})
+    args2.push(driver.NamedValue{name: <span class="syn-str">"age"</span>, ordinal: 2, value: 41})
+    args2.push(driver.NamedValue{name: <span class="syn-str">"salary"</span>, ordinal: 3, value: 140000.0})
+    args2.push(driver.NamedValue{name: <span class="syn-str">"active"</span>, ordinal: 4, value: true})
+
+    res_ins2 <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"INSERT INTO developers (name, age, salary, active) VALUES (?, ?, ?, ?);"</span>, args2)
+    <span class="syn-kw">if</span> res_ins2.err.len &gt; 0 {
+        println(<span class="syn-str">"INSERT 2 error: "</span> + res_ins2.err)
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    println(<span class="syn-str">"3. Inserted developer 2, id="</span> + str(res_ins2.last_insert_id) + <span class="syn-str">", rows_affected="</span> + str(res_ins2.rows_affected))
+
+    <span class="syn-cmt">// 5. 查询所有记录</span>
+    rows <span class="syn-flow">:=</span> conn.query(<span class="syn-str">"SELECT id, name, age, salary, active FROM developers ORDER BY id ASC;"</span>, []driver.NamedValue{})
+    <span class="syn-kw">if</span> rows.err.len &gt; 0 {
+        println(<span class="syn-str">"QUERY error: "</span> + rows.err)
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    println(<span class="syn-str">"4. Query returned columns count: "</span> + str(rows.ncols))
+    $col_str <span class="syn-flow">:=</span> <span class="syn-str">"   Columns: "</span>
+    <span class="syn-kw">for</span> ci <span class="syn-kw">in</span> 0:rows.columns.len {
+        <span class="syn-kw">if</span> ci &gt; 0 {
+            col_str = col_str + <span class="syn-str">", "</span>
+        }
+        col_str = col_str + rows.columns[ci]
+    }
+    println(col_str)
+
+    nrows <span class="syn-flow">:=</span> rows.cells.len / rows.ncols
+    println(<span class="syn-str">"   Total rows: "</span> + str(nrows))
+    $r <span class="syn-flow">:=</span> 0
+    <span class="syn-kw">while</span> r &lt; nrows {
+        base <span class="syn-flow">:=</span> r * rows.ncols
+        id_str <span class="syn-flow">:=</span> rows.cells[base]
+        name_str <span class="syn-flow">:=</span> rows.cells[base + 1]
+        age_str <span class="syn-flow">:=</span> rows.cells[base + 2]
+        sal_str <span class="syn-flow">:=</span> rows.cells[base + 3]
+        act_str <span class="syn-flow">:=</span> rows.cells[base + 4]
+        println(<span class="syn-str">"   Row "</span> + str(r + 1) + <span class="syn-str">": id="</span> + id_str + <span class="syn-str">", name="</span> + name_str + <span class="syn-str">", age="</span> + age_str + <span class="syn-str">", salary="</span> + sal_str + <span class="syn-str">", active="</span> + act_str)
+        r = r + 1
+    }
+
+    <span class="syn-cmt">// 6. 带参数的查询</span>
+    $qargs <span class="syn-flow">:=</span> []driver.NamedValue{}
+    qargs.push(driver.NamedValue{name: <span class="syn-str">"name"</span>, ordinal: 1, value: <span class="syn-str">"Alan Turing"</span>})
+    rows_filtered <span class="syn-flow">:=</span> conn.query(<span class="syn-str">"SELECT id, name, age FROM developers WHERE name = ?;"</span>, qargs)
+    <span class="syn-kw">if</span> rows_filtered.err.len &gt; 0 {
+        println(<span class="syn-str">"FILTERED QUERY error: "</span> + rows_filtered.err)
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    <span class="syn-kw">if</span> rows_filtered.cells.len &gt;= 3 {
+        println(<span class="syn-str">"5. Parameterized query successful: found "</span> + rows_filtered.cells[1] + <span class="syn-str">", age="</span> + rows_filtered.cells[2])
+    }
+
+    <span class="syn-cmt">// 7. 更新操作</span>
+    $uargs <span class="syn-flow">:=</span> []driver.NamedValue{}
+    uargs.push(driver.NamedValue{name: <span class="syn-str">"age"</span>, ordinal: 1, value: 37})
+    uargs.push(driver.NamedValue{name: <span class="syn-str">"id"</span>, ordinal: 2, value: 1})
+    res_up <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"UPDATE developers SET age = ? WHERE id = ?;"</span>, uargs)
+    <span class="syn-kw">if</span> res_up.err.len &gt; 0 {
+        println(<span class="syn-str">"UPDATE error: "</span> + res_up.err)
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    println(<span class="syn-str">"6. Updated developer 1: rows_affected="</span> + str(res_up.rows_affected))
+
+    <span class="syn-cmt">// 8. 事务支持</span>
+    tx <span class="syn-flow">:=</span> conn.begin()
+    $tx_args <span class="syn-flow">:=</span> []driver.NamedValue{}
+    tx_args.push(driver.NamedValue{name: <span class="syn-str">"name"</span>, ordinal: 1, value: <span class="syn-str">"Grace Hopper"</span>})
+    tx_args.push(driver.NamedValue{name: <span class="syn-str">"age"</span>, ordinal: 2, value: 85})
+    tx_args.push(driver.NamedValue{name: <span class="syn-str">"salary"</span>, ordinal: 3, value: 160000.0})
+    tx_args.push(driver.NamedValue{name: <span class="syn-str">"active"</span>, ordinal: 4, value: true})
+    res_tx <span class="syn-flow">:=</span> conn.exec(<span class="syn-str">"INSERT INTO developers (name, age, salary, active) VALUES (?, ?, ?, ?);"</span>, tx_args)
+    <span class="syn-kw">if</span> res_tx.err.len &gt; 0 {
+        println(<span class="syn-str">"TX INSERT error: "</span> + res_tx.err)
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    commit_err <span class="syn-flow">:=</span> tx.commit()
+    <span class="syn-kw">if</span> commit_err.len &gt; 0 {
+        println(<span class="syn-str">"TX COMMIT error: "</span> + commit_err)
+        <span class="syn-flow">&lt;&lt;</span> 1
+    }
+    println(<span class="syn-str">"7. Transaction committed successfully."</span>)
+
+    <span class="syn-cmt">// 9. 关闭与清理</span>
+    conn.close()
+    remove_if_exists(db_file)
+    println(<span class="syn-str">"=== SQLite Standalone Tests Completed Successfully! ==="</span>)
+    <span class="syn-flow">&lt;&lt;</span> 0
+}</code></pre></div>
+</details>
+</section>
+<h2 id="api-declarations">API declarations</h2>
+<article class="api-item" id="index_of">
+<h2><code>index_of</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> index_of(s &amp;<span class="syn-type">string</span>, sub <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Find the first occurrence of a substring, for example before slicing text around a delimiter.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>sub</code> <span class="type">string</span></dt><dd>Literal substring to match, not a regular expression.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Byte offset of the first match, or <code>-1</code> if absent. An empty substring matches at <code>0</code>.</p>
+<h3>Usage notes</h3><ul>
+<li>Indexes start at zero and count UTF-8 bytes, not Unicode characters.</li>
+</ul>
+<h3>Call example</h3><p>Chinese text indexes count bytes</p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre><code class="language-xu">@main
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> main() {
+    text <span class="syn-flow">:=</span> <span class="syn-str">"你好, Xu"</span>
+    println(strings.index_of(&amp;text, <span class="syn-str">","</span>))
+    println(strings.index_of(&amp;text, <span class="syn-str">"missing"</span>))
+}
+</code></pre></div>
+<p>Expected output:</p><pre><samp>6
+-1
+</samp></pre>
+</article>
+<article class="api-item" id="contains">
+<h2><code>contains</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> contains(s &amp;<span class="syn-type">string</span>, sub <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Check whether text contains a literal substring when the position itself is not needed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>sub</code> <span class="type">string</span></dt><dd>Literal substring to match, not a regular expression.</dd>
+</dl>
+<h3>Returns</h3>
+<p><code>true</code> if present, otherwise <code>false</code>; an empty substring always returns <code>true</code>.</p>
+</article>
+<article class="api-item" id="trim_space">
+<h2><code>trim_space</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> trim_space(s &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Remove Unicode whitespace from both ends while preserving whitespace inside the text.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Text without surrounding whitespace, or an empty string if all characters are whitespace.</p>
+</article>
+<article class="api-item" id="repeat">
+<h2><code>repeat</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> repeat(s &amp;<span class="syn-type">string</span>, n <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Repeat the original text a given number of times.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>Repeat count; this implementation returns an empty string when it is zero or negative.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Repeated text, or an empty string when the input is empty or <code>n &lt;= 0</code>.</p>
+</article>
+<article class="api-item" id="join">
+<h2><code>join</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> join(parts []<span class="syn-type">string</span>, sep <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Join strings in slice order, inserting a separator only between adjacent elements.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>parts</code> <span class="type">[]string</span></dt><dd>Strings to join; empty elements are retained.</dd>
+<dt><code>sep</code> <span class="type">string</span></dt><dd>Text inserted between elements; an empty string concatenates directly.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Joined string; an empty slice yields an empty string, and one element gets no separator.</p>
+</article>
+<article class="api-item" id="join_views_into">
+<h2><code>join_views_into</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> join_views_into(s &amp;<span class="syn-type">string</span>, views &amp;[]ByteView, sep &amp;<span class="syn-type">string</span>, dst <span class="syn-borrow">$&amp;</span><span class="syn-type">string</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Join views into.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>views</code> <span class="type">&amp;[]ByteView</span></dt><dd>views (read-only borrow; caller keeps the original; type &amp;[]ByteView)</dd>
+<dt><code>sep</code> <span class="type">&amp;string</span></dt><dd>separator (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>dst</code> <span class="type">$&amp;string</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="split">
+<h2><code>split</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> split(s &amp;<span class="syn-type">string</span>, sep <span class="syn-type">string</span>) []<span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Split text into ordered pieces at a delimiter, preserving empty fields in delimited data.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>sep</code> <span class="type">string</span></dt><dd>Literal delimiter; an empty string splits into individual Unicode characters.</dd>
+</dl>
+<h3>Returns</h3>
+<p>A slice of strings without the delimiter. With a nonempty delimiter, consecutive, leading and trailing delimiters produce empty pieces. If no delimiter occurs, the only piece is the original text.</p>
+<h3>Usage notes</h3><ul>
+<li>Empty text with a nonempty delimiter produces one empty piece; empty text with an empty delimiter produces an empty slice.</li>
+<li>Character splitting follows UTF-8 boundaries rather than splitting valid Chinese characters into individual bytes.</li>
+<li>With a one-byte delimiter, each returned piece owns its bytes. It remains valid when the result slice grows.</li>
+</ul>
+<h3>Call example</h3><p>Keep empty fields and split Chinese text into characters</p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre><code class="language-xu">@main
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> main() {
+    text <span class="syn-flow">:=</span> <span class="syn-str">"a,,b,"</span>
+    parts <span class="syn-flow">:=</span> strings.split(&amp;text, <span class="syn-str">","</span>)
+    println(parts.len)
+    words <span class="syn-flow">:=</span> <span class="syn-str">"甲乙"</span>
+    chars <span class="syn-flow">:=</span> strings.split(&amp;words, <span class="syn-str">""</span>)
+    println(strings.join(chars, <span class="syn-str">" / "</span>))
+}
+</code></pre></div>
+<p>Expected output:</p><pre><samp>4
+甲 / 乙
+</samp></pre>
+</article>
+<article class="api-item" id="has_prefix">
+<h2><code>has_prefix</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> has_prefix(s &amp;<span class="syn-type">string</span>, pre <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Check for an exact, case-sensitive match at the beginning of the text.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>pre</code> <span class="type">string</span></dt><dd>Literal text to match; an empty string also matches.</dd>
+</dl>
+<h3>Returns</h3>
+<p><code>true</code> on a match, otherwise <code>false</code>.</p>
+</article>
+<article class="api-item" id="has_prefix_borrowed">
+<h2><code>has_prefix_borrowed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> has_prefix_borrowed(s &amp;<span class="syn-type">string</span>, pre &amp;<span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Whether it has prefix borrowed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>pre</code> <span class="type">&amp;string</span></dt><dd>prefix (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="has_suffix">
+<h2><code>has_suffix</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> has_suffix(s &amp;<span class="syn-type">string</span>, suf <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Check for an exact, case-sensitive match at the end of the text.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>suf</code> <span class="type">string</span></dt><dd>Literal text to match; an empty string also matches.</dd>
+</dl>
+<h3>Returns</h3>
+<p><code>true</code> on a match, otherwise <code>false</code>.</p>
+</article>
+<article class="api-item" id="ends_with">
+<h2><code>ends_with</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> ends_with(s &amp;<span class="syn-type">string</span>, suf <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Check for an exact, case-sensitive match at the end of the text.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>suf</code> <span class="type">string</span></dt><dd>Literal text to match; an empty string also matches.</dd>
+</dl>
+<h3>Returns</h3>
+<p><code>true</code> on a match, otherwise <code>false</code>.</p>
+</article>
+<article class="api-item" id="replace_byte_into">
+<h2><code>replace_byte_into</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> replace_byte_into(s &amp;<span class="syn-type">string</span>, oldb <span class="syn-type">int</span>, newb <span class="syn-type">int</span>, dst <span class="syn-borrow">$&amp;</span><span class="syn-type">string</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Replace byte into.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>oldb</code> <span class="type">int</span></dt><dd>oldb (int)</dd>
+<dt><code>newb</code> <span class="type">int</span></dt><dd>newb (int)</dd>
+<dt><code>dst</code> <span class="type">$&amp;string</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="replace">
+<h2><code>replace</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> replace(s &amp;<span class="syn-type">string</span>, old <span class="syn-type">string</span>, new <span class="syn-type">string</span>, n <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Replace non-overlapping substring matches from left to right, producing new text without modifying the original.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>old</code> <span class="type">string</span></dt><dd>Literal substring to replace; an empty string inserts text at character boundaries.</dd>
+<dt><code>new</code> <span class="type">string</span></dt><dd>Replacement text for each match; an empty string removes matched text.</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>Maximum replacements; negative replaces all, while <code>0</code> leaves the text unchanged.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Text after replacement, retaining the original content if no match is found.</p>
+<h3>Usage notes</h3><ul>
+<li>When <code>old</code> is empty, insertion positions include before the first character, between characters and after the last character.</li>
+</ul>
+<h3>Call example</h3><p>Limit the number of replacements</p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre><code class="language-xu">@main
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> main() {
+    text <span class="syn-flow">:=</span> <span class="syn-str">"a-a-a"</span>
+    println(strings.replace(&amp;text, <span class="syn-str">"a"</span>, <span class="syn-str">"x"</span>, 2))
+    println(text)
+}
+</code></pre></div>
+<p>Expected output:</p><pre><samp>x-x-a
+a-a-a
+</samp></pre>
+</article>
+<article class="api-item" id="fields">
+<h2><code>fields</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> fields(s &amp;<span class="syn-type">string</span>) []<span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Split text at Unicode whitespace, omitting empty fields from leading, trailing and repeated separators.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Nonempty fields only; empty text or text consisting solely of separators yields an empty slice.</p>
+<h3>Usage notes</h3><ul>
+<li>Use <code>split</code> when empty fields must be retained.</li>
+</ul>
+</article>
+<article class="api-item" id="fields_func">
+<h2><code>fields_func</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> fields_func(s &amp;<span class="syn-type">string</span>, f <span class="syn-kw">fn</span>(<span class="syn-type">int</span>) <span class="syn-type">bool</span>) []<span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Split text at characters selected by the callback, omitting empty fields from leading, trailing and repeated separators.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>f</code> <span class="type">fn(int) bool</span></dt><dd>Receives a Unicode code point; <code>true</code> marks it as a separator.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Nonempty fields only; empty text or text consisting solely of separators yields an empty slice.</p>
+<h3>Usage notes</h3><ul>
+<li>Use <code>split</code> when empty fields must be retained.</li>
+</ul>
+</article>
+<article class="api-item" id="to_lower">
+<h2><code>to_lower</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> to_lower(s &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Convert characters to lowercase using Unicode simple mappings, leaving other characters unchanged.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Converted text without modifying the original string.</p>
+<h3>Usage notes</h3><ul>
+<li>This is not limited to ASCII. Simple mappings do not expand one character into several or apply locale-specific casing.</li>
+</ul>
+<h3>Call example</h3><p>Convert non-ASCII letters</p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre><code class="language-xu">@main
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> main() {
+    text <span class="syn-flow">:=</span> <span class="syn-str">"ÄBC"</span>
+    println(strings.to_lower(&amp;text))
+}
+</code></pre></div>
+<p>Expected output:</p><pre><samp>äbc
+</samp></pre>
+</article>
+<article class="api-item" id="to_upper">
+<h2><code>to_upper</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> to_upper(s &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Convert characters to uppercase using Unicode simple mappings, leaving other characters unchanged.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Converted text without modifying the original string.</p>
+<h3>Usage notes</h3><ul>
+<li>This is not limited to ASCII. Simple mappings do not expand one character into several or apply locale-specific casing.</li>
+</ul>
+</article>
+<article class="api-item" id="trim_left">
+<h2><code>trim_left</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> trim_left(s &amp;<span class="syn-type">string</span>, cutset <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Remove consecutive characters from the beginning while they belong to the supplied set.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>cutset</code> <span class="type">string</span></dt><dd>Set of Unicode characters that may be removed, not one complete prefix or suffix.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Trimmed text; an empty character set leaves the original content unchanged.</p>
+<h3>Usage notes</h3><ul>
+<li>Use <code>trim_prefix</code> or <code>trim_suffix</code> to remove one fixed prefix or suffix.</li>
+</ul>
+</article>
+<article class="api-item" id="trim_right">
+<h2><code>trim_right</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> trim_right(s &amp;<span class="syn-type">string</span>, cutset <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Remove consecutive characters from the end while they belong to the supplied set.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>cutset</code> <span class="type">string</span></dt><dd>Set of Unicode characters that may be removed, not one complete prefix or suffix.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Trimmed text; an empty character set leaves the original content unchanged.</p>
+<h3>Usage notes</h3><ul>
+<li>Use <code>trim_prefix</code> or <code>trim_suffix</code> to remove one fixed prefix or suffix.</li>
+</ul>
+</article>
+<article class="api-item" id="trim">
+<h2><code>trim</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> trim(s &amp;<span class="syn-type">string</span>, cutset <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Remove consecutive characters from both ends while they belong to the supplied set.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>cutset</code> <span class="type">string</span></dt><dd>Set of Unicode characters that may be removed, not one complete prefix or suffix.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Trimmed text; an empty character set leaves the original content unchanged.</p>
+<h3>Usage notes</h3><ul>
+<li>Use <code>trim_prefix</code> or <code>trim_suffix</code> to remove one fixed prefix or suffix.</li>
+</ul>
+</article>
+<article class="api-item" id="trim_prefix">
+<h2><code>trim_prefix</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> trim_prefix(s &amp;<span class="syn-type">string</span>, pre <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Remove one exact prefix if present; the removal is not repeated.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>pre</code> <span class="type">string</span></dt><dd>Complete prefix to remove, matched case-sensitively.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Text after removal, or the original content if there is no match.</p>
+</article>
+<article class="api-item" id="trim_suffix">
+<h2><code>trim_suffix</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> trim_suffix(s &amp;<span class="syn-type">string</span>, suf <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Remove one exact suffix if present; the removal is not repeated.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>suf</code> <span class="type">string</span></dt><dd>Complete suffix to remove, matched case-sensitively.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Text after removal, or the original content if there is no match.</p>
+</article>
+<article class="api-item" id="compare">
+<h2><code>compare</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> compare(a &amp;<span class="syn-type">string</span>, b &amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Compare two strings lexicographically by bytes.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>a</code> <span class="type">&amp;string</span></dt><dd>Left-hand text.</dd>
+<dt><code>b</code> <span class="type">&amp;string</span></dt><dd>Right-hand text.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Negative when <code>a</code> precedes <code>b</code>, zero when equal, positive when it follows.</p>
+<h3>Usage notes</h3><ul>
+<li>Compare UTF-8 bytes in order, without case conversion or locale-specific collation.</li>
+</ul>
+</article>
+<article class="api-item" id="index_byte">
+<h2><code>index_byte</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> index_byte(s &amp;<span class="syn-type">string</span>, c <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Find a single byte forward, for example an ASCII punctuation or protocol delimiter.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>c</code> <span class="type">int</span></dt><dd>Byte to locate, normally in <code>0..255</code>.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Byte offset of the match, or <code>-1</code> if absent.</p>
+<h3>Usage notes</h3><ul>
+<li>Indexes start at zero and count UTF-8 bytes, not Unicode characters.</li>
+<li>This searches bytes; use <code>index_rune</code> for a complete Unicode character.</li>
+</ul>
+</article>
+<article class="api-item" id="last_index">
+<h2><code>last_index</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> last_index(s &amp;<span class="syn-type">string</span>, sub <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Search backward for the last occurrence of a substring.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>sub</code> <span class="type">string</span></dt><dd>Literal substring to match, not a regular expression.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Byte offset of the last match, or <code>-1</code> if absent. An empty substring returns <code>s.len</code>.</p>
+<h3>Usage notes</h3><ul>
+<li>Indexes start at zero and count UTF-8 bytes, not Unicode characters.</li>
+</ul>
+</article>
+<article class="api-item" id="last_index_byte">
+<h2><code>last_index_byte</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> last_index_byte(s &amp;<span class="syn-type">string</span>, c <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Find a single byte backward, for example an ASCII punctuation or protocol delimiter.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>c</code> <span class="type">int</span></dt><dd>Byte to locate, normally in <code>0..255</code>.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Byte offset of the match, or <code>-1</code> if absent.</p>
+<h3>Usage notes</h3><ul>
+<li>Indexes start at zero and count UTF-8 bytes, not Unicode characters.</li>
+<li>This searches bytes; use <code>index_rune</code> for a complete Unicode character.</li>
+</ul>
+</article>
+<article class="api-item" id="count">
+<h2><code>count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> count(s &amp;<span class="syn-type">string</span>, sub <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Count non-overlapping occurrences of a literal substring.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>sub</code> <span class="type">string</span></dt><dd>Literal substring to match, not a regular expression.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Number of matches, or <code>0</code> if absent. An empty substring counts character boundaries: the Unicode character count plus <code>1</code>.</p>
+<h3>Usage notes</h3><ul>
+<li>For example, <code>&quot;aa&quot;</code> occurs once in <code>&quot;aaa&quot;</code>; matched bytes are not reused.</li>
+</ul>
+<h3>Call example</h3><p>Count substring matches and empty boundaries</p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre><code class="language-xu">@main
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> main() {
+    text <span class="syn-flow">:=</span> <span class="syn-str">"aaa"</span>
+    println(strings.count(&amp;text, <span class="syn-str">"aa"</span>))
+    words <span class="syn-flow">:=</span> <span class="syn-str">"甲乙"</span>
+    println(strings.count(&amp;words, <span class="syn-str">""</span>))
+}
+</code></pre></div>
+<p>Expected output:</p><pre><samp>1
+3
+</samp></pre>
+</article>
+<article class="api-item" id="split_n">
+<h2><code>split_n</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> split_n(s &amp;<span class="syn-type">string</span>, sep <span class="syn-type">string</span>, n <span class="syn-type">int</span>) []<span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Split text with a limit on the number of pieces, keeping any unsplit remainder in the last piece.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>sep</code> <span class="type">string</span></dt><dd>Literal delimiter; an empty string splits at Unicode character boundaries.</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>Maximum number of pieces: <code>0</code> returns none, a negative value removes the limit, and <code>1</code> keeps the text whole.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Ordered pieces, at most <code>n</code> when positive; <code>n &lt; 0</code> behaves like <code>split</code>.</p>
+<h3>Usage notes</h3><ul>
+<li>At most <code>n - 1</code> splits are made: <code>n</code> limits pieces, not delimiter matches.</li>
+</ul>
+</article>
+<article class="api-item" id="replace_all">
+<h2><code>replace_all</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> replace_all(s &amp;<span class="syn-type">string</span>, old <span class="syn-type">string</span>, new <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Replace non-overlapping substring matches from left to right, producing new text without modifying the original.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>old</code> <span class="type">string</span></dt><dd>Literal substring to replace; an empty string inserts text at character boundaries.</dd>
+<dt><code>new</code> <span class="type">string</span></dt><dd>Replacement text for each match; an empty string removes matched text.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Text after replacement, retaining the original content if no match is found.</p>
+<h3>Usage notes</h3><ul>
+<li>When <code>old</code> is empty, insertion positions include before the first character, between characters and after the last character.</li>
+</ul>
+</article>
+<article class="api-item" id="equal_fold">
+<h2><code>equal_fold</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> equal_fold(a &amp;<span class="syn-type">string</span>, b &amp;<span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Compare text using Unicode simple case folding.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>a</code> <span class="type">&amp;string</span></dt><dd>First text to compare.</dd>
+<dt><code>b</code> <span class="type">&amp;string</span></dt><dd>Second text to compare.</dd>
+</dl>
+<h3>Returns</h3>
+<p><code>true</code> when the texts differ only by supported case mappings; otherwise <code>false</code>.</p>
+<h3>Usage notes</h3><ul>
+<li>Does not trim whitespace, normalize Unicode, or perform multi-character case expansion.</li>
+</ul>
+</article>
+<article class="api-item" id="struct-Cut">
+<h2><code>struct Cut</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Cut {
+    <span class="syn-kw">pub</span> before <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> after <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> found <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating before, after, found.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>before</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>after</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>found</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+</dl>
+</article>
+<article class="api-item" id="cut">
+<h2><code>cut</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cut(s &amp;<span class="syn-type">string</span>, sep <span class="syn-type">string</span>) Cut</code></pre></div>
+<h3>Purpose</h3>
+<p>Cut text at the first delimiter; inspect <code>found</code> to distinguish an absent delimiter from an empty piece.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>sep</code> <span class="type">string</span></dt><dd>Complete delimiter to match; the pieces do not include it.</dd>
+</dl>
+<h3>Returns</h3>
+<p><code>Cut.before</code> and <code>Cut.after</code> hold the text before and after the delimiter; <code>found</code> reports a match. Without a match, <code>before</code> is the original text and <code>after</code> is empty.</p>
+<h3>Usage notes</h3><ul>
+<li>An empty delimiter matches at the beginning: <code>before</code> is empty, <code>after</code> is the original text and <code>found</code> is <code>true</code>.</li>
+</ul>
+</article>
+<article class="api-item" id="cut_prefix">
+<h2><code>cut_prefix</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cut_prefix(s &amp;<span class="syn-type">string</span>, pre <span class="syn-type">string</span>) Cut</code></pre></div>
+<h3>Purpose</h3>
+<p>Try to remove an exact prefix, reporting whether a match was made.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>pre</code> <span class="type">string</span></dt><dd>Complete prefix to match.</dd>
+</dl>
+<h3>Returns</h3>
+<p>The remaining text is stored in <code>Cut.before</code>, while <code>Cut.after</code> is always empty. <code>found</code> reports success; without a match, <code>before</code> holds the original text.</p>
+<h3>Call example</h3><p>Check a prefix and read the remainder</p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre><code class="language-xu">@main
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> main() {
+    text <span class="syn-flow">:=</span> <span class="syn-str">"Bearer token123"</span>
+    result <span class="syn-flow">:=</span> strings.cut_prefix(&amp;text, <span class="syn-str">"Bearer "</span>)
+    println(result.found)
+    println(result.before)
+}
+</code></pre></div>
+<p>Expected output:</p><pre><samp>true
+token123
+</samp></pre>
+</article>
+<article class="api-item" id="cut_suffix">
+<h2><code>cut_suffix</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cut_suffix(s &amp;<span class="syn-type">string</span>, suf <span class="syn-type">string</span>) Cut</code></pre></div>
+<h3>Purpose</h3>
+<p>Try to remove an exact suffix, reporting whether a match was made.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>suf</code> <span class="type">string</span></dt><dd>Complete suffix to match.</dd>
+</dl>
+<h3>Returns</h3>
+<p>The remaining text is stored in <code>Cut.before</code>, while <code>Cut.after</code> is always empty. <code>found</code> reports success; without a match, <code>before</code> holds the original text.</p>
+</article>
+<article class="api-item" id="struct-Builder">
+<h2><code>struct Builder</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Builder {
+    <span class="syn-kw">pub</span> buf <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating buf.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>buf</code> <span class="type">string</span></dt><dd>buffer</dd>
+</dl>
+</article>
+<article class="api-item" id="builder">
+<h2><code>builder</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> builder() Builder</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute builder.</p>
+<h3>Parameters</h3>
+<p class="api-none">No arguments are required.</p>
+<h3>Returns</h3>
+<p>Builder — a value of this type</p>
+</article>
+<article class="api-item" id="--Builder-write_string">
+<h2><code>($&amp;Builder) write_string</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (b <span class="syn-borrow">$&amp;</span>Builder) write_string(s &amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Builder</code>: write a string and return the byte count.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">$&amp;Builder</span></dt><dd>The <code>Builder</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — bytes written</p>
+</article>
+<article class="api-item" id="--Builder-write_str">
+<h2><code>($&amp;Builder) write_str</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (b <span class="syn-borrow">$&amp;</span>Builder) write_str(s <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Builder</code>: write a string.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">$&amp;Builder</span></dt><dd>The <code>Builder</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>s</code> <span class="type">string</span></dt><dd>source string (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Builder-grow">
+<h2><code>($&amp;Builder) grow</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (b <span class="syn-borrow">$&amp;</span>Builder) grow(n <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Builder</code>: ensure room for at least n more bytes.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">$&amp;Builder</span></dt><dd>The <code>Builder</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Builder-write_view">
+<h2><code>($&amp;Builder) write_view</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (b <span class="syn-borrow">$&amp;</span>Builder) write_view(s &amp;<span class="syn-type">string</span>, v ByteView) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Builder</code>: write view.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">$&amp;Builder</span></dt><dd>The <code>Builder</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>v</code> <span class="type">ByteView</span></dt><dd>value (ByteView)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Builder-write_int">
+<h2><code>($&amp;Builder) write_int</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (b <span class="syn-borrow">$&amp;</span>Builder) write_int(n <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Builder</code>: write int.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">$&amp;Builder</span></dt><dd>The <code>Builder</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Builder-length">
+<h2><code>(&amp;Builder) length</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (b &amp;Builder) length() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Builder</code>: return the current length.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">&amp;Builder</span></dt><dd>The <code>Builder</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Builder-text">
+<h2><code>(&amp;Builder) text</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (b &amp;Builder) text() <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Builder</code>: return the current text.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">&amp;Builder</span></dt><dd>The <code>Builder</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="--Builder-reset">
+<h2><code>($&amp;Builder) reset</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (b <span class="syn-borrow">$&amp;</span>Builder) reset()</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Builder</code>: clear internal state so the value can be reused.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">$&amp;Builder</span></dt><dd>The <code>Builder</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="index_func">
+<h2><code>index_func</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> index_func(s &amp;<span class="syn-type">string</span>, f <span class="syn-kw">fn</span>(<span class="syn-type">int</span>) <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Visit Unicode characters and locate the first one accepted by the callback.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>f</code> <span class="type">fn(int) bool</span></dt><dd>Receives a Unicode code point and returns <code>true</code> for a match, not a single UTF-8 byte.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Starting byte offset of the match, or <code>-1</code> when none matches.</p>
+<h3>Usage notes</h3><ul>
+<li>Indexes start at zero and count UTF-8 bytes, not Unicode characters.</li>
+</ul>
+</article>
+<article class="api-item" id="last_index_func">
+<h2><code>last_index_func</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> last_index_func(s &amp;<span class="syn-type">string</span>, f <span class="syn-kw">fn</span>(<span class="syn-type">int</span>) <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Visit Unicode characters and locate the last one accepted by the callback.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>f</code> <span class="type">fn(int) bool</span></dt><dd>Receives a Unicode code point and returns <code>true</code> for a match, not a single UTF-8 byte.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Starting byte offset of the match, or <code>-1</code> when none matches.</p>
+<h3>Usage notes</h3><ul>
+<li>Indexes start at zero and count UTF-8 bytes, not Unicode characters.</li>
+</ul>
+</article>
+<article class="api-item" id="map_bytes">
+<h2><code>map_bytes</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> map_bytes(s &amp;<span class="syn-type">string</span>, f <span class="syn-kw">fn</span>(<span class="syn-type">int</span>) <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Map each byte through f and rebuild the string.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>f</code> <span class="type">fn(int) int</span></dt><dd>Callback with signature <code>fn(int) int</code>; pass the function value for this operation to invoke.</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="struct-ByteBuilder">
+<h2><code>struct ByteBuilder</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> ByteBuilder {
+    <span class="syn-kw">pub</span> buf []<span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> len <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>growable byte buffer for hot concat paths (compiler / fmt). Keeps <code>buf []int</code> + <code>len int</code> for ui/draw compatibility when <code>reserve</code> is called, while <code>write_byte</code>/<code>write_str</code>/<code>to_string</code> append directly to <code>s</code>.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>buf</code> <span class="type">[]int</span></dt><dd>buffer</dd>
+<dt><code>len</code> <span class="type">int</span></dt><dd>field (int)</dd>
+</dl>
+</article>
+<article class="api-item" id="new_byte_builder">
+<h2><code>new_byte_builder</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_byte_builder(cap <span class="syn-type">int</span>) ByteBuilder</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct byte builder.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>cap</code> <span class="type">int</span></dt><dd>cap (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>ByteBuilder — a value of this type</p>
+</article>
+<article class="api-item" id="--ByteBuilder-reserve">
+<h2><code>($&amp;ByteBuilder) reserve</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (sb <span class="syn-borrow">$&amp;</span>ByteBuilder) reserve(extra <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>reserve</code> on <code>$&amp;ByteBuilder</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>sb</code> <span class="type">$&amp;ByteBuilder</span></dt><dd>The <code>ByteBuilder</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>extra</code> <span class="type">int</span></dt><dd>extra (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--ByteBuilder-write_byte">
+<h2><code>($&amp;ByteBuilder) write_byte</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (sb <span class="syn-borrow">$&amp;</span>ByteBuilder) write_byte(c <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;ByteBuilder</code>: write one byte.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>sb</code> <span class="type">$&amp;ByteBuilder</span></dt><dd>The <code>ByteBuilder</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>c</code> <span class="type">int</span></dt><dd>byte or character code (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--ByteBuilder-write_str">
+<h2><code>($&amp;ByteBuilder) write_str</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (sb <span class="syn-borrow">$&amp;</span>ByteBuilder) write_str(s <span class="syn-type">string</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;ByteBuilder</code>: write a string.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>sb</code> <span class="type">$&amp;ByteBuilder</span></dt><dd>The <code>ByteBuilder</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>s</code> <span class="type">string</span></dt><dd>source string (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="ByteBuilder-to_string">
+<h2><code>(ByteBuilder) to_string</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (sb ByteBuilder) to_string() <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>ByteBuilder</code>: convert to string.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>sb</code> <span class="type">ByteBuilder</span></dt><dd>The <code>ByteBuilder</code> instance used by this call (value receiver).</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="clone">
+<h2><code>clone</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> clone(s &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Copy into a new independent string.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+<p><a href="#example-121c185475e9">See usage example</a></p>
+</article>
+<article class="api-item" id="contains_func">
+<h2><code>contains_func</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> contains_func(s &amp;<span class="syn-type">string</span>, f <span class="syn-kw">fn</span>(<span class="syn-type">int</span>) <span class="syn-type">bool</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Report whether any byte satisfies the callback.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>f</code> <span class="type">fn(int) bool</span></dt><dd>Callback with signature <code>fn(int) bool</code>; pass the function value for this operation to invoke.</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="index_any">
+<h2><code>index_any</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> index_any(s &amp;<span class="syn-type">string</span>, chars <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Find the first character belonging to a set of accepted characters.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>chars</code> <span class="type">string</span></dt><dd>A set of characters, not a contiguous substring or regular expression.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Byte offset of a matching character, or <code>-1</code> if there is no match or the set is empty.</p>
+<h3>Usage notes</h3><ul>
+<li>Indexes start at zero and count UTF-8 bytes, not Unicode characters.</li>
+</ul>
+</article>
+<article class="api-item" id="last_index_any">
+<h2><code>last_index_any</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> last_index_any(s &amp;<span class="syn-type">string</span>, chars <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Find the last character belonging to a set of accepted characters.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>chars</code> <span class="type">string</span></dt><dd>A set of characters, not a contiguous substring or regular expression.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Byte offset of a matching character, or <code>-1</code> if there is no match or the set is empty.</p>
+<h3>Usage notes</h3><ul>
+<li>Indexes start at zero and count UTF-8 bytes, not Unicode characters.</li>
+</ul>
+</article>
+<article class="api-item" id="contains_any">
+<h2><code>contains_any</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> contains_any(s &amp;<span class="syn-type">string</span>, chars <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Report whether any byte from the cutset occurs.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>chars</code> <span class="type">string</span></dt><dd>byte cutset (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="index_rune">
+<h2><code>index_rune</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> index_rune(s &amp;<span class="syn-type">string</span>, r <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Find the first occurrence of a Unicode code point.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>r</code> <span class="type">int</span></dt><dd>Unicode code point to find, such as the integer value of a Chinese character.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Starting byte offset of the character, or <code>-1</code> if absent or if <code>r</code> is not a valid Unicode scalar value.</p>
+<h3>Usage notes</h3><ul>
+<li>Indexes start at zero and count UTF-8 bytes, not Unicode characters.</li>
+</ul>
+</article>
+<article class="api-item" id="contains_rune">
+<h2><code>contains_rune</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> contains_rune(s &amp;<span class="syn-type">string</span>, r <span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Report whether the rune occurs.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>r</code> <span class="type">int</span></dt><dd>rune (Unicode code point) (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="split_after">
+<h2><code>split_after</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> split_after(s &amp;<span class="syn-type">string</span>, sep <span class="syn-type">string</span>) []<span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Split after the separator, keeping it on each piece.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>sep</code> <span class="type">string</span></dt><dd>separator (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]string — slice result</p>
+</article>
+<article class="api-item" id="split_after_n">
+<h2><code>split_after_n</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> split_after_n(s &amp;<span class="syn-type">string</span>, sep <span class="syn-type">string</span>, n <span class="syn-type">int</span>) []<span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Split after the separator, at most n parts.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>sep</code> <span class="type">string</span></dt><dd>separator (string)</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]string — slice result</p>
+</article>
+<article class="api-item" id="trim_left_func">
+<h2><code>trim_left_func</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> trim_left_func(s &amp;<span class="syn-type">string</span>, f <span class="syn-kw">fn</span>(<span class="syn-type">int</span>) <span class="syn-type">bool</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Trim leading bytes using the callback.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>f</code> <span class="type">fn(int) bool</span></dt><dd>Callback with signature <code>fn(int) bool</code>; pass the function value for this operation to invoke.</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="trim_right_func">
+<h2><code>trim_right_func</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> trim_right_func(s &amp;<span class="syn-type">string</span>, f <span class="syn-kw">fn</span>(<span class="syn-type">int</span>) <span class="syn-type">bool</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Trim trailing bytes using the callback.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>f</code> <span class="type">fn(int) bool</span></dt><dd>Callback with signature <code>fn(int) bool</code>; pass the function value for this operation to invoke.</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="trim_func">
+<h2><code>trim_func</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> trim_func(s &amp;<span class="syn-type">string</span>, f <span class="syn-kw">fn</span>(<span class="syn-type">int</span>) <span class="syn-type">bool</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Trim bytes on both ends using the callback.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>f</code> <span class="type">fn(int) bool</span></dt><dd>Callback with signature <code>fn(int) bool</code>; pass the function value for this operation to invoke.</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="to_valid_utf8">
+<h2><code>to_valid_utf8</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> to_valid_utf8(s &amp;<span class="syn-type">string</span>, replacement <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Replace invalid UTF-8 sequences with replacement.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>replacement</code> <span class="type">string</span></dt><dd>replacement for invalid sequences (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="--Builder-write_byte">
+<h2><code>($&amp;Builder) write_byte</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (b <span class="syn-borrow">$&amp;</span>Builder) write_byte(c <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Builder</code>: write one byte.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">$&amp;Builder</span></dt><dd>The <code>Builder</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>c</code> <span class="type">int</span></dt><dd>byte or character code (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — bytes written</p>
+</article>
+<article class="api-item" id="--Builder-write_rune">
+<h2><code>($&amp;Builder) write_rune</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (b <span class="syn-borrow">$&amp;</span>Builder) write_rune(r <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Builder</code>: write a rune as UTF-8.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">$&amp;Builder</span></dt><dd>The <code>Builder</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>r</code> <span class="type">int</span></dt><dd>rune (Unicode code point) (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — bytes written</p>
+</article>
+<article class="api-item" id="-Builder-cap">
+<h2><code>(&amp;Builder) cap</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (b &amp;Builder) cap() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Builder</code>: return the capacity.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">&amp;Builder</span></dt><dd>The <code>Builder</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="struct-Replacer">
+<h2><code>struct Replacer</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Replacer {
+
+}</code></pre></div>
+<h3>Purpose</h3>
+<p><code>Replacer</code> context or state structure.</p>
+<h3>Public fields</h3>
+<p class="api-none">This type has no public fields.</p>
+</article>
+<article class="api-item" id="new_replacer">
+<h2><code>new_replacer</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_replacer(oldnew <span class="syn-flow">&lt;-</span>&gt; <span class="syn-type">string</span>) Replacer</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct replacer. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>oldnew</code> <span class="type">&lt;-&gt; string</span></dt><dd>variadic string (seen inside the function as []string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Replacer — a value of this type</p>
+</article>
+<article class="api-item" id="-Replacer-replace">
+<h2><code>(&amp;Replacer) replace</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r &amp;Replacer) replace(s0 &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Replace non-overlapping substring matches from left to right, producing new text without modifying the original.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">&amp;Replacer</span></dt><dd>The <code>Replacer</code> instance used by this call (borrow).</dd>
+<dt><code>s0</code> <span class="type">&amp;string</span></dt><dd>s0 (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Text after replacement, retaining the original content if no match is found.</p>
+<h3>Usage notes</h3><ul>
+<li>When <code>old</code> is empty, insertion positions include before the first character, between characters and after the last character.</li>
+</ul>
+<h3>Call example</h3><p>Limit the number of replacements</p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>Local SDK example</span></div><pre><code class="language-xu">@main
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> main() {
+    text <span class="syn-flow">:=</span> <span class="syn-str">"a-a-a"</span>
+    println(strings.replace(&amp;text, <span class="syn-str">"a"</span>, <span class="syn-str">"x"</span>, 2))
+    println(text)
+}
+</code></pre></div>
+<p>Expected output:</p><pre><samp>x-x-a
+a-a-a
+</samp></pre>
+</article>
+<article class="api-item" id="struct-Reader">
+<h2><code>struct Reader</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Reader {
+
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Strings Streaming reader and decoder.</p>
+<h3>Public fields</h3>
+<p class="api-none">This type has no public fields.</p>
+</article>
+<article class="api-item" id="struct-RuneRead">
+<h2><code>struct RuneRead</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> RuneRead {
+    <span class="syn-kw">pub</span> ch <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> size <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating ch, size.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>ch</code> <span class="type">int</span></dt><dd>character code</dd>
+<dt><code>size</code> <span class="type">int</span></dt><dd>field (int)</dd>
+</dl>
+</article>
+<article class="api-item" id="new_reader">
+<h2><code>new_reader</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_reader(s <span class="syn-type">string</span>) Reader</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct reader.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">string</span></dt><dd>source string (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Reader — a value of this type</p>
+</article>
+<article class="api-item" id="-Reader-size">
+<h2><code>(&amp;Reader) size</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r &amp;Reader) size() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Reader</code>: return the size.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">&amp;Reader</span></dt><dd>The <code>Reader</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-Reader-length">
+<h2><code>(&amp;Reader) length</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r &amp;Reader) length() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Reader</code>: return the current length.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">&amp;Reader</span></dt><dd>The <code>Reader</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Reader-reset">
+<h2><code>($&amp;Reader) reset</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r <span class="syn-borrow">$&amp;</span>Reader) reset(s <span class="syn-type">string</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Reader</code>: clear internal state so the value can be reused.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">$&amp;Reader</span></dt><dd>The <code>Reader</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>s</code> <span class="type">string</span></dt><dd>source string (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--Reader-read_n">
+<h2><code>($&amp;Reader) read_n</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r <span class="syn-borrow">$&amp;</span>Reader) read_n(n <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Reader</code>: read at most n bytes; may return shorter or empty at end.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">$&amp;Reader</span></dt><dd>The <code>Reader</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="--Reader-read_byte">
+<h2><code>($&amp;Reader) read_byte</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r <span class="syn-borrow">$&amp;</span>Reader) read_byte() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Reader</code>: read one byte; throws on failure. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">$&amp;Reader</span></dt><dd>The <code>Reader</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Reader-unread_byte">
+<h2><code>($&amp;Reader) unread_byte</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r <span class="syn-borrow">$&amp;</span>Reader) unread_byte() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Reader</code>: unread the last byte. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">$&amp;Reader</span></dt><dd>The <code>Reader</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Reader-read_rune">
+<h2><code>($&amp;Reader) read_rune</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r <span class="syn-borrow">$&amp;</span>Reader) read_rune() RuneRead</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Reader</code>: read one UTF-8 rune. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">$&amp;Reader</span></dt><dd>The <code>Reader</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>RuneRead — a value of this type</p>
+</article>
+<article class="api-item" id="--Reader-unread_rune">
+<h2><code>($&amp;Reader) unread_rune</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r <span class="syn-borrow">$&amp;</span>Reader) unread_rune() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Reader</code>: unread the last rune. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">$&amp;Reader</span></dt><dd>The <code>Reader</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Reader-seek">
+<h2><code>($&amp;Reader) seek</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r <span class="syn-borrow">$&amp;</span>Reader) seek(offset <span class="syn-type">int</span>, whence <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Reader</code>: move the read position. whence 0/1/2 = absolute / relative / from end. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">$&amp;Reader</span></dt><dd>The <code>Reader</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>offset</code> <span class="type">int</span></dt><dd>offset (int)</dd>
+<dt><code>whence</code> <span class="type">int</span></dt><dd>seek base: 0 start / 1 current / 2 end (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Reader-read_at">
+<h2><code>($&amp;Reader) read_at</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r <span class="syn-borrow">$&amp;</span>Reader) read_at(n <span class="syn-type">int</span>, off <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Reader</code>: read at most n bytes starting at offset off. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">$&amp;Reader</span></dt><dd>The <code>Reader</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+<dt><code>off</code> <span class="type">int</span></dt><dd>offset (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="string_capacity">
+<h2><code>string_capacity</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> string_capacity(s &amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>String capacity.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="string_reserve">
+<h2><code>string_reserve</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> string_reserve(s <span class="syn-borrow">$&amp;</span><span class="syn-type">string</span>, n <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>String reserve.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;string</span></dt><dd>source string (exclusive borrow; may modify the original; type $&amp;string)</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="from_u8">
+<h2><code>from_u8</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> from_u8(b &amp;[]<span class="syn-type">u8</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Build from u8.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">&amp;[]u8</span></dt><dd>slice to operate on (read-only borrow; caller keeps the original; type &amp;[]u8)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="string_reset">
+<h2><code>string_reset</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> string_reset(s <span class="syn-borrow">$&amp;</span><span class="syn-type">string</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>String reset.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;string</span></dt><dd>source string (exclusive borrow; may modify the original; type $&amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="append_range">
+<h2><code>append_range</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> append_range(dst <span class="syn-borrow">$&amp;</span><span class="syn-type">string</span>, src &amp;<span class="syn-type">string</span>, off <span class="syn-type">int</span>, n <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Append range.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dst</code> <span class="type">$&amp;string</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;string)</dd>
+<dt><code>src</code> <span class="type">&amp;string</span></dt><dd>source (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>off</code> <span class="type">int</span></dt><dd>offset (int)</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="struct-ByteView">
+<h2><code>struct ByteView</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> ByteView {
+    <span class="syn-kw">pub</span> off <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> len <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating off, len.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>off</code> <span class="type">int</span></dt><dd>offset</dd>
+<dt><code>len</code> <span class="type">int</span></dt><dd>field (int)</dd>
+</dl>
+</article>
+<article class="api-item" id="view_of">
+<h2><code>view_of</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> view_of(s &amp;<span class="syn-type">string</span>) ByteView</code></pre></div>
+<h3>Purpose</h3>
+<p>Create a borrowed read-only ByteView over the string.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>ByteView — a value of this type</p>
+</article>
+<article class="api-item" id="view_slice">
+<h2><code>view_slice</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> view_slice(s &amp;<span class="syn-type">string</span>, off <span class="syn-type">int</span>, n <span class="syn-type">int</span>) ByteView</code></pre></div>
+<h3>Purpose</h3>
+<p>View slice.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>off</code> <span class="type">int</span></dt><dd>offset (int)</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>count, length, or limit (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>ByteView — a value of this type</p>
+</article>
+<article class="api-item" id="-ByteView-at">
+<h2><code>(&amp;ByteView) at</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (v &amp;ByteView) at(s &amp;<span class="syn-type">string</span>, i <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>at</code> on <code>&amp;ByteView</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">&amp;ByteView</span></dt><dd>The <code>ByteView</code> instance used by this call (borrow).</dd>
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>i</code> <span class="type">int</span></dt><dd>index or integer (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-ByteView-equal">
+<h2><code>(&amp;ByteView) equal</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (v &amp;ByteView) equal(s &amp;<span class="syn-type">string</span>, t &amp;<span class="syn-type">string</span>, w ByteView) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;ByteView</code>: report whether the two values are equal.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">&amp;ByteView</span></dt><dd>The <code>ByteView</code> instance used by this call (borrow).</dd>
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>t</code> <span class="type">&amp;string</span></dt><dd>t (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>w</code> <span class="type">ByteView</span></dt><dd>writer or width (ByteView)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-ByteView-compare">
+<h2><code>(&amp;ByteView) compare</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (v &amp;ByteView) compare(s &amp;<span class="syn-type">string</span>, t &amp;<span class="syn-type">string</span>, w ByteView) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Compare two strings lexicographically by bytes.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">&amp;ByteView</span></dt><dd>The <code>ByteView</code> instance used by this call (borrow).</dd>
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>t</code> <span class="type">&amp;string</span></dt><dd>t (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>w</code> <span class="type">ByteView</span></dt><dd>writer or width (ByteView)</dd>
+</dl>
+<h3>Returns</h3>
+<p>Negative when <code>a</code> precedes <code>b</code>, zero when equal, positive when it follows.</p>
+<h3>Usage notes</h3><ul>
+<li>Compare UTF-8 bytes in order, without case conversion or locale-specific collation.</li>
+</ul>
+</article>
+<article class="api-item" id="-ByteView-index_byte">
+<h2><code>(&amp;ByteView) index_byte</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (v &amp;ByteView) index_byte(s &amp;<span class="syn-type">string</span>, c <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Find a single byte forward, for example an ASCII punctuation or protocol delimiter.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">&amp;ByteView</span></dt><dd>The <code>ByteView</code> instance used by this call (borrow).</dd>
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>c</code> <span class="type">int</span></dt><dd>Byte to locate, normally in <code>0..255</code>.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Byte offset of the match, or <code>-1</code> if absent.</p>
+<h3>Usage notes</h3><ul>
+<li>Indexes start at zero and count UTF-8 bytes, not Unicode characters.</li>
+<li>This searches bytes; use <code>index_rune</code> for a complete Unicode character.</li>
+</ul>
+</article>
+<article class="api-item" id="-ByteView-last_index_byte">
+<h2><code>(&amp;ByteView) last_index_byte</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (v &amp;ByteView) last_index_byte(s &amp;<span class="syn-type">string</span>, c <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Find a single byte backward, for example an ASCII punctuation or protocol delimiter.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">&amp;ByteView</span></dt><dd>The <code>ByteView</code> instance used by this call (borrow).</dd>
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>c</code> <span class="type">int</span></dt><dd>Byte to locate, normally in <code>0..255</code>.</dd>
+</dl>
+<h3>Returns</h3>
+<p>Byte offset of the match, or <code>-1</code> if absent.</p>
+<h3>Usage notes</h3><ul>
+<li>Indexes start at zero and count UTF-8 bytes, not Unicode characters.</li>
+<li>This searches bytes; use <code>index_rune</code> for a complete Unicode character.</li>
+</ul>
+</article>
+<article class="api-item" id="-ByteView-has_prefix">
+<h2><code>(&amp;ByteView) has_prefix</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (v &amp;ByteView) has_prefix(s &amp;<span class="syn-type">string</span>, pre &amp;<span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Check for an exact, case-sensitive match at the beginning of the text.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">&amp;ByteView</span></dt><dd>The <code>ByteView</code> instance used by this call (borrow).</dd>
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>pre</code> <span class="type">&amp;string</span></dt><dd>Literal text to match; an empty string also matches.</dd>
+</dl>
+<h3>Returns</h3>
+<p><code>true</code> on a match, otherwise <code>false</code>.</p>
+</article>
+<article class="api-item" id="-ByteView-has_suffix">
+<h2><code>(&amp;ByteView) has_suffix</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (v &amp;ByteView) has_suffix(s &amp;<span class="syn-type">string</span>, suf &amp;<span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Check for an exact, case-sensitive match at the end of the text.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">&amp;ByteView</span></dt><dd>The <code>ByteView</code> instance used by this call (borrow).</dd>
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>Original text, passed as a read-only borrow; this call does not modify it.</dd>
+<dt><code>suf</code> <span class="type">&amp;string</span></dt><dd>Literal text to match; an empty string also matches.</dd>
+</dl>
+<h3>Returns</h3>
+<p><code>true</code> on a match, otherwise <code>false</code>.</p>
+</article>
+<article class="api-item" id="-ByteView-index">
+<h2><code>(&amp;ByteView) index</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (v &amp;ByteView) index(s &amp;<span class="syn-type">string</span>, sub &amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Index of <code>sub</code> relative to the window. Empty needle matches at 0. Returns -1 if not found.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">&amp;ByteView</span></dt><dd>The <code>ByteView</code> instance used by this call (borrow).</dd>
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>sub</code> <span class="type">&amp;string</span></dt><dd>substring (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — index; see the description for its range and special values</p>
+</article>
+<article class="api-item" id="struct-SplitIter">
+<h2><code>struct SplitIter</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> SplitIter {
+
+}</code></pre></div>
+<h3>Purpose</h3>
+<p><code>SplitIter</code> context or state structure.</p>
+<h3>Public fields</h3>
+<p class="api-none">This type has no public fields.</p>
+</article>
+<article class="api-item" id="split_byte_iter">
+<h2><code>split_byte_iter</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> split_byte_iter(s &amp;<span class="syn-type">string</span>, sep <span class="syn-type">int</span>) SplitIter</code></pre></div>
+<h3>Purpose</h3>
+<p>Split byte iter.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>sep</code> <span class="type">int</span></dt><dd>separator (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>SplitIter — a value of this type</p>
+</article>
+<article class="api-item" id="-ByteView-split_byte_iter">
+<h2><code>(&amp;ByteView) split_byte_iter</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (v &amp;ByteView) split_byte_iter(sep <span class="syn-type">int</span>) SplitIter</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;ByteView</code>: split byte iter.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">&amp;ByteView</span></dt><dd>The <code>ByteView</code> instance used by this call (borrow).</dd>
+<dt><code>sep</code> <span class="type">int</span></dt><dd>separator (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>SplitIter — a value of this type</p>
+</article>
+<article class="api-item" id="--SplitIter-next">
+<h2><code>($&amp;SplitIter) next</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (it <span class="syn-borrow">$&amp;</span>SplitIter) next(s &amp;<span class="syn-type">string</span>, out <span class="syn-borrow">$&amp;</span>ByteView) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;SplitIter</code>: take the next item, or end according to this type.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>it</code> <span class="type">$&amp;SplitIter</span></dt><dd>The <code>SplitIter</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>out</code> <span class="type">$&amp;ByteView</span></dt><dd>out (exclusive borrow; may modify the original; type $&amp;ByteView)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-ByteView-is_empty">
+<h2><code>(&amp;ByteView) is_empty</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (v &amp;ByteView) is_empty() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;ByteView</code>: whether it is empty.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">&amp;ByteView</span></dt><dd>The <code>ByteView</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-ByteView-has_prefix_byte">
+<h2><code>(&amp;ByteView) has_prefix_byte</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (v &amp;ByteView) has_prefix_byte(s &amp;<span class="syn-type">string</span>, b <span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;ByteView</code>: whether it has prefix byte.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">&amp;ByteView</span></dt><dd>The <code>ByteView</code> instance used by this call (borrow).</dd>
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>b</code> <span class="type">int</span></dt><dd>b (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-ByteView-has_suffix_byte">
+<h2><code>(&amp;ByteView) has_suffix_byte</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (v &amp;ByteView) has_suffix_byte(s &amp;<span class="syn-type">string</span>, b <span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;ByteView</code>: whether it has suffix byte.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">&amp;ByteView</span></dt><dd>The <code>ByteView</code> instance used by this call (borrow).</dd>
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>b</code> <span class="type">int</span></dt><dd>b (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-ByteView-count_byte">
+<h2><code>(&amp;ByteView) count_byte</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (v &amp;ByteView) count_byte(s &amp;<span class="syn-type">string</span>, b <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;ByteView</code>: count byte.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">&amp;ByteView</span></dt><dd>The <code>ByteView</code> instance used by this call (borrow).</dd>
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>b</code> <span class="type">int</span></dt><dd>b (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-ByteView-trim_ascii_space">
+<h2><code>(&amp;ByteView) trim_ascii_space</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (v &amp;ByteView) trim_ascii_space(s &amp;<span class="syn-type">string</span>) ByteView</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;ByteView</code>: trim ascii space.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">&amp;ByteView</span></dt><dd>The <code>ByteView</code> instance used by this call (borrow).</dd>
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>ByteView — a value of this type</p>
+</article>
+<article class="api-item" id="-ByteView-append_to">
+<h2><code>(&amp;ByteView) append_to</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (v &amp;ByteView) append_to(s &amp;<span class="syn-type">string</span>, dst <span class="syn-borrow">$&amp;</span><span class="syn-type">string</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;ByteView</code>: append to.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">&amp;ByteView</span></dt><dd>The <code>ByteView</code> instance used by this call (borrow).</dd>
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>dst</code> <span class="type">$&amp;string</span></dt><dd>destination (exclusive borrow; may modify the original; type $&amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="-ByteView-to_string">
+<h2><code>(&amp;ByteView) to_string</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (v &amp;ByteView) to_string(s &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;ByteView</code>: convert to string.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">&amp;ByteView</span></dt><dd>The <code>ByteView</code> instance used by this call (borrow).</dd>
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>

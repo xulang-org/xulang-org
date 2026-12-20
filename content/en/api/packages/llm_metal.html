@@ -1,0 +1,1389 @@
+<!--title: #github.com/xulang-org/packages/llm_metal-->
+<p class="crumb">API</p>
+<h1><code>#github.com/xulang-org/packages/llm_metal</code></h1>
+<!--xu-api-version: 0.19.2-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">import: <code>llm_metal #github.com/xulang-org/packages/llm_metal</code></p>
+<p class="meta">counts: 46 functions, 24 methods, 10 types, 29 constants, 0 method sets</p>
+<p class="lead">End-to-end Apple Silicon Metal GPU LLM inference and LoRA fine-tuning engine in <code>github.com/xulang-org/packages/llm_metal</code>, supporting GGUF and Safetensors checkpoints, K-quant SIMD GEMV, PagedAttention KV caches, streaming UTF-8 decoding, and on-device LoRA training.</p>
+
+<h2>Overview</h2>
+<ul>
+    <li><strong>Checkpoint &amp; Weight Loaders</strong>: Load quantized <code>GGUF</code> and <code>Safetensors</code> models directly into Metal GPU buffers (<code>load_gguf</code>, <code>load_safetensors</code>, <code>load_model</code>) and share read-only weights safely via <code>share_model</code> (<code>SharedMetalModel</code>).</li>
+    <li><strong>Paged KV Cache &amp; Streaming</strong>: Supports contiguous <code>MetalKVCache</code> and block-paged <code>MetalPagedKVCache</code> generation (<code>generate_paged</code>), chat template helpers (<code>format_chat_prompt</code>), and partial-byte-safe <code>Utf8StreamDecoder</code>.</li>
+    <li><strong>On-Device LoRA &amp; Audio LM</strong>: Attach low-rank adapters with <code>new_lora</code> / <code>train_lora_step</code>, or feed continuous token embeddings via <code>prefill_embeddings_logits</code> for multimodal and <code>voice_tts</code> pipelines.</li>
+</ul>
+
+<h2>Import</h2>
+<div class="code-block-wrapper xu-local-only"><pre><code>llm_metal #github.com/xulang-org/packages/llm_metal</code></pre></div>
+
+<h2>Declarations</h2>
+<p class="note">github.com/xulang-org/packages · <a href="/docs/packages">Install and use</a></p>
+<article class="api-item" id="struct-MetalKVCache">
+<h2><code>struct MetalKVCache</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> MetalKVCache {
+    <span class="syn-kw">pub</span> max_seq <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> pos <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> closed <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating max_seq, pos, closed.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>max_seq</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>pos</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>closed</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-MetalPagedKVCache">
+<h2><code>struct MetalPagedKVCache</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> MetalPagedKVCache {
+    <span class="syn-kw">pub</span> max_seq <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> block_size <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> max_blocks <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> pos <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> closed <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating max_seq, block_size, max_blocks, pos, closed.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>max_seq</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>block_size</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>max_blocks</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>pos</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>closed</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-MetalLoRA">
+<h2><code>struct MetalLoRA</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> MetalLoRA {
+    <span class="syn-kw">pub</span> rank <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> alpha <span class="syn-type">f64</span>
+    <span class="syn-kw">pub</span> scale <span class="syn-type">f64</span>
+    <span class="syn-kw">pub</span> step <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> a_mat metal.F32Matrix
+    <span class="syn-kw">pub</span> b_mat metal.F32Matrix
+    <span class="syn-kw">pub</span> closed <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating rank, alpha, scale, step, a_mat.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>rank</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>alpha</code> <span class="type">f64</span></dt><dd>field (f64)</dd>
+<dt><code>scale</code> <span class="type">f64</span></dt><dd>field (f64)</dd>
+<dt><code>step</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>a_mat</code> <span class="type">metal.F32Matrix</span></dt><dd>field (metal.F32Matrix)</dd>
+<dt><code>b_mat</code> <span class="type">metal.F32Matrix</span></dt><dd>field (metal.F32Matrix)</dd>
+<dt><code>closed</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+</dl>
+</article>
+<article class="api-item" id="new_kv_cache">
+<h2><code>new_kv_cache</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_kv_cache(m &amp;MetalModel, max_seq_req <span class="syn-type">int</span>) MetalKVCache</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct kv cache. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>max_seq_req</code> <span class="type">int</span></dt><dd>max_seq_req (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>MetalKVCache — a value of this type</p>
+</article>
+<article class="api-item" id="-MetalKVCache-is_closed">
+<h2><code>(&amp;MetalKVCache) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (kv &amp;MetalKVCache) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;MetalKVCache</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>kv</code> <span class="type">&amp;MetalKVCache</span></dt><dd>The <code>MetalKVCache</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--MetalKVCache-reset">
+<h2><code>($&amp;MetalKVCache) reset</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (kv <span class="syn-borrow">$&amp;</span>MetalKVCache) reset()</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;MetalKVCache</code>: clear internal state so the value can be reused.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>The <code>MetalKVCache</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--MetalKVCache-truncate">
+<h2><code>($&amp;MetalKVCache) truncate</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (kv <span class="syn-borrow">$&amp;</span>MetalKVCache) truncate(new_pos <span class="syn-type">int</span>)</code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>truncate</code> on <code>$&amp;MetalKVCache</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>The <code>MetalKVCache</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>new_pos</code> <span class="type">int</span></dt><dd>new_pos (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--MetalKVCache-close">
+<h2><code>($&amp;MetalKVCache) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (kv <span class="syn-borrow">$&amp;</span>MetalKVCache) close() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;MetalKVCache</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>The <code>MetalKVCache</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="lookup_token_embeddings">
+<h2><code>lookup_token_embeddings</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> lookup_token_embeddings(m &amp;MetalModel, ids &amp;[]<span class="syn-type">int</span>) []<span class="syn-type">f32</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Lookup token embeddings. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>ids</code> <span class="type">&amp;[]int</span></dt><dd>ids (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]f32 — slice result</p>
+</article>
+<article class="api-item" id="prefill_embeddings_logits">
+<h2><code>prefill_embeddings_logits</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> prefill_embeddings_logits(m &amp;MetalModel, kv <span class="syn-borrow">$&amp;</span>MetalKVCache, embeds_flat &amp;[]<span class="syn-type">f32</span>, seq_len <span class="syn-type">int</span>) []<span class="syn-type">f32</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Prefill embeddings logits. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>kv (exclusive borrow; may modify the original; type $&amp;MetalKVCache)</dd>
+<dt><code>embeds_flat</code> <span class="type">&amp;[]f32</span></dt><dd>embeds_flat (read-only borrow; caller keeps the original; type &amp;[]f32)</dd>
+<dt><code>seq_len</code> <span class="type">int</span></dt><dd>seq_len (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]f32 — slice result</p>
+</article>
+<article class="api-item" id="format_chat_prefix">
+<h2><code>format_chat_prefix</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> format_chat_prefix(m &amp;MetalModel, system_prompt &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Format as chat prefix.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>system_prompt</code> <span class="type">&amp;string</span></dt><dd>system_prompt (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="format_chat_turn_delta">
+<h2><code>format_chat_turn_delta</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> format_chat_turn_delta(m &amp;MetalModel, user_prompt &amp;<span class="syn-type">string</span>, has_system_prefix <span class="syn-type">bool</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Format as chat turn delta.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>user_prompt</code> <span class="type">&amp;string</span></dt><dd>user_prompt (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>has_system_prefix</code> <span class="type">bool</span></dt><dd>has_system_prefix (bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="format_chat_prompt">
+<h2><code>format_chat_prompt</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> format_chat_prompt(m &amp;MetalModel, system_prompt &amp;<span class="syn-type">string</span>, user_prompt &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Format as chat prompt.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>system_prompt</code> <span class="type">&amp;string</span></dt><dd>system_prompt (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>user_prompt</code> <span class="type">&amp;string</span></dt><dd>user_prompt (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="is_valid_utf8_piece">
+<h2><code>is_valid_utf8_piece</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> is_valid_utf8_piece(s &amp;<span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Whether it is valid utf8 piece.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>source string (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="struct-Utf8StreamDecoder">
+<h2><code>struct Utf8StreamDecoder</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Utf8StreamDecoder {
+
+}</code></pre></div>
+<h3>Purpose</h3>
+<p><code>Utf8StreamDecoder</code> context or state structure.</p>
+<h3>Public fields</h3>
+<p class="api-none">This type has no public fields.</p>
+</article>
+<article class="api-item" id="new_utf8_stream_decoder">
+<h2><code>new_utf8_stream_decoder</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_utf8_stream_decoder() Utf8StreamDecoder</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct utf8 stream decoder.</p>
+<h3>Parameters</h3>
+<p class="api-none">No arguments are required.</p>
+<h3>Returns</h3>
+<p>Utf8StreamDecoder — a value of this type</p>
+</article>
+<article class="api-item" id="-Utf8StreamDecoder-pending_bytes">
+<h2><code>(&amp;Utf8StreamDecoder) pending_bytes</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d &amp;Utf8StreamDecoder) pending_bytes() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;Utf8StreamDecoder</code>: pending bytes.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Utf8StreamDecoder</span></dt><dd>The <code>Utf8StreamDecoder</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--Utf8StreamDecoder-push">
+<h2><code>($&amp;Utf8StreamDecoder) push</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d <span class="syn-borrow">$&amp;</span>Utf8StreamDecoder) push(piece &amp;<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>push</code> on <code>$&amp;Utf8StreamDecoder</code>.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">$&amp;Utf8StreamDecoder</span></dt><dd>The <code>Utf8StreamDecoder</code> instance used by this call (exclusive borrow).</dd>
+<dt><code>piece</code> <span class="type">&amp;string</span></dt><dd>piece (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="--Utf8StreamDecoder-flush">
+<h2><code>($&amp;Utf8StreamDecoder) flush</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (d <span class="syn-borrow">$&amp;</span>Utf8StreamDecoder) flush() <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;Utf8StreamDecoder</code>: flush buffered data.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">$&amp;Utf8StreamDecoder</span></dt><dd>The <code>Utf8StreamDecoder</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="const-MAX_GENERATE_TOKENS">
+<h2><code>const MAX_GENERATE_TOKENS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_GENERATE_TOKENS = 65536</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_GENERATE_TOKENS</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="forward_token_argmax">
+<h2><code>forward_token_argmax</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> forward_token_argmax(m &amp;MetalModel, kv <span class="syn-borrow">$&amp;</span>MetalKVCache, token <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Forward token argmax. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>kv (exclusive borrow; may modify the original; type $&amp;MetalKVCache)</dd>
+<dt><code>token</code> <span class="type">int</span></dt><dd>token (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="forward_token_logits">
+<h2><code>forward_token_logits</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> forward_token_logits(m &amp;MetalModel, kv <span class="syn-borrow">$&amp;</span>MetalKVCache, token <span class="syn-type">int</span>) []<span class="syn-type">f32</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Forward token logits. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>kv (exclusive borrow; may modify the original; type $&amp;MetalKVCache)</dd>
+<dt><code>token</code> <span class="type">int</span></dt><dd>token (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]f32 — slice result</p>
+</article>
+<article class="api-item" id="prefill_tokens">
+<h2><code>prefill_tokens</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> prefill_tokens(m &amp;MetalModel, kv <span class="syn-borrow">$&amp;</span>MetalKVCache, tokens &amp;[]<span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Prefill tokens. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>kv (exclusive borrow; may modify the original; type $&amp;MetalKVCache)</dd>
+<dt><code>tokens</code> <span class="type">&amp;[]int</span></dt><dd>tokens (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="prefill_tokens_logits">
+<h2><code>prefill_tokens_logits</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> prefill_tokens_logits(m &amp;MetalModel, kv <span class="syn-borrow">$&amp;</span>MetalKVCache, tokens &amp;[]<span class="syn-type">int</span>) []<span class="syn-type">f32</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Prefill tokens logits. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>kv (exclusive borrow; may modify the original; type $&amp;MetalKVCache)</dd>
+<dt><code>tokens</code> <span class="type">&amp;[]int</span></dt><dd>tokens (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]f32 — slice result</p>
+</article>
+<article class="api-item" id="generate">
+<h2><code>generate</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> generate(m &amp;MetalModel, prompt_ids &amp;[]<span class="syn-type">int</span>, max_gen <span class="syn-type">int</span>) []<span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute generate. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>prompt_ids</code> <span class="type">&amp;[]int</span></dt><dd>prompt_ids (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>max_gen</code> <span class="type">int</span></dt><dd>max_gen (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]int — slice result</p>
+</article>
+<article class="api-item" id="decode_tokens">
+<h2><code>decode_tokens</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decode_tokens(m &amp;MetalModel, ids &amp;[]<span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Decode tokens data.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>ids</code> <span class="type">&amp;[]int</span></dt><dd>ids (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="load_gguf_mmap">
+<h2><code>load_gguf_mmap</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> load_gguf_mmap(path <span class="syn-type">string</span>, max_seq_override <span class="syn-type">int</span>) MetalModel</code></pre></div>
+<h3>Purpose</h3>
+<p>Load gguf mmap. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+<dt><code>max_seq_override</code> <span class="type">int</span></dt><dd>max_seq_override (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>MetalModel — a value of this type</p>
+</article>
+<article class="api-item" id="load_gguf">
+<h2><code>load_gguf</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> load_gguf(path <span class="syn-type">string</span>, max_seq_override <span class="syn-type">int</span>) MetalModel</code></pre></div>
+<h3>Purpose</h3>
+<p>Load gguf. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+<dt><code>max_seq_override</code> <span class="type">int</span></dt><dd>max_seq_override (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>MetalModel — a value of this type</p>
+</article>
+<article class="api-item" id="--MetalModel-close">
+<h2><code>($&amp;MetalModel) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>MetalModel) close() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;MetalModel</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">$&amp;MetalModel</span></dt><dd>The <code>MetalModel</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="const-MAX_GGUF_TENSORS">
+<h2><code>const MAX_GGUF_TENSORS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_GGUF_TENSORS = 65536</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_GGUF_TENSORS</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MAX_GGUF_KV_PAIRS">
+<h2><code>const MAX_GGUF_KV_PAIRS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_GGUF_KV_PAIRS = 65536</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_GGUF_KV_PAIRS</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MAX_GGUF_STRING_BYTES">
+<h2><code>const MAX_GGUF_STRING_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_GGUF_STRING_BYTES = 16777216</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_GGUF_STRING_BYTES</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MAX_GGUF_ARRAY_DEPTH">
+<h2><code>const MAX_GGUF_ARRAY_DEPTH</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_GGUF_ARRAY_DEPTH = 4</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_GGUF_ARRAY_DEPTH</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MAX_VOCAB_TOKENS">
+<h2><code>const MAX_VOCAB_TOKENS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_VOCAB_TOKENS = 1048576</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_VOCAB_TOKENS</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MAX_BPE_MERGES">
+<h2><code>const MAX_BPE_MERGES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_BPE_MERGES = 2097152</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_BPE_MERGES</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MAX_SAFETENSORS_HEADER_BYTES">
+<h2><code>const MAX_SAFETENSORS_HEADER_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_SAFETENSORS_HEADER_BYTES = 67108864</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_SAFETENSORS_HEADER_BYTES</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MAX_SAFETENSORS_TENSORS">
+<h2><code>const MAX_SAFETENSORS_TENSORS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_SAFETENSORS_TENSORS = 65536</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_SAFETENSORS_TENSORS</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MAX_MODEL_DIM">
+<h2><code>const MAX_MODEL_DIM</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_MODEL_DIM = 65536</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_MODEL_DIM</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MAX_MODEL_HIDDEN_DIM">
+<h2><code>const MAX_MODEL_HIDDEN_DIM</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_MODEL_HIDDEN_DIM = 262144</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_MODEL_HIDDEN_DIM</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MAX_MODEL_LAYERS">
+<h2><code>const MAX_MODEL_LAYERS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_MODEL_LAYERS = 1024</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_MODEL_LAYERS</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MAX_MODEL_SEQ_LEN">
+<h2><code>const MAX_MODEL_SEQ_LEN</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_MODEL_SEQ_LEN = 262144</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_MODEL_SEQ_LEN</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MAX_TENSOR_ELEMENTS">
+<h2><code>const MAX_TENSOR_ELEMENTS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_TENSOR_ELEMENTS = 536870912</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_TENSOR_ELEMENTS</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MAX_LORA_RANK">
+<h2><code>const MAX_LORA_RANK</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_LORA_RANK = 4096</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_LORA_RANK</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MAX_TOKENIZE_INPUT_BYTES">
+<h2><code>const MAX_TOKENIZE_INPUT_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_TOKENIZE_INPUT_BYTES = 4194304</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_TOKENIZE_INPUT_BYTES</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-MAX_BPE_CHUNK_BYTES">
+<h2><code>const MAX_BPE_CHUNK_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_BPE_CHUNK_BYTES = 1024</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>MAX_BPE_CHUNK_BYTES</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="check_gguf_header_counts">
+<h2><code>check_gguf_header_counts</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> check_gguf_header_counts(n_tensors <span class="syn-type">int</span>, n_kv <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Check gguf header counts. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>n_tensors</code> <span class="type">int</span></dt><dd>n_tensors (int)</dd>
+<dt><code>n_kv</code> <span class="type">int</span></dt><dd>n_kv (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="check_gguf_array_count">
+<h2><code>check_gguf_array_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> check_gguf_array_count(cnt <span class="syn-type">int</span>, limit <span class="syn-type">int</span>, label <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Check gguf array count. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>cnt</code> <span class="type">int</span></dt><dd>cnt (int)</dd>
+<dt><code>limit</code> <span class="type">int</span></dt><dd>limit (int)</dd>
+<dt><code>label</code> <span class="type">string</span></dt><dd>label (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="mul_tensor_dim_checked">
+<h2><code>mul_tensor_dim_checked</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> mul_tensor_dim_checked(cur <span class="syn-type">int</span>, d <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Mul tensor dim checked. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>cur</code> <span class="type">int</span></dt><dd>cur (int)</dd>
+<dt><code>d</code> <span class="type">int</span></dt><dd>d (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="align_gguf_data_base">
+<h2><code>align_gguf_data_base</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> align_gguf_data_base(pos <span class="syn-type">int</span>, align_in <span class="syn-type">int</span>, total <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Align gguf data base name. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>pos</code> <span class="type">int</span></dt><dd>pos (int)</dd>
+<dt><code>align_in</code> <span class="type">int</span></dt><dd>align_in (int)</dd>
+<dt><code>total</code> <span class="type">int</span></dt><dd>total (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="check_model_hyperparams">
+<h2><code>check_model_hyperparams</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> check_model_hyperparams(dim <span class="syn-type">int</span>, hidden_dim <span class="syn-type">int</span>, n_layers <span class="syn-type">int</span>, n_heads <span class="syn-type">int</span>, n_kv_heads <span class="syn-type">int</span>, head_dim <span class="syn-type">int</span>, vocab_size <span class="syn-type">int</span>, max_seq <span class="syn-type">int</span>, rope_theta <span class="syn-type">f64</span>, eps <span class="syn-type">f64</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Check model hyperparams. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>dim</code> <span class="type">int</span></dt><dd>dim (int)</dd>
+<dt><code>hidden_dim</code> <span class="type">int</span></dt><dd>hidden_dim (int)</dd>
+<dt><code>n_layers</code> <span class="type">int</span></dt><dd>n_layers (int)</dd>
+<dt><code>n_heads</code> <span class="type">int</span></dt><dd>n_heads (int)</dd>
+<dt><code>n_kv_heads</code> <span class="type">int</span></dt><dd>n_kv_heads (int)</dd>
+<dt><code>head_dim</code> <span class="type">int</span></dt><dd>head_dim (int)</dd>
+<dt><code>vocab_size</code> <span class="type">int</span></dt><dd>vocab_size (int)</dd>
+<dt><code>max_seq</code> <span class="type">int</span></dt><dd>max_seq (int)</dd>
+<dt><code>rope_theta</code> <span class="type">f64</span></dt><dd>rope_theta (f64)</dd>
+<dt><code>eps</code> <span class="type">f64</span></dt><dd>eps (f64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="check_kv_seq_bounds">
+<h2><code>check_kv_seq_bounds</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> check_kv_seq_bounds(max_seq <span class="syn-type">int</span>, block_size <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Check kv seq bounds. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>max_seq</code> <span class="type">int</span></dt><dd>max_seq (int)</dd>
+<dt><code>block_size</code> <span class="type">int</span></dt><dd>block_size (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="gguf_byte_size">
+<h2><code>gguf_byte_size</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> gguf_byte_size(gtype <span class="syn-type">int</span>, n_elems <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Gguf byte size. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>gtype</code> <span class="type">int</span></dt><dd>gtype (int)</dd>
+<dt><code>n_elems</code> <span class="type">int</span></dt><dd>n_elems (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="validate_gguf_file">
+<h2><code>validate_gguf_file</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> validate_gguf_file(path <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Validate gguf file. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="validate_safetensors_file">
+<h2><code>validate_safetensors_file</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> validate_safetensors_file(path <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Validate safetensors file. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="new_lora">
+<h2><code>new_lora</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_lora(m &amp;MetalModel, rank_req <span class="syn-type">int</span>, alpha_req <span class="syn-type">f64</span>) MetalLoRA</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct lora. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>rank_req</code> <span class="type">int</span></dt><dd>rank_req (int)</dd>
+<dt><code>alpha_req</code> <span class="type">f64</span></dt><dd>alpha_req (f64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>MetalLoRA — a value of this type</p>
+</article>
+<article class="api-item" id="-MetalLoRA-is_closed">
+<h2><code>(&amp;MetalLoRA) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (l &amp;MetalLoRA) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;MetalLoRA</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>l</code> <span class="type">&amp;MetalLoRA</span></dt><dd>The <code>MetalLoRA</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--MetalLoRA-close">
+<h2><code>($&amp;MetalLoRA) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (l <span class="syn-borrow">$&amp;</span>MetalLoRA) close() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;MetalLoRA</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>l</code> <span class="type">$&amp;MetalLoRA</span></dt><dd>The <code>MetalLoRA</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="forward_token_lora_argmax">
+<h2><code>forward_token_lora_argmax</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> forward_token_lora_argmax(m &amp;MetalModel, kv <span class="syn-borrow">$&amp;</span>MetalKVCache, lora &amp;MetalLoRA, token <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Forward token lora argmax. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>kv (exclusive borrow; may modify the original; type $&amp;MetalKVCache)</dd>
+<dt><code>lora</code> <span class="type">&amp;MetalLoRA</span></dt><dd>lora (read-only borrow; caller keeps the original; type &amp;MetalLoRA)</dd>
+<dt><code>token</code> <span class="type">int</span></dt><dd>token (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="train_lora_step">
+<h2><code>train_lora_step</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> train_lora_step(m &amp;MetalModel, lora <span class="syn-borrow">$&amp;</span>MetalLoRA, input_ids &amp;[]<span class="syn-type">int</span>, target_ids &amp;[]<span class="syn-type">int</span>, lr <span class="syn-type">f64</span>, weight_decay <span class="syn-type">f64</span>) <span class="syn-type">f64</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Train lora step. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>lora</code> <span class="type">$&amp;MetalLoRA</span></dt><dd>lora (exclusive borrow; may modify the original; type $&amp;MetalLoRA)</dd>
+<dt><code>input_ids</code> <span class="type">&amp;[]int</span></dt><dd>input_ids (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>target_ids</code> <span class="type">&amp;[]int</span></dt><dd>target_ids (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>lr</code> <span class="type">f64</span></dt><dd>lr (f64)</dd>
+<dt><code>weight_decay</code> <span class="type">f64</span></dt><dd>weight_decay (f64)</dd>
+</dl>
+<h3>Returns</h3>
+<p>f64 — a value of this type</p>
+</article>
+<article class="api-item" id="struct-SharedMetalModel">
+<h2><code>struct SharedMetalModel</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> SharedMetalModel {
+    <span class="syn-kw">pub</span> cfg MetalConfig
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating cfg.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>cfg</code> <span class="type">MetalConfig</span></dt><dd>field (MetalConfig)</dd>
+</dl>
+</article>
+<article class="api-item" id="-MetalModel-is_closed">
+<h2><code>(&amp;MetalModel) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;MetalModel) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;MetalModel</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>The <code>MetalModel</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-MetalModel-inflight_count">
+<h2><code>(&amp;MetalModel) inflight_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (m &amp;MetalModel) inflight_count() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;MetalModel</code>: inflight count.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>The <code>MetalModel</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="share_model">
+<h2><code>share_model</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> share_model(m MetalModel) SharedMetalModel</code></pre></div>
+<h3>Purpose</h3>
+<p>Share model.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">MetalModel</span></dt><dd>m (MetalModel)</dd>
+</dl>
+<h3>Returns</h3>
+<p>SharedMetalModel — a value of this type</p>
+</article>
+<article class="api-item" id="-SharedMetalModel-dup">
+<h2><code>(&amp;SharedMetalModel) dup</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedMetalModel) dup() SharedMetalModel</code></pre></div>
+<h3>Purpose</h3>
+<p>Create and return a duplicate object holding independent state.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedMetalModel</span></dt><dd>The <code>SharedMetalModel</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>SharedMetalModel — a value of this type</p>
+</article>
+<article class="api-item" id="-SharedMetalModel-is_closed">
+<h2><code>(&amp;SharedMetalModel) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedMetalModel) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;SharedMetalModel</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedMetalModel</span></dt><dd>The <code>SharedMetalModel</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="-SharedMetalModel-inflight_count">
+<h2><code>(&amp;SharedMetalModel) inflight_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedMetalModel) inflight_count() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;SharedMetalModel</code>: inflight count.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedMetalModel</span></dt><dd>The <code>SharedMetalModel</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="--SharedMetalModel-close">
+<h2><code>($&amp;SharedMetalModel) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s <span class="syn-borrow">$&amp;</span>SharedMetalModel) close() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;SharedMetalModel</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;SharedMetalModel</span></dt><dd>The <code>SharedMetalModel</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-SharedMetalModel-new_kv_cache">
+<h2><code>(&amp;SharedMetalModel) new_kv_cache</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedMetalModel) new_kv_cache(max_seq_req <span class="syn-type">int</span>) MetalKVCache</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;SharedMetalModel</code>: construct kv cache. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedMetalModel</span></dt><dd>The <code>SharedMetalModel</code> instance used by this call (borrow).</dd>
+<dt><code>max_seq_req</code> <span class="type">int</span></dt><dd>max_seq_req (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>MetalKVCache — a value of this type</p>
+</article>
+<article class="api-item" id="-SharedMetalModel-new_paged_kv_cache">
+<h2><code>(&amp;SharedMetalModel) new_paged_kv_cache</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedMetalModel) new_paged_kv_cache(max_seq_req <span class="syn-type">int</span>, block_size_req <span class="syn-type">int</span>) MetalPagedKVCache</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;SharedMetalModel</code>: construct paged kv cache. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedMetalModel</span></dt><dd>The <code>SharedMetalModel</code> instance used by this call (borrow).</dd>
+<dt><code>max_seq_req</code> <span class="type">int</span></dt><dd>max_seq_req (int)</dd>
+<dt><code>block_size_req</code> <span class="type">int</span></dt><dd>block_size_req (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>MetalPagedKVCache — a value of this type</p>
+</article>
+<article class="api-item" id="-SharedMetalModel-forward_token_argmax">
+<h2><code>(&amp;SharedMetalModel) forward_token_argmax</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedMetalModel) forward_token_argmax(kv <span class="syn-borrow">$&amp;</span>MetalKVCache, token <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;SharedMetalModel</code>: forward token argmax. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedMetalModel</span></dt><dd>The <code>SharedMetalModel</code> instance used by this call (borrow).</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>kv (exclusive borrow; may modify the original; type $&amp;MetalKVCache)</dd>
+<dt><code>token</code> <span class="type">int</span></dt><dd>token (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-SharedMetalModel-forward_token_paged_argmax">
+<h2><code>(&amp;SharedMetalModel) forward_token_paged_argmax</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedMetalModel) forward_token_paged_argmax(kv <span class="syn-borrow">$&amp;</span>MetalPagedKVCache, token <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;SharedMetalModel</code>: forward token paged argmax. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedMetalModel</span></dt><dd>The <code>SharedMetalModel</code> instance used by this call (borrow).</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalPagedKVCache</span></dt><dd>kv (exclusive borrow; may modify the original; type $&amp;MetalPagedKVCache)</dd>
+<dt><code>token</code> <span class="type">int</span></dt><dd>token (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="-SharedMetalModel-generate">
+<h2><code>(&amp;SharedMetalModel) generate</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (s &amp;SharedMetalModel) generate(prompt_ids &amp;[]<span class="syn-type">int</span>, max_gen <span class="syn-type">int</span>) []<span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Execute <code>generate</code> on <code>&amp;SharedMetalModel</code>. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;SharedMetalModel</span></dt><dd>The <code>SharedMetalModel</code> instance used by this call (borrow).</dd>
+<dt><code>prompt_ids</code> <span class="type">&amp;[]int</span></dt><dd>prompt_ids (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>max_gen</code> <span class="type">int</span></dt><dd>max_gen (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]int — slice result</p>
+</article>
+<article class="api-item" id="new_paged_kv_cache">
+<h2><code>new_paged_kv_cache</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_paged_kv_cache(m &amp;MetalModel, max_seq_req <span class="syn-type">int</span>, block_size_req <span class="syn-type">int</span>) MetalPagedKVCache</code></pre></div>
+<h3>Purpose</h3>
+<p>Construct paged kv cache. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>max_seq_req</code> <span class="type">int</span></dt><dd>max_seq_req (int)</dd>
+<dt><code>block_size_req</code> <span class="type">int</span></dt><dd>block_size_req (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>MetalPagedKVCache — a value of this type</p>
+</article>
+<article class="api-item" id="-MetalPagedKVCache-is_closed">
+<h2><code>(&amp;MetalPagedKVCache) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (kv &amp;MetalPagedKVCache) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>&amp;MetalPagedKVCache</code>: whether it is closed.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>kv</code> <span class="type">&amp;MetalPagedKVCache</span></dt><dd>The <code>MetalPagedKVCache</code> instance used by this call (borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="--MetalPagedKVCache-reset">
+<h2><code>($&amp;MetalPagedKVCache) reset</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (kv <span class="syn-borrow">$&amp;</span>MetalPagedKVCache) reset()</code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;MetalPagedKVCache</code>: clear internal state so the value can be reused.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>kv</code> <span class="type">$&amp;MetalPagedKVCache</span></dt><dd>The <code>MetalPagedKVCache</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>This call does not return a value.</p>
+</article>
+<article class="api-item" id="--MetalPagedKVCache-close">
+<h2><code>($&amp;MetalPagedKVCache) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (kv <span class="syn-borrow">$&amp;</span>MetalPagedKVCache) close() <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Operation on <code>$&amp;MetalPagedKVCache</code>: close the resource.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>kv</code> <span class="type">$&amp;MetalPagedKVCache</span></dt><dd>The <code>MetalPagedKVCache</code> instance used by this call (exclusive borrow).</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="forward_token_paged_argmax">
+<h2><code>forward_token_paged_argmax</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> forward_token_paged_argmax(m &amp;MetalModel, kv <span class="syn-borrow">$&amp;</span>MetalPagedKVCache, token <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Forward token paged argmax. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalPagedKVCache</span></dt><dd>kv (exclusive borrow; may modify the original; type $&amp;MetalPagedKVCache)</dd>
+<dt><code>token</code> <span class="type">int</span></dt><dd>token (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="generate_paged">
+<h2><code>generate_paged</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> generate_paged(m &amp;MetalModel, prompt_ids &amp;[]<span class="syn-type">int</span>, max_gen <span class="syn-type">int</span>, block_size <span class="syn-type">int</span>) []<span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Generate paged. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>prompt_ids</code> <span class="type">&amp;[]int</span></dt><dd>prompt_ids (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>max_gen</code> <span class="type">int</span></dt><dd>max_gen (int)</dd>
+<dt><code>block_size</code> <span class="type">int</span></dt><dd>block_size (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]int — slice result</p>
+</article>
+<article class="api-item" id="load_safetensors_mmap">
+<h2><code>load_safetensors_mmap</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> load_safetensors_mmap(path <span class="syn-type">string</span>, max_seq_override <span class="syn-type">int</span>) MetalModel</code></pre></div>
+<h3>Purpose</h3>
+<p>Load safetensors mmap. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+<dt><code>max_seq_override</code> <span class="type">int</span></dt><dd>max_seq_override (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>MetalModel — a value of this type</p>
+</article>
+<article class="api-item" id="load_safetensors">
+<h2><code>load_safetensors</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> load_safetensors(path <span class="syn-type">string</span>, max_seq_override <span class="syn-type">int</span>) MetalModel</code></pre></div>
+<h3>Purpose</h3>
+<p>Load safetensors. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+<dt><code>max_seq_override</code> <span class="type">int</span></dt><dd>max_seq_override (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>MetalModel — a value of this type</p>
+</article>
+<article class="api-item" id="load_model_mmap">
+<h2><code>load_model_mmap</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> load_model_mmap(path <span class="syn-type">string</span>, max_seq_override <span class="syn-type">int</span>) MetalModel</code></pre></div>
+<h3>Purpose</h3>
+<p>Load model mmap. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+<dt><code>max_seq_override</code> <span class="type">int</span></dt><dd>max_seq_override (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>MetalModel — a value of this type</p>
+</article>
+<article class="api-item" id="load_model">
+<h2><code>load_model</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> load_model(path <span class="syn-type">string</span>, max_seq_override <span class="syn-type">int</span>) MetalModel</code></pre></div>
+<h3>Purpose</h3>
+<p>Load model. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>path</code> <span class="type">string</span></dt><dd>filesystem path (string)</dd>
+<dt><code>max_seq_override</code> <span class="type">int</span></dt><dd>max_seq_override (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>MetalModel — a value of this type</p>
+</article>
+<article class="api-item" id="struct-SampleConfig">
+<h2><code>struct SampleConfig</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> SampleConfig {
+    <span class="syn-kw">pub</span> temperature <span class="syn-type">f64</span>
+    <span class="syn-kw">pub</span> top_k <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> top_p <span class="syn-type">f64</span>
+    <span class="syn-kw">pub</span> repeat_penalty <span class="syn-type">f64</span>
+    <span class="syn-kw">pub</span> seed <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> allowed_min_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> allowed_max_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> allowed_eos_id <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Llm_metal Configuration parameters and options set.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>temperature</code> <span class="type">f64</span></dt><dd>field (f64)</dd>
+<dt><code>top_k</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>top_p</code> <span class="type">f64</span></dt><dd>field (f64)</dd>
+<dt><code>repeat_penalty</code> <span class="type">f64</span></dt><dd>field (f64)</dd>
+<dt><code>seed</code> <span class="type">int</span></dt><dd>random seed</dd>
+<dt><code>allowed_min_id</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>allowed_max_id</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>allowed_eos_id</code> <span class="type">int</span></dt><dd>field (int)</dd>
+</dl>
+</article>
+<article class="api-item" id="default_sample_config">
+<h2><code>default_sample_config</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> default_sample_config() SampleConfig</code></pre></div>
+<h3>Purpose</h3>
+<p>Default sample config.</p>
+<h3>Parameters</h3>
+<p class="api-none">No arguments are required.</p>
+<h3>Returns</h3>
+<p>SampleConfig — a value of this type</p>
+</article>
+<article class="api-item" id="sample_logits">
+<h2><code>sample_logits</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> sample_logits(logits &amp;[]<span class="syn-type">f32</span>, recent &amp;[]<span class="syn-type">int</span>, cfg &amp;SampleConfig, step <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Sample logits.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>logits</code> <span class="type">&amp;[]f32</span></dt><dd>logits (read-only borrow; caller keeps the original; type &amp;[]f32)</dd>
+<dt><code>recent</code> <span class="type">&amp;[]int</span></dt><dd>recent (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>cfg</code> <span class="type">&amp;SampleConfig</span></dt><dd>cfg (read-only borrow; caller keeps the original; type &amp;SampleConfig)</dd>
+<dt><code>step</code> <span class="type">int</span></dt><dd>step (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>int — a value of this type</p>
+</article>
+<article class="api-item" id="generate_stream_with_kv">
+<h2><code>generate_stream_with_kv</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> generate_stream_with_kv(m &amp;MetalModel, kv <span class="syn-borrow">$&amp;</span>MetalKVCache, prompt_ids &amp;[]<span class="syn-type">int</span>, max_gen <span class="syn-type">int</span>, cfg &amp;SampleConfig, on_token <span class="syn-kw">fn</span>(<span class="syn-type">int</span>) <span class="syn-type">bool</span>) []<span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Generate stream with kv. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>kv (exclusive borrow; may modify the original; type $&amp;MetalKVCache)</dd>
+<dt><code>prompt_ids</code> <span class="type">&amp;[]int</span></dt><dd>prompt_ids (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>max_gen</code> <span class="type">int</span></dt><dd>max_gen (int)</dd>
+<dt><code>cfg</code> <span class="type">&amp;SampleConfig</span></dt><dd>cfg (read-only borrow; caller keeps the original; type &amp;SampleConfig)</dd>
+<dt><code>on_token</code> <span class="type">fn(int) bool</span></dt><dd>on_token (function value; type fn(int) bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]int — slice result</p>
+</article>
+<article class="api-item" id="generate_stream">
+<h2><code>generate_stream</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> generate_stream(m &amp;MetalModel, prompt_ids &amp;[]<span class="syn-type">int</span>, max_gen <span class="syn-type">int</span>, cfg &amp;SampleConfig, on_token <span class="syn-kw">fn</span>(<span class="syn-type">int</span>) <span class="syn-type">bool</span>) []<span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Generate stream. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>prompt_ids</code> <span class="type">&amp;[]int</span></dt><dd>prompt_ids (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>max_gen</code> <span class="type">int</span></dt><dd>max_gen (int)</dd>
+<dt><code>cfg</code> <span class="type">&amp;SampleConfig</span></dt><dd>cfg (read-only borrow; caller keeps the original; type &amp;SampleConfig)</dd>
+<dt><code>on_token</code> <span class="type">fn(int) bool</span></dt><dd>on_token (function value; type fn(int) bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]int — slice result</p>
+</article>
+<article class="api-item" id="generate_text_stream">
+<h2><code>generate_text_stream</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> generate_text_stream(m &amp;MetalModel, kv <span class="syn-borrow">$&amp;</span>MetalKVCache, delta_prompt &amp;<span class="syn-type">string</span>, max_gen <span class="syn-type">int</span>, cfg &amp;SampleConfig, on_text <span class="syn-kw">fn</span>(<span class="syn-type">string</span>) <span class="syn-type">bool</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Generate text stream. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>kv</code> <span class="type">$&amp;MetalKVCache</span></dt><dd>kv (exclusive borrow; may modify the original; type $&amp;MetalKVCache)</dd>
+<dt><code>delta_prompt</code> <span class="type">&amp;string</span></dt><dd>delta_prompt (read-only borrow; caller keeps the original; type &amp;string)</dd>
+<dt><code>max_gen</code> <span class="type">int</span></dt><dd>max_gen (int)</dd>
+<dt><code>cfg</code> <span class="type">&amp;SampleConfig</span></dt><dd>cfg (read-only borrow; caller keeps the original; type &amp;SampleConfig)</dd>
+<dt><code>on_text</code> <span class="type">fn(string) bool</span></dt><dd>on_text (function value; type fn(string) bool)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="generate_sampled">
+<h2><code>generate_sampled</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> generate_sampled(m &amp;MetalModel, prompt_ids &amp;[]<span class="syn-type">int</span>, max_gen <span class="syn-type">int</span>, cfg &amp;SampleConfig) []<span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Generate sampled. Throws on failure; handle the error or propagate it to the caller.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>prompt_ids</code> <span class="type">&amp;[]int</span></dt><dd>prompt_ids (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+<dt><code>max_gen</code> <span class="type">int</span></dt><dd>max_gen (int)</dd>
+<dt><code>cfg</code> <span class="type">&amp;SampleConfig</span></dt><dd>cfg (read-only borrow; caller keeps the original; type &amp;SampleConfig)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]int — slice result</p>
+</article>
+<article class="api-item" id="const-TEMPLATE_RAW">
+<h2><code>const TEMPLATE_RAW</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> TEMPLATE_RAW = 0</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>TEMPLATE_RAW</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-TEMPLATE_CHATML">
+<h2><code>const TEMPLATE_CHATML</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> TEMPLATE_CHATML = 1</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>TEMPLATE_CHATML</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-TEMPLATE_LLAMA3">
+<h2><code>const TEMPLATE_LLAMA3</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> TEMPLATE_LLAMA3 = 2</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>TEMPLATE_LLAMA3</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-TEMPLATE_GEMMA">
+<h2><code>const TEMPLATE_GEMMA</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> TEMPLATE_GEMMA = 3</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>TEMPLATE_GEMMA</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-TEMPLATE_MISTRAL">
+<h2><code>const TEMPLATE_MISTRAL</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> TEMPLATE_MISTRAL = 4</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>TEMPLATE_MISTRAL</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="is_eos_token">
+<h2><code>is_eos_token</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> is_eos_token(m &amp;MetalModel, tok <span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Whether it is eos token.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>tok</code> <span class="type">int</span></dt><dd>tok (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>bool — true or false</p>
+</article>
+<article class="api-item" id="encode_text">
+<h2><code>encode_text</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> encode_text(m &amp;MetalModel, input_raw &amp;<span class="syn-type">string</span>) []<span class="syn-type">int</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Encode text data.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>input_raw</code> <span class="type">&amp;string</span></dt><dd>input_raw (read-only borrow; caller keeps the original; type &amp;string)</dd>
+</dl>
+<h3>Returns</h3>
+<p>[]int — slice result</p>
+</article>
+<article class="api-item" id="decode_token_piece">
+<h2><code>decode_token_piece</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decode_token_piece(m &amp;MetalModel, tid <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Decode token piece data.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>tid</code> <span class="type">int</span></dt><dd>tid (int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="decode_tokens_text">
+<h2><code>decode_tokens_text</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decode_tokens_text(m &amp;MetalModel, ids &amp;[]<span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>Purpose</h3>
+<p>Decode tokens text data.</p>
+<h3>Parameters</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;MetalModel</span></dt><dd>m (read-only borrow; caller keeps the original; type &amp;MetalModel)</dd>
+<dt><code>ids</code> <span class="type">&amp;[]int</span></dt><dd>ids (read-only borrow; caller keeps the original; type &amp;[]int)</dd>
+</dl>
+<h3>Returns</h3>
+<p>string — result string</p>
+</article>
+<article class="api-item" id="const-WT_F32">
+<h2><code>const WT_F32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> WT_F32 = 0</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>WT_F32</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-WT_Q4_0">
+<h2><code>const WT_Q4_0</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> WT_Q4_0 = 2</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>WT_Q4_0</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-WT_Q5_0">
+<h2><code>const WT_Q5_0</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> WT_Q5_0 = 6</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>WT_Q5_0</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-WT_Q8_0">
+<h2><code>const WT_Q8_0</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> WT_Q8_0 = 8</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>WT_Q8_0</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-WT_Q4_K">
+<h2><code>const WT_Q4_K</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> WT_Q4_K = 12</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>WT_Q4_K</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-WT_Q5_K">
+<h2><code>const WT_Q5_K</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> WT_Q5_K = 13</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>WT_Q5_K</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="const-WT_Q6_K">
+<h2><code>const WT_Q6_K</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> WT_Q6_K = 14</code></pre></div>
+<h3>Purpose</h3>
+<p>Constant <code>WT_Q6_K</code>, defining protocol or algorithm parameters.</p>
+</article>
+<article class="api-item" id="struct-MetalConfig">
+<h2><code>struct MetalConfig</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> MetalConfig {
+    <span class="syn-kw">pub</span> arch <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> dim <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> hidden_dim <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> n_layers <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> n_heads <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> n_kv_heads <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> vocab_size <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> max_seq_len <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> head_dim <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> q_dim <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> kv_dim <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> rope_theta <span class="syn-type">f64</span>
+    <span class="syn-kw">pub</span> rope_interleaved <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> eps <span class="syn-type">f64</span>
+    <span class="syn-kw">pub</span> tied_output <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> bos_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> eos_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> tok_model <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> is_gpt2_tok <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> chat_template <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> chat_template_kind <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> eos_ids []<span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Llm_metal Configuration parameters and options set.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>arch</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>dim</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>hidden_dim</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>n_layers</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>n_heads</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>n_kv_heads</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>vocab_size</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>max_seq_len</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>head_dim</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>q_dim</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>kv_dim</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>rope_theta</code> <span class="type">f64</span></dt><dd>field (f64)</dd>
+<dt><code>rope_interleaved</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+<dt><code>eps</code> <span class="type">f64</span></dt><dd>field (f64)</dd>
+<dt><code>tied_output</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+<dt><code>bos_id</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>eos_id</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>tok_model</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>is_gpt2_tok</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+<dt><code>chat_template</code> <span class="type">string</span></dt><dd>field (string)</dd>
+<dt><code>chat_template_kind</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>eos_ids</code> <span class="type">[]int</span></dt><dd>field ([]int)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-GpuWeightRef">
+<h2><code>struct GpuWeightRef</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> GpuWeightRef {
+    <span class="syn-kw">pub</span> kind <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> idx <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> rows <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> cols <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating kind, idx, rows, cols.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>kind</code> <span class="type">int</span></dt><dd>kind tag</dd>
+<dt><code>idx</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>rows</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>cols</code> <span class="type">int</span></dt><dd>field (int)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-MetalLayerWeights">
+<h2><code>struct MetalLayerWeights</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> MetalLayerWeights {
+    <span class="syn-kw">pub</span> attn_norm_idx <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> wq GpuWeightRef
+    <span class="syn-kw">pub</span> wk GpuWeightRef
+    <span class="syn-kw">pub</span> wv GpuWeightRef
+    <span class="syn-kw">pub</span> wo GpuWeightRef
+    <span class="syn-kw">pub</span> bq_idx <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> bk_idx <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> bv_idx <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> q_norm_idx <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> k_norm_idx <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> ffn_norm_idx <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> wg GpuWeightRef
+    <span class="syn-kw">pub</span> wu GpuWeightRef
+    <span class="syn-kw">pub</span> wd GpuWeightRef
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating attn_norm_idx, wq, wk, wv, wo.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>attn_norm_idx</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>wq</code> <span class="type">GpuWeightRef</span></dt><dd>field (GpuWeightRef)</dd>
+<dt><code>wk</code> <span class="type">GpuWeightRef</span></dt><dd>field (GpuWeightRef)</dd>
+<dt><code>wv</code> <span class="type">GpuWeightRef</span></dt><dd>field (GpuWeightRef)</dd>
+<dt><code>wo</code> <span class="type">GpuWeightRef</span></dt><dd>field (GpuWeightRef)</dd>
+<dt><code>bq_idx</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>bk_idx</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>bv_idx</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>q_norm_idx</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>k_norm_idx</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>ffn_norm_idx</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>wg</code> <span class="type">GpuWeightRef</span></dt><dd>field (GpuWeightRef)</dd>
+<dt><code>wu</code> <span class="type">GpuWeightRef</span></dt><dd>field (GpuWeightRef)</dd>
+<dt><code>wd</code> <span class="type">GpuWeightRef</span></dt><dd>field (GpuWeightRef)</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-MetalModel">
+<h2><code>struct MetalModel</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> MetalModel {
+    <span class="syn-kw">pub</span> dev metal.Device
+    <span class="syn-kw">pub</span> cfg MetalConfig
+    <span class="syn-kw">pub</span> vocab []<span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> vocab_map map[<span class="syn-type">string</span>]<span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> bpe_merges map[<span class="syn-type">string</span>]<span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> embed_table metal.F32Matrix
+    <span class="syn-kw">pub</span> norm_idx <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> lm_head GpuWeightRef
+    <span class="syn-kw">pub</span> layers []MetalLayerWeights
+    <span class="syn-kw">pub</span> f32_mats []metal.F32Matrix
+    <span class="syn-kw">pub</span> q4_mats []metal.Q4Matrix
+    <span class="syn-kw">pub</span> q5_mats []metal.Q5Matrix
+    <span class="syn-kw">pub</span> q8_mats []metal.Q8Matrix
+    <span class="syn-kw">pub</span> q4k_mats []metal.Q4KMatrix
+    <span class="syn-kw">pub</span> q5k_mats []metal.Q5KMatrix
+    <span class="syn-kw">pub</span> q6k_mats []metal.Q6KMatrix
+    <span class="syn-kw">pub</span> closed <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>Purpose</h3>
+<p>Structure encapsulating dev, cfg, vocab, vocab_map, bpe_merges.</p>
+<h3>Public fields</h3>
+<dl class="api-params">
+<dt><code>dev</code> <span class="type">metal.Device</span></dt><dd>field (metal.Device)</dd>
+<dt><code>cfg</code> <span class="type">MetalConfig</span></dt><dd>field (MetalConfig)</dd>
+<dt><code>vocab</code> <span class="type">[]string</span></dt><dd>field ([]string)</dd>
+<dt><code>vocab_map</code> <span class="type">map[string]int</span></dt><dd>field (map[string]int)</dd>
+<dt><code>bpe_merges</code> <span class="type">map[string]int</span></dt><dd>field (map[string]int)</dd>
+<dt><code>embed_table</code> <span class="type">metal.F32Matrix</span></dt><dd>field (metal.F32Matrix)</dd>
+<dt><code>norm_idx</code> <span class="type">int</span></dt><dd>field (int)</dd>
+<dt><code>lm_head</code> <span class="type">GpuWeightRef</span></dt><dd>field (GpuWeightRef)</dd>
+<dt><code>layers</code> <span class="type">[]MetalLayerWeights</span></dt><dd>field ([]MetalLayerWeights)</dd>
+<dt><code>f32_mats</code> <span class="type">[]metal.F32Matrix</span></dt><dd>field ([]metal.F32Matrix)</dd>
+<dt><code>q4_mats</code> <span class="type">[]metal.Q4Matrix</span></dt><dd>field ([]metal.Q4Matrix)</dd>
+<dt><code>q5_mats</code> <span class="type">[]metal.Q5Matrix</span></dt><dd>field ([]metal.Q5Matrix)</dd>
+<dt><code>q8_mats</code> <span class="type">[]metal.Q8Matrix</span></dt><dd>field ([]metal.Q8Matrix)</dd>
+<dt><code>q4k_mats</code> <span class="type">[]metal.Q4KMatrix</span></dt><dd>field ([]metal.Q4KMatrix)</dd>
+<dt><code>q5k_mats</code> <span class="type">[]metal.Q5KMatrix</span></dt><dd>field ([]metal.Q5KMatrix)</dd>
+<dt><code>q6k_mats</code> <span class="type">[]metal.Q6KMatrix</span></dt><dd>field ([]metal.Q6KMatrix)</dd>
+<dt><code>closed</code> <span class="type">bool</span></dt><dd>field (bool)</dd>
+</dl>
+</article>

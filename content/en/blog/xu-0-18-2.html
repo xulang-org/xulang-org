@@ -1,0 +1,71 @@
+<!--title: Xu 0.18.2 Released: Runtime Medium Freelist / FFI Cache Slot Isolation & Six-Platform Verification-->
+<!--summary: Xu 0.18.2 moves G_MEDIUM_BYTES from runtime global slot 13 to 166 to isolate it from G_FFI_CACHE = 13, adds regression gate R15_medium_freelist_ffi_slot_isolation, and completes 6-platform verification across all 153 benchmarks.-->
+<p class="crumb"><a href="/blog">Blog</a></p>
+<h1>Xu 0.18.2 Released: Runtime Global Slot Isolation &amp; Six-Platform Verification</h1>
+<p class="meta"><time datetime="2026-12-08">2026-12-08</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.2">Xu v0.18.2</a></p>
+
+<p>Xu 0.18.2 is a targeted runtime soundness hotfix on top of <a href="/blog/xu-0-18-1">Xu 0.18.1</a>, eliminating a runtime global slot collision between the medium-allocation freelist byte counter and the FFI symbol lookup cache, while carrying forward the full 0.18 language, borrow-checker, <code>--fast</code> dev-profile, structured concurrency, compile-time reflection, and optimizer suite.</p>
+
+<p>Explore the updated <a href="/docs/start">documentation</a>, <a href="/api">API reference</a>, and <a href="/benchmarks">six-platform benchmark explorer</a>, or review the <a href="/blog/xu-0-18-1">Xu 0.18.1 feature release notes</a>.</p>
+
+<h2>1. Runtime Global Slot Isolation (<code>G_MEDIUM_BYTES</code> vs <code>G_FFI_CACHE</code>)</h2>
+<ul>
+  <li><strong>Disjoint Runtime Global Slot</strong>: Moved <code>G_MEDIUM_BYTES</code> from runtime global word <code>13</code> to <code>166</code> in <code>src/runtime/core/core.xu</code>, eliminating a collision with <code>G_FFI_CACHE = 13</code> (<code>src/runtime/core/ffi.xu</code>) where caching freed medium buffers (<code>&gt;= 32 KiB</code>) could overwrite the FFI symbol table pointer and cause a <code>SIGSEGV</code> on subsequent <code>extern "C"</code> calls.</li>
+  <li><strong>Cross-Platform Memory-Safety Regression Gate</strong>: Added <code>R15_medium_freelist_ffi_slot_isolation</code> (covering both <code>opt</code> and <code>--no-opt</code> builds with <code>debug_free=False</code>) to <code>scripts/test_memory_safety.py</code>.</li>
+  <li><strong>Full 0.18 Series Included</strong>: Includes every feature from <a href="/blog/xu-0-18-1">Xu 0.18.1</a>—<code>${name}</code> string interpolation with literal <code>$</code>, path-sensitive disjoint struct field borrows, <code>Opt#&amp;T</code> ref enums, Kleene loop fixed-point checking, <code>--fast</code>/<code>XU_FAST_DEV=1</code>, slice drop reuse, <code>split_mut</code> (<code>[$]T</code>), <code>xu.scope</code>, <a href="/api/sync#struct-Shared-T"><code>sync.Shared#T</code></a>, comptime reflection (<code>if const</code>, <code>for const</code>, <code>@fields(T)</code>), <code>@acquire</code>/<code>@release</code> FFI contracts, offline Z3 MIR verification, and <code>block_dom</code>/<code>licm_dom</code> bounds-check soundness fixes.</li>
+</ul>
+
+<h2>2. Six-Platform Cross-Language Benchmarks</h2>
+<p>Measured across all 153 canonical workloads on six platforms in <a href="https://github.com/xulang-org/bench/actions/runs/48113444991">xulang-org/bench Actions Run #48113444991</a> (Xu commit <code>003eec48</code>, 2026-12-08), with <strong>0 Xu failures and 0 peer failures across <code>153 × 6 = 918</code> runs</strong> (<code>xu_failed_cases = 0</code>). Ratios represent <code>Xu / best peer median</code> (minimum across <code>O1</code>/<code>O2</code>/<code>O3</code> for Clang and <code>rustc</code>); lower is faster:</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Platform</th>
+      <th>Coverage</th>
+      <th>vs Clang Geomean / Median (Wins)</th>
+      <th>vs rustc Geomean / Median (Wins)</th>
+      <th>vs Go Geomean / Median (Wins)</th>
+      <th>vs Swift Geomean / Median (Wins)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>153 / 153</td><td>0.944× / 1.067× (56/146)</td><td>0.841× / 0.964× (86/152)</td><td>0.548× / 0.686× (146/153)</td><td>0.413× / 0.602× (141/146)</td></tr>
+    <tr><td>Linux ARM64</td><td>153 / 153</td><td>0.786× / 0.982× (84/146)</td><td>0.706× / 0.934× (108/152)</td><td>0.471× / 0.685× (148/153)</td><td>0.339× / 0.508× (140/142)</td></tr>
+    <tr><td>Windows ARM64</td><td>153 / 153</td><td>0.902× / 0.986× (87/146)</td><td>0.832× / 0.946× (119/152)</td><td>0.648× / 0.765× (151/153)</td><td>—</td></tr>
+    <tr><td>macOS x86_64</td><td>153 / 153</td><td>0.913× / 1.046× (62/146)</td><td>0.789× / 0.948× (91/152)</td><td>0.593× / 0.747× (131/153)</td><td>0.342× / 0.442× (131/146)</td></tr>
+    <tr><td>Linux x86_64</td><td>153 / 153</td><td>0.802× / 1.015× (70/146)</td><td>0.731× / 0.982× (86/152)</td><td>0.489× / 0.698× (137/153)</td><td>0.333× / 0.541× (133/142)</td></tr>
+    <tr><td>Windows x86_64</td><td>153 / 153</td><td>0.889× / 1.014× (71/146)</td><td>0.818× / 0.961× (89/152)</td><td>0.606× / 0.739× (141/153)</td><td>—</td></tr>
+  </tbody>
+</table></div>
+
+<p>Representative cross-domain workload medians (the parenthesis is the ratio against the best Clang <code>O1</code>/<code>O2</code>/<code>O3</code> on the same platform; the full matrix is on the <a href="/benchmarks">multi-architecture benchmark dashboard</a>):</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Workload</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>5.78 ms (1.71×)</td><td>0.36 ms (0.58×)</td><td>10.62 ms (0.98×)</td><td>9.86 ms (1.43×)</td><td>0.36 ms (0.47×)</td><td>7.48 ms (0.96×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>2.39 ms (0.28×)</td><td>0.41 ms (0.03×)</td><td>10.89 ms (0.46×)</td><td>4.75 ms (0.24×)</td><td>0.30 ms (0.05×)</td><td>7.78 ms (0.46×)</td></tr>
+    <tr><td><code>fib</code></td><td>7.21 ms (0.29×)</td><td>0.40 ms (0.03×)</td><td>14.65 ms (0.54×)</td><td>9.41 ms (0.34×)</td><td>0.27 ms (0.02×)</td><td>5.45 ms (0.34×)</td></tr>
+    <tr><td><code>matmul</code></td><td>12.66 ms (1.04×)</td><td>6.23 ms (0.69×)</td><td>15.37 ms (1.03×)</td><td>26.15 ms (1.38×)</td><td>9.09 ms (1.14×)</td><td>16.16 ms (1.05×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>4.78 ms (0.62×)</td><td>5.01 ms (0.38×)</td><td>13.46 ms (0.69×)</td><td>13.90 ms (0.31×)</td><td>5.06 ms (0.35×)</td><td>7.36 ms (0.62×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>3.24 ms (0.73×)</td><td>0.63 ms (0.37×)</td><td>15.60 ms (0.91×)</td><td>13.06 ms (0.99×)</td><td>0.57 ms (0.32×)</td><td>5.23 ms (0.90×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>4.06 ms (0.18×)</td><td>1.89 ms (0.07×)</td><td>12.45 ms (0.37×)</td><td>13.23 ms (0.19×)</td><td>1.95 ms (0.08×)</td><td>10.17 ms (0.22×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>10.11 ms (1.38×)</td><td>5.72 ms (1.16×)</td><td>20.71 ms (1.01×)</td><td>14.42 ms (1.11×)</td><td>4.39 ms (1.23×)</td><td>8.96 ms (1.24×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>25.22 ms (0.98×)</td><td>20.45 ms (1.05×)</td><td>35.49 ms (1.03×)</td><td>39.70 ms (0.92×)</td><td>22.06 ms (0.89×)</td><td>20.77 ms (0.84×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>30.36 ms (0.93×)</td><td>26.12 ms (0.94×)</td><td>37.50 ms (1.08×)</td><td>56.03 ms (0.94×)</td><td>43.85 ms (1.02×)</td><td>35.78 ms (1.03×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>16.33 ms (1.08×)</td><td>10.65 ms (1.08×)</td><td>17.51 ms (0.94×)</td><td>55.27 ms (0.98×)</td><td>11.56 ms (1.15×)</td><td>22.08 ms (1.02×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>26.64 ms</td><td>23.66 ms</td><td>30.76 ms</td><td>26.16 ms</td><td>10.84 ms</td><td>22.65 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>3. Upgrade &amp; Downloads</h2>
+<p><code>Xu 0.18.2</code> is a drop-in runtime fix for <code>Xu 0.18.1</code> with identical syntax and library APIs. Upgrade compiler, standard library, and SDK tools together from the <a href="/download">Download center</a> or <a href="https://github.com/xulang-org/xu/releases/tag/v0.18.2">GitHub Releases v0.18.2</a>, and verify <a href="https://github.com/xulang-org/xu/releases/download/v0.18.2/SHA256SUMS">SHA256SUMS</a>.</p>

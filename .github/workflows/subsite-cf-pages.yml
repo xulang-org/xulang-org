@@ -1,0 +1,80 @@
+name: Reusable Subsite Cloudflare Pages
+
+on:
+  workflow_call:
+    inputs:
+      project_name:
+        required: true
+        type: string
+      branch_name:
+        required: false
+        type: string
+        default: main
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: false
+      CLOUDFLARE_ACCOUNT_ID:
+        required: false
+      ECOSYSTEM_DISPATCH_TOKEN:
+        required: false
+
+jobs:
+  build_and_deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout subsite repository
+        uses: actions/checkout@v4
+        with:
+          path: site-repo
+      - name: Checkout shared xulang-org site-kit
+        uses: actions/checkout@v4
+        with:
+          repository: xulang-org/xulang-org
+          ref: main
+          path: xulang-org
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install librsvg for 1200x630 OG PNG rendering
+        run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
+      - name: Build static subsite
+        run: python3 xulang-org/site-kit/build.py --repo site-repo --output site-repo/site/dist
+      - name: Upload built subsite artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.project_name }}-dist
+          path: site-repo/site/dist
+          retention-days: 7
+      - name: Check Cloudflare credentials
+        id: cf
+        if: ${{ github.event_name != 'pull_request' }}
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Deploy to Cloudflare Pages
+        if: ${{ github.event_name != 'pull_request' && steps.cf.outputs.enabled == 'true' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy site-repo/site/dist --project-name=${{ inputs.project_name }} --branch=${{ inputs.branch_name }}
+      - name: Notify xulang.org hub of subsite deployment
+        if: ${{ github.event_name != 'pull_request' && inputs.branch_name == 'main' && steps.cf.outputs.enabled == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.ECOSYSTEM_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "ECOSYSTEM_DISPATCH_TOKEN not configured; skipping hub dispatch."
+            exit 0
+          fi
+          gh api repos/xulang-org/xulang-org/dispatches \
+            -f event_type=subsite-deployed \
+            -f "client_payload[project]=${{ inputs.project_name }}"

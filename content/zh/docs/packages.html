@@ -1,0 +1,256 @@
+<!--title: 官方扩展包 (Packages)-->
+<p class="crumb"><a href="/docs/start">文档</a></p>
+<h1>官方扩展包 (Packages)</h1>
+<p class="banner">官方模块：<code>github.com/xulang-org/packages</code> · 29 个服务集成包及共享 transport 包</p>
+<p>Xu {{xu_version}} SDK 内置核心外部驱动和原生源码资源。下文介绍的 AI 与 GPU 扩展包来自独立的官方扩展仓库。</p>
+<h2>1. 选择 SDK 内置包或固定源码提交</h2>
+<p>将项目放在解压后的 SDK 旁，通过本地来源声明内置 packages；安装位置不同时调整相对路径：</p>
+<pre><code class="language-xun">module: my_app
+version: !ver 0.1.0
+xu: !ver {{xu_version}}
+require:
+  "github.com/xulang-org/packages": file:../xu-v{{xu_version}}/packages</code></pre>
+<p>也可以指定该 SDK 使用的完整不可变提交来获取源码：</p>
+<pre><code class="language-xun">require:
+  "github.com/xulang-org/packages": git:https://github.com/xulang-org/packages.git@c16af7ca38dc31c289ca83670edf153f1f85f5f2</code></pre>
+<p>在项目目录中解析并锁定依赖，再检查和构建：</p>
+<pre><code class="language-shell">xu install
+xu check main.xu --offline
+xu build main.xu -o my_app</code></pre>
+<p>以上固定源码地址可直接选择准确提交，不依赖 Git 标签。请将 <code>xu.lock</code> 与应用一同维护；冻结构建、vendor 和代理用法见<a href="/docs/modules">模块与依赖</a>。</p>
+<h2>2. 在代码中引用扩展包</h2>
+<p>Xu 对所有外部扩展包采用<strong>明确的命名空间别名机制</strong>，语法格式为：<code>别名 #完整包路径</code>。这不仅避免了全局命名污染，也保证了所有代码依赖关系透明可见。</p>
+
+<div class="code-block-wrapper xu-local-only"><pre><code class="language-xu">@main
+
+// 1. 标准库无需别名，以 # 开头
+#database/sql
+
+// 2. 外部 packages 扩展包声明别名与完整路径（别名即代码中的调用命名空间）
+mysql    #github.com/xulang-org/packages/mysql
+redis    #github.com/xulang-org/packages/redis
+postgres #github.com/xulang-org/packages/postgres
+
+fn main() int {
+    // 直接通过别名访问包内公开接口
+    println("Drivers loaded successfully")
+    &lt;&lt; 0
+}</code></pre></div>
+
+<p class="note"><strong>注意：</strong>请勿写成 <code>#mysql</code> 或 <code>#redis</code>。外部扩展必须声明别名和完整模块路径；标准库导入与本地包导入（例如 <code>#util</code>）遵循各自解析规则。本页列出的集成属于 <code>github.com/xulang-org/packages</code>，其他外部模块按各自模块身份声明。</p>
+
+<h2>3. 快速上手代码示例</h2>
+
+<h3>示例 1：通过标准库 <code>database/sql</code> 使用 MySQL 驱动</h3>
+<p>标准库 <code>database/sql</code> 提供连接池、事务与结果行读取抽象，底层具体数据库驱动由 <code>packages/mysql</code> 实现：</p>
+<div class="code-block-wrapper xu-local-only"><pre><code class="language-xu">@main
+#database/sql
+mysql #github.com/xulang-org/packages/mysql
+
+fn main() int {
+    dsn := "root:123456@tcp(127.0.0.1:3306)/test_db?tls=false"
+    $db := sql.open(mysql.driver(), dsn)
+    db.ping() &gt;&gt;&gt; (err) {
+        println("数据库连接探测失败: " + err.msg())
+        &lt;&lt; 1
+    }
+    println("MySQL 连接成功！")
+    db.close() &gt;&gt;&gt; (err) { &lt;&lt; 1 }
+    &lt;&lt; 0
+}</code></pre></div>
+
+<h3>示例 2：Redis 缓存客户端操作</h3>
+<div class="code-block-wrapper xu-local-only"><pre><code class="language-xu">@main
+redis #github.com/xulang-org/packages/redis
+
+fn main() int {
+    $client := redis.open("127.0.0.1:6379") &gt;&gt;&gt; (err) {
+        println("Redis 连接失败: " + err.msg())
+        &lt;&lt; 1
+    }
+    client.set("app_version", "demo") &gt;&gt;&gt; (err) { &lt;&lt; 1 }
+    val := client.get("app_version") &gt;&gt;&gt; (err) { &lt;&lt; 1 }
+    println("读取键值 app_version: " + val)
+    client.close()
+    &lt;&lt; 0
+}</code></pre></div>
+
+<h3>示例 3：S3 / MinIO 对象存储</h3>
+<div class="code-block-wrapper xu-local-only"><pre><code class="language-xu">@main
+s3 #github.com/xulang-org/packages/s3
+
+fn main() int {
+    $client := s3.open("http://127.0.0.1:9000", "access_key", "secret_key", "us-east-1")
+    client.put_object("my-bucket", "welcome.txt", "Hello from Xu!", "text/plain") &gt;&gt;&gt; (err) {
+        println("S3 上传失败: " + err.msg())
+        &lt;&lt; 1
+    }
+    println("对象上传完成")
+    &lt;&lt; 0
+}</code></pre></div>
+
+<h2>4. 扩展包全景矩阵与快速导入表</h2>
+<p>下表覆盖 SDK 内置的 30 个包（含共享 transport 包）及独立模块提供的 21 个 AI、GPU 与生态扩展包。直接复制下表中的导入语句即可使用：</p>
+
+<p id="matrix-scope">下方状态列依据 SDK 内置包和独立模块的源码，覆盖 <code>client.xu</code>、认证文件、<code>tls.xu</code> 辅助逻辑与 <code>transport/mod.xu</code>。这些结论反映源码路径，不构成真实服务互通或平台验收结果；凡未在源码路径中证实的能力，均明确标为<strong>未知</strong>。</p>
+<p class="note"><strong>TLS 路径：</strong>HTTPS 业务请求使用共享 TLS 连接路径；旧式手写 fd 连接池仍走明文。标注为 <em>TLS 字节流辅助</em>仅提供 <code>tls_connect</code> / <code>tls_connect_config</code> 与原始读写封装，不能推导该包常规认证客户端或连接池已经接入 TLS，相关集成状态为未知；SMTP STARTTLS 与 DNS-over-TLS 集成同样未知。默认 TLS 配置校验证书与主机名；这些源码路径并未针对每项服务逐一执行实网验证。</p>
+<p><strong>平台边界：</strong>网络驱动基于原生套接字，属于本地 SDK 路径，不进入浏览器演练场子集；各目标操作系统与架构验收均未逐行实测。SQLite 现使用纯 Xu <code>sqlite_native</code> 动态加载，不再依赖静态 <code>.xulib</code> 切片。详见 <a href="/download#platform-boundaries">下载页边界说明</a> 与 <a href="/docs/status">当前状态</a>。</p>
+
+<div class="doc-table-wrap" role="region" tabindex="0" aria-label="扩展包能力矩阵">
+<table id="integration-matrix" class="package-matrix">
+  <thead>
+    <tr>
+      <th>分类</th>
+      <th>包名</th>
+      <th>适用服务</th>
+      <th>源文件一键导入语句</th>
+      <th>API 参考</th>
+      <th>协议范围</th>
+      <th>认证</th>
+      <th>TLS 路径</th>
+      <th>平台 / 验收</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr data-package="mysql"><td>数据库</td><td><code>mysql</code></td><td>MySQL / MariaDB</td><td><code>mysql #github.com/xulang-org/packages/mysql</code></td><td><a href="/api/packages/mysql">API 文档</a></td><td>MySQL 文本协议</td><td>mysql_native_password；拒绝 caching_sha2_password</td><td>DSN TLS 升级，校验证书与主机名</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="postgres"><td>数据库</td><td><code>postgres</code></td><td>PostgreSQL</td><td><code>postgres #github.com/xulang-org/packages/postgres</code></td><td><a href="/api/packages/postgres">API 文档</a></td><td>PostgreSQL wire 3.0</td><td>Trust / 明文 / MD5 / SCRAM-SHA-256</td><td>SSLRequest 升级；require / verify-ca / verify-full</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="sqlite"><td>数据库</td><td><code>sqlite</code></td><td>SQLite 嵌入式</td><td><code>sqlite #github.com/xulang-org/packages/sqlite</code></td><td><a href="/api/packages/sqlite">API 文档</a></td><td>嵌入式 SQLite C API</td><td>不适用（嵌入式）</td><td>不适用（无网络传输）</td><td>纯 Xu 动态加载；无需 .xulib；目标验收未知</td></tr>
+    <tr data-package="clickhouse"><td>数据库</td><td><code>clickhouse</code></td><td>ClickHouse 列存</td><td><code>clickhouse #github.com/xulang-org/packages/clickhouse</code></td><td><a href="/api/packages/clickhouse">API 文档</a></td><td>HTTP SQL 请求</td><td>X-ClickHouse-User / Key 请求头</td><td>HTTPS 请求路径；fd 池仍为明文</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="mongodb"><td>数据库</td><td><code>mongodb</code></td><td>MongoDB 文档库</td><td><code>mongodb #github.com/xulang-org/packages/mongodb</code></td><td><a href="/api/packages/mongodb">API 文档</a></td><td>OP_MSG 子集；无压缩 / 拓扑发现</td><td>未知</td><td>TLS 字节流辅助接口；业务客户端 TLS 未知</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="cassandra"><td>数据库</td><td><code>cassandra</code></td><td>Apache Cassandra</td><td><code>cassandra #github.com/xulang-org/packages/cassandra</code></td><td><a href="/api/packages/cassandra">API 文档</a></td><td>CQL 二进制 v4；启动 / 查询</td><td>未知</td><td>TLS 字节流辅助接口；业务客户端 TLS 未知</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="neo4j"><td>数据库</td><td><code>neo4j</code></td><td>Neo4j 图数据库</td><td><code>neo4j #github.com/xulang-org/packages/neo4j</code></td><td><a href="/api/packages/neo4j">API 文档</a></td><td>HTTP Cypher 事务；未声明 Bolt</td><td>HTTP Basic</td><td>HTTPS 请求路径；fd 池仍为明文</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="redis"><td>缓存</td><td><code>redis</code></td><td>Redis 高性能缓存</td><td><code>redis #github.com/xulang-org/packages/redis</code></td><td><a href="/api/packages/redis">API 文档</a></td><td>RESP2 与有界 RESP3 类型</td><td>密码 AUTH；ACL 用户名支持未知</td><td>TLS 字节流辅助接口；业务客户端 TLS 未知</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="memcached"><td>缓存</td><td><code>memcached</code></td><td>Memcached</td><td><code>memcached #github.com/xulang-org/packages/memcached</code></td><td><a href="/api/packages/memcached">API 文档</a></td><td>文本命令</td><td>未知</td><td>TLS 字节流辅助接口；业务客户端 TLS 未知</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="kafka"><td>消息</td><td><code>kafka</code></td><td>Apache Kafka</td><td><code>kafka #github.com/xulang-org/packages/kafka</code></td><td><a href="/api/packages/kafka">API 文档</a></td><td>Produce v3 / Fetch v4 子集；无压缩记录</td><td>未知</td><td>TLS 字节流辅助接口；业务客户端 TLS 未知</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="rabbitmq"><td>消息</td><td><code>rabbitmq</code></td><td>RabbitMQ / AMQP</td><td><code>rabbitmq #github.com/xulang-org/packages/rabbitmq</code></td><td><a href="/api/packages/rabbitmq">API 文档</a></td><td>AMQP 0-9-1 子集</td><td>SASL PLAIN</td><td>TLS 字节流辅助接口；业务客户端 TLS 未知</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="nats"><td>消息</td><td><code>nats</code></td><td>NATS 高吞吐消息</td><td><code>nats #github.com/xulang-org/packages/nats</code></td><td><a href="/api/packages/nats">API 文档</a></td><td>NATS 文本协议</td><td>用户名 / 密码 CONNECT</td><td>TLS 字节流辅助接口；业务客户端 TLS 未知</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="mqtt"><td>消息</td><td><code>mqtt</code></td><td>MQTT 物联网协议</td><td><code>mqtt #github.com/xulang-org/packages/mqtt</code></td><td><a href="/api/packages/mqtt">API 文档</a></td><td>MQTT 3.1.1；QoS 0 / 1</td><td>CONNECT 用户名 / 密码</td><td>TLS 字节流辅助接口；业务客户端 TLS 未知</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="etcd"><td>服务发现</td><td><code>etcd</code></td><td>etcd v3 分布式键值</td><td><code>etcd #github.com/xulang-org/packages/etcd</code></td><td><a href="/api/packages/etcd">API 文档</a></td><td>v3 HTTP/JSON 网关；非原生 gRPC</td><td>未知</td><td>HTTPS 请求路径；fd 池仍为明文</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="consul"><td>服务发现</td><td><code>consul</code></td><td>HashiCorp Consul</td><td><code>consul #github.com/xulang-org/packages/consul</code></td><td><a href="/api/packages/consul">API 文档</a></td><td>HTTP API</td><td>X-Consul-Token 请求头</td><td>HTTPS 请求路径；fd 池仍为明文</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="zookeeper"><td>服务发现</td><td><code>zookeeper</code></td><td>Apache ZooKeeper</td><td><code>zookeeper #github.com/xulang-org/packages/zookeeper</code></td><td><a href="/api/packages/zookeeper">API 文档</a></td><td>四字管理命令；非会话客户端</td><td>未知</td><td>TLS 字节流辅助接口；业务客户端 TLS 未知</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="nacos"><td>服务发现</td><td><code>nacos</code></td><td>Alibaba Nacos</td><td><code>nacos #github.com/xulang-org/packages/nacos</code></td><td><a href="/api/packages/nacos">API 文档</a></td><td>HTTP OpenAPI 子集</td><td>未知</td><td>HTTPS 请求路径；fd 池仍为明文</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="elasticsearch"><td>检索</td><td><code>elasticsearch</code></td><td>Elasticsearch / OpenSearch</td><td><code>elasticsearch #github.com/xulang-org/packages/elasticsearch</code></td><td><a href="/api/packages/elasticsearch">API 文档</a></td><td>HTTP/JSON API 子集</td><td>未知</td><td>HTTPS 请求路径；fd 池仍为明文</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="meilisearch"><td>检索</td><td><code>meilisearch</code></td><td>Meilisearch 轻量搜索</td><td><code>meilisearch #github.com/xulang-org/packages/meilisearch</code></td><td><a href="/api/packages/meilisearch">API 文档</a></td><td>HTTP/JSON；文档 ID 仅整数</td><td>Bearer API 密钥</td><td>HTTPS 请求路径；fd 池仍为明文</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="prometheus"><td>可观测</td><td><code>prometheus</code></td><td>Prometheus 指标采集</td><td><code>prometheus #github.com/xulang-org/packages/prometheus</code></td><td><a href="/api/packages/prometheus">API 文档</a></td><td>文本指标 / HTTP Pushgateway</td><td>未知</td><td>HTTPS 请求路径；fd 池仍为明文</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="influxdb"><td>可观测</td><td><code>influxdb</code></td><td>InfluxDB 时序数据库</td><td><code>influxdb #github.com/xulang-org/packages/influxdb</code></td><td><a href="/api/packages/influxdb">API 文档</a></td><td>HTTP API / line protocol</td><td>Authorization: Token</td><td>HTTPS 请求路径；fd 池仍为明文</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="milvus"><td>向量 AI</td><td><code>milvus</code></td><td>Milvus 向量检索</td><td><code>milvus #github.com/xulang-org/packages/milvus</code></td><td><a href="/api/packages/milvus">API 文档</a></td><td>REST v2 检索；ID 仅整数</td><td>Bearer token 字段</td><td>HTTPS 请求路径；fd 池仍为明文</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="qdrant"><td>向量 AI</td><td><code>qdrant</code></td><td>Qdrant 向量数据库</td><td><code>qdrant #github.com/xulang-org/packages/qdrant</code></td><td><a href="/api/packages/qdrant">API 文档</a></td><td>HTTP/JSON API 子集</td><td>api-key 请求头</td><td>HTTPS 请求路径；fd 池仍为明文</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="chroma"><td>向量 AI</td><td><code>chroma</code></td><td>Chroma AI 嵌入数据库</td><td><code>chroma #github.com/xulang-org/packages/chroma</code></td><td><a href="/api/packages/chroma">API 文档</a></td><td>HTTP/JSON API 子集</td><td>未知</td><td>HTTPS 请求路径；fd 池仍为明文</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="s3"><td>存储</td><td><code>s3</code></td><td>AWS S3 / MinIO 协议</td><td><code>s3 #github.com/xulang-org/packages/s3</code></td><td><a href="/api/packages/s3">API 文档</a></td><td>S3 HTTP 对象 API 子集</td><td>AWS SigV4</td><td>HTTPS 请求路径；fd 池仍为明文</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="grpc"><td>协议</td><td><code>grpc</code></td><td>gRPC / HTTP/2 客户端</td><td><code>grpc #github.com/xulang-org/packages/grpc</code></td><td><a href="/api/packages/grpc">API 文档</a></td><td>HTTP/2 unary；无流式 / 压缩</td><td>未知</td><td>HTTPS unary + ALPN h2；fd 池为 h2c</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="websocket"><td>协议</td><td><code>websocket</code></td><td>WebSocket 双工通信</td><td><code>websocket #github.com/xulang-org/packages/websocket</code></td><td><a href="/api/packages/websocket">API 文档</a></td><td>HTTP Upgrade / WebSocket 帧</td><td>未知</td><td>wss 使用 connect_secure；须保留 transport.Conn</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="dns"><td>协议</td><td><code>dns</code></td><td>DNS 自定义解析</td><td><code>dns #github.com/xulang-org/packages/dns</code></td><td><a href="/api/packages/dns">API 文档</a></td><td>TCP DNS A 记录查询；非 UDP</td><td>未知</td><td>TLS 字节流辅助接口；业务客户端 TLS 未知</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="smtp"><td>协议</td><td><code>smtp</code></td><td>SMTP 邮件发送</td><td><code>smtp #github.com/xulang-org/packages/smtp</code></td><td><a href="/api/packages/smtp">API 文档</a></td><td>SMTP 邮件投递</td><td>AUTH LOGIN</td><td>TLS 字节流辅助接口；业务客户端 TLS 未知</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="transport"><td>共享传输</td><td><code>transport</code></td><td>TCP / TLS / HTTP 分帧</td><td><code>transport #github.com/xulang-org/packages/transport</code></td><td><a href="/api/packages/transport">API 参考</a></td><td>TCP / TLS；HTTP/1.x 响应分帧</td><td>应用层认证未知</td><td>dial 使用 crypto/tls；可传 tls.Config</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="openai"><td>AI 接口</td><td><code>openai</code></td><td>OpenAI 兼容大模型客户端</td><td><code>openai #github.com/xulang-org/packages/openai</code></td><td><a href="/api/packages/openai">API 文档</a></td><td>Chat、Responses、Files、Batches、音视频与向量嵌入</td><td>Bearer API 密钥</td><td>通过 #net/http 走 HTTPS</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="anthropic"><td>AI 接口</td><td><code>anthropic</code></td><td>Anthropic Messages API</td><td><code>anthropic #github.com/xulang-org/packages/anthropic</code></td><td><a href="/api/packages/anthropic">API 文档</a></td><td>/v1/messages 同步、SSE 流式、工具调用与视觉块</td><td>x-api-key 请求头</td><td>通过 #net/http 走 HTTPS</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="gemini"><td>AI 接口</td><td><code>gemini</code></td><td>Google Gemini API</td><td><code>gemini #github.com/xulang-org/packages/gemini</code></td><td><a href="/api/packages/gemini">API 文档</a></td><td>generateContent、streamGenerateContent SSE 与 embedContent</td><td>x-goog-api-key 请求头</td><td>通过 #net/http 走 HTTPS</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="cohere"><td>AI 接口</td><td><code>cohere</code></td><td>Cohere v2 对话 / 嵌入 / 重排</td><td><code>cohere #github.com/xulang-org/packages/cohere</code></td><td><a href="/api/packages/cohere">API 文档</a></td><td>/v2/chat、/v2/embed 与 /v2/rerank</td><td>Bearer API 密钥</td><td>通过 #net/http 走 HTTPS</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="gateway"><td>AI 编排</td><td><code>gateway</code></td><td>跨厂商异构 LLM 网关</td><td><code>gateway #github.com/xulang-org/packages/gateway</code></td><td><a href="/api/packages/gateway">API 文档</a></td><td>故障转移、加权路由、语义缓存与 Redis 分布式状态</td><td>委托已配置的厂商客户端</td><td>委托已配置的厂商客户端</td><td>原生套接字 / Redis；验收未知</td></tr>
+    <tr data-package="mcp"><td>AI 协议</td><td><code>mcp</code></td><td>Model Context Protocol (2025-03-26)</td><td><code>mcp #github.com/xulang-org/packages/mcp</code></td><td><a href="/api/packages/mcp">API 文档</a></td><td>JSON-RPC 2.0 stdio 与 Streamable HTTP 服务端/客户端</td><td>可选 Bearer 令牌 / 自定义请求头</td><td>远端走 HTTPS；本地 stdio / HTTP 服务端</td><td>原生套接字 / stdio；验收未知</td></tr>
+    <tr data-package="a2a"><td>AI 协议</td><td><code>a2a</code></td><td>Agent-to-Agent (A2A) 协作协议</td><td><code>a2a #github.com/xulang-org/packages/a2a</code></td><td><a href="/api/packages/a2a">API 文档</a></td><td>AgentCard 发现、JSON-RPC 2.0 与 tasks/sendSubscribe SSE</td><td>服务端认证未知</td><td>客户端经 #net/http；内置服务端为明文 HTTP</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="agent"><td>AI 编排</td><td><code>agent</code></td><td>工具 / Swarm / StateGraph 运行时</td><td><code>agent #github.com/xulang-org/packages/agent</code></td><td><a href="/api/packages/agent">API 文档</a></td><td>多轮工具调用、AgentSwarm、HITL StateGraph 与 SKILL.md</td><td>委托已配置的厂商客户端</td><td>委托已配置的厂商客户端</td><td>本机 SDK 运行时；验收未知</td></tr>
+    <tr data-package="prompt"><td>AI 工具</td><td><code>prompt</code></td><td>提示词模板与 Few-Shot 检索</td><td><code>prompt #github.com/xulang-org/packages/prompt</code></td><td><a href="/api/packages/prompt">API 文档</a></td><td>PromptRegistry 渲染、#tensor Few-Shot 与 JSON 提取</td><td>不适用（本地库）</td><td>不适用（无网络传输）</td><td>本机 SDK 库；验收未知</td></tr>
+    <tr data-package="guardrails"><td>AI 安全</td><td><code>guardrails</code></td><td>护栏与 PII / 提示注入过滤</td><td><code>guardrails #github.com/xulang-org/packages/guardrails</code></td><td><a href="/api/packages/guardrails">API 文档</a></td><td>PII 脱敏、注入/泄露检测与可选模型安全复核</td><td>可选委托 OpenAI 客户端</td><td>通过 OpenAI 客户端时走 HTTPS；其余本地运行</td><td>本机 SDK 库；验收未知</td></tr>
+    <tr data-package="eval"><td>AI 评测</td><td><code>eval</code></td><td>大模型与 RAG 评测套件</td><td><code>eval #github.com/xulang-org/packages/eval</code></td><td><a href="/api/packages/eval">API 文档</a></td><td>BLEU/ROUGE/F1、Ragas Triad、校准度与 LLM-as-Judge</td><td>可选委托裁判模型客户端</td><td>通过裁判客户端时走 HTTPS；其余本地运行</td><td>本机 SDK 库；验收未知</td></tr>
+    <tr data-package="rag"><td>向量 AI</td><td><code>rag</code></td><td>混合 RAG 与 GraphRAG 检索</td><td><code>rag #github.com/xulang-org/packages/rag</code></td><td><a href="/api/packages/rag">API 文档</a></td><td>PgVectorClient、SqliteVectorStore、QdrantVectorStore 与 GraphRAG</td><td>委托 postgres / qdrant / 厂商客户端</td><td>委托 postgres / qdrant / 厂商客户端</td><td>本机 SDK / 原生套接字；验收未知</td></tr>
+    <tr data-package="synth"><td>AI 数据</td><td><code>synth</code></td><td>合成 SFT / DPO / RLVR 数据集</td><td><code>synth #github.com/xulang-org/packages/synth</code></td><td><a href="/api/packages/synth">API 文档</a></td><td>SFT/DPO 生成、知识蒸馏、去重清洗与 JSONL 导出</td><td>委托已配置的 OpenAI 客户端</td><td>委托已配置的 OpenAI 客户端</td><td>本机 SDK / 原生套接字；验收未知</td></tr>
+    <tr data-package="gpu"><td>GPU 计算</td><td><code>gpu</code></td><td>统一 GPU 计算后端外观</td><td><code>gpu #github.com/xulang-org/packages/gpu</code></td><td><a href="/api/packages/gpu">API 文档</a></td><td>统一封装 Metal / CUDA / Vulkan 后端调度</td><td>不适用（本地 GPU）</td><td>不适用（无网络传输）</td><td>原生 GPU FFI；目标验收未知</td></tr>
+    <tr data-package="llm_metal"><td>GPU 计算</td><td><code>llm_metal</code></td><td>Metal GPU K-Quant GEMV 推理</td><td><code>llm_metal #github.com/xulang-org/packages/llm_metal</code></td><td><a href="/api/packages/llm_metal">API 文档</a></td><td>Apple Silicon Metal K-quant SIMD GEMV 推理内核</td><td>不适用（本地 GPU）</td><td>不适用（无网络传输）</td><td>Apple Silicon macOS Metal FFI；目标验收未知</td></tr>
+    <tr data-package="cuda_native"><td>GPU 计算</td><td><code>cuda_native</code></td><td>NVIDIA CUDA 原生绑定</td><td><code>cuda_native #github.com/xulang-org/packages/cuda_native</code></td><td><a href="/api/packages/cuda_native">API 文档</a></td><td>纯 Xu dlopen 动态加载 CUDA 运行时与算子调度</td><td>不适用（本地 GPU）</td><td>不适用（无网络传输）</td><td>原生 CUDA FFI；目标验收未知</td></tr>
+    <tr data-package="vulkan_native"><td>GPU 计算</td><td><code>vulkan_native</code></td><td>Vulkan SPIR-V 计算绑定</td><td><code>vulkan_native #github.com/xulang-org/packages/vulkan_native</code></td><td><a href="/api/packages/vulkan_native">API 文档</a></td><td>纯 Xu dlopen 动态加载 Vulkan 计算管线与 SPIR-V 着色器</td><td>不适用（本地 GPU）</td><td>不适用（无网络传输）</td><td>原生 Vulkan FFI；目标验收未知</td></tr>
+    <tr data-package="voice_tts"><td>语音 AI</td><td><code>voice_tts</code></td><td>Metal 语音合成引擎</td><td><code>voice_tts #github.com/xulang-org/packages/voice_tts</code></td><td><a href="/api/packages/voice_tts">API 文档</a></td><td>说话人编码、LM 音频 token 生成与声码器推理</td><td>不适用（本地 Metal 推理）</td><td>不适用（无网络传输）</td><td>Apple Silicon macOS Metal FFI；目标验收未知</td></tr>
+    <tr data-package="cron"><td>调度</td><td><code>cron</code></td><td>Cron 表达式解析与调度器</td><td><code>cron #github.com/xulang-org/packages/cron</code></td><td><a href="/api/packages/cron">API 文档</a></td><td>5/6 段表达式、宏与通道调度器</td><td>不适用（本地库）</td><td>不适用（无网络传输）</td><td>本机 SDK 库；验收未知</td></tr>
+    <tr data-package="graphql"><td>协议</td><td><code>graphql</code></td><td>GraphQL HTTP 与订阅客户端</td><td><code>graphql #github.com/xulang-org/packages/graphql</code></td><td><a href="/api/packages/graphql">API 文档</a></td><td>HTTP POST/GET、批量查询、自省与 graphql-transport-ws</td><td>Bearer 令牌 / 自定义请求头</td><td>经 transport TLS 配置支持 HTTPS 与 wss</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="oauth2"><td>认证与安全</td><td><code>oauth2</code></td><td>OAuth 2.0 客户端</td><td><code>oauth2 #github.com/xulang-org/packages/oauth2</code></td><td><a href="/api/packages/oauth2">API 文档</a></td><td>RFC 6749、PKCE S256、设备授权、吊销与自省</td><td>客户端凭据 / Basic 认证 / Bearer TokenSource</td><td>经 transport TLS 走 HTTPS</td><td>原生套接字；验收未知</td></tr>
+    <tr data-package="otel"><td>可观测</td><td><code>otel</code></td><td>OpenTelemetry SDK 与 OTLP</td><td><code>otel #github.com/xulang-org/packages/otel</code></td><td><a href="/api/packages/otel">API 文档</a></td><td>W3C Trace Context、追踪、指标、日志与 OTLP/HTTP JSON</td><td>自定义请求头（如 Authorization / API 密钥）</td><td>经 transport TLS 走 HTTPS</td><td>原生套接字；验收未知</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>5. 边界与注意事项</h2>
+<ul>
+  <li><strong>SQLite 与多后端 GPU 纯 FFI / <code>dlopen</code> 架构</strong>：SQLite 驱动通过纯 Xu 包 <code>sqlite_native</code> 动态加载（<code>dlopen</code>）系统 <code>libsqlite3</code>（Windows 自动识别系统 <code>winsqlite3.dll</code>，支持 <code>XU_SQLITE_LIBRARY</code> 覆盖），无需编译 <code>.xulib</code>。CUDA 与 Vulkan 同样采用纯 Xu <code>dlopen</code>（<code>cuda_native</code> / <code>vulkan_native</code>）；Metal GPU 包通过 <code>metal_native</code> 动态加载 <code>libxu_metal.dylib</code>（支持 <code>XU_METAL_LIBRARY</code> 覆盖）。</li>
+  <li><strong>离线与生产构建（Frozen Builds）</strong>：在生产 CI/CD 流水线中，提交生成的 <code>vendor/</code> 和 <code>xu.lock</code> 并运行 <code>xu build main.xu --frozen</code>，严格禁止构建期间发起网络请求。</li>
+</ul>
+
+<p>更多模块解析与原生模块规范见：<a href="/docs/modules">模块与依赖规范</a> 与 <a href="/docs/native">原生模块规范</a>。</p>
+
+<h2 id="ai-packages">AI 扩展包与多后端 GPU 计算（50 个包）</h2>
+<p>除 SDK 内置的 30 个包外，独立仓库 <a href="https://github.com/xulang-org/packages"><code>github.com/xulang-org/packages</code></a>（共 50 个包）按四个领域提供了完整的纯 Xu AI、Agent 与跨平台 GPU 能力：</p>
+
+<h3>1. 多后端 GPU 计算与本地 GPU LLM 推理</h3>
+<div class="doc-table-wrap" role="region" tabindex="0" aria-label="GPU 扩展包分组表">
+<table>
+  <thead>
+    <tr><th>包名</th><th>导入路径</th><th>核心能力</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>gpu</code></td><td><code>gpu #github.com/xulang-org/packages/gpu</code></td><td>统一 GPU 门面（<code>BACKEND_METAL</code> / <code>CUDA</code> / <code>VULKAN</code> / <code>CPU</code>），提供 <code>detect_backends</code>、<code>open_auto</code>、<code>open_backend</code> 与统一矩阵计算接口</td></tr>
+    <tr><td><code>llm_metal</code></td><td><code>llm_metal #github.com/xulang-org/packages/llm_metal</code></td><td>Apple Silicon 端到端 GPU Transformer 引擎：<code>load_gguf</code> / <code>load_safetensors</code> / <code>load_model</code>、<code>MetalKVCache</code> / <code>MetalPagedKVCache</code>、<code>generate_paged</code> 与 <code>MetalLoRA</code>（<code>train_lora_step</code>）</td></tr>
+    <tr><td><code>metal</code> / <code>metal_native</code></td><td><code>metal #github.com/xulang-org/packages/metal</code></td><td>176 个 Apple Silicon Metal GPU 符号：<code>F32/F16/Q4–Q6KMatrix</code>（上限 <code>262,144</code> 维）、Metal K-quant SIMD GEMV、FlashAttention/FlashDecode、PagedAttention F16、MoE 与 LoRA 反向</td></tr>
+    <tr><td><code>cuda_native</code></td><td><code>cuda_native #github.com/xulang-org/packages/cuda_native</code></td><td>纯 Xu <code>dlopen</code> 加载 CUDA Driver API / NVRTC / cuBLAS（支持 <code>XU_CUDA_LIBRARY</code> 等环境变量覆盖），零 C 胶水代码</td></tr>
+    <tr><td><code>vulkan_native</code></td><td><code>vulkan_native #github.com/xulang-org/packages/vulkan_native</code></td><td>纯 Xu <code>dlopen</code> Vulkan 1.1 计算管线 + <code>spirv.xu</code> 纯 Xu SPIR-V 1.0 二进制生成器（支持 Linux / Windows / MoltenVK）</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>2. LLM 客户端、异构网关与提示词工程</h3>
+<div class="doc-table-wrap" role="region" tabindex="0" aria-label="LLM 客户端与网关扩展包表">
+<table>
+  <thead>
+    <tr><th>包名</th><th>导入路径</th><th>核心能力</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>openai</code></td><td><code>openai #github.com/xulang-org/packages/openai</code></td><td>11 个厂商预设（DeepSeek/OpenRouter/Groq/Qwen/Mistral/MiniMax 等）、Chat/Responses API、Files/Batches、Whisper/TTS、Images 与 Rerank</td></tr>
+    <tr><td><code>anthropic</code></td><td><code>anthropic #github.com/xulang-org/packages/anthropic</code></td><td>Messages API（<code>/v1/messages</code>）、Prompt Caching、扩展思考 <code>thinking</code>、视觉内容块与分块 <code>tool_use</code> SSE 拼接</td></tr>
+    <tr><td><code>gemini</code></td><td><code>gemini #github.com/xulang-org/packages/gemini</code></td><td>Gemini REST（<code>generate*</code> / <code>streamGenerateContent?alt=sse</code>）、<code>response_schema_json</code>、<code>thinking_budget</code> 与 <code>batchEmbedContents</code></td></tr>
+    <tr><td><code>cohere</code></td><td><code>cohere #github.com/xulang-org/packages/cohere</code></td><td>原生 Cohere v2 接口（<code>chat</code>、浮点向量 <code>embed</code> 与 <code>rerank</code>）</td></tr>
+    <tr><td><code>gateway</code></td><td><code>gateway #github.com/xulang-org/packages/gateway</code></td><td>跨厂商（OpenAI/Anthropic/Gemini）加权/故障转移路由、同步与 SSE 切换、熔断限流、<code>ProviderPassthrough</code>、成本与 Redis 分布式状态（<code>set_redis_pool</code> / <code>set_redis_url</code>）</td></tr>
+    <tr><td><code>prompt</code></td><td><code>prompt #github.com/xulang-org/packages/prompt</code></td><td>版本化模板 <code>PromptRegistry</code>、<code>#tensor</code> 动态 Few-Shot 检索与 Markdown JSON 抽取</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>3. 智能体框架、开放协议与 RAG 检索</h3>
+<div class="doc-table-wrap" role="region" tabindex="0" aria-label="智能体协议与 RAG 扩展包表">
+<table>
+  <thead>
+    <tr><th>包名</th><th>导入路径</th><th>核心能力</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>agent</code></td><td><code>agent #github.com/xulang-org/packages/agent</code></td><td>OpenAI/Responses/Anthropic/Gemini 四端特性对等、跨厂商 <code>AgentSwarm</code>、可插拔 <code>set_token_counter</code>、SQLite 记忆/会话/图检查点持久化、<code>SKILL.md</code>、并行 HITL <code>StateGraph</code> 与 OTLP/Prometheus</td></tr>
+    <tr><td><code>mcp</code></td><td><code>mcp #github.com/xulang-org/packages/mcp</code></td><td>Model Context Protocol JSON-RPC 2.0（<code>2025-03-26</code>）双向 stdio 与 Streamable HTTP 服务端/客户端及 SSE 协商</td></tr>
+    <tr><td><code>a2a</code></td><td><code>a2a #github.com/xulang-org/packages/a2a</code></td><td><code>AgentCard</code> 发现、JSON-RPC 2.0 任务接口、SSE <code>tasks/sendSubscribe</code>，并内置 API Key/钩子鉴权与 SQLite 任务存储</td></tr>
+    <tr><td><code>rag</code></td><td><code>rag #github.com/xulang-org/packages/rag</code></td><td>连接池化 <code>PgVectorPool</code>、<code>PgVectorClient</code>、缓存持久化 <code>SqliteVectorStore</code>（<code>cached_len</code> / <code>refresh_cache</code>）、<code>QdrantVectorStore</code>、GraphRAG <code>KnowledgeGraph</code> 与多种分块重排</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>4. 安全护栏、自动化评测与合成数据</h3>
+<div class="doc-table-wrap" role="region" tabindex="0" aria-label="安全评测与合成数据扩展包表">
+<table>
+  <thead>
+    <tr><th>包名</th><th>导入路径</th><th>核心能力</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>guardrails</code></td><td><code>guardrails #github.com/xulang-org/packages/guardrails</code></td><td>PII/密钥脱敏、注入与金丝雀检测、RAG 片段净化、<code>check_safety_openai</code>，以及 <code>strict_policy</code> / <code>normalize_for_detection</code> / <code>check_input_strict</code></td></tr>
+    <tr><td><code>eval</code></td><td><code>eval #github.com/xulang-org/packages/eval</code></td><td><code>exact_match</code> / F1 / ROUGE / BLEU、<code>evaluate_json_schema_raw</code> 原生 JSON Schema 校验、<code>pass_at_k</code>、ECE、Ragas Triad 与 LLM-as-a-Judge 回归门控</td></tr>
+    <tr><td><code>synth</code></td><td><code>synth #github.com/xulang-org/packages/synth</code></td><td>SFT/DPO/RLVR 合成数据生成与蒸馏、精确/Jaccard 去重、质量筛选与 <code>xllm</code> JSONL 导入导出</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="ai-limitations">AI 包与驱动已知边界与局限</h2>
+<p class="note"><strong>上线前必读：</strong>以下边界条件结合 <code>Xu</code> 与官方 <code>packages</code> 源码事实总结，接入生产前请按需配置外部存储或代理：</p>
+<ul>
+  <li><strong>多后端 GPU 的硬件与环境前提：</strong><code>metal</code> 与 <code>llm_metal</code> 仅在 Apple Silicon macOS 上可用（使用前需构建 <code>libxu_metal.dylib</code> 或通过 <code>XU_METAL_LIBRARY</code> 指定路径）；<code>cuda_native</code> 依赖宿主机 NVIDIA 驱动/NVRTC/cuBLAS 动态库；<code>vulkan_native</code> 依赖 Vulkan 1.1 运行时。独立项目 <a href="https://github.com/xulang-org/xllm" target="_blank" rel="noopener noreferrer"><code>xllm</code></a> 支持多线程 CPU（<code>--threads N</code>）与基于标准库 <code>#gpu</code> 的 Apple Silicon Metal 推理（<code>--gpu</code>），CUDA/Vulkan 与库级 <code>llm_metal</code> 仍位于 <code>packages</code>。</li>
+  <li><strong>签名与 SQLite 驱动简化：</strong>自 <code>Xu v0.14.3</code> 起编译器已在构建阶段直接嵌入 Mach-O <code>LC_CODE_SIGNATURE</code> 签名，无需再手工执行 <code>codesign</code>；SQLite 通过纯 Xu <code>sqlite_native</code> 动态加载，不再需要编译 <code>.xulib</code>。</li>
+  <li><strong>向量存储与高并发网关选型：</strong><code>PgVectorPool</code> 现已提供基于 <code>#database/sql</code> 连接池的多连接并发能力（原 <code>PgVectorClient</code> 仍保持单连接向后兼容）；<code>rag.SqliteVectorStore</code>虽新增内存缓存与刷新增量，但检索仍为 $O(N)$ 全量余弦/BM25 扫描（适合万级以内切片），更大规模请选用 <code>PgVectorPool</code>（HNSW/IVFFlat）或 <code>QdrantVectorStore</code>。</li>
+  <li><strong>网关、协议与护栏注意项：</strong><code>gateway</code> 现支持通过 Redis 共享熔断/限流/费用与缓存状态，但 SSE 流式故障转移仍只发生在首个流块到达前，跨厂商映射覆盖公共字段而非各厂商私有扩展；<code>a2a</code> 已支持 API Key / 自定义鉴权钩子与 SQLite 持久化，生产暴露公网时仍建议前置反向代理/TLS；高风险安全审查建议组合使用 <code>guardrails.strict_policy</code> 与 <code>check_safety_openai</code>。</li>
+</ul>
+
+<h2 id="metal-native">构建 Metal 原生动态库（macOS 可选）</h2>
+<p>未使用 <code>metal</code> / <code>llm_metal</code> / Metal 后端的应用无需构建该动态库。在 Apple Silicon macOS 使用 Metal GPU 计算前，可构建共享库：</p>
+<pre><code class="language-shell">cd packages
+python3 metal/native/build.py</code></pre>

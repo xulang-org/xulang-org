@@ -1,0 +1,384 @@
+<!--title: 命令行与工具链参考-->
+<p class="crumb"><a href="/docs/start">文档</a></p>
+<h1>命令行与工具链参考</h1>
+<p class="banner">Xu {{xu_version}} · 统一单二进制驱动 <code>xu &lt;command&gt; [options] [arguments]</code></p>
+
+<p><code>xu</code> 采用统一单二进制驱动架构，原生集成了 AOT 编译器、语义检查器、测试运行器、依赖包管理、代码格式化、文档提取、流程图绘制、LSP 语言服务以及在线热更新等完整工具链。所有命令与子工具均已完整支持官方统一的 <code>--help</code> 与 <code>-h</code> 结构化排版帮助输出。</p>
+
+<h2>子命令速查表</h2>
+<div class="doc-table-wrap"><table>
+<thead><tr><th>子命令</th><th>语法</th><th>核心作用</th></tr></thead>
+<tbody>
+<tr><td><code>build</code></td><td><code>xu build [options] &lt;input.xu...&gt; [native.a/.xulib...]</code></td><td>AOT 编译为原生机器码可执行文件、中间对象文件或跨平台桌面应用</td></tr>
+<tr><td><code>run</code></td><td><code>xu run [options] &lt;input.xu...&gt; [-- args]</code></td><td>编译并立即在宿主平台运行；默认自动清理临时产物，指定 <code>-o</code> 可持久化保留</td></tr>
+<tr><td><code>debug</code></td><td><code>xu debug [options] &lt;input.xu...&gt; [-- args]</code></td><td>构建带 DWARF 的程序并启动 LLDB，找不到 LLDB 时尝试 GDB；需安装调试器。这是源码调试，<code>xu xacp debug</code> 仅发现并启动程序。</td></tr>
+<tr><td><code>test</code></td><td><code>xu test [options] &lt;file.xu...&gt;</code></td><td>构建测试脚手架并批量执行 <code>fn test_*</code> 单元测试用例与 <code>fn bench_*</code> 基准测试</td></tr>
+<tr><td><code>check</code></td><td><code>xu check [options] &lt;file.xu...&gt;</code></td><td>执行词法、语法解析与类型/所有权借用检查，不发射目标机器码；支持 <code>--diag-format=json</code> 输出结构化错误码</td></tr>
+<tr><td><code>introspect</code></td><td><code>xu introspect [options] [&lt;file.xu&gt;]</code></td><td>查询编译器精确语义悬停（<code>--hover L:C</code>）、定义位置（<code>--def L:C</code>）、上下文补全（<code>--complete L:C[:PREFIX]</code>）及诊断/符号表，支持驻留 <code>--jsonl</code> 会话</td></tr>
+<tr><td><code>cbind</code></td><td><code>xu cbind [-o FILE.h] [--target TARGET] [--guard MACRO] &lt;input...&gt;</code></td><td>从 Xu FFI 接口导出 C 头文件声明及编译期内存布局断言</td></tr>
+<tr><td><code>init</code></td><td><code>xu init [options] [module]</code></td><td>在当前目录初始化规范的 <code>xu.xun</code> 清单与标准 <code>main.xu</code> 入口源码</td></tr>
+<tr><td><code>get</code></td><td><code>xu get [options] &lt;module&gt;@&lt;version&gt;</code></td><td><strong>(推荐)</strong> 显式添加或升级依赖，写入 <code>xu.xun</code>，下载至 <code>vendor/</code> 并更新 <code>xu.lock</code></td></tr>
+<tr><td><code>install</code></td><td><code>xu install [options] [dir]</code></td><td>根据现有 <code>xu.xun</code> 的 <code>require:</code> 规则解析依赖拓扑，批量下载至 <code>vendor/</code> 并校验锁</td></tr>
+<tr><td><code>fmt</code></td><td><code>xu fmt [options] &lt;file.xu...&gt;</code></td><td>按官方统一排版规范格式化源码；<code>-w</code> 原地写回，默认输出到 stdout</td></tr>
+<tr><td><code>doc</code></td><td><code>xu doc [options] [path...]</code></td><td>提取文档注释生成 Markdown，或 <code>--serve</code> 启动内置 XUDOCS Web 实时文档服务</td></tr>
+<tr><td><code>map</code></td><td><code>xu map [options] [path...]</code></td><td>分析源码分支与调用链，生成 Mermaid 流程图或拓扑连线数据</td></tr>
+<tr><td><code>doctor</code></td><td><code>xu doctor [options]</code></td><td>检查本机宿主工具链、C 链接器及桌面打包所需依赖库的完整性</td></tr>
+<tr><td><code>native</code></td><td><code>xu native &lt;cmd&gt; [options]</code></td><td>原生 C 模块编译、<code>xu.o</code> 元数据注入、<code>.xulib</code> 便携切片多目标聚合打包与检视提取</td></tr>
+<tr><td><code>xacp</code></td><td><code>xu xacp &lt;inspect|run|debug|record|control|attach|connect&gt; ...</code></td><td>XACP 宿主原生程序的启动器，转而执行伴生工具 <code>xu-xacp</code>。见 <a href="#xacp">XACP 控制通道</a>。</td></tr>
+<tr><td><code>setup</code></td><td><code>xu setup [options]</code></td><td>启动原生自绘图形向导或执行静默全局环境变量自动配置</td></tr>
+<tr><td><code>lsp</code></td><td><code>xu lsp [options]</code></td><td>启动标准 Language Server Protocol (JSON-RPC 2.0) 守护进程，为 VS Code/Cursor 提供代码服务</td></tr>
+<tr><td><code>up / update</code></td><td><code>xu update [options]</code> (或 <code>xu up</code>)</td><td>直接从 GitHub Releases 检测并下载官方最新构建，原子热更新本地工具链</td></tr>
+<tr><td><code>env</code></td><td><code>xu env [options] [var...]</code></td><td>打印当前 Xu 编译器工具链的核心环境变量与有效运行配置</td></tr>
+<tr><td><code>help</code></td><td><code>xu help [command]</code></td><td>查看总览帮助或具体子命令的详细用法（亦可直接加 <code>--help</code> / <code>-h</code>）</td></tr>
+<tr><td><code>--version</code></td><td><code>xu --version</code> (或 <code>--ver</code>)</td><td>显示当前自举编译器的确切版本、Git 标识及本机目标平台</td></tr>
+</tbody></table></div>
+
+<h2>1. 编译与运行 (build / run / check)</h2>
+
+<h3>输入规则</h3>
+<ul>
+  <li><strong>文件输入</strong>：<code>xu build main.xu</code>。单个或多个 <code>.xu</code> 文件直接参与编译。</li>
+  <li><strong>目录输入</strong>：<code>xu build app/</code>。目标目录<strong>必须包含 <code>xu.xun</code> 清单</strong>，会将该目录下所有 <code>*.xu</code> 源码合并编译为一个包，不递归遍历子目录。</li>
+  <li><strong>静态库链接</strong>：支持在命令行直接追加 <code>module.a</code> 或 <code>module.xulib</code> 原生静态库归档参与目标链接。</li>
+</ul>
+
+<h3>全平台交叉编译目标 (--target)</h3>
+<p>Xu 编译器全平台原生内置全部架构后端，无需安装额外工具链即可直接跨平台生成：</p>
+<div class="doc-table-wrap"><table>
+<thead><tr><th>目标平台 (<code>--target</code>)</th><th>系统与架构</th><th>输出格式</th></tr></thead>
+<tbody>
+<tr><td><code>macos-arm64</code></td><td>Apple Silicon macOS</td><td>Mach-O arm64</td></tr>
+<tr><td><code>macos-x64</code></td><td>Intel macOS</td><td>Mach-O x86_64</td></tr>
+<tr><td><code>linux-arm64</code></td><td>Linux aarch64</td><td>ELF 64-bit aarch64</td></tr>
+<tr><td><code>linux-x64</code></td><td>Linux x86_64</td><td>ELF 64-bit x86_64</td></tr>
+<tr><td><code>linux-loongarch64</code></td><td>Linux 龙芯 LoongArch64</td><td>ELF 64-bit loongarch64</td></tr>
+<tr><td><code>linux-riscv64</code></td><td>Linux RISC-V 64</td><td>ELF 64-bit riscv64</td></tr>
+<tr><td><code>windows-x64</code></td><td>Windows 64-bit x86_64</td><td>PE32+ x86-64</td></tr>
+<tr><td><code>windows-arm64</code></td><td>Windows 64-bit ARM64</td><td>PE32+ ARM64</td></tr>
+<tr><td><code>xuos-x64</code></td><td>XuOS 原生 64-bit x86_64</td><td>带 SHA-256 完整性哈希的 <code>.xex</code> 可执行文件</td></tr>
+<tr><td><code>xuos-arm64</code></td><td>XuOS 原生 64-bit ARM64</td><td>带 SHA-256 完整性哈希的 <code>.xex</code> 可执行文件</td></tr>
+<tr><td><code>wasm32-wasi</code></td><td>支持 WASI Preview 1 的 WebAssembly 运行时</td><td>带 WASI 导入的 <code>.wasm</code> 模块</td></tr>
+<tr><td><code>thumbv7em-none</code></td><td>Cortex-M4/M7 微控制器</td><td>Bare-metal 裸机静态 ELF / 固件二进制</td></tr>
+<tr><td><code>riscv32imac-none</code></td><td>32-bit RISC-V 嵌入式芯片</td><td>Bare-metal 裸机固件二进制</td></tr>
+</tbody></table></div>
+
+<h3>编译与优化选项</h3>
+<p><code>xu build</code>、<code>xu run</code> 和 <code>xu test</code> 默认开启优化。传入 <code>--no-opt</code> 关闭优化。Xu 0.12.2 已移除 <code>-O0</code> 至 <code>-O3</code>。</p>
+<div class="doc-table-wrap"><table>
+<thead><tr><th>选项</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><code>-o, --output &lt;path&gt;</code></td><td>指定输出文件路径。Windows 平台自动附加 <code>.exe</code> 扩展名。</td></tr>
+<tr><td><code>-j, --jobs &lt;N&gt;</code></td><td>使用 <code>N</code> 个工作线程并行编译函数代码生成（默认 <code>1</code>，或由 <code>XU_JOBS</code> 指定）。</td></tr>
+<tr><td><code>-s, --strip</code></td><td>在发布可执行文件中省略运行时符号表以减小体积。</td></tr>
+<tr><td><code>--pgo &lt;file&gt;, --pgo-file=&lt;file&gt;</code></td><td>配置文件引导优化（Profile-Guided Optimization）：加载指定的 PGO 剖析统计文件，驱动冷分支外置（Out-of-Line Layout）与热路径直落排布，大幅提升 L1i 缓存命中率。</td></tr>
+<tr><td><code>--no-opt</code></td><td>关闭编译器优化。</td></tr>
+<tr><td><code>--fast</code></td><td>快编译开发档（<code>XU_FAST_DEV=1</code>）：启用单遍线性寄存器分配与轻量中端化简，并在 <code>build</code>、<code>run</code>、<code>test</code> 间隔离 <code>fn_cache</code> 键。</td></tr>
+<tr><td><code>--tensor-fusion</code></td><td>开启 MIR SIMD 张量循环融合（等价于 <code>XU_TENSOR_FUSION=1</code>）。</td></tr>
+<tr><td><code>--tensor-fast-math</code></td><td>允许快速数学重结合张量内核（隐含 <code>--tensor-fusion</code>；等价于 <code>XU_TENSOR_FAST_MATH=1</code>）。</td></tr>
+<tr><td><code>--debug-build</code></td><td>无优化构建，生成标准 DWARF 行号表、调试符号并开启分配器调试检查；标记 <code>@prototype</code> 的实验模块仅允许在 <code>--debug-build</code> 下构建，发布构建会被拒绝。</td></tr>
+<tr><td><code>--diag-format=&lt;text|json&gt;</code></td><td><code>xu check</code> 输出格式：可读文本或带注册诊断码（<code>XU001</code>–<code>XU099</code>、<code>XUW01</code>–<code>XUW99</code>）、<code>summary</code>、<code>related_spans</code>、<code>notes</code> 与 <code>help</code> 的结构化 JSON。</td></tr>
+<tr><td><code>-g, --debug</code></td><td>按所选优化策略构建，并生成 DWARF 调试信息。</td></tr>
+<tr><td><code>--offline</code></td><td>离线构建模式：仅从本地 <code>vendor/</code> 或缓存目录读取依赖，绝不触发网络请求。</td></tr>
+<tr><td><code>--frozen</code></td><td>冻结构建模式：离线且严格匹配现有的 <code>xu.lock</code>；若依赖缺失或摘要不符则强制失败。</td></tr>
+<tr><td><code>--xacp</code></td><td>嵌入 XACP 启动发现信息与 stdio 控制钩子。<code>./app --xacp-help</code> 打印机器可读摘要（<code>capabilities: stdio</code>）。仅限 hosted native 可执行程序。</td></tr>
+<tr><td><code>--xacp-port &lt;PORT&gt;</code></td><td>同时启用 XACP。<code>PORT</code> 为 0 到 65535 的整数（也接受 <code>--xacp-port=PORT</code>）。<code>0</code> 关闭 TCP。正端口是 <code>&lt;app&gt; --xacp-tcp</code> 在 <code>127.0.0.1</code> 上监听的端口。</td></tr>
+<tr><td><code>--desktop</code></td><td>图形桌面程序打包模式：调用 <code>xu-desktop</code> 打包（生成 macOS <code>.app</code>、Windows <code>.exe</code>、Linux ELF），在 Xu 0.18+ 支持与 <code>--xacp [--xacp-port PORT]</code> 组合使用。</td></tr>
+<tr><td><code>--phone</code></td><td>生成<a href="/docs/phone">移动应用项目</a>。输入为模块目录，目标为 <code>ios-arm64</code>、<code>ios-simulator-arm64</code> 或 <code>android-arm64</code>。用 <code>-o</code> 指定一个尚不存在的输出目录。</td></tr>
+<tr><td><code>--phone-profile &lt;ui|game&gt;</code></td><td>选择 <code>--phone</code> 的移动宿主模式：<code>ui</code>（默认 Canvas UI 宿主）或 <code>game</code>（原生 SDL GPU 游戏宿主，支持 <code>#app</code> 资源打包）。</td></tr>
+<tr><td><code>--bundle-id &lt;ID&gt;</code></td><td>为 <code>--phone</code> 设置移动应用标识，例如 <code>org.example.gallery</code>。</td></tr>
+<tr><td><code>--www &lt;dir&gt;</code></td><td>桌面打包时指定嵌入的本地静态前端资产目录（覆盖默认 <code>www/</code>）。</td></tr>
+<tr><td><code>--emit-obj</code></td><td>生成目标平台的 <code>XUOBJ</code> 中间对象文件供外部目标链接器使用，而不直接生成可执行文件。</td></tr>
+</tbody></table></div>
+
+<p>将 <code>XU_DUMP_MIR</code> 设为函数标签的子串，可在机器码生成前查看命中函数优化后的类型化 MIR。设为 <code>*</code> 可输出全部函数。</p>
+
+<h3>常用示例</h3>
+<pre><code># 使用默认优化编译和运行
+xu build main.xu -o myapp
+xu run main.xu -- --port 8080 --verbose
+
+# 关闭优化后运行
+xu run main.xu --no-opt -- --port 8080
+
+# 编译为 WASI 运行时可加载的模块
+xu build src/calc.xu --target wasm32-wasi -o dist/calc.wasm
+
+# 根据现有锁文件离线构建
+xu build . --frozen -o release/server</code></pre>
+
+<h2 id="xacp">XACP 控制通道（<code>xu xacp</code> / <code>xu-xacp</code>）</h2>
+<p><a href="/api/xacp"><code>#xacp</code> API</a> 已包含在正式 {{xu_version}} SDK 提取结果中。本节依据对应发布源码。<code>xu xacp</code> 执行伴生工具 <code>xu-xacp</code>，源码树用 <code>make xu-xacp</code> 构建。导入 <code>#xacp</code> 不会嵌入发现信息或控制循环。契约以<a href="https://github.com/xulang-org/xu/tree/v{{xu_version}}/src/xacp">发布源码</a>和冒烟脚本为准；旧样例 README/设计说明的分帧、权限和超时描述可能过时。POSIX（macOS/Linux）原生 stdio 与本机回环 TCP 会话、<code>proc.output</code>、<code>Screen</code> 附着、RGBA8 PNG 截图与 XAR1 <code>ui.record</code> 已通过原生冒烟验证；Windows <code>record</code> 支持最多 1 MiB 的有界 stdout 采集，但 Windows 限时 stdio 读取尚待实机验证。</p>
+<p><code>xu --help</code> 把该工具概括为 “inspect, run, and debug”。<code>xu xacp --help</code> 才是完整模式：<code>inspect</code>、<code>run</code>、<code>debug</code>、<code>record</code>、<code>control</code>、<code>attach</code>、<code>connect PORT</code> 以及 <code>call PORT OP [ARGS]</code>。</p>
+
+<h3>构建与发现</h3>
+<pre><code>xu build --xacp examples/xacp/main.xu -o app
+xu build --xacp-port 4321 examples/xacp/main.xu -o app
+./app --xacp-help</code></pre>
+<p><code>--xacp-port</code> 隐含 <code>--xacp</code>。生成器支持 hosted native 可执行程序以及桌面应用打包（Xu 0.18+ 支持 <code>--desktop --xacp [--xacp-port PORT]</code>）；库、共享对象、测试脚手架和嵌入式目标会被拒绝。<code>--xacp-help</code> 打印后退出，它不是控制会话。端口为 0 时摘要以 <code>tcp: disabled (port 0)</code> 结束。正端口会打印 <code>tcp: enabled</code> 和 <code>bind: 127.0.0.1:PORT</code>。两种情况下 <code>capabilities</code> 都是 <code>stdio</code>。扫描在 <code>--</code> 处停止，因此写在该标记之后的业务参数 <code>--xacp-help</code> 不会触发发现。</p>
+
+<h3>启动器模式</h3>
+<div class="doc-table-wrap"><table>
+<thead><tr><th>模式</th><th>行为</th></tr></thead>
+<tbody>
+<tr><td><code>xu xacp inspect &lt;program&gt;</code></td><td>运行 <code>&lt;program&gt; --xacp-help</code> 并打印发现文本。不接受业务参数。目标程序会被执行。</td></tr>
+<tr><td><code>xu xacp run &lt;program&gt; -- args...</code></td><td>运行业务 main。在转发参数前再插入一个 <code>--</code>。不读取控制 stdin。</td></tr>
+<tr><td><code>xu xacp debug &lt;program&gt; -- args...</code></td><td>先发现，再按同样边界运行。不是断点调试器。发现失败则不会继续运行。</td></tr>
+<tr><td><code>xu xacp record &lt;program&gt; -- args...</code></td><td>采集最多 1 MiB 的 stdout（POSIX 走管道流式输出，Windows 经 <code>child.output()</code> 有界捕获），由调用方自行重定向；stderr 仍留给终端。它与 <a href="/api/xacp#ui-record"><code>ui.record</code> 的有界 XAR1 UI 采样</a>不同。</td></tr>
+<tr><td><code>xu xacp control &lt;program&gt;</code></td><td>以 <code>&lt;program&gt; --xacp-stdio</code> 启动，并继承调用方的 stdin 与 stdout。不接受业务参数。业务 main 不运行。Hello 在请求 finish 之前协商 INFO 或宿主令牌权限。</td></tr>
+<tr><td><code>xu xacp attach &lt;program&gt; -- args...</code></td><td>运行业务 main；应用必须调用 <code>attach_stdio</code>、注册 Screen，并在所属协程中轮询。协议独占 stdin/stdout；日志写入 stderr。POSIX 原生 <code>Screen</code> 附着与 <code>ui.record</code> / 截图已通过冒烟验证。</td></tr>
+<tr><td><code>xu xacp connect PORT</code></td><td>把带帧的 stdin/stdout 中继到 <code>127.0.0.1:PORT</code>。一次请求，再等一次响应。目标必须已经用 <code>--xacp-tcp</code> 在监听。<code>PORT</code> 为 1..65535。输入帧使用 <code>XACP/1\n&lt;N&gt;\n</code>，后接恰好 N 字节正文。帧边界上的 EOF 会断开连接。</td></tr>
+<tr><td><code>xu xacp call [OPTS] PORT OP [ARGS]</code></td><td>单次 TCP 调用助手：自动完成 <code>xacp.hello</code> 握手（支持 <code>XU_XACP_TOKEN</code> / <code>--token TOK</code> 与 <code>--raw</code>）、保留多行嵌套 XUN <code>ARGS</code> 缩进、执行有界超时（<code>XU_XACP_CALL_TIMEOUT_MS</code> / <code>--timeout MS</code>），输出严格 XUN v0.2.0-dev 响应，并支持 <code>--save-png FILE</code> 直接导出 <code>inline_b64</code> 截图。</td></tr>
+</tbody></table></div>
+<p><code>run</code>、<code>debug</code>、<code>record</code>、<code>attach</code> 的参数必须写在工具自己的 <code>--</code> 之后。<code>inspect</code> 与 <code>control</code> 拒绝额外参数。子进程失败时，工具能读到退出状态就会原样返回。</p>
+
+<h3>stdio 与本机回环 TCP</h3>
+<p>用 Python 3 生成与指南完全一致的 hello 字节，保存为 <code>control.xacp</code>：</p>
+<pre><code>python3 - &lt;&lt;'PY'
+from pathlib import Path
+body = b"id: !i 1\nop: xacp.hello\nargs:\n  ver: !ver 1.0.0\n  nonce: docs-client\n"
+Path("control.xacp").write_bytes(b"XACP/1\n" + str(len(body)).encode("ascii") + b"\n" + body)
+PY</code></pre>
+<pre><code># stdio：管道送入帧；业务 main 被跳过
+xu xacp control ./app &lt; control.xacp
+
+# TCP：用正端口构建，先监听，再从另一个终端连接
+xu build --xacp-port 4321 main.xu -o app
+./app --xacp-tcp
+xu xacp connect 4321 &lt; control.xacp</code></pre>
+<p>两种传输均使用 <code>XACP/1\n&lt;N&gt;\n</code> 加恰好 <code>N</code> 字节纯 XUN 正文。按 UTF-8 字节计数，包含正文换行，不含前缀；没有结束分隔符或额外分隔字节。传输解码后，<code>parse_frame</code> 只接收正文。<a href="/api/xacp">API 指南</a>给出 69 字节 hello 和 109 字节响应。<code>--</code> 之前首个 <code>--xacp-stdio</code> 或 <code>--xacp-tcp</code> 生效；普通启动不监听，也不读取控制 stdin。</p>
+<p>TCP 只监听 <code>127.0.0.1</code>。没有 TLS，也不能绑定其他地址。每个连接是独立会话。连接按顺序处理。失败的对端只结束自己的会话，监听继续接受。stdio 会话结束时进程退出。EOF 时的半帧返回 <code>truncated_frame</code>。超过 1 MiB 的帧返回 <code>frame_too_large</code> 并关闭该会话。帧错误的 id 为 <code>0</code>；schema 错误尽量使用有效的 id 提示，否则使用 <code>0</code>。</p>
+<p>Hello 必须提供 <code>ver: !ver 1.0.0</code> 和非空 nonce。宿主未设置 <code>XU_XACP_TOKEN</code> 时权限至多为 INFO；设置后，客户端令牌缺失或不匹配会以 <code>auth_failed</code> 关闭会话，匹配后默认允许请求 <code>15</code> 的子集，仅在宿主同时设置 <code>XU_XACP_ALLOW_RAW=1</code> 时允许 <code>PERM_ALL</code>（<code>31</code>，含 <code>PERM_UI_RAW=16</code>）。INFO 下 <code>proc.status</code> 返回 pid。输出/UI 操作需要相应权限位，没有适配器时返回 <code>not_implemented</code>。启动控制没有注册 Screen；UI 附着需要注册和轮询，默认请求期限为 5000 ms，可用 <code>XU_XACP_REQUEST_TIMEOUT_MS</code>（<code>1..600000</code>）配置。目标挂起时，调用方仍需进程/I/O 超时。</p>
+
+<h2>2. 自动化测试 (test)</h2>
+<p>向 <code>xu test</code> 传入一个或多个 Xu 源文件（或模块目录）。在 Xu 0.18+ 中，<code>xu test</code> 会生成完整测试脚手架以自动发现并执行无参数的 <code>fn test_*</code> 用例（及 <code>fn bench_*</code> 基准），同时也兼容包含显式 <code>main</code> 的独立文件。将示例保存为 <code>test.example.xu</code>。</p>
+<pre><code class="language-xu">@main
+
+fn test_add() {
+    assert(1 + 1 == 2)
+}
+
+fn main() {
+    test_add()
+}</code></pre>
+<pre><code class="language-shell">xu test test.example.xu
+xu test test.example.xu --fast
+xu test test.example.xu --no-opt
+xu test test.example.xu -list</code></pre>
+<p><code>-list</code> 列出无参数的 <code>fn test_*</code> 声明；开发迭代期间可配合 <code>--fast</code> 加速编译测试循环。</p>
+
+<h2>3. 项目初始化与依赖管理 (init / get / install)</h2>
+
+<p>Xu 内置现代化、零外部包管理器依赖的项目管理与可复现依赖解析体系，从根源杜绝依赖漂移：</p>
+
+<h3><code>xu init [module]</code>：初始化工程清单与入口</h3>
+<p>在当前目录下快速初始化一个规范的 Xu 项目：</p>
+<pre><code># 1. 采用当前目录名作为模块名初始化工程
+xu init
+
+# 2. 显式指定模块名称初始化工程
+xu init myapp</code></pre>
+<ul>
+  <li><strong>自动生成清单</strong>：生成规范的 <code>xu.xun</code> 清单文件并自动登记当前编译器版本（例如 <code>xu: !ver {{xu_version}}</code>）。若当前目录已存在 <code>xu.xun</code>，则自动报错拦截，避免覆盖现有配置。</li>
+  <li><strong>自动生成入口源码</strong>：若当前目录下尚未创建 <code>main.xu</code>，自动生成标准的入口源码模板。</li>
+  <li><strong>即开即用</strong>：初始化完成后，在当前目录直接执行 <code>xu run .</code> 即可秒级编译运行。</li>
+</ul>
+
+<h3><code>xu get &lt;module&gt;@&lt;version&gt;</code> (0.8.12 核心新增)</h3>
+<p>在当前项目根目录下显式添加或更新单个依赖模块：</p>
+<pre><code>xu get &lt;module&gt;@&lt;version&gt;</code></pre>
+<p>上述命令为语法模板，请将占位符替换为真实模块及其发布标签。本站官方扩展包请使用<a href="/docs/packages">SDK 内置包或对应固定源码提交</a>，再执行 <code>xu install</code>。</p>
+<ul>
+  <li><strong>显式版本约束</strong>：必须提供精确的 SemVer 版本（选择的模块已发布且确认存在的标签）；拒绝使用 <code>@latest</code> 或通配符，从根源确保构建绝对确定性。</li>
+  <li><strong>事务原子保障</strong>：自动解析依赖图、下载源码到本地 <code>vendor/</code>、校验 SHA-256 完整性并更新 <code>xu.xun</code> 和 <code>xu.lock</code>。若过程中断或网络失败，<strong>自动原子回滚</strong>，不破坏现有工程。</li>
+  <li><strong>离线更新</strong>：支持 <code>xu get &lt;module&gt;@&lt;version&gt; --offline</code>，仅使用本地已有的包缓存完成添加。</li>
+</ul>
+
+<h3><code>xu install [dir]</code></h3>
+<p>根据项目 <code>xu.xun</code> 中已声明的 <code>require:</code> 规则，一键还原整个依赖拓扑图至本地 <code>vendor/</code>：</p>
+<pre><code>xu install                      # 还原当前目录项目依赖
+xu install --offline            # 离线模式：仅使用本地全局缓存 (~/.xu/pkg)</code></pre>
+<p>详见 <a href="/docs/packages">官方扩展包列表</a> 与 <a href="/docs/modules">模块与依赖规范细则</a>。</p>
+
+<h2>4. 代码工具与文档 (fmt / doc / map)</h2>
+
+<h3><code>xu fmt</code>：官方标准格式化</h3>
+<pre><code>xu fmt src/main.xu -w           # 原地格式化单个文件
+xu fmt src/ -w                  # 递归格式化 src/ 下的所有 .xu 源码
+xu fmt main.xu                  # 仅将格式化结果输出至终端 stdout，不修改原文件</code></pre>
+
+<h3><code>xu doc</code>：API 文档提取与实时预览</h3>
+<pre><code># 1. 提取所有公开 API 生成 Markdown 文档
+xu doc src/net --public -o docs/net.md
+
+# 2. 启动内置 XUDOCS Web 实时文档服务器 (默认监听 127.0.0.1:6060)
+xu doc src/ --serve --addr 127.0.0.1:8080</code></pre>
+<p class="note"><code>--serve</code> 启动的 HTTP 服务内置提供 <code>/</code> 交互浏览、<code>/docs.md</code> 原始 Markdown 以及 <code>/health</code> 健康检查端点。</p>
+
+<h3><code>xu map</code>：源码拓扑与流程图生成</h3>
+<pre><code># 生成标准 Mermaid flowchart 流程图
+xu map src/main.xu -o flow.mmd
+
+# 输出轻量机器可读的节点与连线数据，供绘图画布渲染
+xu map src/ --graph</code></pre>
+
+<h2>5. 系统维护与在线更新 (doctor / setup / update)</h2>
+
+<h3><code>xu doctor</code>：环境健康体检</h3>
+<pre><code>xu doctor                       # 诊断当前系统 C 链接器与基础编译工具
+xu doctor --desktop             # 诊断桌面打包工具链 (WebKitGTK, GTK4, WebView2, MinGW)</code></pre>
+
+<h3><code>xu setup</code>：原生安装向导</h3>
+<p>配套的 <code>xu-setup</code> 拥有自绘纯原生图形向导与控制台静默模式，可随时重新配置全局环境：</p>
+<pre><code>xu setup -y                     # 静默一键配置全局 PATH 与 XU_ROOT
+xu setup --prefix /opt/xu -y   # 指定目标安装目录进行安装
+xu setup --cli                  # 强制控制台交互模式 (无图形界面的服务器)</code></pre>
+
+<h3><code>xu up / xu update</code>：官方 Release 热升级</h3>
+<p>直接自举更新 <code>xu</code> 自身及伴生工具链，支持自动校验 SHA-256 签名并执行原子替换：</p>
+<pre><code>xu up --check                   # 仅检查官方 GitHub Releases 是否有新版本
+xu up                           # 自动下载并升级至最新正式稳定版
+xu update --version {{xu_version}}        # 锁定并更新/降级至指定版本
+xu update --force               # 强制重新安装当前相同版本</code></pre>
+
+<h2>6. 原生 C 模块与多目标打包 (xu native)</h2>
+<p>伴生原生工具 <code>xu-native</code> 已全面整合为一级子命令 <code>xu native</code>，负责在不依赖任何额外脚本的情况下完成跨平台原生 C 桥接库的构建、元数据嵌入与多架构切片聚合：</p>
+<pre><code># 1. 编译 C 源码并注入 .xumeta 规范切片 (.a)
+xu native compile --manifest native.json --target macos-arm64 bridge.c -o native/native_add-arm64.a
+
+# 2. 聚合多平台切片为便携式单一分发容器 (.xulib)
+xu native pack --manifest native.json --slice macos-arm64=native/native_add-arm64.a --slice macos-x64=native/native_add-x64.a -o native/native_add.xulib
+
+# 3. 检视 .xulib 容器切片架构、大小与 SHA-256 校验和
+xu native inspect native/native_add.xulib
+
+# 4. 从 .xulib 提取指定目标架构的切片
+xu native extract native/native_add.xulib --target macos-arm64 -o slice.a</code></pre>
+
+<h2>7. 环境变量与全局配置 (xu env)</h2>
+<p>运行 <code>xu env</code> 可以快速打印当前工具链的有效环境变量配置。常用控制变量如下：</p>
+<div class="doc-table-wrap"><table>
+<thead><tr><th>环境变量</th><th>默认值</th><th>作用与配置说明</th></tr></thead>
+<tbody>
+<tr><td><code>XU_ROOT</code></td><td><code>~/.xu</code></td><td>当前激活的 Xu 编译器与工具链安装根目录。</td></tr>
+<tr><td><code>XU_STDLIB_ROOT</code></td><td><code>$XU_ROOT/src</code></td><td>显式指定标准库源码所在目录。</td></tr>
+<tr><td><code>XUPATH</code></td><td>空</td><td>模块与包查找根路径（Unix 采用冒号 <code>:</code> 分隔，Windows 采用分号 <code>;</code>）。</td></tr>
+<tr><td><code>XU_CACHE</code></td><td><code>~/.xu/pkg</code></td><td>网络依赖包下载缓存目录。</td></tr>
+<tr><td><code>XUPROXY</code></td><td><code>direct</code></td><td>依赖模块代理服务器 URL。支持多代理逗号 <code>,</code>（404 时回退）与竖线 <code>|</code>（网络错误时回退）。</td></tr>
+<tr><td><code>XUPRIVATE</code></td><td>空</td><td>私有模块前缀通配符，匹配的模块自动绕过代理与公开校验服务。</td></tr>
+<tr><td><code>XUSUMDB</code></td><td><code>direct</code></td><td>固定公钥校验日志服务器；配置为 <code>off</code> 时保持首次使用信任（TOFU）。</td></tr>
+<tr><td><code>XUOS</code></td><td>当前宿主系统</td><td>当省略 <code>--target</code> 时默认采用的目标操作系统（linux, macos, windows, xuos, none）。</td></tr>
+<tr><td><code>XUARCH</code></td><td>当前宿主架构</td><td>当省略 <code>--target</code> 时默认采用的目标硬件架构（arm64, x64, riscv64 等）。</td></tr>
+<tr><td><code>XU_JOBS</code></td><td><code>1</code></td><td>按函数并行代码生成的默认工作线程数（可被 <code>-j</code> / <code>--jobs</code> 覆盖）。</td></tr>
+<tr><td><code>XU_DEBUG_FREE</code></td><td>未设置</td><td>设为 <code>1</code> 时毒化并隔离已释放块（<code>--debug-build</code> 默认启用）；设为 <code>reuse</code> 时在释放立即复用的 slab 路径中填充毒值以检测复用隐患。</td></tr>
+</tbody></table></div>
+
+<p>裸机编译目标见<a href="/docs/os#build">内核构建指南</a>，张量优化的构建设置见<a href="/docs/ai#tensor-fusion">AI 研发指南</a>。</p>
+
+<h2>8. 语言服务协议与编辑器支持 (xu lsp)</h2>
+<p>伴生工具 <code>xu-lsp</code> 原生实现了微软语言服务协议（Language Server Protocol, JSON-RPC 2.0），通过标准输入输出 stdin/stdout 与各类现代 IDE（VS Code、Cursor、Neovim、Helix 等）无缝协作：</p>
+<pre><code># 启动 LSP 守护进程（一般由编辑器插件后台自动启动）
+xu lsp
+
+# 查看 LSP 参数与使用说明
+xu lsp --help</code></pre>
+<p>核心服务能力包括：基于 <code>--diag-format=json</code> 与注册诊断码（<code>XU001</code>–<code>XU099</code>）的语法与借用实时诊断、由 <code>xu introspect</code> 驱动的精确跳转定义（F12 / Cmd+Click）、Markdown 类型/纯度/并发徽章及完整源码注释悬停提示、代码补全、符号大纲（Cmd+Shift+O）、工作区符号搜索（<code>workspace/symbol</code>）、查找全部引用（Shift+F12）、重命名重构（F2）以及快速修复 Code Action（<code>textDocument/codeAction</code>，含将旧版 <code>or</code> 错误语法一键迁移为 <code>&gt;&gt;&gt;</code> 及可变性修复）。详见 <a href="/docs/vscode#lsp-0-17">VS Code / Cursor 插件指南</a>。</p>
+
+<h2>9. 全命令帮助系统与规范排版 (help 与 --help)</h2>
+<p>Xu 遵从严格的 CLI 人机工程学设计规范，<strong>所有内置子命令及独立伴生工具均已完整支持官方统一的 <code>--help</code> 与 <code>-h</code> 帮助输出</strong>，并保证以标准退出码 0 退出，绝不因缺少业务参数报错：</p>
+
+<div class="doc-table-wrap"><table>
+<thead><tr><th>帮助调用形式</th><th>示例</th><th>效果与说明</th></tr></thead>
+<tbody>
+<tr><td><strong>子命令帮助标志</strong></td><td><code>xu build --help</code> 或 <code>xu build -h</code></td><td>打印该子命令的用法、参数说明与专属配置选项</td></tr>
+<tr><td><strong>分级帮助命令</strong></td><td><code>xu help build</code>、<code>xu help native</code></td><td>效果等价于 <code>--help</code>，与 Go / Cargo 体验一致</td></tr>
+<tr><td><strong>嵌套子命令帮助</strong></td><td><code>xu native compile --help</code></td><td>二级子命令同样完整支持独立专属帮助与选项说明</td></tr>
+<tr><td><strong>伴生工具自举帮助</strong></td><td><code>xu fmt --help</code>、<code>xu doctor --help</code></td><td>即使环境尚未安装对应伴生二进制，<code>xu</code> 亦能优雅展示标准帮助</td></tr>
+</tbody></table></div>
+
+<p>执行 <code>xu --help</code> 或 <code>xu help</code> 时，工具链将呈现美观对齐的现代分类终端排版：</p>
+<pre><code>$ xu --help
+usage: xu &lt;command&gt; [arguments]
+
+Build and execution commands:
+  build          compile source files or a module directory into an executable
+  run            compile and immediately execute a Xu program
+  debug          build DWARF and start an interactive source debugger
+  test           build and run test harness binaries (fn test_*)
+  check          parse and type/borrow check without code generation
+  cbind          emit C header declarations and layout assertions from FFI surface
+
+Package and module commands:
+  init, new      create a new module manifest or baremetal kernel (--baremetal)
+  get            add or update a pinned dependency
+  install        install pinned dependencies into vendor
+  env            print Xu toolchain and environment variables
+
+Development and diagnostic tools:
+  fmt            format Xu source files via sibling xu-fmt
+  doc            render declarations as Markdown via sibling xu-doc
+  map            visualize source architecture flowchart via sibling xu-map
+  doctor         check host tools and dependencies via sibling xu-doctor
+  phone          manage iOS/Android Phone toolchain, devices, packaging and run
+  native         compile, archive, pack, and inspect native C modules
+  xacp           inspect, run, and debug XACP-enabled programs
+  lsp            Language Server Protocol daemon via sibling xu-lsp
+  setup          launch native installer via sibling xu-setup
+
+Toolchain management:
+  up, update     download latest release and update toolchain
+  help           show help for xu or a specific subcommand
+  --ver, --version show toolchain version
+
+Common build options:
+  -o, --output OUT  output binary path (default a.out)
+  -j, --jobs N      compile functions in parallel with N workers (default 1, or XU_JOBS)
+  --target TARGET   target platform (macos-arm64, linux-x64, wasm32-wasi, xtensa-esp32-none, ...)
+  --debug-build     disable optimization and emit DWARF
+  -g, --debug       emit DWARF
+  -s, --strip       omit symbol tables from release executable
+  --emit-obj        emit an application object (XUOBJ)
+  --desktop         package a native desktop application
+  --phone           generate an iOS or Android application project
+  --webview         include the WebView host in a desktop build
+  --no-webview      use the Draw-only desktop host
+  --www DIR         embed resources in a desktop build
+  --xacp            embed XACP startup and discovery
+  --xacp-port PORT  enable XACP TCP on loopback (0 = stdio only)
+  --no-opt          disable optimization
+  --tensor-fusion   enable MIR SIMD tensor loop fusion (same as XU_TENSOR_FUSION=1)
+  --tensor-fast-math enable reassociated fast-math tensor kernels (implies --tensor-fusion)
+  --release         select a release build (default)
+  --pgo FILE        apply .xupgo block or branch-edge counts during layout
+  --ra=1            select the default register allocator
+  --offline         resolve dependencies using local sources, vendor, and cache
+  --frozen          use locked dependencies without writes or downloads
+  -v, --verbose     print the selected target and chip features
+
+Use "xu &lt;command&gt; --help" or "xu help &lt;command&gt;" for more information.</code></pre>
+
+<p><a href="/docs/start">快速起步</a> · <a href="/docs/modules">模块与依赖规范</a> · <a href="/docs/vscode">VS Code 插件指南</a> · <a href="/docs/install">安装指南</a></p>
+
+<h2>源码调试（0.10.5）</h2>
+<p><code>xu debug</code> 生成带 DWARF 的调试程序并调用宿主 LLDB/GDB；需先安装调试器。<code>--break</code> 设置源码行或函数断点，<code>--eval</code> 执行调试器命令，<code>--batch</code> 用于批处理。<code>--binary</code> 可调试已有可执行文件。</p>
+<pre><code>xu debug --help
+xu debug --break main.xu:8 --run main.xu
+xu debug --binary ./app --batch --eval "image lookup -n main"</code></pre>
+
+<h2 id="diagnostics-dwarf-0-15">符号化调用栈回溯与 DWARF 复合类型（0.15.0）</h2>
+<ul>
+  <li><strong>符号化 Panic 调用栈回溯</strong>：发生运行时 panic 时，回溯器沿帧指针链遍历，并在存在内嵌符号表（<code>__xu_symtab</code>）时将返回地址解析为函数名与字节偏移；无符号表时回退为相对 <code>__xu_start</code> 的偏移量输出。</li>
+  <li><strong>DWARF 复合类型生成</strong>：使用 <code>-g</code> / <code>--debug</code> / <code>--debug-build</code>（及 <code>xu debug</code>）构建时，除标量类型与行号表外，编译器现为复合类型生成 DWARF 调试信息，覆盖结构体（含字段名与字节偏移）、枚举、定长数组、切片以及带类型的指针/引用（<code>&amp;T</code>、<code>$&amp;T</code>、<code>*raw T</code>）。</li>
+</ul>
+
+<h2 id="diagnostics-introspect-0-17">结构化诊断码与 <code>xu introspect</code>（0.17.0）</h2>
+<p>Xu <code>0.17.0</code> 为词法、类型、所有权、线性契约（<code>XU024</code>）与安全检查分配了统一注册诊断码（错误 <code>XU001</code>–<code>XU099</code>、警告 <code>XUW01</code>–<code>XUW99</code>），并开放编译器语义内省接口供编辑器与 CI 工具消费：</p>
+<pre><code class="language-shell"># 机器可读的 JSON 诊断输出
+xu check --diag-format=json main.xu
+
+# 编译器支持的语义查询（悬停、跳转定义、补全）
+xu introspect --hover 12:8 main.xu
+xu introspect --def 12:8 main.xu
+xu introspect --complete 14:10:pr main.xu
+
+# xu-lsp 使用的常驻 JSONL 会话模式
+xu introspect --jsonl</code></pre>

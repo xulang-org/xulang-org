@@ -1,0 +1,118 @@
+<p class="lead"><code>#xacp</code> is the transport-neutral safety core published with the Xu {{xu_version}} SDK: frame limits, strict XUN v0.2.0-dev checks, permissions, SHA-256 replay protection, and session lifetime. Importing it does not open a control channel. Stdio and loopback TCP are runtime hooks inserted only by <code>xu build --xacp</code> or <code>--xacp-port</code>.</p>
+<p><a href="/docs/cli#xacp">CLI: <code>xu xacp</code></a> · <a href="/docs/faq">FAQ</a> · <a href="https://github.com/xulang-org/xu/tree/v{{xu_version}}/src/xacp">Matching release source</a> · <a href="https://github.com/xulang-org/examples/blob/dev/xacp/PROTOCOL.md">Protocol specification</a></p>
+
+<p class="note">The API declarations are source-reviewed against the selected release. POSIX (macOS/Linux) native stdio/TCP sessions, <code>proc.output</code>, <code>Screen</code> attach, RGBA8 PNG screenshots, XAR1 <code>ui.record</code>, and <code>xu xacp call</code> pass native smoke verification; Windows <code>record</code> captures bounded stdout up to 1 MiB, while Windows timed stdio reads remain unverified on Windows hosts.</p>
+
+<h2>Session</h2>
+<p><code>open_session()</code> returns a session in <code>STATE_NEW</code> (<code>0</code>) with <code>PERM_NONE</code>, generation <code>1</code>, and next request id <code>1</code>. <code>close_session</code> moves it to <code>STATE_CLOSED</code> (<code>2</code>), bumps the generation, cleans up any session screenshot files, clears the active request, and drops permissions. <code>STATE_OPEN</code> is <code>1</code>.</p>
+<p>Only one request may be active at a time. <code>begin_request</code> checks authorization and accepts only a positive id equal to <code>next_id</code>, reserves it, and advances <code>next_id</code>. An invalid id returns <code>invalid_request_id</code> (without disconnecting or consuming the id); a second active request returns <code>request_in_flight</code>. A non-hello first request closes the session with <code>hello_required</code>. <code>finish_request</code> checks the active id and generation (<code>stale_request</code> on mismatch). A successfully negotiated hello opens the session; an unnegotiated hello cannot open it. Closed sessions return <code>session_closed</code>.</p>
+<div class="doc-table-wrap"><table>
+<thead><tr><th>Function</th><th>Role</th></tr></thead>
+<tbody>
+<tr><td><code>open_session() Session</code></td><td>New session with no permissions.</td></tr>
+<tr><td><code>close_session(s $&amp;Session)</code></td><td>Close, clean up session screenshot files, and clear permissions.</td></tr>
+<tr><td><code>cancel_request(s $&amp;Session)</code></td><td>Drop the active request without opening the session.</td></tr>
+<tr><td><code>begin_request(s $&amp;Session, r &amp;Request) Outcome</code></td><td>Reserve the next monotonic id when <code>authorized</code> allows it.</td></tr>
+<tr><td><code>finish_request(s $&amp;Session, id int) Outcome</code></td><td>Release the active id. A negotiated hello opens the session.</td></tr>
+<tr><td><code>authorized(s $&amp;Session, r &amp;Request) bool</code></td><td><code>xacp.hello</code> only in <code>STATE_NEW</code>. Later ops need their permission bit.</td></tr>
+<tr><td><code>new_nonce_registry(capacity int, enabled bool) NonceRegistry</code></td><td>Bounded FIFO SHA-256 replay registry (default 1024, range <code>1..65536</code>).</td></tr>
+<tr><td><code>dispatch(s $&amp;Session, d &amp;xun.Doc, l &amp;Limits, nonces $&amp;NonceRegistry) Outcome</code></td><td>Core lifecycle with default INFO policy; other known ops return <code>not_implemented</code> after begin, or <code>permission_denied</code> when unauthorized.</td></tr>
+<tr><td><code>decode_scalar(d &amp;xun.Doc, node int) string</code></td><td>Decode a response scalar: decodes <code>!b64</code> bytes or returns plain/quoted string text.</td></tr>
+</tbody></table></div>
+
+<h2>Hello, permissions, and replay protection</h2>
+<p>Permission changes are host policy. <code>set_permissions</code> succeeds only while the session is still <code>STATE_NEW</code>, and only for bits inside <code>0..31</code>. Unknown bits are rejected. After a request finishes, permissions cannot be changed.</p>
+<div class="doc-table-wrap"><table>
+<thead><tr><th>Constant</th><th>Value</th><th>Operations</th></tr></thead>
+<tbody>
+<tr><td><code>PERM_NONE</code></td><td><code>0</code></td><td><code>xacp.hello</code>, and only from <code>STATE_NEW</code></td></tr>
+<tr><td><code>PERM_INFO</code></td><td><code>1</code></td><td><code>proc.status</code></td></tr>
+<tr><td><code>PERM_PROCESS</code></td><td><code>2</code></td><td><code>proc.output</code></td></tr>
+<tr><td><code>PERM_UI_READ</code></td><td><code>4</code></td><td><code>ui.tree</code>, <code>ui.screenshot</code>, <code>ui.record</code></td></tr>
+<tr><td><code>PERM_UI_MUTATE</code></td><td><code>8</code></td><td><code>ui.input</code>, <code>ui.act</code></td></tr>
+<tr><td><code>PERM_UI_RAW</code></td><td><code>16</code></td><td>Additional permission for <code>raw: !b true</code> on <code>ui.tree</code> / <code>ui.screenshot</code></td></tr>
+<tr><td><code>PERM_ALL</code></td><td><code>31</code></td><td><code>development_permissions()</code> and <code>enable_development()</code></td></tr>
+</tbody></table></div>
+<p><code>enable_development(s)</code> is an explicit host helper equivalent to <code>set_permissions(s, PERM_ALL)</code>. It does not bypass schema checks, session lifetime, native-resource disposal, or limits. Calling it after hello finishes returns false. Startup and attachment servers read <code>XU_XACP_TOKEN</code> and call <code>negotiate_hello</code> after a validated hello has begun and before <code>finish_request</code>.</p>
+<p>Hello requires <code>ver: !ver 1.0.0</code> and a non-empty string <code>nonce</code> (up to 65536 bytes), which the response echoes after path filtering. Without a host <code>XU_XACP_TOKEN</code>, grants are capped at <code>PERM_INFO</code> (<code>1</code>), even if the client sends a token or <code>XU_XACP_ALLOW_RAW=1</code> is set. With a host token, missing or mismatched <code>args.token</code> (constant-time compare) returns <code>auth_failed</code> and closes the session; a matching token allows up to <code>15</code> by default, or <code>PERM_ALL</code> (<code>31</code>) only when the host also sets <code>XU_XACP_ALLOW_RAW=1</code>. Optional <code>args.permissions</code> is an <code>!i</code> mask within <code>0..31</code> intersected with the host allowance. Successful hello nonces are hashed with SHA-256 into a shared bounded FIFO <code>NonceRegistry</code> (<code>XU_XACP_NONCE_CACHE</code> default <code>1024</code>; disable via <code>XU_XACP_NONCE_REPLAY=0</code>); replays return <code>nonce_replay</code> and close.</p>
+
+<h2>Frames, strict XUN v0.2.0-dev encoding, and limits</h2>
+<p>Both transports use <code>XACP/1\n&lt;N&gt;\n</code> followed by exactly <code>N</code> bytes of plain XUN. Header lines end in LF (<code>0x0A</code>) and are capped at 16 bytes; <code>N</code> is a 1..8 digit positive ASCII decimal byte count excluding the header. There is no closing delimiter or extra separator between frames. All response bodies conform strictly to <strong>XUN v0.2.0-dev</strong> and round-trip cleanly through <code>#encoding/xun</code>: <code>!f</code> floats always contain a decimal point or exponent (e.g. <code>0.0</code>, <code>12.0</code>); clean single-line UTF-8 strings use double quotes escaping only <code>\"</code> and <code>\\</code>; scalars containing control bytes (including LF/CR/TAB) or invalid UTF-8 use XUN's built-in <code>!b64 &lt;base64&gt;</code> tag (decode with <code>xacp.decode_scalar</code>).</p>
+<p><code>default_limits()</code> uses these hard caps. A custom <code>Limits</code> value may only be smaller.</p>
+<div class="doc-table-wrap"><table>
+<thead><tr><th>Constant</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td><code>MAX_FRAME_BYTES</code></td><td><code>1048576</code> (1 MiB)</td></tr>
+<tr><td><code>MAX_STRING_BYTES</code></td><td><code>65536</code></td></tr>
+<tr><td><code>MAX_FIELDS</code></td><td><code>64</code></td></tr>
+<tr><td><code>MAX_TABLE_ROWS</code></td><td><code>10000</code></td></tr>
+<tr><td><code>MAX_NODE_ID</code></td><td><code>16777215</code></td></tr>
+</tbody></table></div>
+<p>The reader returns <code>frame_too_large</code> for an oversized body, <code>truncated_frame</code> for EOF inside a header or body, and <code>hello_timeout</code> / <code>session_idle</code> on expiry. Clean EOF at a frame boundary closes the session. Frame errors use id <code>0</code>; schema errors echo a parseable id hint when available, otherwise <code>0</code>. Frame, schema (except invalid <code>proc.output</code> args in OPEN), and authentication errors close the session.</p>
+<p>This hello has a <strong>69-byte body</strong> and a 10-byte header (79 bytes total). Every displayed line ends in LF, including the <code>nonce</code> line:</p>
+<pre><code>XACP/1
+69
+id: !i 1
+op: xacp.hello
+args:
+  ver: !ver 1.0.0
+  nonce: docs-client
+</code></pre>
+<p>With no host token configured, the matching response has a <strong>109-byte body</strong> (120 bytes including its header):</p>
+<pre><code>XACP/1
+109
+id: !i 1
+ok: !b true
+data:
+  state: OPEN
+  nonce: "docs-client"
+  permissions: !i 1
+  permission_label: info
+</code></pre>
+
+<h2>Known operations</h2>
+<p>The schema allows only these operations. Anything else is an unknown operation.</p>
+<div class="doc-table-wrap"><table>
+<thead><tr><th>Op</th><th>Permission</th><th>Behavior</th></tr></thead>
+<tbody>
+<tr><td><code>xacp.hello</code></td><td><code>PERM_NONE</code>, <code>STATE_NEW</code> only</td><td>Token, permission mask, and replay negotiation. Returns <code>state: OPEN</code>, echoed nonce, numeric permissions, and permission label.</td></tr>
+<tr><td><code>proc.status</code></td><td><code>PERM_INFO</code></td><td>Empty <code>args</code>. Returns real <code>os.getpid()</code> and <code>state: OPEN</code>.</td></tr>
+<tr><td><code>proc.output</code></td><td><code>PERM_PROCESS</code></td><td>Paginated snapshots of captured <code>stdout</code>/<code>stderr</code> rings (<code>XU_XACP_OUTPUT_BUFFER</code>) on 64-bit POSIX <code>--xacp</code> hosts with automatic frame-limit shrinking; returns <code>not_implemented</code> without capture hooks.</td></tr>
+<tr><td><code>ui.tree</code></td><td><code>PERM_UI_READ</code> (<code>PERM_UI_RAW</code> for <code>raw</code>)</td><td>Supports <code>include_hidden</code>, <code>node</code> subtree filter, <code>focused_only</code>, pagination, and monotonic <code>revision</code>; redacts secret inputs and host paths by default.</td></tr>
+<tr><td><code>ui.screenshot</code></td><td><code>PERM_UI_READ</code> (<code>PERM_UI_RAW</code> for <code>raw</code>)</td><td>Exports RGBA8 PNG (<code>inline_b64</code> or POSIX private 0700/0600 <code>file</code> mode), masking secret rectangles with <code>#808080</code> unless <code>raw: !b true</code>.</td></tr>
+<tr><td><code>ui.input</code></td><td><code>PERM_UI_MUTATE</code></td><td>Injects pointer, wheel, and key steps and returns resulting <code>actions</code>.</td></tr>
+<tr><td><code>ui.act</code></td><td><code>PERM_UI_MUTATE</code></td><td>Supports <code>focus</code>, <code>click</code>, <code>set_text</code> (empty string <code>""</code> allowed to clear text), and <code>set_checked</code>.</td></tr>
+<tr><td><code>ui.record</code></td><td><code>PERM_UI_READ</code></td><td>Bounded pull-style XAR1 sampling (<code>events</code> and <code>frames</code>). Separate from launcher <code>xu xacp record</code> (stdout capture).</td></tr>
+</tbody></table></div>
+<p>On the exclusive startup channel, unregistered UI operations return <code>not_implemented</code> after <code>begin_request</code> (consuming the id). <code>permission_denied</code> and <code>invalid_request_id</code> keep the session open without consuming the id.</p>
+<p>UI control requires an explicit <code>attach_stdio</code> or <code>attach_tcp</code> handle, a live <code>ui/widgets.Screen</code> registered with <code>register_screen</code>, and non-blocking <code>poll</code> calls from the Screen-owning coroutine. Unregister before leaving the poll loop. POSIX (Linux Cairo/Pango and macOS CoreGraphics) native <code>Screen</code> attach, redacted screenshots, and XAR1 <code>ui.record</code> pass smoke verification.</p>
+
+<h2 id="ui-record">Bounded UI recording</h2>
+<p>With a matching registered <code>Screen</code>, <code>ui.record</code> performs bounded, pull-style XAR1 sampling. It requires <code>PERM_UI_READ</code>, a positive <code>win: !i</code>, and <code>mode: events|frames</code>. Over the attached <code>poll()</code> loop, <code>ActiveRecord</code> advances non-blockingly across poll ticks without stalling the UI event loop; direct library <code>dispatch_screen</code> samples synchronously. Optional arguments:</p>
+<div class="doc-table-wrap"><table>
+<thead><tr><th>Argument</th><th>Default</th><th>Bound and meaning</th></tr></thead>
+<tbody>
+<tr><td><code>max_bytes: !i</code></td><td><code>65536</code>, reduced to fit the response</td><td><code>1..limits.max_frame_bytes</code>; cumulative XAR1 bytes, including headers and trailing LF.</td></tr>
+<tr><td><code>max_records: !i</code></td><td><code>64</code></td><td>At least <code>1</code>; maximum complete records in this segment.</td></tr>
+<tr><td><code>duration_ms: !i</code></td><td><code>0</code></td><td><code>0..limits.request_timeout_ms - 1</code>; <code>0</code> takes one immediate sample, positive values bound the sampling window.</td></tr>
+</tbody></table></div>
+<p>Unknown fields, wrong types, or invalid bounds return <code>schema_error</code>. Samples wait at most 10 ms between ticks, stopping at the duration or record/byte budget; queue time counts toward the request deadline. Each success contains <code>mode</code>, <code>records: !i</code>, <code>bytes: !i</code>, <code>truncated: !b</code>, and <code>payload</code> (strict XUN <code>!b64</code> encoding complete XAR1 bytes, decoded via <code>xacp.decode_scalar</code>). <code>truncated=true</code> means the byte or record budget was exhausted; reaching the duration alone is normal completion.</p>
+<p><code>events</code> first drains real input and <code>ui.act</code> records from <code>Screen</code>'s 128-entry redacted ring buffer (zeroing <code>key</code> under secure/password focus and omitting <code>set_text</code> plaintext), falling back to current-state <code>state=true</code> observations (<code>window</code>, <code>canvas</code>, <code>generation</code>, <code>open</code>) when the ring is empty. <code>frames</code> calls <code>screen_screenshot</code> then <code>surface_record</code>, exporting dimensions only with <code>redacted=true</code> and disposing every native Surface immediately. See <a href="https://github.com/xulang-org/examples/blob/dev/xacp/PROTOCOL.md#7-screenshots-mutations-and-recording">PROTOCOL.md §7</a> for the full recording contract.</p>
+
+<h2>Transport hooks and CLI</h2>
+<p><code>src/xacp/startup.xu</code> and <code>src/xacp/stdio.xu</code> are part of the same package; an <code>--xacp</code> build inserts <code>program_preflight(port)</code> at the start of <code>main</code>. A normal import of <code>#xacp</code> does not emit it.</p>
+<ul>
+  <li><code>program_preflight(port)</code> checks <code>--xacp-help</code> before <code>--</code>, activates POSIX output capture, and calls <code>stdio_preflight(port)</code>. The first <code>--xacp-tcp</code> or <code>--xacp-stdio</code> wins and exits without running business <code>main</code>.</li>
+  <li><code>serve_stdio()</code> serves stdin/stdout using a duplicated control stdout fd (bypassing <code>proc.output</code> rings), writing in 512-byte <code>PIPE_BUF</code> chunks under <code>XU_XACP_WRITE_TIMEOUT_MS</code>.</li>
+  <li><code>serve_tcp(port)</code> listens on <code>127.0.0.1:port</code> only (sequential peers, 16384-byte write chunks). Use <code>xu xacp call [--token TOK] [--raw] [--timeout MS] [--save-png FILE] PORT OP [ARGS]</code> for one-shot handshake, nested multi-line XUN args, bounded timeouts, and optional PNG export.</li>
+</ul>
+
+<h2>Gaps</h2>
+<ul>
+  <li>No TLS and no bind address other than <code>127.0.0.1</code>.</li>
+  <li>Exclusive startup control (<code>--xacp-stdio</code> / <code>--xacp-tcp</code>) skips business <code>main</code> and has no registered Screen; UI control requires <code>attach_stdio</code> / <code>attach_tcp</code>.</li>
+  <li>UI attachment requests default to a 5000 ms deadline (<code>XU_XACP_REQUEST_TIMEOUT_MS</code>, <code>1..600000</code>); work already executing is not preempted.</li>
+  <li>The generator accepts hosted native executables only (rejects libraries, shared objects, test harnesses, embedded targets, and <code>--desktop</code>).</li>
+  <li>Windows does not support launcher <code>record</code>, runtime output capture hooks, or POSIX private screenshot files; Windows timed stdio reads remain unverified on Windows hosts.</li>
+</ul>
+<p class="note">Use the <a href="https://github.com/xulang-org/xu/tree/v{{xu_version}}/src/xacp">matching release source</a> and smoke scripts for the released API, and <a href="https://github.com/xulang-org/examples/blob/dev/xacp/PROTOCOL.md">PROTOCOL.md</a> for the full wire contract.</p>

@@ -1,0 +1,2194 @@
+<!--title: #xacp-->
+<p class="crumb">API</p>
+<h1><code>#xacp</code></h1>
+<!--xu-api-version: 0.19.2-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">导入方式: <code>#xacp</code></p>
+<p class="meta">公开 API: 71 函数, 26 方法, 17 类型, 52 常量, 0 方法集</p>
+<p class="lead"><code>#xacp</code> 是随 Xu {{xu_version}} SDK 发布的、与传输无关的安全核心：帧上限、严格 XUN v0.2.0-dev 校验、权限、SHA-256 防重放与会话生命周期。导入它不会打开控制通道。stdio 与本机回环 TCP 是运行时钩子，只有 <code>xu build --xacp</code> 或 <code>--xacp-port</code> 才会插入。</p>
+<p><a href="/docs/cli#xacp">命令行：<code>xu xacp</code></a> · <a href="/docs/faq">常见问题</a> · <a href="https://github.com/xulang-org/xu/tree/v{{xu_version}}/src/xacp">对应发布源码</a> · <a href="https://github.com/xulang-org/examples/blob/dev/xacp/PROTOCOL.md">权威协议规格</a></p>
+
+<p class="note">API 声明已对照选定发布源码审阅。POSIX（macOS/Linux）原生 stdio/TCP 会话、<code>proc.output</code>、<code>Screen</code> 附着、RGBA8 PNG 截图、XAR1 <code>ui.record</code> 与 <code>xu xacp call</code> 已通过原生冒烟验证；Windows <code>record</code> 支持最多 1 MiB 的有界 stdout 采集，但 Windows 限时 stdio 读取尚待实机验证。</p>
+
+<h2>会话</h2>
+<p><code>open_session()</code> 返回 <code>STATE_NEW</code>（<code>0</code>）会话，权限为 <code>PERM_NONE</code>，代数为 <code>1</code>，下一个请求 id 为 <code>1</code>。<code>close_session</code> 将其改为 <code>STATE_CLOSED</code>（<code>2</code>），增加代数，清理会话临时截图文件，清掉活动请求并收回权限。<code>STATE_OPEN</code> 为 <code>1</code>。</p>
+<p>同一时刻只能有一个活动请求。<code>begin_request</code> 检查授权，只接受正数且等于 <code>next_id</code> 的 id，预约后推进下一个 id。非法 id 返回 <code>invalid_request_id</code>（不断连、不消耗 id）；第二个活动请求返回 <code>request_in_flight</code>。首个请求不是 hello 时，以 <code>hello_required</code> 关闭会话。<code>finish_request</code> 检查活动 id 和代数（不匹配返回 <code>stale_request</code>）。成功协商的 hello 打开会话；未经协商的 hello 不能打开会话。已关闭会话返回 <code>session_closed</code>。</p>
+<div class="doc-table-wrap"><table>
+<thead><tr><th>函数</th><th>作用</th></tr></thead>
+<tbody>
+<tr><td><code>open_session() Session</code></td><td>新建无权限会话。</td></tr>
+<tr><td><code>close_session(s $&amp;Session)</code></td><td>关闭、清理会话截图文件并清空权限。</td></tr>
+<tr><td><code>cancel_request(s $&amp;Session)</code></td><td>丢弃活动请求，不把会话打开。</td></tr>
+<tr><td><code>begin_request(s $&amp;Session, r &amp;Request) Outcome</code></td><td>在 <code>authorized</code> 允许时预约下一个单调 id。</td></tr>
+<tr><td><code>finish_request(s $&amp;Session, id int) Outcome</code></td><td>释放活动 id。成功协商的 hello 会打开会话。</td></tr>
+<tr><td><code>authorized(s $&amp;Session, r &amp;Request) bool</code></td><td><code>xacp.hello</code> 仅在 <code>STATE_NEW</code>。其后的操作需要对应权限位。</td></tr>
+<tr><td><code>new_nonce_registry(capacity int, enabled bool) NonceRegistry</code></td><td>创建有界 FIFO SHA-256 防重放缓存（默认 1024，范围 <code>1..65536</code>）。</td></tr>
+<tr><td><code>dispatch(s $&amp;Session, d &amp;xun.Doc, l &amp;Limits, nonces $&amp;NonceRegistry) Outcome</code></td><td>执行核心生命周期（默认仅 INFO 策略）；其他已知操作在 begin 成功后返回 <code>not_implemented</code>，未授权返回 <code>permission_denied</code>。</td></tr>
+<tr><td><code>decode_scalar(d &amp;xun.Doc, node int) string</code></td><td>解码响应标量：自动解码 <code>!b64</code> 字节或返回普通/引号字符串原文。</td></tr>
+</tbody></table></div>
+
+<h2>Hello、权限与防重放</h2>
+<p>权限变更是宿主策略。<code>set_permissions</code> 只在会话仍为 <code>STATE_NEW</code> 时成功，并且只接受 <code>0..31</code> 内的位。未知位会被拒绝。请求一旦 finish，权限不再改变。</p>
+<div class="doc-table-wrap"><table>
+<thead><tr><th>常量</th><th>值</th><th>操作</th></tr></thead>
+<tbody>
+<tr><td><code>PERM_NONE</code></td><td><code>0</code></td><td><code>xacp.hello</code>，且仅来自 <code>STATE_NEW</code></td></tr>
+<tr><td><code>PERM_INFO</code></td><td><code>1</code></td><td><code>proc.status</code></td></tr>
+<tr><td><code>PERM_PROCESS</code></td><td><code>2</code></td><td><code>proc.output</code></td></tr>
+<tr><td><code>PERM_UI_READ</code></td><td><code>4</code></td><td><code>ui.tree</code>、<code>ui.screenshot</code>、<code>ui.record</code></td></tr>
+<tr><td><code>PERM_UI_MUTATE</code></td><td><code>8</code></td><td><code>ui.input</code>、<code>ui.act</code></td></tr>
+<tr><td><code>PERM_UI_RAW</code></td><td><code>16</code></td><td><code>ui.tree</code> 与 <code>ui.screenshot</code> 的 <code>raw: !b true</code> 附加权限</td></tr>
+<tr><td><code>PERM_ALL</code></td><td><code>31</code></td><td><code>development_permissions()</code> 与 <code>enable_development()</code></td></tr>
+</tbody></table></div>
+<p><code>enable_development(s)</code> 是等同于 <code>set_permissions(s, PERM_ALL)</code> 的显式宿主辅助函数，不绕过 schema 校验、会话生命周期、原生资源释放或上限。hello 完成后调用它返回 false。启动与附着服务改为读取 <code>XU_XACP_TOKEN</code>，在合法 hello 已 begin、尚未 <code>finish_request</code> 时调用 <code>negotiate_hello</code>。</p>
+<p>Hello 必须提供 <code>ver: !ver 1.0.0</code> 和非空字符串 <code>nonce</code>（最多 65536 字节），响应会回显经路径过滤的 nonce。宿主未设置 <code>XU_XACP_TOKEN</code> 时，即使客户端发送令牌或设置 <code>XU_XACP_ALLOW_RAW=1</code>，权限仍至多为 <code>PERM_INFO</code>（<code>1</code>）。宿主设置令牌时，客户端 <code>args.token</code> 缺失或不匹配（常量时间比对）会返回 <code>auth_failed</code> 并关闭会话；匹配后默认至多允许 <code>15</code>（不含 RAW），仅宿主显式设置 <code>XU_XACP_ALLOW_RAW=1</code> 时允许 <code>PERM_ALL</code>（<code>31</code>）。可选的 <code>args.permissions</code> 是 <code>0..31</code> 内的 <code>!i</code> 掩码，实际授权为请求值与宿主允许值的交集。成功 hello 的 nonce 经 SHA-256 哈希存入跨连接共享的 FIFO <code>NonceRegistry</code>（<code>XU_XACP_NONCE_CACHE</code> 默认 <code>1024</code>，<code>XU_XACP_NONCE_REPLAY=0</code> 可关闭），重放返回 <code>nonce_replay</code> 并断连。</p>
+
+<h2>帧、严格 XUN v0.2.0-dev 编码与上限</h2>
+<p>两种传输均使用 <code>XACP/1\n&lt;N&gt;\n</code>，紧接恰好 <code>N</code> 字节的纯 XUN 正文。帧头行以 LF（<code>0x0A</code>）结束且不超过 16 字节；<code>N</code> 是不含帧头的 1..8 位正 ASCII 十进制字节数。没有结束分隔符，帧间不添加额外分隔字节。所有响应体均严格符合 <strong>XUN v0.2.0-dev</strong> 规范并可直接经 <code>#encoding/xun</code> 无损往返解析：<code>!f</code> 浮点始终带小数点或指数（如 <code>0.0</code>、<code>12.0</code>）；单行可打印 UTF-8 字符串采用仅转义 <code>\"</code> 与 <code>\\</code> 的双引号；含换行、制表符、控制字节或非法 UTF-8 的标量采用内置 <code>!b64 &lt;base64&gt;</code> 标签（可用 <code>xacp.decode_scalar</code> 统一解码）。</p>
+<p><code>default_limits()</code> 使用下列硬上限。自定义 <code>Limits</code> 只能更小。</p>
+<div class="doc-table-wrap"><table>
+<thead><tr><th>常量</th><th>值</th></tr></thead>
+<tbody>
+<tr><td><code>MAX_FRAME_BYTES</code></td><td><code>1048576</code>（1 MiB）</td></tr>
+<tr><td><code>MAX_STRING_BYTES</code></td><td><code>65536</code></td></tr>
+<tr><td><code>MAX_FIELDS</code></td><td><code>64</code></td></tr>
+<tr><td><code>MAX_TABLE_ROWS</code></td><td><code>10000</code></td></tr>
+<tr><td><code>MAX_NODE_ID</code></td><td><code>16777215</code></td></tr>
+</tbody></table></div>
+<p>读取器对超限正文返回 <code>frame_too_large</code>，对帧头或正文内部的 EOF 返回 <code>truncated_frame</code>，对超时返回 <code>hello_timeout</code> / <code>session_idle</code>。帧边界上的完整 EOF 关闭会话。帧错误使用 id <code>0</code>；schema 错误尽量使用有效的 id 提示，否则使用 <code>0</code>。帧、schema（OPEN 下 <code>proc.output</code> 参数错误除外）和认证错误会关闭会话。</p>
+<p>以下 hello 的<strong>正文为 69 字节</strong>，帧头为 10 字节（共 79 字节）。每一行都以 LF 结束，包括 <code>nonce</code> 行：</p>
+<pre><code>XACP/1
+69
+id: !i 1
+op: xacp.hello
+args:
+  ver: !ver 1.0.0
+  nonce: docs-client
+</code></pre>
+<p>宿主未配置令牌时，对应响应的<strong>正文为 109 字节</strong>（含帧头共 120 字节）。最后一行同样以 LF 结束：</p>
+<pre><code>XACP/1
+109
+id: !i 1
+ok: !b true
+data:
+  state: OPEN
+  nonce: "docs-client"
+  permissions: !i 1
+  permission_label: info
+</code></pre>
+
+<h2>已知操作</h2>
+<p>schema 只允许下列操作。其余都是未知操作。</p>
+<div class="doc-table-wrap"><table>
+<thead><tr><th>操作</th><th>权限</th><th>行为说明</th></tr></thead>
+<tbody>
+<tr><td><code>xacp.hello</code></td><td><code>PERM_NONE</code>，且仅 <code>STATE_NEW</code></td><td>协商令牌、权限位掩码与防重放，返回 <code>state: OPEN</code>、回显 nonce、数值权限和权限标签。</td></tr>
+<tr><td><code>proc.status</code></td><td><code>PERM_INFO</code></td><td><code>args</code> 必须为空。返回真实的 <code>os.getpid()</code> 与 <code>state: OPEN</code>。</td></tr>
+<tr><td><code>proc.output</code></td><td><code>PERM_PROCESS</code></td><td>在 64 位 POSIX <code>--xacp</code> 宿主上分页快照捕获的 <code>stdout</code>/<code>stderr</code> 环形缓冲（<code>XU_XACP_OUTPUT_BUFFER</code>），支持编码膨胀自动缩页；无捕获宿主返回 <code>not_implemented</code>。</td></tr>
+<tr><td><code>ui.tree</code></td><td><code>PERM_UI_READ</code>（<code>raw</code> 另需 <code>PERM_UI_RAW</code>）</td><td>支持 <code>include_hidden</code>、<code>node</code> 子树过滤、<code>focused_only</code>、分页与单调 <code>revision</code>；默认脱敏密码/敏感输入框与宿主路径。</td></tr>
+<tr><td><code>ui.screenshot</code></td><td><code>PERM_UI_READ</code>（<code>raw</code> 另需 <code>PERM_UI_RAW</code>）</td><td>导出 RGBA8 PNG（<code>inline_b64</code> 或 POSIX 私有 0700/0600 <code>file</code> 模式），默认用 <code>#808080</code> 遮盖敏感控件矩形。</td></tr>
+<tr><td><code>ui.input</code></td><td><code>PERM_UI_MUTATE</code></td><td>注入指针、滚轮与键盘步进并返回触发的 <code>actions</code>。</td></tr>
+<tr><td><code>ui.act</code></td><td><code>PERM_UI_MUTATE</code></td><td>支持 <code>focus</code>、<code>click</code>、<code>set_text</code>（允许空串 <code>""</code> 清空文本）与 <code>set_checked</code>。</td></tr>
+<tr><td><code>ui.record</code></td><td><code>PERM_UI_READ</code></td><td>有界拉取式 XAR1 采样（<code>events</code> 与 <code>frames</code>）。与启动器 <code>xu xacp record</code>（stdout 录制）不同。</td></tr>
+</tbody></table></div>
+<p>在启动通道上，未注册 Screen 的 UI 操作在 <code>begin_request</code> 后返回 <code>not_implemented</code>（消耗 id）；<code>permission_denied</code> 与 <code>invalid_request_id</code> 均不断连且不消耗 id。</p>
+<p>UI 控制需要显式的 <code>attach_stdio</code> 或 <code>attach_tcp</code> 句柄、通过 <code>register_screen</code> 注册的真实 <code>ui/widgets.Screen</code>，以及 Screen 所属协程在非阻塞 UI 事件循环中调用 <code>poll</code>。退出轮询循环前应调用 <code>unregister_screen</code> 或释放 Screen。POSIX（Linux Cairo/Pango 与 macOS CoreGraphics）原生 <code>Screen</code> 附着、脱敏截图与 XAR1 <code>ui.record</code> 均已通过原生冒烟验证。</p>
+
+<h2 id="ui-record">有界 UI 录制</h2>
+<p>注册了匹配的 <code>Screen</code> 时，<code>ui.record</code> 进行有界、拉取式 XAR1 采样。它要求 <code>PERM_UI_READ</code>、正整数 <code>win: !i</code> 及 <code>mode: events|frames</code>。附着 <code>poll()</code> 路径通过非阻塞 <code>ActiveRecord</code> 跨轮询推进采样而不阻塞 UI 事件循环；库函数 <code>dispatch_screen</code> 则同步完成采样。可选参数如下：</p>
+<div class="doc-table-wrap"><table>
+<thead><tr><th>参数</th><th>默认值</th><th>范围与含义</th></tr></thead>
+<tbody>
+<tr><td><code>max_bytes: !i</code></td><td><code>65536</code>，为容纳响应可进一步缩小</td><td><code>1..limits.max_frame_bytes</code>；XAR1 累计字节数，包含头部与末尾 LF。</td></tr>
+<tr><td><code>max_records: !i</code></td><td><code>64</code></td><td>至少为 <code>1</code>；本段最多返回的完整记录数。</td></tr>
+<tr><td><code>duration_ms: !i</code></td><td><code>0</code></td><td><code>0..limits.request_timeout_ms - 1</code>；<code>0</code> 立即采样一次，正值限定采样窗口。</td></tr>
+</tbody></table></div>
+<p>未知字段、类型错误或越界值返回 <code>schema_error</code>。采样之间最多间隔 10 ms，到达时长或记录数/字节预算即停止；请求排队时间计入请求超时。每次成功响应包含 <code>mode</code>、<code>records: !i</code>、<code>bytes: !i</code>、<code>truncated: !b</code> 和 <code>payload</code>（以严格 XUN <code>!b64</code> 编码完整 XAR1 字节，可用 <code>xacp.decode_scalar</code> 解码）。<code>truncated=true</code> 表示字节或记录数预算耗尽；仅到达请求的采样时长属于正常完成。</p>
+<p><code>events</code> 优先排出 <code>Screen</code> 内置 128 条有界脱敏事件环中的真实输入与 <code>ui.act</code> 动作记录（安全/密码输入聚焦时自动清零 <code>key</code> 且不记录 <code>set_text</code> 原文）；事件环为空时回退输出标记为 <code>state=true</code> 的当前 <code>window/canvas/generation/open</code> 状态观测。<code>frames</code> 依次调用 <code>screen_screenshot</code> 与 <code>surface_record</code>，仅导出尺寸并标记 <code>redacted=true</code>，不含像素；每个原生 Surface 都在继续采样前 dispose。完整录制契约见 <a href="https://github.com/xulang-org/examples/blob/dev/xacp/PROTOCOL.md#7-screenshots-mutations-and-recording">PROTOCOL.md §7</a>。</p>
+
+<h2>传输钩子与 CLI</h2>
+<p><code>src/xacp/startup.xu</code> 与 <code>src/xacp/stdio.xu</code> 位于同一个包。<code>--xacp</code> 构建会在 <code>main</code> 开头插入 <code>program_preflight(port)</code>。普通 <code>#xacp</code> 导入不会发出这段启动代码。</p>
+<ul>
+  <li><code>program_preflight(port)</code> 先检查 <code>--</code> 前的 <code>--xacp-help</code>，随后激活 POSIX 输出捕获并调用 <code>stdio_preflight(port)</code>。先遇到的 <code>--xacp-tcp</code> 或 <code>--xacp-stdio</code> 生效，在不运行业务 <code>main</code> 的情况下服务控制会话并退出。</li>
+  <li><code>serve_stdio()</code> 读写进程标准流，协议帧经复制的专用 stdout fd 写出（不进入 <code>proc.output</code> 缓冲），按 512 字节分片（符合 <code>PIPE_BUF</code>）并受 <code>XU_XACP_WRITE_TIMEOUT_MS</code> 约束。</li>
+  <li><code>serve_tcp(port)</code> 只在 <code>127.0.0.1:port</code> 监听（顺序处理对端，16384 字节写分片）。配合 <code>xu xacp call [--token TOK] [--raw] [--timeout MS] [--save-png FILE] PORT OP [ARGS]</code> 可一键完成握手、发送嵌套多行 XUN 参数并可选将截图直接保存为 PNG。</li>
+</ul>
+
+<h2>尚未覆盖</h2>
+<ul>
+  <li>没有 TLS，也不能绑定 <code>127.0.0.1</code> 以外的地址。</li>
+  <li>独占启动通道（<code>--xacp-stdio</code> / <code>--xacp-tcp</code>）不运行业务 <code>main</code>，没有注册 Screen；UI 控制需使用 <code>attach_stdio</code> / <code>attach_tcp</code>。</li>
+  <li>UI 附着请求默认期限为 5000 ms（<code>XU_XACP_REQUEST_TIMEOUT_MS</code>，范围 <code>1..600000</code>），正在执行的 UI 操作不会被抢占中断。</li>
+  <li>生成器只接受 hosted native 可执行程序，拒绝库、共享对象、测试脚手架、嵌入式目标以及 <code>--desktop</code>。</li>
+  <li>Windows 不支持启动器 <code>record</code> 模式、输出捕获钩子与 POSIX 私有文件截图，且 Windows 限时 stdio 读取尚待实机验证。</li>
+</ul>
+<p class="note">正式 API 以<a href="https://github.com/xulang-org/xu/tree/v{{xu_version}}/src/xacp">对应发布源码</a>和冒烟脚本为准，完整协议与契约以<a href="https://github.com/xulang-org/examples/blob/dev/xacp/PROTOCOL.md">权威 PROTOCOL.md</a>为准。</p>
+<p><a href="#examples">示例代码</a> · <a href="#api-declarations">API 声明</a></p>
+<section class="api-examples" id="examples">
+<h2>示例代码</h2>
+<p>以下源码来自官方 examples 仓库，可复制或下载。请在完整工程中使用本地 Xu SDK 运行；网络、数据库和桌面示例需要对应的服务或资源。</p>
+<details class="api-example" id="example-2bdfcfbc76e2" open>
+<summary><code>16_ui_webview/xacp_screen/main.xu</code></summary>
+<p class="meta">所需 SDK：Xu 0.19.0 · <a href="https://github.com/xulang-org/examples/tree/1a10e07caffc8037d57371a561e1bc43a3bf47ad/16_ui_webview/xacp_screen">完整工程</a> · <a href="/api-examples/sources/16_ui_webview/xacp_screen/main.xu" download>下载源码</a> · <a href="/api-examples/sources/16_ui_webview/xacp_screen/events.xu" download>events.xu</a></p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>本地 SDK 示例</span></div><pre tabindex="0" aria-label="16_ui_webview/xacp_screen/main.xu"><code class="language-xu">@main
+
+<span class="syn-import"><span class="hash">#</span>ui</span>
+<span class="syn-import"><span class="hash">#</span>ui/widgets</span>
+<span class="syn-import"><span class="hash">#</span>xacp</span>
+<span class="syn-import"><span class="hash">#</span>errors</span>
+
+demo #<span class="syn-str">"github.com/xulang-org/examples/ui_demo"</span>
+
+<span class="syn-kw">struct</span> Model{
+    label_id <span class="syn-type">int</span>
+    count <span class="syn-type">int</span>
+}
+
+<span class="syn-kw">fn</span> (m <span class="syn-borrow">$&amp;</span>Model) layout(s <span class="syn-borrow">$&amp;</span>widgets.Screen) <span class="syn-type">int</span> {
+    s.place(m.label_id, 32.0, 36.0, 540.0, 44.0) <span class="syn-flow">&gt;&gt;&gt;</span>
+    <span class="syn-flow">&lt;&lt;</span> 0
+}
+
+<span class="syn-kw">fn</span> inspect_screen(s <span class="syn-borrow">$&amp;</span>widgets.Screen) <span class="syn-type">int</span> {
+    $session <span class="syn-flow">:=</span> xacp.open_session()
+    <span class="syn-cmt">// The in-process adapter follows the current session lifecycle too.</span>
+    <span class="syn-cmt">// This token belongs only to this local demonstration; no listener is opened.</span>
+    permissions <span class="syn-flow">:=</span> xacp.PERM_UI_READ | xacp.PERM_UI_MUTATE
+    limits <span class="syn-flow">:=</span> xacp.default_limits()
+    $nonces <span class="syn-flow">:=</span> xacp.new_nonce_registry(8, true)
+    hello <span class="syn-flow">:=</span> xacp.parse_frame(<span class="syn-str">"id: !i 1\nop: xacp.hello\nargs:\n  ver: !ver 1.0.0\n  nonce: local-screen-demo\n  token: local-screen-demo\n  permissions: !i "</span> + str(permissions) + <span class="syn-str">"\n"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        xacp.close_session(<span class="syn-borrow">$&amp;</span>session)
+        <span class="syn-flow">&gt;&gt;</span> err
+    }
+    opened <span class="syn-flow">:=</span> xacp.dispatch_with_token(<span class="syn-borrow">$&amp;</span>session, &amp;hello, &amp;limits, <span class="syn-str">"local-screen-demo"</span>, <span class="syn-borrow">$&amp;</span>nonces)
+    <span class="syn-kw">if</span> !opened.ok{
+        xacp.close_session(<span class="syn-borrow">$&amp;</span>session)
+        <span class="syn-flow">&gt;&gt;</span> errors.new(<span class="syn-str">"xacp_screen: "</span> + opened.err_msg)
+    }
+    tree <span class="syn-flow">:=</span> xacp.ui_tree(&amp; * s, <span class="syn-borrow">$&amp;</span>session, 2, false, 0, 32, &amp;limits) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        xacp.close_session(<span class="syn-borrow">$&amp;</span>session)
+        <span class="syn-flow">&gt;&gt;</span> err
+    }
+    println(<span class="syn-str">"XACP ui.tree: "</span> + str(tree.nodes.len) + <span class="syn-str">" visible nodes"</span>)
+    <span class="syn-kw">for</span> node <span class="syn-kw">in</span> tree.nodes{
+        println(<span class="syn-str">"  #"</span> + str(node.id) + <span class="syn-str">" kind="</span> + str(node.kind) + <span class="syn-str">" "</span> + node.text)
+    }
+
+    $snapshot <span class="syn-flow">:=</span> xacp.ui_screenshot(&amp; * s, <span class="syn-borrow">$&amp;</span>session, 3, 1.0, &amp;limits) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        xacp.close_session(<span class="syn-borrow">$&amp;</span>session)
+        <span class="syn-flow">&gt;&gt;</span> err
+    }
+    println(<span class="syn-str">"XACP ui.screenshot: "</span> + str(snapshot.pixel_width) + <span class="syn-str">"x"</span> + str(snapshot.pixel_height) + <span class="syn-str">" pixels"</span>)
+    snapshot.dispose() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        xacp.close_session(<span class="syn-borrow">$&amp;</span>session)
+        <span class="syn-flow">&gt;&gt;</span> err
+    }
+
+    _ <span class="syn-flow">:=</span> xacp.ui_act(&amp; * s, <span class="syn-borrow">$&amp;</span>session, 2, 4, <span class="syn-str">"focus"</span>, <span class="syn-str">""</span>, false, &amp;limits) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        xacp.close_session(<span class="syn-borrow">$&amp;</span>session)
+        <span class="syn-flow">&gt;&gt;</span> err
+    }
+    xacp.close_session(<span class="syn-borrow">$&amp;</span>session)
+    <span class="syn-flow">&lt;&lt;</span> 0
+}
+
+<span class="syn-kw">fn</span> scene(events <span class="syn-kw">chan</span> ui.Event) <span class="syn-type">int</span> {
+    ready <span class="syn-flow">:=</span> demo.ready(events) <span class="syn-flow">&gt;&gt;&gt;</span>
+    <span class="syn-kw">if</span> ready.kind == ui.EV_EXIT{ <span class="syn-flow">&lt;&lt;</span> 0}
+    $screen <span class="syn-flow">:=</span> widgets.screen(&amp;ready) <span class="syn-flow">&gt;&gt;&gt;</span>
+    screen.resize(640.0, 180.0) <span class="syn-flow">&gt;&gt;&gt;</span>
+    label_id <span class="syn-flow">:=</span> screen.label(<span class="syn-str">"XACP Screen adapter"</span>, 22.0, false) <span class="syn-flow">&gt;&gt;&gt;</span>
+    button_id <span class="syn-flow">:=</span> screen.button(<span class="syn-str">"Activate locally or through ui.act"</span>) <span class="syn-flow">&gt;&gt;&gt;</span>
+    screen.place(label_id, 32.0, 36.0, 540.0, 44.0) <span class="syn-flow">&gt;&gt;&gt;</span>
+    screen.place(button_id, 32.0, 96.0, 360.0, 40.0) <span class="syn-flow">&gt;&gt;&gt;</span>
+    inspect_screen(<span class="syn-borrow">$&amp;</span>screen) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        screen.dispose()
+        <span class="syn-flow">&gt;&gt;</span> err
+    }
+    $model <span class="syn-flow">:=</span> Model{label_id: label_id, count: 0}
+    $actions <span class="syn-flow">:=</span> widgets.action_dispatcher(&amp;model, &amp;screen)
+    actions.on(button_id, widgets.ACTION_ACTIVATE, activate) <span class="syn-flow">&gt;&gt;&gt;</span>
+    actions.set_fallback(global_key)
+    <span class="syn-flow">&lt;&lt;</span> widgets.run_screen_actions(<span class="syn-borrow">$&amp;</span>screen, events, <span class="syn-borrow">$&amp;</span>model, layout_action, &amp;actions) <span class="syn-flow">&gt;&gt;&gt;</span>
+}
+
+<span class="syn-kw">fn</span> worker(events <span class="syn-kw">chan</span> ui.Event) {
+    scene(events) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {demo.fail(err.msg())
+        <span class="syn-flow">&lt;&lt;</span> }
+}
+
+<span class="syn-kw">fn</span> launch() <span class="syn-type">int</span> {
+    $app <span class="syn-flow">:=</span> demo.app(<span class="syn-str">"Xu / XACP Screen adapter"</span>, 640, 180) <span class="syn-flow">&gt;&gt;&gt;</span>
+    <span class="syn-kw">xu</span> worker(app.event_ch)
+    <span class="syn-flow">&lt;&lt;</span> app.run() <span class="syn-flow">&gt;&gt;&gt;</span>
+}
+
+<span class="syn-kw">fn</span> main() <span class="syn-type">int</span> {
+    <span class="syn-flow">&lt;&lt;</span> launch() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {eprintln(err.msg())
+        <span class="syn-flow">&lt;&lt;</span> 1}
+}</code></pre></div>
+</details>
+</section>
+<h2 id="api-declarations">API 声明</h2>
+<article class="api-item" id="const-MAX_FRAME_BYTES">
+<h2><code>const MAX_FRAME_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_FRAME_BYTES = 1048576</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_FRAME_BYTES</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_STRING_BYTES">
+<h2><code>const MAX_STRING_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_STRING_BYTES = 65536</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_STRING_BYTES</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_FIELDS">
+<h2><code>const MAX_FIELDS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_FIELDS = 64</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_FIELDS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_TABLE_ROWS">
+<h2><code>const MAX_TABLE_ROWS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_TABLE_ROWS = 10000</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_TABLE_ROWS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_NODE_ID">
+<h2><code>const MAX_NODE_ID</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_NODE_ID = 16777215</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_NODE_ID</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-DEFAULT_REQUEST_TIMEOUT_MS">
+<h2><code>const DEFAULT_REQUEST_TIMEOUT_MS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> DEFAULT_REQUEST_TIMEOUT_MS = 5000</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>DEFAULT_REQUEST_TIMEOUT_MS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_REQUEST_TIMEOUT_MS">
+<h2><code>const MAX_REQUEST_TIMEOUT_MS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_REQUEST_TIMEOUT_MS = 600000</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_REQUEST_TIMEOUT_MS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-DEFAULT_WRITE_TIMEOUT_MS">
+<h2><code>const DEFAULT_WRITE_TIMEOUT_MS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> DEFAULT_WRITE_TIMEOUT_MS = 10000</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>DEFAULT_WRITE_TIMEOUT_MS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_WRITE_TIMEOUT_MS">
+<h2><code>const MAX_WRITE_TIMEOUT_MS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_WRITE_TIMEOUT_MS = 600000</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_WRITE_TIMEOUT_MS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-DEFAULT_HELLO_TIMEOUT_MS">
+<h2><code>const DEFAULT_HELLO_TIMEOUT_MS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> DEFAULT_HELLO_TIMEOUT_MS = 5000</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>DEFAULT_HELLO_TIMEOUT_MS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_HELLO_TIMEOUT_MS">
+<h2><code>const MAX_HELLO_TIMEOUT_MS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_HELLO_TIMEOUT_MS = 600000</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_HELLO_TIMEOUT_MS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-DEFAULT_IDLE_TIMEOUT_MS">
+<h2><code>const DEFAULT_IDLE_TIMEOUT_MS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> DEFAULT_IDLE_TIMEOUT_MS = 60000</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>DEFAULT_IDLE_TIMEOUT_MS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MIN_IDLE_TIMEOUT_MS">
+<h2><code>const MIN_IDLE_TIMEOUT_MS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MIN_IDLE_TIMEOUT_MS = 1000</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MIN_IDLE_TIMEOUT_MS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_IDLE_TIMEOUT_MS">
+<h2><code>const MAX_IDLE_TIMEOUT_MS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_IDLE_TIMEOUT_MS = 3600000</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_IDLE_TIMEOUT_MS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-DEFAULT_NONCE_CACHE">
+<h2><code>const DEFAULT_NONCE_CACHE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> DEFAULT_NONCE_CACHE = 1024</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>DEFAULT_NONCE_CACHE</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_NONCE_CACHE">
+<h2><code>const MAX_NONCE_CACHE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_NONCE_CACHE = 65536</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_NONCE_CACHE</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-STATE_NEW">
+<h2><code>const STATE_NEW</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> STATE_NEW = 0</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>STATE_NEW</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-STATE_OPEN">
+<h2><code>const STATE_OPEN</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> STATE_OPEN = 1</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>STATE_OPEN</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-STATE_CLOSED">
+<h2><code>const STATE_CLOSED</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> STATE_CLOSED = 2</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>STATE_CLOSED</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-PERM_NONE">
+<h2><code>const PERM_NONE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PERM_NONE = 0</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PERM_NONE</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-PERM_INFO">
+<h2><code>const PERM_INFO</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PERM_INFO = 1</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PERM_INFO</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-PERM_PROCESS">
+<h2><code>const PERM_PROCESS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PERM_PROCESS = 2</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PERM_PROCESS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-PERM_UI_READ">
+<h2><code>const PERM_UI_READ</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PERM_UI_READ = 4</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PERM_UI_READ</code>，定义了相关的协议或算法配置参数。</p>
+<p><a href="#example-2bdfcfbc76e2">查看用法示例</a></p>
+</article>
+<article class="api-item" id="const-PERM_UI_MUTATE">
+<h2><code>const PERM_UI_MUTATE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PERM_UI_MUTATE = 8</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PERM_UI_MUTATE</code>，定义了相关的协议或算法配置参数。</p>
+<p><a href="#example-2bdfcfbc76e2">查看用法示例</a></p>
+</article>
+<article class="api-item" id="const-PERM_UI_RAW">
+<h2><code>const PERM_UI_RAW</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PERM_UI_RAW = 16</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PERM_UI_RAW</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-PERM_ALL">
+<h2><code>const PERM_ALL</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PERM_ALL = 31</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PERM_ALL</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="struct-Limits">
+<h2><code>struct Limits</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Limits {
+    <span class="syn-kw">pub</span> max_frame_bytes <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> max_string_bytes <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> max_fields <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> max_table_rows <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> max_node_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> request_timeout_ms <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> write_timeout_ms <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> hello_timeout_ms <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> idle_timeout_ms <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 max_frame_bytes、max_string_bytes、max_fields、max_table_rows、max_node_id 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>max_frame_bytes</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>max_string_bytes</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>max_fields</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>max_table_rows</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>max_node_id</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>request_timeout_ms</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>write_timeout_ms</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>hello_timeout_ms</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>idle_timeout_ms</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-Session">
+<h2><code>struct Session</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Session {
+    <span class="syn-kw">pub</span> state <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> generation <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> next_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> active_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> active_generation <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> permissions <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> nonce <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> bytes_in <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> bytes_out <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 state、generation、next_id、active_id、active_generation 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>state</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>generation</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>next_id</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>active_id</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>active_generation</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>permissions</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>nonce</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>bytes_in</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>bytes_out</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-NonceRegistry">
+<h2><code>struct NonceRegistry</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> NonceRegistry {
+
+}</code></pre></div>
+<h3>用途</h3>
+<p><code>NonceRegistry</code> 上下文或状态结构体。</p>
+<h3>公开字段</h3>
+<p class="api-none">此类型没有公开字段。</p>
+</article>
+<article class="api-item" id="new_nonce_registry">
+<h2><code>new_nonce_registry</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_nonce_registry(capacity <span class="syn-type">int</span>, enabled <span class="syn-type">bool</span>) NonceRegistry</code></pre></div>
+<h3>用途</h3>
+<p>构造 nonce registry。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>capacity</code> <span class="type">int</span></dt><dd>capacity（int）</dd>
+<dt><code>enabled</code> <span class="type">bool</span></dt><dd>enabled（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>NonceRegistry — 该类型的值</p>
+<p><a href="#example-2bdfcfbc76e2">查看用法示例</a></p>
+</article>
+<article class="api-item" id="struct-Request">
+<h2><code>struct Request</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Request {
+    <span class="syn-kw">pub</span> id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> op <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> args <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 id、op、args 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>id</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>op</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>args</code> <span class="type">int</span></dt><dd>可变实参</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-Outcome">
+<h2><code>struct Outcome</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Outcome {
+    <span class="syn-kw">pub</span> ok <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> request_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> err_code <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> err_msg <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 ok、request_id、err_code、err_msg 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>ok</code> <span class="type">bool</span></dt><dd>字段（bool）</dd>
+<dt><code>request_id</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>err_code</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>err_msg</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+</dl>
+</article>
+<article class="api-item" id="default_limits">
+<h2><code>default_limits</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> default_limits() Limits</code></pre></div>
+<h3>用途</h3>
+<p>执行 default limits 操作。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>Limits — 该类型的值</p>
+<p><a href="#example-2bdfcfbc76e2">查看用法示例</a></p>
+</article>
+<article class="api-item" id="request_timeout_from_env">
+<h2><code>request_timeout_from_env</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> request_timeout_from_env() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 request timeout from env 操作。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="write_timeout_from_env">
+<h2><code>write_timeout_from_env</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> write_timeout_from_env() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 write timeout from env 操作。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="hello_timeout_from_env">
+<h2><code>hello_timeout_from_env</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> hello_timeout_from_env() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 hello timeout from env 操作。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="idle_timeout_from_env">
+<h2><code>idle_timeout_from_env</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> idle_timeout_from_env() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 idle timeout from env 操作。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="nonce_cache_from_env">
+<h2><code>nonce_cache_from_env</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> nonce_cache_from_env() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 nonce cache from env 操作。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="nonce_replay_from_env">
+<h2><code>nonce_replay_from_env</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> nonce_replay_from_env() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 nonce replay from env 操作。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="open_session">
+<h2><code>open_session</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> open_session() Session</code></pre></div>
+<h3>用途</h3>
+<p>执行 open session 操作。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>Session — 该类型的值</p>
+<p><a href="#example-2bdfcfbc76e2">查看用法示例</a></p>
+</article>
+<article class="api-item" id="close_session">
+<h2><code>close_session</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> close_session(s <span class="syn-borrow">$&amp;</span>Session)</code></pre></div>
+<h3>用途</h3>
+<p>执行 close session 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;Session</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;Session）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+<p><a href="#example-2bdfcfbc76e2">查看用法示例</a></p>
+</article>
+<article class="api-item" id="cancel_request">
+<h2><code>cancel_request</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> cancel_request(s <span class="syn-borrow">$&amp;</span>Session)</code></pre></div>
+<h3>用途</h3>
+<p>取消请求。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;Session</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;Session）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="set_permissions">
+<h2><code>set_permissions</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> set_permissions(s <span class="syn-borrow">$&amp;</span>Session, permissions <span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>设置 permissions。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;Session</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;Session）</dd>
+<dt><code>permissions</code> <span class="type">int</span></dt><dd>permissions（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="development_permissions">
+<h2><code>development_permissions</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> development_permissions() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 development permissions 操作。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="enable_development">
+<h2><code>enable_development</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> enable_development(s <span class="syn-borrow">$&amp;</span>Session) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 enable development 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;Session</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;Session）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="parse_frame">
+<h2><code>parse_frame</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> parse_frame(src <span class="syn-type">string</span>) xun.Doc</code></pre></div>
+<h3>用途</h3>
+<p>解析一个 XACP/1 帧的纯 XUN 正文。传输层已去掉 XACP/1\n&lt;N&gt;\n 长度前缀并读取恰好 N 字节；本函数只接收正文。空正文、超过 MAX_FRAME_BYTES 或非法 XUN 时抛出错误。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>src</code> <span class="type">string</span></dt><dd>传输层解码后的纯 XUN 正文，不含长度前缀</dd>
+</dl>
+<h3>返回值</h3>
+<p>解析后的 XUN 文档；请求 schema 由 validate_request 另行校验</p>
+<p><a href="#example-2bdfcfbc76e2">查看用法示例</a></p>
+</article>
+<article class="api-item" id="request_id_hint">
+<h2><code>request_id_hint</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> request_id_hint(d &amp;xun.Doc) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 request id hint 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;xun.Doc</span></dt><dd>d（只读借用，调用方仍持有原值；类型 &amp;xun.Doc）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="validate_request">
+<h2><code>validate_request</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> validate_request(d &amp;xun.Doc, l &amp;Limits) Request</code></pre></div>
+<h3>用途</h3>
+<p>执行 validate request 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;xun.Doc</span></dt><dd>d（只读借用，调用方仍持有原值；类型 &amp;xun.Doc）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+</dl>
+<h3>返回值</h3>
+<p>Request — 该类型的值</p>
+</article>
+<article class="api-item" id="authorized">
+<h2><code>authorized</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> authorized(s <span class="syn-borrow">$&amp;</span>Session, r &amp;Request) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 authorized 处理。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;Session</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;Session）</dd>
+<dt><code>r</code> <span class="type">&amp;Request</span></dt><dd>rune（Unicode 码点）（只读借用，调用方仍持有原值；类型 &amp;Request）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="begin_request">
+<h2><code>begin_request</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> begin_request(s <span class="syn-borrow">$&amp;</span>Session, r &amp;Request) Outcome</code></pre></div>
+<h3>用途</h3>
+<p>执行 begin request 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;Session</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;Session）</dd>
+<dt><code>r</code> <span class="type">&amp;Request</span></dt><dd>rune（Unicode 码点）（只读借用，调用方仍持有原值；类型 &amp;Request）</dd>
+</dl>
+<h3>返回值</h3>
+<p>Outcome — 该类型的值</p>
+</article>
+<article class="api-item" id="finish_request">
+<h2><code>finish_request</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> finish_request(s <span class="syn-borrow">$&amp;</span>Session, id <span class="syn-type">int</span>) Outcome</code></pre></div>
+<h3>用途</h3>
+<p>执行 finish request 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;Session</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;Session）</dd>
+<dt><code>id</code> <span class="type">int</span></dt><dd>id（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>Outcome — 该类型的值</p>
+</article>
+<article class="api-item" id="consume_input">
+<h2><code>consume_input</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> consume_input(s <span class="syn-borrow">$&amp;</span>Session, n <span class="syn-type">int</span>, l &amp;Limits) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 consume input 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;Session</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;Session）</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>数量、长度或上限（int）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="consume_output">
+<h2><code>consume_output</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> consume_output(s <span class="syn-borrow">$&amp;</span>Session, n <span class="syn-type">int</span>, l &amp;Limits) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 consume output 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;Session</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;Session）</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>数量、长度或上限（int）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="check_window">
+<h2><code>check_window</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> check_window(start <span class="syn-type">int</span>, count <span class="syn-type">int</span>, total <span class="syn-type">int</span>, l &amp;Limits) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 check window 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>start</code> <span class="type">int</span></dt><dd>start（int）</dd>
+<dt><code>count</code> <span class="type">int</span></dt><dd>count（int）</dd>
+<dt><code>total</code> <span class="type">int</span></dt><dd>total（int）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="check_node">
+<h2><code>check_node</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> check_node(node <span class="syn-type">int</span>, l &amp;Limits) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 check node 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>node</code> <span class="type">int</span></dt><dd>node（int）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="negotiate_hello">
+<h2><code>negotiate_hello</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> negotiate_hello(s <span class="syn-borrow">$&amp;</span>Session, d &amp;xun.Doc, r &amp;Request, expected_token <span class="syn-type">string</span>, nonces <span class="syn-borrow">$&amp;</span>NonceRegistry) Outcome</code></pre></div>
+<h3>用途</h3>
+<p>执行 negotiate hello 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;Session</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;Session）</dd>
+<dt><code>d</code> <span class="type">&amp;xun.Doc</span></dt><dd>d（只读借用，调用方仍持有原值；类型 &amp;xun.Doc）</dd>
+<dt><code>r</code> <span class="type">&amp;Request</span></dt><dd>rune（Unicode 码点）（只读借用，调用方仍持有原值；类型 &amp;Request）</dd>
+<dt><code>expected_token</code> <span class="type">string</span></dt><dd>expected_token（string）</dd>
+<dt><code>nonces</code> <span class="type">$&amp;NonceRegistry</span></dt><dd>nonces（独占借用，可修改原值；类型 $&amp;NonceRegistry）</dd>
+</dl>
+<h3>返回值</h3>
+<p>Outcome — 该类型的值</p>
+</article>
+<article class="api-item" id="dispatch">
+<h2><code>dispatch</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> dispatch(s <span class="syn-borrow">$&amp;</span>Session, d &amp;xun.Doc, l &amp;Limits, nonces <span class="syn-borrow">$&amp;</span>NonceRegistry) Outcome</code></pre></div>
+<h3>用途</h3>
+<p>执行 dispatch 处理。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;Session</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;Session）</dd>
+<dt><code>d</code> <span class="type">&amp;xun.Doc</span></dt><dd>d（只读借用，调用方仍持有原值；类型 &amp;xun.Doc）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+<dt><code>nonces</code> <span class="type">$&amp;NonceRegistry</span></dt><dd>nonces（独占借用，可修改原值；类型 $&amp;NonceRegistry）</dd>
+</dl>
+<h3>返回值</h3>
+<p>Outcome — 该类型的值</p>
+</article>
+<article class="api-item" id="dispatch_with_token">
+<h2><code>dispatch_with_token</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> dispatch_with_token(s <span class="syn-borrow">$&amp;</span>Session, d &amp;xun.Doc, l &amp;Limits, expected_token <span class="syn-type">string</span>, nonces <span class="syn-borrow">$&amp;</span>NonceRegistry) Outcome</code></pre></div>
+<h3>用途</h3>
+<p>执行 dispatch with token 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;Session</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;Session）</dd>
+<dt><code>d</code> <span class="type">&amp;xun.Doc</span></dt><dd>d（只读借用，调用方仍持有原值；类型 &amp;xun.Doc）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+<dt><code>expected_token</code> <span class="type">string</span></dt><dd>expected_token（string）</dd>
+<dt><code>nonces</code> <span class="type">$&amp;NonceRegistry</span></dt><dd>nonces（独占借用，可修改原值；类型 $&amp;NonceRegistry）</dd>
+</dl>
+<h3>返回值</h3>
+<p>Outcome — 该类型的值</p>
+<p><a href="#example-2bdfcfbc76e2">查看用法示例</a></p>
+</article>
+<article class="api-item" id="struct-ControlReply">
+<h2><code>struct ControlReply</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> ControlReply {
+    <span class="syn-kw">pub</span> outcome Outcome
+    <span class="syn-kw">pub</span> data <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 outcome、data 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>outcome</code> <span class="type">Outcome</span></dt><dd>字段（Outcome）</dd>
+<dt><code>data</code> <span class="type">string</span></dt><dd>数据</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-ControlJob">
+<h2><code>struct ControlJob</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> ControlJob {
+    <span class="syn-kw">pub</span> id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> op <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> body <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> permissions <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> generation <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> started <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> timeout_ms <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> reply <span class="syn-kw">chan</span> ControlReply
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 id、op、body、permissions、generation 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>id</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>op</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>正文</dd>
+<dt><code>permissions</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>generation</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>started</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>timeout_ms</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>reply</code> <span class="type">chan ControlReply</span></dt><dd>字段（通道；类型 chan ControlReply）</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-ScreenControl">
+<h2><code>struct ScreenControl</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> ScreenControl {
+    <span class="syn-kw">pub</span> output OutputCapture
+    <span class="syn-kw">pub</span> done <span class="syn-kw">chan</span> <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 output、done 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>output</code> <span class="type">OutputCapture</span></dt><dd>字段（OutputCapture）</dd>
+<dt><code>done</code> <span class="type">chan int</span></dt><dd>字段（通道；类型 chan int）</dd>
+</dl>
+</article>
+<article class="api-item" id="-ScreenControl-enable_output_ring">
+<h2><code>(&amp;ScreenControl) enable_output_ring</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (control &amp;ScreenControl) enable_output_ring(capacity <span class="syn-type">int</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;ScreenControl</code> 上的操作：执行 enable output ring 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>control</code> <span class="type">&amp;ScreenControl</span></dt><dd>本次调用使用的 <code>ScreenControl</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>capacity</code> <span class="type">int</span></dt><dd>capacity（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-ScreenControl-capture_stdout">
+<h2><code>(&amp;ScreenControl) capture_stdout</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (control &amp;ScreenControl) capture_stdout(data <span class="syn-type">string</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;ScreenControl</code> 上的操作：执行 capture stdout 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>control</code> <span class="type">&amp;ScreenControl</span></dt><dd>本次调用使用的 <code>ScreenControl</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>data</code> <span class="type">string</span></dt><dd>数据（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-ScreenControl-capture_stderr">
+<h2><code>(&amp;ScreenControl) capture_stderr</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (control &amp;ScreenControl) capture_stderr(data <span class="syn-type">string</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;ScreenControl</code> 上的操作：执行 capture stderr 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>control</code> <span class="type">&amp;ScreenControl</span></dt><dd>本次调用使用的 <code>ScreenControl</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>data</code> <span class="type">string</span></dt><dd>数据（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="attach_stdio">
+<h2><code>attach_stdio</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> attach_stdio() ScreenControl</code></pre></div>
+<h3>用途</h3>
+<p>执行 attach stdio 操作。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>ScreenControl — 该类型的值</p>
+</article>
+<article class="api-item" id="attach_tcp">
+<h2><code>attach_tcp</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> attach_tcp(port <span class="syn-type">int</span>) ScreenControl</code></pre></div>
+<h3>用途</h3>
+<p>执行 attach tcp 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>port</code> <span class="type">int</span></dt><dd>端口（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>ScreenControl — 该类型的值</p>
+</article>
+<article class="api-item" id="register_screen">
+<h2><code>register_screen</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> register_screen(control <span class="syn-borrow">$&amp;</span>ScreenControl,s &amp;widgets.Screen) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 register screen 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>control</code> <span class="type">$&amp;ScreenControl</span></dt><dd>control（独占借用，可修改原值；类型 $&amp;ScreenControl）</dd>
+<dt><code>s</code> <span class="type">&amp;widgets.Screen</span></dt><dd>s（只读借用，调用方仍持有原值；类型 &amp;widgets.Screen）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="unregister_screen">
+<h2><code>unregister_screen</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> unregister_screen(control <span class="syn-borrow">$&amp;</span>ScreenControl)</code></pre></div>
+<h3>用途</h3>
+<p>执行 unregister screen 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>control</code> <span class="type">$&amp;ScreenControl</span></dt><dd>control（独占借用，可修改原值；类型 $&amp;ScreenControl）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="poll">
+<h2><code>poll</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> poll(control <span class="syn-borrow">$&amp;</span>ScreenControl,s <span class="syn-borrow">$&amp;</span>widgets.Screen) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 poll 处理。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>control</code> <span class="type">$&amp;ScreenControl</span></dt><dd>control（独占借用，可修改原值；类型 $&amp;ScreenControl）</dd>
+<dt><code>s</code> <span class="type">$&amp;widgets.Screen</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;widgets.Screen）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="struct-OutputRing">
+<h2><code>struct OutputRing</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> OutputRing {
+
+}</code></pre></div>
+<h3>用途</h3>
+<p><code>OutputRing</code> 上下文或状态结构体。</p>
+<h3>公开字段</h3>
+<p class="api-none">此类型没有公开字段。</p>
+</article>
+<article class="api-item" id="new_output_ring">
+<h2><code>new_output_ring</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_output_ring(capacity <span class="syn-type">int</span>) OutputRing</code></pre></div>
+<h3>用途</h3>
+<p>构造 output ring。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>capacity</code> <span class="type">int</span></dt><dd>capacity（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>OutputRing — 该类型的值</p>
+</article>
+<article class="api-item" id="--OutputRing-write">
+<h2><code>($&amp;OutputRing) write</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r <span class="syn-borrow">$&amp;</span>OutputRing) write(data &amp;<span class="syn-type">string</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;OutputRing</code> 上的操作：写入数据，返回写入的字节数。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">$&amp;OutputRing</span></dt><dd>本次调用使用的 <code>OutputRing</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>data</code> <span class="type">&amp;string</span></dt><dd>数据（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-OutputRing-read_snapshot">
+<h2><code>(&amp;OutputRing) read_snapshot</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r &amp;OutputRing) read_snapshot(requested <span class="syn-type">int</span>, max_bytes <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;OutputRing</code> 上的操作：执行 read snapshot 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">&amp;OutputRing</span></dt><dd>本次调用使用的 <code>OutputRing</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>requested</code> <span class="type">int</span></dt><dd>requested（int）</dd>
+<dt><code>max_bytes</code> <span class="type">int</span></dt><dd>max_bytes（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="struct-OutputCapture">
+<h2><code>struct OutputCapture</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> OutputCapture {
+
+}</code></pre></div>
+<h3>用途</h3>
+<p><code>OutputCapture</code> 上下文或状态结构体。</p>
+<h3>公开字段</h3>
+<p class="api-none">此类型没有公开字段。</p>
+</article>
+<article class="api-item" id="new_output_capture">
+<h2><code>new_output_capture</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_output_capture(capacity <span class="syn-type">int</span>) OutputCapture</code></pre></div>
+<h3>用途</h3>
+<p>构造 output capture。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>capacity</code> <span class="type">int</span></dt><dd>capacity（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>OutputCapture — 该类型的值</p>
+</article>
+<article class="api-item" id="-OutputCapture-is_enabled">
+<h2><code>(&amp;OutputCapture) is_enabled</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;OutputCapture) is_enabled() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;OutputCapture</code> 上的操作：判断是否 enabled。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;OutputCapture</span></dt><dd>本次调用使用的 <code>OutputCapture</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-OutputCapture-enable">
+<h2><code>(&amp;OutputCapture) enable</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;OutputCapture) enable(capacity <span class="syn-type">int</span>)</code></pre></div>
+<h3>用途</h3>
+<p>在 <code>&amp;OutputCapture</code> 上执行 <code>enable</code> 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;OutputCapture</span></dt><dd>本次调用使用的 <code>OutputCapture</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>capacity</code> <span class="type">int</span></dt><dd>capacity（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-OutputCapture-write_stdout">
+<h2><code>(&amp;OutputCapture) write_stdout</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;OutputCapture) write_stdout(data &amp;<span class="syn-type">string</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;OutputCapture</code> 上的操作：执行 write stdout 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;OutputCapture</span></dt><dd>本次调用使用的 <code>OutputCapture</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>data</code> <span class="type">&amp;string</span></dt><dd>数据（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-OutputCapture-write_stderr">
+<h2><code>(&amp;OutputCapture) write_stderr</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;OutputCapture) write_stderr(data &amp;<span class="syn-type">string</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;OutputCapture</code> 上的操作：执行 write stderr 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;OutputCapture</span></dt><dd>本次调用使用的 <code>OutputCapture</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>data</code> <span class="type">&amp;string</span></dt><dd>数据（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-OutputCapture-read_snapshot">
+<h2><code>(&amp;OutputCapture) read_snapshot</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;OutputCapture) read_snapshot(fd <span class="syn-type">int</span>, requested <span class="syn-type">int</span>, max_bytes <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;OutputCapture</code> 上的操作：执行 read snapshot 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;OutputCapture</span></dt><dd>本次调用使用的 <code>OutputCapture</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>fd</code> <span class="type">int</span></dt><dd>文件描述符（int）</dd>
+<dt><code>requested</code> <span class="type">int</span></dt><dd>requested（int）</dd>
+<dt><code>max_bytes</code> <span class="type">int</span></dt><dd>max_bytes（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="const-PERCEPTION_MAGIC">
+<h2><code>const PERCEPTION_MAGIC</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PERCEPTION_MAGIC = <span class="syn-str">"XUPERCP1"</span></code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PERCEPTION_MAGIC</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-PERCEPTION_VERSION">
+<h2><code>const PERCEPTION_VERSION</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PERCEPTION_VERSION = 1</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PERCEPTION_VERSION</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-PERCEPTION_RING_SLOTS">
+<h2><code>const PERCEPTION_RING_SLOTS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PERCEPTION_RING_SLOTS = 3</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PERCEPTION_RING_SLOTS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-PERCEPTION_HEADER_BYTES">
+<h2><code>const PERCEPTION_HEADER_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PERCEPTION_HEADER_BYTES = 64</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PERCEPTION_HEADER_BYTES</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-PERCEPTION_SLOT_DESC_BYTES">
+<h2><code>const PERCEPTION_SLOT_DESC_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PERCEPTION_SLOT_DESC_BYTES = 64</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PERCEPTION_SLOT_DESC_BYTES</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-PERCEPTION_DATA_BASE">
+<h2><code>const PERCEPTION_DATA_BASE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PERCEPTION_DATA_BASE = 256</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PERCEPTION_DATA_BASE</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-PERCEPTION_DOM_NODE_BYTES">
+<h2><code>const PERCEPTION_DOM_NODE_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PERCEPTION_DOM_NODE_BYTES = 32</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PERCEPTION_DOM_NODE_BYTES</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-PERCEPTION_SENSOR_BYTES">
+<h2><code>const PERCEPTION_SENSOR_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PERCEPTION_SENSOR_BYTES = 32</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PERCEPTION_SENSOR_BYTES</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-PIXEL_FMT_RGBA8">
+<h2><code>const PIXEL_FMT_RGBA8</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PIXEL_FMT_RGBA8 = 1</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PIXEL_FMT_RGBA8</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-PIXEL_FMT_BGRA8">
+<h2><code>const PIXEL_FMT_BGRA8</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PIXEL_FMT_BGRA8 = 2</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PIXEL_FMT_BGRA8</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-PERCEPTION_SRC_XUOS">
+<h2><code>const PERCEPTION_SRC_XUOS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PERCEPTION_SRC_XUOS = 1</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PERCEPTION_SRC_XUOS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-PERCEPTION_SRC_HORIZON">
+<h2><code>const PERCEPTION_SRC_HORIZON</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PERCEPTION_SRC_HORIZON = 2</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PERCEPTION_SRC_HORIZON</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-PERCEPTION_SRC_NEXUS">
+<h2><code>const PERCEPTION_SRC_NEXUS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> PERCEPTION_SRC_NEXUS = 3</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>PERCEPTION_SRC_NEXUS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-DOM_FLAG_VISIBLE">
+<h2><code>const DOM_FLAG_VISIBLE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> DOM_FLAG_VISIBLE = 1</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>DOM_FLAG_VISIBLE</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-DOM_FLAG_INTERACTIVE">
+<h2><code>const DOM_FLAG_INTERACTIVE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> DOM_FLAG_INTERACTIVE = 2</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>DOM_FLAG_INTERACTIVE</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-DOM_FLAG_FOCUSED">
+<h2><code>const DOM_FLAG_FOCUSED</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> DOM_FLAG_FOCUSED = 4</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>DOM_FLAG_FOCUSED</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-DOM_FLAG_DIRTY">
+<h2><code>const DOM_FLAG_DIRTY</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> DOM_FLAG_DIRTY = 8</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>DOM_FLAG_DIRTY</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-SENSOR_KIND_POINTER">
+<h2><code>const SENSOR_KIND_POINTER</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> SENSOR_KIND_POINTER = 1</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>SENSOR_KIND_POINTER</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-SENSOR_KIND_TOUCH">
+<h2><code>const SENSOR_KIND_TOUCH</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> SENSOR_KIND_TOUCH = 2</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>SENSOR_KIND_TOUCH</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-SENSOR_KIND_KEY">
+<h2><code>const SENSOR_KIND_KEY</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> SENSOR_KIND_KEY = 3</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>SENSOR_KIND_KEY</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-SENSOR_KIND_SCROLL">
+<h2><code>const SENSOR_KIND_SCROLL</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> SENSOR_KIND_SCROLL = 4</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>SENSOR_KIND_SCROLL</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-SENSOR_KIND_IMU_ACCEL">
+<h2><code>const SENSOR_KIND_IMU_ACCEL</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> SENSOR_KIND_IMU_ACCEL = 5</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>SENSOR_KIND_IMU_ACCEL</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-SENSOR_KIND_GAMEPAD">
+<h2><code>const SENSOR_KIND_GAMEPAD</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> SENSOR_KIND_GAMEPAD = 6</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>SENSOR_KIND_GAMEPAD</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="struct-PerceptionDomNode">
+<h2><code>struct PerceptionDomNode</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> PerceptionDomNode {
+    <span class="syn-kw">pub</span> node_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> parent_idx <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> role_kind <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> flags <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> text_hash <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> bbox_x <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> bbox_y <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> bbox_w <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> bbox_h <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 node_id、parent_idx、role_kind、flags、text_hash 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>node_id</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>parent_idx</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>role_kind</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>flags</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>text_hash</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>bbox_x</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>bbox_y</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>bbox_w</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>bbox_h</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-PerceptionSensorSample">
+<h2><code>struct PerceptionSensorSample</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> PerceptionSensorSample {
+    <span class="syn-kw">pub</span> kind <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> device_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> ts_offset_us <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> v0 <span class="syn-type">f64</span>
+    <span class="syn-kw">pub</span> v1 <span class="syn-type">f64</span>
+    <span class="syn-kw">pub</span> v2 <span class="syn-type">f64</span>
+    <span class="syn-kw">pub</span> v3 <span class="syn-type">f64</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 kind、device_id、ts_offset_us、v0、v1 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>kind</code> <span class="type">int</span></dt><dd>类型标签</dd>
+<dt><code>device_id</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>ts_offset_us</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>v0</code> <span class="type">f64</span></dt><dd>字段（f64）</dd>
+<dt><code>v1</code> <span class="type">f64</span></dt><dd>字段（f64）</dd>
+<dt><code>v2</code> <span class="type">f64</span></dt><dd>字段（f64）</dd>
+<dt><code>v3</code> <span class="type">f64</span></dt><dd>字段（f64）</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-PerceptionFrameView">
+<h2><code>struct PerceptionFrameView</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> PerceptionFrameView {
+    <span class="syn-kw">pub</span> slot_index <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> seqlock <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> write_epoch <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> timestamp_ns <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> source_tag <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> width <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> height <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> pixel_format <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> pixel_stride <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> dom_node_count <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> audio_sample_count <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> audio_sample_rate <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> audio_channels <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> sensor_sample_count <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> pixel_byte_off <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> pixel_byte_len <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> dom_byte_off <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> audio_byte_off <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> sensor_byte_off <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 slot_index、seqlock、write_epoch、timestamp_ns、source_tag 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>slot_index</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>seqlock</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>write_epoch</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>timestamp_ns</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>source_tag</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>width</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>height</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>pixel_format</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>pixel_stride</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>dom_node_count</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>audio_sample_count</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>audio_sample_rate</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>audio_channels</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>sensor_sample_count</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>pixel_byte_off</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>pixel_byte_len</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>dom_byte_off</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>audio_byte_off</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>sensor_byte_off</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-PerceptionArena">
+<h2><code>struct PerceptionArena</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> PerceptionArena {
+    <span class="syn-kw">pub</span> buf []<span class="syn-type">u8</span>
+    <span class="syn-kw">pub</span> max_pixel_bytes <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> max_dom_nodes <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> max_audio_samples <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> max_sensor_samples <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> off_pixels <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> off_dom <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> off_audio <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> off_sensor <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> slot_stride <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 buf、max_pixel_bytes、max_dom_nodes、max_audio_samples、max_sensor_samples 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>buf</code> <span class="type">[]u8</span></dt><dd>缓冲</dd>
+<dt><code>max_pixel_bytes</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>max_dom_nodes</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>max_audio_samples</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>max_sensor_samples</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>off_pixels</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>off_dom</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>off_audio</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>off_sensor</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>slot_stride</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+</dl>
+</article>
+<article class="api-item" id="pc_rd_u16_le">
+<h2><code>pc_rd_u16_le</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> pc_rd_u16_le(buf &amp;[]<span class="syn-type">u8</span>, off <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 pc rd u16 le 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>buf</code> <span class="type">&amp;[]u8</span></dt><dd>缓冲（只读借用，调用方仍持有原值；类型 &amp;[]u8）</dd>
+<dt><code>off</code> <span class="type">int</span></dt><dd>偏移（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="pc_rd_u32_le">
+<h2><code>pc_rd_u32_le</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> pc_rd_u32_le(buf &amp;[]<span class="syn-type">u8</span>, off <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 pc rd u32 le 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>buf</code> <span class="type">&amp;[]u8</span></dt><dd>缓冲（只读借用，调用方仍持有原值；类型 &amp;[]u8）</dd>
+<dt><code>off</code> <span class="type">int</span></dt><dd>偏移（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="pc_rd_i32_le">
+<h2><code>pc_rd_i32_le</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> pc_rd_i32_le(buf &amp;[]<span class="syn-type">u8</span>, off <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 pc rd i32 le 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>buf</code> <span class="type">&amp;[]u8</span></dt><dd>缓冲（只读借用，调用方仍持有原值；类型 &amp;[]u8）</dd>
+<dt><code>off</code> <span class="type">int</span></dt><dd>偏移（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="pc_rd_u64_le">
+<h2><code>pc_rd_u64_le</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> pc_rd_u64_le(buf &amp;[]<span class="syn-type">u8</span>, off <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 pc rd u64 le 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>buf</code> <span class="type">&amp;[]u8</span></dt><dd>缓冲（只读借用，调用方仍持有原值；类型 &amp;[]u8）</dd>
+<dt><code>off</code> <span class="type">int</span></dt><dd>偏移（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="f64_to_f32_bits">
+<h2><code>f64_to_f32_bits</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> f64_to_f32_bits(val <span class="syn-type">f64</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 f64 to f32 bits 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>val</code> <span class="type">f64</span></dt><dd>值（f64）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="f32_bits_to_f64">
+<h2><code>f32_bits_to_f64</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> f32_bits_to_f64(bits32 <span class="syn-type">int</span>) <span class="syn-type">f64</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 f32 bits to f64 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>bits32</code> <span class="type">int</span></dt><dd>bits32（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>f64 — 该类型的值</p>
+</article>
+<article class="api-item" id="perception_hash_text">
+<h2><code>perception_hash_text</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> perception_hash_text(s &amp;<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 perception hash text 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>源字符串（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="new_perception_arena">
+<h2><code>new_perception_arena</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_perception_arena( max_pixel_bytes <span class="syn-type">int</span>, max_dom_nodes <span class="syn-type">int</span>, max_audio_samples <span class="syn-type">int</span>, max_sensor_samples <span class="syn-type">int</span> ) PerceptionArena</code></pre></div>
+<h3>用途</h3>
+<p>构造 perception arena。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>max_pixel_bytes</code> <span class="type">int</span></dt><dd>max_pixel_bytes（int）</dd>
+<dt><code>max_dom_nodes</code> <span class="type">int</span></dt><dd>max_dom_nodes（int）</dd>
+<dt><code>max_audio_samples</code> <span class="type">int</span></dt><dd>max_audio_samples（int）</dd>
+<dt><code>max_sensor_samples</code> <span class="type">int</span></dt><dd>max_sensor_samples（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>PerceptionArena — 该类型的值</p>
+</article>
+<article class="api-item" id="attach_perception_bytes">
+<h2><code>attach_perception_bytes</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> attach_perception_bytes(raw []<span class="syn-type">u8</span>) PerceptionArena</code></pre></div>
+<h3>用途</h3>
+<p>执行 attach perception bytes 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>raw</code> <span class="type">[]u8</span></dt><dd>raw（[]u8）</dd>
+</dl>
+<h3>返回值</h3>
+<p>PerceptionArena — 该类型的值</p>
+</article>
+<article class="api-item" id="--PerceptionArena-begin_write_slot">
+<h2><code>($&amp;PerceptionArena) begin_write_slot</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (a <span class="syn-borrow">$&amp;</span>PerceptionArena) begin_write_slot(source_tag <span class="syn-type">int</span>, timestamp_ns <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;PerceptionArena</code> 上的操作：执行 begin write slot 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>a</code> <span class="type">$&amp;PerceptionArena</span></dt><dd>本次调用使用的 <code>PerceptionArena</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>source_tag</code> <span class="type">int</span></dt><dd>source_tag（int）</dd>
+<dt><code>timestamp_ns</code> <span class="type">int</span></dt><dd>timestamp_ns（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--PerceptionArena-write_visual_plane">
+<h2><code>($&amp;PerceptionArena) write_visual_plane</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (a <span class="syn-borrow">$&amp;</span>PerceptionArena) write_visual_plane( slot <span class="syn-type">int</span>, width <span class="syn-type">int</span>, height <span class="syn-type">int</span>, pixel_format <span class="syn-type">int</span>, stride <span class="syn-type">int</span>, pixels &amp;[]<span class="syn-type">u8</span> ) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;PerceptionArena</code> 上的操作：执行 write visual plane 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>a</code> <span class="type">$&amp;PerceptionArena</span></dt><dd>本次调用使用的 <code>PerceptionArena</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>slot</code> <span class="type">int</span></dt><dd>slot（int）</dd>
+<dt><code>width</code> <span class="type">int</span></dt><dd>width（int）</dd>
+<dt><code>height</code> <span class="type">int</span></dt><dd>height（int）</dd>
+<dt><code>pixel_format</code> <span class="type">int</span></dt><dd>pixel_format（int）</dd>
+<dt><code>stride</code> <span class="type">int</span></dt><dd>stride（int）</dd>
+<dt><code>pixels</code> <span class="type">&amp;[]u8</span></dt><dd>pixels（只读借用，调用方仍持有原值；类型 &amp;[]u8）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--PerceptionArena-write_dom_nodes">
+<h2><code>($&amp;PerceptionArena) write_dom_nodes</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (a <span class="syn-borrow">$&amp;</span>PerceptionArena) write_dom_nodes(slot <span class="syn-type">int</span>, nodes &amp;[]PerceptionDomNode) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;PerceptionArena</code> 上的操作：执行 write dom nodes 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>a</code> <span class="type">$&amp;PerceptionArena</span></dt><dd>本次调用使用的 <code>PerceptionArena</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>slot</code> <span class="type">int</span></dt><dd>slot（int）</dd>
+<dt><code>nodes</code> <span class="type">&amp;[]PerceptionDomNode</span></dt><dd>nodes（只读借用，调用方仍持有原值；类型 &amp;[]PerceptionDomNode）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--PerceptionArena-write_audio_pcm">
+<h2><code>($&amp;PerceptionArena) write_audio_pcm</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (a <span class="syn-borrow">$&amp;</span>PerceptionArena) write_audio_pcm( slot <span class="syn-type">int</span>, sample_rate <span class="syn-type">int</span>, channels <span class="syn-type">int</span>, pcm_samples &amp;[]<span class="syn-type">f64</span> ) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;PerceptionArena</code> 上的操作：执行 write audio pcm 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>a</code> <span class="type">$&amp;PerceptionArena</span></dt><dd>本次调用使用的 <code>PerceptionArena</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>slot</code> <span class="type">int</span></dt><dd>slot（int）</dd>
+<dt><code>sample_rate</code> <span class="type">int</span></dt><dd>sample_rate（int）</dd>
+<dt><code>channels</code> <span class="type">int</span></dt><dd>channels（int）</dd>
+<dt><code>pcm_samples</code> <span class="type">&amp;[]f64</span></dt><dd>pcm_samples（只读借用，调用方仍持有原值；类型 &amp;[]f64）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--PerceptionArena-write_sensor_stream">
+<h2><code>($&amp;PerceptionArena) write_sensor_stream</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (a <span class="syn-borrow">$&amp;</span>PerceptionArena) write_sensor_stream(slot <span class="syn-type">int</span>, samples &amp;[]PerceptionSensorSample) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;PerceptionArena</code> 上的操作：执行 write sensor stream 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>a</code> <span class="type">$&amp;PerceptionArena</span></dt><dd>本次调用使用的 <code>PerceptionArena</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>slot</code> <span class="type">int</span></dt><dd>slot（int）</dd>
+<dt><code>samples</code> <span class="type">&amp;[]PerceptionSensorSample</span></dt><dd>samples（只读借用，调用方仍持有原值；类型 &amp;[]PerceptionSensorSample）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--PerceptionArena-commit_write_slot">
+<h2><code>($&amp;PerceptionArena) commit_write_slot</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (a <span class="syn-borrow">$&amp;</span>PerceptionArena) commit_write_slot(slot <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;PerceptionArena</code> 上的操作：执行 commit write slot 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>a</code> <span class="type">$&amp;PerceptionArena</span></dt><dd>本次调用使用的 <code>PerceptionArena</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>slot</code> <span class="type">int</span></dt><dd>slot（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-PerceptionArena-acquire_latest_view">
+<h2><code>(&amp;PerceptionArena) acquire_latest_view</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (a &amp;PerceptionArena) acquire_latest_view() PerceptionFrameView</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;PerceptionArena</code> 上的操作：执行 acquire latest view 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>a</code> <span class="type">&amp;PerceptionArena</span></dt><dd>本次调用使用的 <code>PerceptionArena</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>PerceptionFrameView — 该类型的值</p>
+</article>
+<article class="api-item" id="-PerceptionArena-verify_view_quiescent">
+<h2><code>(&amp;PerceptionArena) verify_view_quiescent</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (a &amp;PerceptionArena) verify_view_quiescent(view &amp;PerceptionFrameView) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;PerceptionArena</code> 上的操作：执行 verify view quiescent 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>a</code> <span class="type">&amp;PerceptionArena</span></dt><dd>本次调用使用的 <code>PerceptionArena</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>view</code> <span class="type">&amp;PerceptionFrameView</span></dt><dd>view（只读借用，调用方仍持有原值；类型 &amp;PerceptionFrameView）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-PerceptionArena-view_pixel_rgba">
+<h2><code>(&amp;PerceptionArena) view_pixel_rgba</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (a &amp;PerceptionArena) view_pixel_rgba(view &amp;PerceptionFrameView, x <span class="syn-type">int</span>, y <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;PerceptionArena</code> 上的操作：执行 view pixel rgba 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>a</code> <span class="type">&amp;PerceptionArena</span></dt><dd>本次调用使用的 <code>PerceptionArena</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>view</code> <span class="type">&amp;PerceptionFrameView</span></dt><dd>view（只读借用，调用方仍持有原值；类型 &amp;PerceptionFrameView）</dd>
+<dt><code>x</code> <span class="type">int</span></dt><dd>值（int）</dd>
+<dt><code>y</code> <span class="type">int</span></dt><dd>值（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-PerceptionArena-view_dom_node">
+<h2><code>(&amp;PerceptionArena) view_dom_node</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (a &amp;PerceptionArena) view_dom_node(view &amp;PerceptionFrameView, idx <span class="syn-type">int</span>) PerceptionDomNode</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;PerceptionArena</code> 上的操作：执行 view dom node 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>a</code> <span class="type">&amp;PerceptionArena</span></dt><dd>本次调用使用的 <code>PerceptionArena</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>view</code> <span class="type">&amp;PerceptionFrameView</span></dt><dd>view（只读借用，调用方仍持有原值；类型 &amp;PerceptionFrameView）</dd>
+<dt><code>idx</code> <span class="type">int</span></dt><dd>idx（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>PerceptionDomNode — 该类型的值</p>
+</article>
+<article class="api-item" id="-PerceptionArena-view_audio_sample">
+<h2><code>(&amp;PerceptionArena) view_audio_sample</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (a &amp;PerceptionArena) view_audio_sample(view &amp;PerceptionFrameView, idx <span class="syn-type">int</span>) <span class="syn-type">f64</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;PerceptionArena</code> 上的操作：执行 view audio sample 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>a</code> <span class="type">&amp;PerceptionArena</span></dt><dd>本次调用使用的 <code>PerceptionArena</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>view</code> <span class="type">&amp;PerceptionFrameView</span></dt><dd>view（只读借用，调用方仍持有原值；类型 &amp;PerceptionFrameView）</dd>
+<dt><code>idx</code> <span class="type">int</span></dt><dd>idx（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>f64 — 该类型的值</p>
+</article>
+<article class="api-item" id="-PerceptionArena-view_sensor_sample">
+<h2><code>(&amp;PerceptionArena) view_sensor_sample</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (a &amp;PerceptionArena) view_sensor_sample(view &amp;PerceptionFrameView, idx <span class="syn-type">int</span>) PerceptionSensorSample</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;PerceptionArena</code> 上的操作：执行 view sensor sample 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>a</code> <span class="type">&amp;PerceptionArena</span></dt><dd>本次调用使用的 <code>PerceptionArena</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>view</code> <span class="type">&amp;PerceptionFrameView</span></dt><dd>view（只读借用，调用方仍持有原值；类型 &amp;PerceptionFrameView）</dd>
+<dt><code>idx</code> <span class="type">int</span></dt><dd>idx（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>PerceptionSensorSample — 该类型的值</p>
+</article>
+<article class="api-item" id="struct-RecordBuffer">
+<h2><code>struct RecordBuffer</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> RecordBuffer {
+
+}</code></pre></div>
+<h3>用途</h3>
+<p><code>RecordBuffer</code> 上下文或状态结构体。</p>
+<h3>公开字段</h3>
+<p class="api-none">此类型没有公开字段。</p>
+</article>
+<article class="api-item" id="record_buffer">
+<h2><code>record_buffer</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> record_buffer(max_bytes <span class="syn-type">int</span>) RecordBuffer</code></pre></div>
+<h3>用途</h3>
+<p>执行 record buffer 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>max_bytes</code> <span class="type">int</span></dt><dd>max_bytes（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>RecordBuffer — 该类型的值</p>
+</article>
+<article class="api-item" id="--RecordBuffer-write_str">
+<h2><code>($&amp;RecordBuffer) write_str</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (b <span class="syn-borrow">$&amp;</span>RecordBuffer) write_str(data <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;RecordBuffer</code> 上的操作：写入字符串。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">$&amp;RecordBuffer</span></dt><dd>本次调用使用的 <code>RecordBuffer</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>data</code> <span class="type">string</span></dt><dd>数据（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-RecordBuffer-text">
+<h2><code>(&amp;RecordBuffer) text</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (b &amp;RecordBuffer) text() <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;RecordBuffer</code> 上的操作：返回当前文本。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>b</code> <span class="type">&amp;RecordBuffer</span></dt><dd>本次调用使用的 <code>RecordBuffer</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="const-MAX_SCREENSHOT_BYTES">
+<h2><code>const MAX_SCREENSHOT_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_SCREENSHOT_BYTES = 33554432</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_SCREENSHOT_BYTES</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="screenshot_dir">
+<h2><code>screenshot_dir</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> screenshot_dir() <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 screenshot dir 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="program_preflight">
+<h2><code>program_preflight</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> program_preflight(port <span class="syn-type">int</span>)</code></pre></div>
+<h3>用途</h3>
+<p>执行 program preflight 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>port</code> <span class="type">int</span></dt><dd>端口（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="const-MAX_ERROR_MSG_BYTES">
+<h2><code>const MAX_ERROR_MSG_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_ERROR_MSG_BYTES = 256</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_ERROR_MSG_BYTES</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="stdio_preflight">
+<h2><code>stdio_preflight</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> stdio_preflight(port <span class="syn-type">int</span>)</code></pre></div>
+<h3>用途</h3>
+<p>执行 stdio preflight 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>port</code> <span class="type">int</span></dt><dd>端口（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="decode_scalar">
+<h2><code>decode_scalar</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decode_scalar(d &amp;xun.Doc, node <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>解码 scalar 数据。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;xun.Doc</span></dt><dd>d（只读借用，调用方仍持有原值；类型 &amp;xun.Doc）</dd>
+<dt><code>node</code> <span class="type">int</span></dt><dd>node（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="serve_stdio">
+<h2><code>serve_stdio</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> serve_stdio() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 serve stdio 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="serve_tcp">
+<h2><code>serve_tcp</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> serve_tcp(port <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 serve tcp 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>port</code> <span class="type">int</span></dt><dd>端口（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="const-MAX_UI_EVENTS">
+<h2><code>const MAX_UI_EVENTS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_UI_EVENTS = 512</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_UI_EVENTS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="struct-Recorder">
+<h2><code>struct Recorder</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Recorder {
+    <span class="syn-kw">pub</span> mode <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> max_bytes <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> bytes <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> sequence <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> closed <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> request_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> session_generation <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 mode、max_bytes、bytes、sequence、closed 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>mode</code> <span class="type">string</span></dt><dd>模式</dd>
+<dt><code>max_bytes</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>bytes</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>sequence</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>closed</code> <span class="type">bool</span></dt><dd>字段（bool）</dd>
+<dt><code>request_id</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>session_generation</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+</dl>
+</article>
+<article class="api-item" id="new_recorder">
+<h2><code>new_recorder</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_recorder(mode <span class="syn-type">string</span>,max_bytes <span class="syn-type">int</span>,l &amp;Limits) Recorder</code></pre></div>
+<h3>用途</h3>
+<p>构造 recorder。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>mode</code> <span class="type">string</span></dt><dd>模式（string）</dd>
+<dt><code>max_bytes</code> <span class="type">int</span></dt><dd>max_bytes（int）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+</dl>
+<h3>返回值</h3>
+<p>Recorder — 该类型的值</p>
+</article>
+<article class="api-item" id="--Recorder-close">
+<h2><code>($&amp;Recorder) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r <span class="syn-borrow">$&amp;</span>Recorder) close()</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Recorder</code> 上的操作：关闭资源。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">$&amp;Recorder</span></dt><dd>本次调用使用的 <code>Recorder</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-Recorder-is_open">
+<h2><code>(&amp;Recorder) is_open</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (r &amp;Recorder) is_open() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Recorder</code> 上的操作：判断是否 open。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">&amp;Recorder</span></dt><dd>本次调用使用的 <code>Recorder</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="write_record">
+<h2><code>write_record</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> write_record<span class="syn-import"><span class="hash">#</span>W</span>:StreamWriter(r <span class="syn-borrow">$&amp;</span>Recorder,sink <span class="syn-borrow">$&amp;</span>W,kind <span class="syn-type">string</span>,data <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 write record 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>r</code> <span class="type">$&amp;Recorder</span></dt><dd>rune（Unicode 码点）（独占借用，可修改原值；类型 $&amp;Recorder）</dd>
+<dt><code>sink</code> <span class="type">$&amp;W</span></dt><dd>sink（独占借用，可修改原值；类型 $&amp;W）</dd>
+<dt><code>kind</code> <span class="type">string</span></dt><dd>类型标签（string）</dd>
+<dt><code>data</code> <span class="type">string</span></dt><dd>数据（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="input_record">
+<h2><code>input_record</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> input_record(event &amp;ui.InputEvent) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 input record 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>event</code> <span class="type">&amp;ui.InputEvent</span></dt><dd>event（只读借用，调用方仍持有原值；类型 &amp;ui.InputEvent）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="surface_record">
+<h2><code>surface_record</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> surface_record(surface &amp;draw.Surface) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 surface record 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>surface</code> <span class="type">&amp;draw.Surface</span></dt><dd>surface（只读借用，调用方仍持有原值；类型 &amp;draw.Surface）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="struct-TreeWindow">
+<h2><code>struct TreeWindow</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> TreeWindow {
+    <span class="syn-kw">pub</span> start <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> total <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> nodes []widgets.ScreenNodeInfo
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 start、total、nodes 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>start</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>total</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>nodes</code> <span class="type">[]widgets.ScreenNodeInfo</span></dt><dd>字段（[]widgets.ScreenNodeInfo）</dd>
+</dl>
+</article>
+<article class="api-item" id="screen_tree">
+<h2><code>screen_tree</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> screen_tree(s <span class="syn-borrow">$&amp;</span>widgets.Screen,include_hidden <span class="syn-type">bool</span>,start <span class="syn-type">int</span>,max_rows <span class="syn-type">int</span>,l &amp;Limits) TreeWindow</code></pre></div>
+<h3>用途</h3>
+<p>执行 screen tree 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;widgets.Screen</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;widgets.Screen）</dd>
+<dt><code>include_hidden</code> <span class="type">bool</span></dt><dd>include_hidden（bool）</dd>
+<dt><code>start</code> <span class="type">int</span></dt><dd>start（int）</dd>
+<dt><code>max_rows</code> <span class="type">int</span></dt><dd>max_rows（int）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+</dl>
+<h3>返回值</h3>
+<p>TreeWindow — 该类型的值</p>
+</article>
+<article class="api-item" id="screen_tree_filtered">
+<h2><code>screen_tree_filtered</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> screen_tree_filtered(s <span class="syn-borrow">$&amp;</span>widgets.Screen,include_hidden <span class="syn-type">bool</span>,root_node <span class="syn-type">int</span>,focused_only <span class="syn-type">bool</span>,start <span class="syn-type">int</span>,max_rows <span class="syn-type">int</span>,l &amp;Limits) TreeWindow</code></pre></div>
+<h3>用途</h3>
+<p>执行 screen tree filtered 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;widgets.Screen</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;widgets.Screen）</dd>
+<dt><code>include_hidden</code> <span class="type">bool</span></dt><dd>include_hidden（bool）</dd>
+<dt><code>root_node</code> <span class="type">int</span></dt><dd>root_node（int）</dd>
+<dt><code>focused_only</code> <span class="type">bool</span></dt><dd>focused_only（bool）</dd>
+<dt><code>start</code> <span class="type">int</span></dt><dd>start（int）</dd>
+<dt><code>max_rows</code> <span class="type">int</span></dt><dd>max_rows（int）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+</dl>
+<h3>返回值</h3>
+<p>TreeWindow — 该类型的值</p>
+</article>
+<article class="api-item" id="screen_screenshot">
+<h2><code>screen_screenshot</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> screen_screenshot(s <span class="syn-borrow">$&amp;</span>widgets.Screen,scale <span class="syn-type">f64</span>) draw.Surface</code></pre></div>
+<h3>用途</h3>
+<p>执行 screen screenshot 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;widgets.Screen</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;widgets.Screen）</dd>
+<dt><code>scale</code> <span class="type">f64</span></dt><dd>scale（f64）</dd>
+</dl>
+<h3>返回值</h3>
+<p>draw.Surface — 该类型的值</p>
+</article>
+<article class="api-item" id="screen_screenshot_node">
+<h2><code>screen_screenshot_node</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> screen_screenshot_node(s <span class="syn-borrow">$&amp;</span>widgets.Screen,node <span class="syn-type">int</span>,scale <span class="syn-type">f64</span>,l &amp;Limits) draw.Surface</code></pre></div>
+<h3>用途</h3>
+<p>执行 screen screenshot node 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;widgets.Screen</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;widgets.Screen）</dd>
+<dt><code>node</code> <span class="type">int</span></dt><dd>node（int）</dd>
+<dt><code>scale</code> <span class="type">f64</span></dt><dd>scale（f64）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+</dl>
+<h3>返回值</h3>
+<p>draw.Surface — 该类型的值</p>
+</article>
+<article class="api-item" id="screen_input">
+<h2><code>screen_input</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> screen_input(s <span class="syn-borrow">$&amp;</span>widgets.Screen,events &amp;[]ui.InputEvent,l &amp;Limits) []widgets.Action</code></pre></div>
+<h3>用途</h3>
+<p>执行 screen input 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;widgets.Screen</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;widgets.Screen）</dd>
+<dt><code>events</code> <span class="type">&amp;[]ui.InputEvent</span></dt><dd>events（只读借用，调用方仍持有原值；类型 &amp;[]ui.InputEvent）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]widgets.Action — 切片结果</p>
+</article>
+<article class="api-item" id="screen_input_request">
+<h2><code>screen_input_request</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> screen_input_request(s <span class="syn-borrow">$&amp;</span>widgets.Screen,d &amp;xun.Doc,args <span class="syn-type">int</span>,l &amp;Limits) []widgets.Action</code></pre></div>
+<h3>用途</h3>
+<p>执行 screen input request 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;widgets.Screen</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;widgets.Screen）</dd>
+<dt><code>d</code> <span class="type">&amp;xun.Doc</span></dt><dd>d（只读借用，调用方仍持有原值；类型 &amp;xun.Doc）</dd>
+<dt><code>args</code> <span class="type">int</span></dt><dd>可变实参（int）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]widgets.Action — 切片结果</p>
+</article>
+<article class="api-item" id="screen_act">
+<h2><code>screen_act</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> screen_act(s <span class="syn-borrow">$&amp;</span>widgets.Screen,id <span class="syn-type">int</span>,act <span class="syn-type">string</span>,text <span class="syn-type">string</span>,checked <span class="syn-type">bool</span>,l &amp;Limits) []widgets.Action</code></pre></div>
+<h3>用途</h3>
+<p>执行 screen act 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;widgets.Screen</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;widgets.Screen）</dd>
+<dt><code>id</code> <span class="type">int</span></dt><dd>id（int）</dd>
+<dt><code>act</code> <span class="type">string</span></dt><dd>act（string）</dd>
+<dt><code>text</code> <span class="type">string</span></dt><dd>文本（string）</dd>
+<dt><code>checked</code> <span class="type">bool</span></dt><dd>checked（bool）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]widgets.Action — 切片结果</p>
+</article>
+<article class="api-item" id="start_recorder">
+<h2><code>start_recorder</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> start_recorder(session <span class="syn-borrow">$&amp;</span>Session,id <span class="syn-type">int</span>,mode <span class="syn-type">string</span>,max_bytes <span class="syn-type">int</span>,l &amp;Limits) Recorder</code></pre></div>
+<h3>用途</h3>
+<p>启动记录器。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>session</code> <span class="type">$&amp;Session</span></dt><dd>session（独占借用，可修改原值；类型 $&amp;Session）</dd>
+<dt><code>id</code> <span class="type">int</span></dt><dd>id（int）</dd>
+<dt><code>mode</code> <span class="type">string</span></dt><dd>模式（string）</dd>
+<dt><code>max_bytes</code> <span class="type">int</span></dt><dd>max_bytes（int）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+</dl>
+<h3>返回值</h3>
+<p>Recorder — 该类型的值</p>
+</article>
+<article class="api-item" id="finish_recorder">
+<h2><code>finish_recorder</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> finish_recorder(session <span class="syn-borrow">$&amp;</span>Session,r <span class="syn-borrow">$&amp;</span>Recorder) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 finish recorder 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>session</code> <span class="type">$&amp;Session</span></dt><dd>session（独占借用，可修改原值；类型 $&amp;Session）</dd>
+<dt><code>r</code> <span class="type">$&amp;Recorder</span></dt><dd>rune（Unicode 码点）（独占借用，可修改原值；类型 $&amp;Recorder）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="abort_recorder">
+<h2><code>abort_recorder</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> abort_recorder(session <span class="syn-borrow">$&amp;</span>Session,r <span class="syn-borrow">$&amp;</span>Recorder)</code></pre></div>
+<h3>用途</h3>
+<p>执行 abort recorder 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>session</code> <span class="type">$&amp;Session</span></dt><dd>session（独占借用，可修改原值；类型 $&amp;Session）</dd>
+<dt><code>r</code> <span class="type">$&amp;Recorder</span></dt><dd>rune（Unicode 码点）（独占借用，可修改原值；类型 $&amp;Recorder）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="ui_tree">
+<h2><code>ui_tree</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> ui_tree(s <span class="syn-borrow">$&amp;</span>widgets.Screen,session <span class="syn-borrow">$&amp;</span>Session,id <span class="syn-type">int</span>,include_hidden <span class="syn-type">bool</span>,start <span class="syn-type">int</span>,max_rows <span class="syn-type">int</span>,l &amp;Limits) TreeWindow</code></pre></div>
+<h3>用途</h3>
+<p>执行 ui tree 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;widgets.Screen</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;widgets.Screen）</dd>
+<dt><code>session</code> <span class="type">$&amp;Session</span></dt><dd>session（独占借用，可修改原值；类型 $&amp;Session）</dd>
+<dt><code>id</code> <span class="type">int</span></dt><dd>id（int）</dd>
+<dt><code>include_hidden</code> <span class="type">bool</span></dt><dd>include_hidden（bool）</dd>
+<dt><code>start</code> <span class="type">int</span></dt><dd>start（int）</dd>
+<dt><code>max_rows</code> <span class="type">int</span></dt><dd>max_rows（int）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+</dl>
+<h3>返回值</h3>
+<p>TreeWindow — 该类型的值</p>
+<p><a href="#example-2bdfcfbc76e2">查看用法示例</a></p>
+</article>
+<article class="api-item" id="ui_screenshot">
+<h2><code>ui_screenshot</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> ui_screenshot(s <span class="syn-borrow">$&amp;</span>widgets.Screen,session <span class="syn-borrow">$&amp;</span>Session,id <span class="syn-type">int</span>,scale <span class="syn-type">f64</span>,l &amp;Limits) draw.Surface</code></pre></div>
+<h3>用途</h3>
+<p>执行 ui screenshot 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;widgets.Screen</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;widgets.Screen）</dd>
+<dt><code>session</code> <span class="type">$&amp;Session</span></dt><dd>session（独占借用，可修改原值；类型 $&amp;Session）</dd>
+<dt><code>id</code> <span class="type">int</span></dt><dd>id（int）</dd>
+<dt><code>scale</code> <span class="type">f64</span></dt><dd>scale（f64）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+</dl>
+<h3>返回值</h3>
+<p>draw.Surface — 该类型的值</p>
+<p><a href="#example-2bdfcfbc76e2">查看用法示例</a></p>
+</article>
+<article class="api-item" id="ui_screenshot_node">
+<h2><code>ui_screenshot_node</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> ui_screenshot_node(s <span class="syn-borrow">$&amp;</span>widgets.Screen,session <span class="syn-borrow">$&amp;</span>Session,id <span class="syn-type">int</span>,node <span class="syn-type">int</span>,scale <span class="syn-type">f64</span>,l &amp;Limits) draw.Surface</code></pre></div>
+<h3>用途</h3>
+<p>执行 ui screenshot node 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;widgets.Screen</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;widgets.Screen）</dd>
+<dt><code>session</code> <span class="type">$&amp;Session</span></dt><dd>session（独占借用，可修改原值；类型 $&amp;Session）</dd>
+<dt><code>id</code> <span class="type">int</span></dt><dd>id（int）</dd>
+<dt><code>node</code> <span class="type">int</span></dt><dd>node（int）</dd>
+<dt><code>scale</code> <span class="type">f64</span></dt><dd>scale（f64）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+</dl>
+<h3>返回值</h3>
+<p>draw.Surface — 该类型的值</p>
+</article>
+<article class="api-item" id="ui_input">
+<h2><code>ui_input</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> ui_input(s <span class="syn-borrow">$&amp;</span>widgets.Screen,session <span class="syn-borrow">$&amp;</span>Session,id <span class="syn-type">int</span>,events &amp;[]ui.InputEvent,l &amp;Limits) []widgets.Action</code></pre></div>
+<h3>用途</h3>
+<p>执行 ui input 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;widgets.Screen</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;widgets.Screen）</dd>
+<dt><code>session</code> <span class="type">$&amp;Session</span></dt><dd>session（独占借用，可修改原值；类型 $&amp;Session）</dd>
+<dt><code>id</code> <span class="type">int</span></dt><dd>id（int）</dd>
+<dt><code>events</code> <span class="type">&amp;[]ui.InputEvent</span></dt><dd>events（只读借用，调用方仍持有原值；类型 &amp;[]ui.InputEvent）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]widgets.Action — 切片结果</p>
+</article>
+<article class="api-item" id="ui_input_request">
+<h2><code>ui_input_request</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> ui_input_request(s <span class="syn-borrow">$&amp;</span>widgets.Screen,session <span class="syn-borrow">$&amp;</span>Session,id <span class="syn-type">int</span>,d &amp;xun.Doc,args <span class="syn-type">int</span>,l &amp;Limits) []widgets.Action</code></pre></div>
+<h3>用途</h3>
+<p>执行 ui input request 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;widgets.Screen</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;widgets.Screen）</dd>
+<dt><code>session</code> <span class="type">$&amp;Session</span></dt><dd>session（独占借用，可修改原值；类型 $&amp;Session）</dd>
+<dt><code>id</code> <span class="type">int</span></dt><dd>id（int）</dd>
+<dt><code>d</code> <span class="type">&amp;xun.Doc</span></dt><dd>d（只读借用，调用方仍持有原值；类型 &amp;xun.Doc）</dd>
+<dt><code>args</code> <span class="type">int</span></dt><dd>可变实参（int）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]widgets.Action — 切片结果</p>
+</article>
+<article class="api-item" id="ui_act">
+<h2><code>ui_act</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> ui_act(s <span class="syn-borrow">$&amp;</span>widgets.Screen,session <span class="syn-borrow">$&amp;</span>Session,id <span class="syn-type">int</span>,request_id <span class="syn-type">int</span>,act <span class="syn-type">string</span>,text <span class="syn-type">string</span>,checked <span class="syn-type">bool</span>,l &amp;Limits) []widgets.Action</code></pre></div>
+<h3>用途</h3>
+<p>执行 ui act 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;widgets.Screen</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;widgets.Screen）</dd>
+<dt><code>session</code> <span class="type">$&amp;Session</span></dt><dd>session（独占借用，可修改原值；类型 $&amp;Session）</dd>
+<dt><code>id</code> <span class="type">int</span></dt><dd>id（int）</dd>
+<dt><code>request_id</code> <span class="type">int</span></dt><dd>request_id（int）</dd>
+<dt><code>act</code> <span class="type">string</span></dt><dd>act（string）</dd>
+<dt><code>text</code> <span class="type">string</span></dt><dd>文本（string）</dd>
+<dt><code>checked</code> <span class="type">bool</span></dt><dd>checked（bool）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]widgets.Action — 切片结果</p>
+<p><a href="#example-2bdfcfbc76e2">查看用法示例</a></p>
+</article>
+<article class="api-item" id="dispatch_screen">
+<h2><code>dispatch_screen</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> dispatch_screen(s <span class="syn-borrow">$&amp;</span>widgets.Screen,session <span class="syn-borrow">$&amp;</span>Session,d &amp;xun.Doc,l &amp;Limits,nonces <span class="syn-borrow">$&amp;</span>NonceRegistry) ControlReply</code></pre></div>
+<h3>用途</h3>
+<p>执行 dispatch screen 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">$&amp;widgets.Screen</span></dt><dd>s（独占借用，可修改原值；类型 $&amp;widgets.Screen）</dd>
+<dt><code>session</code> <span class="type">$&amp;Session</span></dt><dd>session（独占借用，可修改原值；类型 $&amp;Session）</dd>
+<dt><code>d</code> <span class="type">&amp;xun.Doc</span></dt><dd>d（只读借用，调用方仍持有原值；类型 &amp;xun.Doc）</dd>
+<dt><code>l</code> <span class="type">&amp;Limits</span></dt><dd>l（只读借用，调用方仍持有原值；类型 &amp;Limits）</dd>
+<dt><code>nonces</code> <span class="type">$&amp;NonceRegistry</span></dt><dd>nonces（独占借用，可修改原值；类型 $&amp;NonceRegistry）</dd>
+</dl>
+<h3>返回值</h3>
+<p>ControlReply — 该类型的值</p>
+</article>

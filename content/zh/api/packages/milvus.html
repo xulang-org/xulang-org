@@ -1,0 +1,1466 @@
+<!--title: #github.com/xulang-org/packages/milvus-->
+<p class="crumb">API</p>
+<h1><code>#github.com/xulang-org/packages/milvus</code></h1>
+<!--xu-api-version: 0.19.2-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">导入方式: <code>milvus #github.com/xulang-org/packages/milvus</code></p>
+<p class="meta">公开 API: 12 函数, 80 方法, 6 类型, 6 常量, 0 方法集</p>
+<p class="lead">扩展包 <code>milvus #github.com/xulang-org/packages/milvus</code>，由模块 github.com/xulang-org/packages 提供。</p>
+<p class="note">github.com/xulang-org/packages · <a href="/zh/docs/packages">安装与使用</a></p>
+<p><a href="#examples">示例代码</a> · <a href="#api-declarations">API 声明</a></p>
+<section class="api-examples" id="examples">
+<h2>示例代码</h2>
+<p>以下源码来自官方 examples 仓库，可复制或下载。请在完整工程中使用本地 Xu SDK 运行；网络、数据库和桌面示例需要对应的服务或资源。</p>
+<details class="api-example" id="example-9fc314ee3f66" open>
+<summary><code>50_standalone_milvus/main.xu</code></summary>
+<p class="meta">所需 SDK：Xu 0.19.0 · <a href="https://github.com/xulang-org/examples/tree/1a10e07caffc8037d57371a561e1bc43a3bf47ad/50_standalone_milvus">完整工程</a> · <a href="/api-examples/sources/50_standalone_milvus/main.xu" download>下载源码</a></p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>本地 SDK 示例</span></div><pre tabindex="0" aria-label="50_standalone_milvus/main.xu"><code class="language-xu">@main
+
+milvus <span class="syn-import"><span class="hash">#</span>github</span>.com/xulang-org/packages/milvus
+<span class="syn-import"><span class="hash">#</span>errors</span>
+<span class="syn-import"><span class="hash">#</span>strings</span>
+
+<span class="syn-kw">fn</span> verify_milvus_pool_and_entities() {
+    println(<span class="syn-str">"--- 1. Testing Milvus Vector Protocol &amp; Pool ---"</span>)
+    $p <span class="syn-flow">:=</span> milvus.open_pool(<span class="syn-str">"http://127.0.0.1:19530"</span>, 5)
+
+    <span class="syn-cmt">// 1. Connection Reuse</span>
+    fd1 <span class="syn-flow">:=</span> p.get_conn()
+    <span class="syn-kw">if</span> fd1 &lt; 0 {
+        println(<span class="syn-str">"   [FAIL] Failed to connect to Milvus port 19530"</span>)
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   Borrow 1 fd: "</span> + str(fd1))
+    p.put_conn(fd1)
+
+    fd2 <span class="syn-flow">:=</span> p.get_conn()
+    <span class="syn-kw">if</span> fd2 &lt; 0 {
+        println(<span class="syn-str">"   [FAIL] Failed to re-borrow Milvus connection"</span>)
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   Borrow 2 (after return) fd: "</span> + str(fd2))
+    <span class="syn-kw">if</span> fd1 == fd2 {
+        println(<span class="syn-str">"   [PASS] Connection reused successfully (fd "</span> + str(fd1) + <span class="syn-str">" == "</span> + str(fd2) + <span class="syn-str">")"</span>)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [WARN] Different fd: "</span> + str(fd1) + <span class="syn-str">" vs "</span> + str(fd2))
+    }
+
+    <span class="syn-cmt">// 2. Concurrency</span>
+    fd3 <span class="syn-flow">:=</span> p.get_conn()
+    <span class="syn-kw">if</span> fd3 &lt; 0 {
+        println(<span class="syn-str">"   [FAIL] Failed to borrow concurrent connection"</span>)
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   Borrow 3 (concurrently) fd: "</span> + str(fd3))
+    <span class="syn-kw">if</span> fd2 != fd3 {
+        println(<span class="syn-str">"   [PASS] Concurrently allocated distinct fds ("</span> + str(fd2) + <span class="syn-str">" != "</span> + str(fd3) + <span class="syn-str">")"</span>)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [FAIL] Expected distinct fds for concurrent connections!"</span>)
+    }
+    p.put_conn(fd2)
+    p.put_conn(fd3)
+
+    <span class="syn-cmt">// 2. Data model validation</span>
+    cfg <span class="syn-flow">:=</span> milvus.CollectionConfig{
+        name: <span class="syn-str">"test_articles"</span>,
+        dimension: 4,
+        metric_type: <span class="syn-str">"COSINE"</span>
+    }
+    <span class="syn-kw">if</span> cfg.name == <span class="syn-str">"test_articles"</span> &amp;&amp; cfg.dimension == 4 &amp;&amp; cfg.metric_type == <span class="syn-str">"COSINE"</span> {
+        println(<span class="syn-str">"   [PASS] Milvus CollectionConfig verified: 4-dim COSINE"</span>)
+    }
+
+    e1 <span class="syn-flow">:=</span> milvus.VectorEntity{
+        id: 101,
+        vector: [<span class="syn-str">"0.15"</span>, <span class="syn-str">"0.25"</span>, <span class="syn-str">"0.35"</span>, <span class="syn-str">"0.45"</span>],
+        text: <span class="syn-str">"Cloud Native Vector Search"</span>
+    }
+    <span class="syn-kw">if</span> e1.id == 101 &amp;&amp; e1.vector.len == 4 {
+        println(<span class="syn-str">"   [PASS] Milvus VectorEntity serialized cleanly: id=101, dim=4"</span>)
+    }
+
+    p.close()
+    println(<span class="syn-str">"   [PASS] Milvus Pool closed cleanly."</span>)
+}
+
+<span class="syn-kw">fn</span> main() {
+    println(<span class="syn-str">"=== Xu Milvus Native Driver Verification ===\n"</span>)
+    verify_milvus_pool_and_entities()
+    println(<span class="syn-str">"\n[MILVUS VERIFICATION 100% COMPLETED]"</span>)
+}</code></pre></div>
+</details>
+</section>
+<h2 id="api-declarations">API 声明</h2>
+<article class="api-item" id="client">
+<h2><code>client</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> client(endpoint <span class="syn-type">string</span>) MilvusClient</code></pre></div>
+<h3>用途</h3>
+<p>客户端。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MilvusClient — 该类型的值</p>
+</article>
+<article class="api-item" id="client_auth">
+<h2><code>client_auth</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> client_auth(endpoint <span class="syn-type">string</span>, token <span class="syn-type">string</span>) MilvusClient</code></pre></div>
+<h3>用途</h3>
+<p>执行 client auth 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint（string）</dd>
+<dt><code>token</code> <span class="type">string</span></dt><dd>token（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MilvusClient — 该类型的值</p>
+</article>
+<article class="api-item" id="open_auth">
+<h2><code>open_auth</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> open_auth(endpoint <span class="syn-type">string</span>, token <span class="syn-type">string</span>) MilvusClient</code></pre></div>
+<h3>用途</h3>
+<p>执行 open auth 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint（string）</dd>
+<dt><code>token</code> <span class="type">string</span></dt><dd>token（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MilvusClient — 该类型的值</p>
+</article>
+<article class="api-item" id="pool">
+<h2><code>pool</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> pool(endpoint <span class="syn-type">string</span>, max_conns <span class="syn-type">int</span>) MilvusPool</code></pre></div>
+<h3>用途</h3>
+<p>执行 pool 处理。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint（string）</dd>
+<dt><code>max_conns</code> <span class="type">int</span></dt><dd>max_conns（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MilvusPool — 该类型的值</p>
+</article>
+<article class="api-item" id="struct-MilvusClient">
+<h2><code>struct MilvusClient</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> MilvusClient {
+    <span class="syn-kw">pub</span> host <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> port <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> secure <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> token <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> timeout_ns <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> max_retries <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> tls_insecure_skip_verify <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> tls_server_name <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> tls_root_ca_pem <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> tls_cert_pem <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> tls_key_pem <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>Milvus 客户端会话实例，维护与服务端的连接并提供操作接口。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>host</code> <span class="type">string</span></dt><dd>主机</dd>
+<dt><code>port</code> <span class="type">int</span></dt><dd>端口</dd>
+<dt><code>secure</code> <span class="type">bool</span></dt><dd>字段（bool）</dd>
+<dt><code>token</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>timeout_ns</code> <span class="type">int</span></dt><dd>超时（纳秒）</dd>
+<dt><code>max_retries</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>tls_insecure_skip_verify</code> <span class="type">bool</span></dt><dd>字段（bool）</dd>
+<dt><code>tls_server_name</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>tls_root_ca_pem</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>tls_cert_pem</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>tls_key_pem</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+</dl>
+</article>
+<article class="api-item" id="-MilvusClient-clone_client">
+<h2><code>(&amp;MilvusClient) clone_client</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;MilvusClient) clone_client() MilvusClient</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusClient</code> 上的操作：拷贝客户端。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>MilvusClient — 该类型的值</p>
+</article>
+<article class="api-item" id="--MilvusClient-set_timeout_ns">
+<h2><code>($&amp;MilvusClient) set_timeout_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>MilvusClient) set_timeout_ns(ns <span class="syn-type">int</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;MilvusClient</code> 上的操作：设置 timeout ns。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>ns</code> <span class="type">int</span></dt><dd>ns（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="--MilvusClient-set_max_retries">
+<h2><code>($&amp;MilvusClient) set_max_retries</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>MilvusClient) set_max_retries(n <span class="syn-type">int</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;MilvusClient</code> 上的操作：设置 max retries。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>数量、长度或上限（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="--MilvusClient-set_tls_server_name">
+<h2><code>($&amp;MilvusClient) set_tls_server_name</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>MilvusClient) set_tls_server_name(name <span class="syn-type">string</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;MilvusClient</code> 上的操作：设置 tls server name。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>name</code> <span class="type">string</span></dt><dd>名字（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="--MilvusClient-set_insecure_skip_verify">
+<h2><code>($&amp;MilvusClient) set_insecure_skip_verify</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>MilvusClient) set_insecure_skip_verify(skip <span class="syn-type">bool</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;MilvusClient</code> 上的操作：设置 insecure skip verify。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>skip</code> <span class="type">bool</span></dt><dd>skip（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="--MilvusClient-set_tls_pem">
+<h2><code>($&amp;MilvusClient) set_tls_pem</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>MilvusClient) set_tls_pem(root_ca_pem <span class="syn-type">string</span>, cert_pem <span class="syn-type">string</span>, key_pem <span class="syn-type">string</span>, insecure_skip_verify <span class="syn-type">bool</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;MilvusClient</code> 上的操作：设置 tls pem。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>root_ca_pem</code> <span class="type">string</span></dt><dd>root_ca_pem（string）</dd>
+<dt><code>cert_pem</code> <span class="type">string</span></dt><dd>cert_pem（string）</dd>
+<dt><code>key_pem</code> <span class="type">string</span></dt><dd>key_pem（string）</dd>
+<dt><code>insecure_skip_verify</code> <span class="type">bool</span></dt><dd>insecure_skip_verify（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-MilvusClient-set_idle_ttl_ns">
+<h2><code>(&amp;MilvusClient) set_idle_ttl_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;MilvusClient) set_idle_ttl_ns(ttl_ns <span class="syn-type">int</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusClient</code> 上的操作：设置 idle ttl ns。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>ttl_ns</code> <span class="type">int</span></dt><dd>ttl_ns（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-MilvusClient-idle_ttl_ns">
+<h2><code>(&amp;MilvusClient) idle_ttl_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;MilvusClient) idle_ttl_ns() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusClient</code> 上的操作：执行 idle ttl ns 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-MilvusClient-evict_expired">
+<h2><code>(&amp;MilvusClient) evict_expired</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;MilvusClient) evict_expired() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusClient</code> 上的操作：执行 evict expired 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-MilvusClient-set_ping_on_borrow">
+<h2><code>(&amp;MilvusClient) set_ping_on_borrow</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;MilvusClient) set_ping_on_borrow(enable <span class="syn-type">bool</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusClient</code> 上的操作：设置 ping on borrow。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>enable</code> <span class="type">bool</span></dt><dd>enable（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-MilvusClient-ping_on_borrow">
+<h2><code>(&amp;MilvusClient) ping_on_borrow</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;MilvusClient) ping_on_borrow() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusClient</code> 上的操作：执行 ping on borrow 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-MilvusClient-idle_connections">
+<h2><code>(&amp;MilvusClient) idle_connections</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;MilvusClient) idle_connections() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusClient</code> 上的操作：执行 idle connections 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-MilvusClient-close">
+<h2><code>(&amp;MilvusClient) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;MilvusClient) close() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusClient</code> 上的操作：关闭资源。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="new_client">
+<h2><code>new_client</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_client(endpoint <span class="syn-type">string</span>) MilvusClient</code></pre></div>
+<h3>用途</h3>
+<p>构造 client。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MilvusClient — 该类型的值</p>
+</article>
+<article class="api-item" id="new_client_auth">
+<h2><code>new_client_auth</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_client_auth(endpoint <span class="syn-type">string</span>, token <span class="syn-type">string</span>) MilvusClient</code></pre></div>
+<h3>用途</h3>
+<p>构造 client auth。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint（string）</dd>
+<dt><code>token</code> <span class="type">string</span></dt><dd>token（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MilvusClient — 该类型的值</p>
+</article>
+<article class="api-item" id="MilvusClient-connect">
+<h2><code>(MilvusClient) connect</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) connect() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>建立与目标服务端点的网络通信连接。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="MilvusClient-do_request_on_fd">
+<h2><code>(MilvusClient) do_request_on_fd</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) do_request_on_fd(fd <span class="syn-type">int</span>, method <span class="syn-type">string</span>, path <span class="syn-type">string</span>, body <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：执行 do request on fd 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>fd</code> <span class="type">int</span></dt><dd>文件描述符（int）</dd>
+<dt><code>method</code> <span class="type">string</span></dt><dd>method（string）</dd>
+<dt><code>path</code> <span class="type">string</span></dt><dd>文件系统路径（string）</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>正文（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="MilvusClient-do_request">
+<h2><code>(MilvusClient) do_request</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) do_request(method <span class="syn-type">string</span>, path <span class="syn-type">string</span>, body <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：执行一次请求。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>method</code> <span class="type">string</span></dt><dd>method（string）</dd>
+<dt><code>path</code> <span class="type">string</span></dt><dd>文件系统路径（string）</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>正文（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="MilvusClient-ping">
+<h2><code>(MilvusClient) ping</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) ping() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>发送心跳保活探测请求，检测连接活性与服务可用性。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="MilvusClient-create_collection">
+<h2><code>(MilvusClient) create_collection</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) create_collection(cfg CollectionConfig) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：执行 create collection 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>cfg</code> <span class="type">CollectionConfig</span></dt><dd>cfg（CollectionConfig）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="MilvusClient-drop_collection">
+<h2><code>(MilvusClient) drop_collection</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) drop_collection(name <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：执行 drop collection 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>name</code> <span class="type">string</span></dt><dd>名字（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="MilvusClient-list_collections">
+<h2><code>(MilvusClient) list_collections</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) list_collections() []<span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：执行 list collections 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]string — 切片结果</p>
+</article>
+<article class="api-item" id="parse_search_json">
+<h2><code>parse_search_json</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> parse_search_json(resp <span class="syn-type">string</span>) SearchResult</code></pre></div>
+<h3>用途</h3>
+<p>解析为 search json。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>resp</code> <span class="type">string</span></dt><dd>resp（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>SearchResult — 该类型的值</p>
+</article>
+<article class="api-item" id="MilvusClient-insert">
+<h2><code>(MilvusClient) insert</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) insert(collection <span class="syn-type">string</span>, entities []VectorEntity) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：插入。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>entities</code> <span class="type">[]VectorEntity</span></dt><dd>entities（[]VectorEntity）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="MilvusClient-upsert">
+<h2><code>(MilvusClient) upsert</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) upsert(collection <span class="syn-type">string</span>, entities []VectorEntity) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>在 <code>MilvusClient</code> 上执行 <code>upsert</code> 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>entities</code> <span class="type">[]VectorEntity</span></dt><dd>entities（[]VectorEntity）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="MilvusClient-delete_by_ids">
+<h2><code>(MilvusClient) delete_by_ids</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) delete_by_ids(collection <span class="syn-type">string</span>, ids []<span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：执行 delete by ids 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>ids</code> <span class="type">[]int</span></dt><dd>ids（[]int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="MilvusClient-delete_by_filter">
+<h2><code>(MilvusClient) delete_by_filter</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) delete_by_filter(collection <span class="syn-type">string</span>, filter <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：执行 delete by filter 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>filter</code> <span class="type">string</span></dt><dd>filter（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="MilvusClient-get_by_ids">
+<h2><code>(MilvusClient) get_by_ids</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) get_by_ids(collection <span class="syn-type">string</span>, ids []<span class="syn-type">int</span>, output_fields []<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：读取 by ids。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>ids</code> <span class="type">[]int</span></dt><dd>ids（[]int）</dd>
+<dt><code>output_fields</code> <span class="type">[]string</span></dt><dd>output_fields（[]string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="MilvusClient-query">
+<h2><code>(MilvusClient) query</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) query(collection <span class="syn-type">string</span>, filter <span class="syn-type">string</span>, output_fields []<span class="syn-type">string</span>, limit <span class="syn-type">int</span>, offset <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：查询串。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>filter</code> <span class="type">string</span></dt><dd>filter（string）</dd>
+<dt><code>output_fields</code> <span class="type">[]string</span></dt><dd>output_fields（[]string）</dd>
+<dt><code>limit</code> <span class="type">int</span></dt><dd>limit（int）</dd>
+<dt><code>offset</code> <span class="type">int</span></dt><dd>偏移（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="MilvusClient-search">
+<h2><code>(MilvusClient) search</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) search(collection <span class="syn-type">string</span>, query_vec []<span class="syn-type">string</span>, limit <span class="syn-type">int</span>) SearchResult</code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：二分查找。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>query_vec</code> <span class="type">[]string</span></dt><dd>query_vec（[]string）</dd>
+<dt><code>limit</code> <span class="type">int</span></dt><dd>limit（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>SearchResult — 该类型的值</p>
+</article>
+<article class="api-item" id="MilvusClient-search_filtered">
+<h2><code>(MilvusClient) search_filtered</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) search_filtered(collection <span class="syn-type">string</span>, query_vec []<span class="syn-type">string</span>, filter <span class="syn-type">string</span>, limit <span class="syn-type">int</span>, offset <span class="syn-type">int</span>, output_fields []<span class="syn-type">string</span>) SearchResult</code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：执行 search filtered 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>query_vec</code> <span class="type">[]string</span></dt><dd>query_vec（[]string）</dd>
+<dt><code>filter</code> <span class="type">string</span></dt><dd>filter（string）</dd>
+<dt><code>limit</code> <span class="type">int</span></dt><dd>limit（int）</dd>
+<dt><code>offset</code> <span class="type">int</span></dt><dd>偏移（int）</dd>
+<dt><code>output_fields</code> <span class="type">[]string</span></dt><dd>output_fields（[]string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>SearchResult — 该类型的值</p>
+</article>
+<article class="api-item" id="MilvusClient-hybrid_search">
+<h2><code>(MilvusClient) hybrid_search</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) hybrid_search(collection <span class="syn-type">string</span>, raw_body_json <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：二分查找hybrid。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>raw_body_json</code> <span class="type">string</span></dt><dd>raw_body_json（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="MilvusClient-has_collection">
+<h2><code>(MilvusClient) has_collection</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) has_collection(name <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：判断是否具有 collection。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>name</code> <span class="type">string</span></dt><dd>名字（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="MilvusClient-describe_collection">
+<h2><code>(MilvusClient) describe_collection</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) describe_collection(name <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：执行 describe collection 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>name</code> <span class="type">string</span></dt><dd>名字（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="MilvusClient-create_partition">
+<h2><code>(MilvusClient) create_partition</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) create_partition(collection <span class="syn-type">string</span>, partition_name <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：执行 create partition 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>partition_name</code> <span class="type">string</span></dt><dd>partition_name（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="MilvusClient-drop_partition">
+<h2><code>(MilvusClient) drop_partition</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) drop_partition(collection <span class="syn-type">string</span>, partition_name <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：执行 drop partition 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>partition_name</code> <span class="type">string</span></dt><dd>partition_name（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="MilvusClient-list_partitions">
+<h2><code>(MilvusClient) list_partitions</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) list_partitions(collection <span class="syn-type">string</span>) []<span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：执行 list partitions 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]string — 切片结果</p>
+</article>
+<article class="api-item" id="const-ENCODING_GZIP">
+<h2><code>const ENCODING_GZIP</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> ENCODING_GZIP = <span class="syn-str">"gzip"</span></code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>ENCODING_GZIP</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-ENCODING_ZSTD">
+<h2><code>const ENCODING_ZSTD</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> ENCODING_ZSTD = <span class="syn-str">"zstd"</span></code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>ENCODING_ZSTD</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-ENCODING_LZ4">
+<h2><code>const ENCODING_LZ4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> ENCODING_LZ4 = <span class="syn-str">"lz4"</span></code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>ENCODING_LZ4</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="compress_entities_payload">
+<h2><code>compress_entities_payload</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> compress_entities_payload(collection &amp;<span class="syn-type">string</span>, entities &amp;[]VectorEntity, encoding <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 compress entities payload 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>collection</code> <span class="type">&amp;string</span></dt><dd>collection（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+<dt><code>entities</code> <span class="type">&amp;[]VectorEntity</span></dt><dd>entities（只读借用，调用方仍持有原值；类型 &amp;[]VectorEntity）</dd>
+<dt><code>encoding</code> <span class="type">string</span></dt><dd>encoding（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="MilvusClient-insert_compressed">
+<h2><code>(MilvusClient) insert_compressed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) insert_compressed(collection <span class="syn-type">string</span>, entities []VectorEntity, encoding <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：执行 insert compressed 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>entities</code> <span class="type">[]VectorEntity</span></dt><dd>entities（[]VectorEntity）</dd>
+<dt><code>encoding</code> <span class="type">string</span></dt><dd>encoding（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="MilvusClient-insert_lz4">
+<h2><code>(MilvusClient) insert_lz4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) insert_lz4(collection <span class="syn-type">string</span>, entities []VectorEntity) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：插入lz4。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>entities</code> <span class="type">[]VectorEntity</span></dt><dd>entities（[]VectorEntity）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="MilvusClient-upsert_compressed">
+<h2><code>(MilvusClient) upsert_compressed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) upsert_compressed(collection <span class="syn-type">string</span>, entities []VectorEntity, encoding <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：执行 upsert compressed 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>entities</code> <span class="type">[]VectorEntity</span></dt><dd>entities（[]VectorEntity）</dd>
+<dt><code>encoding</code> <span class="type">string</span></dt><dd>encoding（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="MilvusClient-upsert_lz4">
+<h2><code>(MilvusClient) upsert_lz4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c MilvusClient) upsert_lz4(collection <span class="syn-type">string</span>, entities []VectorEntity) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>MilvusClient</code> 上的操作：执行 upsert lz4 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；按值接收。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>entities</code> <span class="type">[]VectorEntity</span></dt><dd>entities（[]VectorEntity）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-MilvusPool-insert_compressed">
+<h2><code>(&amp;MilvusPool) insert_compressed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) insert_compressed(collection <span class="syn-type">string</span>, entities []VectorEntity, encoding <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：执行 insert compressed 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>entities</code> <span class="type">[]VectorEntity</span></dt><dd>entities（[]VectorEntity）</dd>
+<dt><code>encoding</code> <span class="type">string</span></dt><dd>encoding（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-MilvusPool-insert_lz4">
+<h2><code>(&amp;MilvusPool) insert_lz4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) insert_lz4(collection <span class="syn-type">string</span>, entities []VectorEntity) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：插入lz4。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>entities</code> <span class="type">[]VectorEntity</span></dt><dd>entities（[]VectorEntity）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-MilvusPool-upsert_compressed">
+<h2><code>(&amp;MilvusPool) upsert_compressed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) upsert_compressed(collection <span class="syn-type">string</span>, entities []VectorEntity, encoding <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：执行 upsert compressed 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>entities</code> <span class="type">[]VectorEntity</span></dt><dd>entities（[]VectorEntity）</dd>
+<dt><code>encoding</code> <span class="type">string</span></dt><dd>encoding（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-MilvusPool-upsert_lz4">
+<h2><code>(&amp;MilvusPool) upsert_lz4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) upsert_lz4(collection <span class="syn-type">string</span>, entities []VectorEntity) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：执行 upsert lz4 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>entities</code> <span class="type">[]VectorEntity</span></dt><dd>entities（[]VectorEntity）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="struct-MilvusPool">
+<h2><code>struct MilvusPool</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> MilvusPool {
+    <span class="syn-kw">pub</span> client MilvusClient
+    <span class="syn-kw">pub</span> state <span class="syn-kw">chan</span> pool.State
+    <span class="syn-kw">pub</span> max_idle <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>Milvus 连接池管理器，并发安全地维护和调度复用套接字连接。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>client</code> <span class="type">MilvusClient</span></dt><dd>字段（MilvusClient）</dd>
+<dt><code>state</code> <span class="type">chan pool.State</span></dt><dd>字段（通道；类型 chan pool.State）</dd>
+<dt><code>max_idle</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+</dl>
+</article>
+<article class="api-item" id="open_pool">
+<h2><code>open_pool</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> open_pool(endpoint <span class="syn-type">string</span>, max_idle <span class="syn-type">int</span>) MilvusPool</code></pre></div>
+<h3>用途</h3>
+<p>执行 open pool 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint（string）</dd>
+<dt><code>max_idle</code> <span class="type">int</span></dt><dd>max_idle（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MilvusPool — 该类型的值</p>
+<p><a href="#example-9fc314ee3f66">查看用法示例</a></p>
+</article>
+<article class="api-item" id="new_pool">
+<h2><code>new_pool</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_pool(endpoint <span class="syn-type">string</span>, max_idle <span class="syn-type">int</span>) MilvusPool</code></pre></div>
+<h3>用途</h3>
+<p>构造 pool。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint（string）</dd>
+<dt><code>max_idle</code> <span class="type">int</span></dt><dd>max_idle（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MilvusPool — 该类型的值</p>
+</article>
+<article class="api-item" id="open_pool_auth">
+<h2><code>open_pool_auth</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> open_pool_auth(endpoint <span class="syn-type">string</span>, token <span class="syn-type">string</span>, max_idle <span class="syn-type">int</span>) MilvusPool</code></pre></div>
+<h3>用途</h3>
+<p>执行 open pool auth 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint（string）</dd>
+<dt><code>token</code> <span class="type">string</span></dt><dd>token（string）</dd>
+<dt><code>max_idle</code> <span class="type">int</span></dt><dd>max_idle（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MilvusPool — 该类型的值</p>
+</article>
+<article class="api-item" id="new_pool_auth">
+<h2><code>new_pool_auth</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_pool_auth(endpoint <span class="syn-type">string</span>, token <span class="syn-type">string</span>, max_idle <span class="syn-type">int</span>) MilvusPool</code></pre></div>
+<h3>用途</h3>
+<p>构造 pool auth。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint（string）</dd>
+<dt><code>token</code> <span class="type">string</span></dt><dd>token（string）</dd>
+<dt><code>max_idle</code> <span class="type">int</span></dt><dd>max_idle（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>MilvusPool — 该类型的值</p>
+</article>
+<article class="api-item" id="--MilvusPool-set_insecure_skip_verify">
+<h2><code>($&amp;MilvusPool) set_insecure_skip_verify</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>MilvusPool) set_insecure_skip_verify(skip <span class="syn-type">bool</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;MilvusPool</code> 上的操作：设置 insecure skip verify。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>skip</code> <span class="type">bool</span></dt><dd>skip（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="--MilvusPool-set_tls_pem">
+<h2><code>($&amp;MilvusPool) set_tls_pem</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>MilvusPool) set_tls_pem(root_ca_pem <span class="syn-type">string</span>, cert_pem <span class="syn-type">string</span>, key_pem <span class="syn-type">string</span>, insecure_skip_verify <span class="syn-type">bool</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;MilvusPool</code> 上的操作：设置 tls pem。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>root_ca_pem</code> <span class="type">string</span></dt><dd>root_ca_pem（string）</dd>
+<dt><code>cert_pem</code> <span class="type">string</span></dt><dd>cert_pem（string）</dd>
+<dt><code>key_pem</code> <span class="type">string</span></dt><dd>key_pem（string）</dd>
+<dt><code>insecure_skip_verify</code> <span class="type">bool</span></dt><dd>insecure_skip_verify（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-MilvusPool-is_closed">
+<h2><code>(&amp;MilvusPool) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：判断是否 closed。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-MilvusPool-plain_idle_count">
+<h2><code>(&amp;MilvusPool) plain_idle_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) plain_idle_count() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：执行 plain idle count 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-MilvusPool-tls_idle_count">
+<h2><code>(&amp;MilvusPool) tls_idle_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) tls_idle_count() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：执行 tls idle count 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-MilvusPool-idle_count">
+<h2><code>(&amp;MilvusPool) idle_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) idle_count() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：执行 idle count 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-MilvusPool-set_idle_ttl_ns">
+<h2><code>(&amp;MilvusPool) set_idle_ttl_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) set_idle_ttl_ns(ttl_ns <span class="syn-type">int</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：设置 idle ttl ns。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>ttl_ns</code> <span class="type">int</span></dt><dd>ttl_ns（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-MilvusPool-idle_ttl_ns">
+<h2><code>(&amp;MilvusPool) idle_ttl_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) idle_ttl_ns() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：执行 idle ttl ns 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-MilvusPool-evict_expired">
+<h2><code>(&amp;MilvusPool) evict_expired</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) evict_expired() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：执行 evict expired 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-MilvusPool-seed_fd">
+<h2><code>(&amp;MilvusPool) seed_fd</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) seed_fd(fd <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：执行 seed fd 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>fd</code> <span class="type">int</span></dt><dd>文件描述符（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-MilvusPool-seed_tls_conn">
+<h2><code>(&amp;MilvusPool) seed_tls_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) seed_tls_conn(conn transport.Conn) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：执行 seed tls conn 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>conn</code> <span class="type">transport.Conn</span></dt><dd>conn（transport.Conn）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-MilvusPool-get">
+<h2><code>(&amp;MilvusPool) get</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) get() MilvusClient</code></pre></div>
+<h3>用途</h3>
+<p>在 <code>&amp;MilvusPool</code> 上执行 <code>get</code> 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>MilvusClient — 该类型的值</p>
+</article>
+<article class="api-item" id="-MilvusPool-dup">
+<h2><code>(&amp;MilvusPool) dup</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) dup() MilvusPool</code></pre></div>
+<h3>用途</h3>
+<p>创建并返回持有独立状态或底层的副本对象。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>MilvusPool — 该类型的值</p>
+</article>
+<article class="api-item" id="-MilvusPool-get_conn">
+<h2><code>(&amp;MilvusPool) get_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) get_conn() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：读取 conn。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-MilvusPool-put_conn">
+<h2><code>(&amp;MilvusPool) put_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) put_conn(fd <span class="syn-type">int</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：执行 put conn 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>fd</code> <span class="type">int</span></dt><dd>文件描述符（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-MilvusPool-discard_conn">
+<h2><code>(&amp;MilvusPool) discard_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) discard_conn(fd <span class="syn-type">int</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：丢弃连接。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>fd</code> <span class="type">int</span></dt><dd>文件描述符（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-MilvusPool-search">
+<h2><code>(&amp;MilvusPool) search</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) search(collection <span class="syn-type">string</span>, query_vec []<span class="syn-type">string</span>, limit <span class="syn-type">int</span>) SearchResult</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：二分查找。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>query_vec</code> <span class="type">[]string</span></dt><dd>query_vec（[]string）</dd>
+<dt><code>limit</code> <span class="type">int</span></dt><dd>limit（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>SearchResult — 该类型的值</p>
+</article>
+<article class="api-item" id="-MilvusPool-list_collections">
+<h2><code>(&amp;MilvusPool) list_collections</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) list_collections() []<span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：执行 list collections 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>[]string — 切片结果</p>
+</article>
+<article class="api-item" id="-MilvusPool-close">
+<h2><code>(&amp;MilvusPool) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) close()</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：关闭资源。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-MilvusClient-is_closed">
+<h2><code>(&amp;MilvusClient) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;MilvusClient) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusClient</code> 上的操作：判断是否 closed。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-MilvusClient-probe_http">
+<h2><code>(&amp;MilvusClient) probe_http</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;MilvusClient) probe_http() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusClient</code> 上的操作：执行 probe http 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-MilvusClient-seed_conn">
+<h2><code>(&amp;MilvusClient) seed_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;MilvusClient) seed_conn(conn transport.Conn) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusClient</code> 上的操作：种子连接。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;MilvusClient</span></dt><dd>本次调用使用的 <code>MilvusClient</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>conn</code> <span class="type">transport.Conn</span></dt><dd>conn（transport.Conn）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--MilvusPool-set_tls_server_name">
+<h2><code>($&amp;MilvusPool) set_tls_server_name</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>MilvusPool) set_tls_server_name(name <span class="syn-type">string</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;MilvusPool</code> 上的操作：设置 tls server name。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>name</code> <span class="type">string</span></dt><dd>名字（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-MilvusPool-set_ping_on_borrow">
+<h2><code>(&amp;MilvusPool) set_ping_on_borrow</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) set_ping_on_borrow(enable <span class="syn-type">bool</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：设置 ping on borrow。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>enable</code> <span class="type">bool</span></dt><dd>enable（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-MilvusPool-ping_on_borrow">
+<h2><code>(&amp;MilvusPool) ping_on_borrow</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) ping_on_borrow() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：执行 ping on borrow 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-MilvusPool-set_timeout_ns">
+<h2><code>(&amp;MilvusPool) set_timeout_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) set_timeout_ns(ns <span class="syn-type">int</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：设置 timeout ns。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>ns</code> <span class="type">int</span></dt><dd>ns（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-MilvusPool-timeout_ns">
+<h2><code>(&amp;MilvusPool) timeout_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) timeout_ns() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：超时纳秒。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-MilvusPool-set_max_retries">
+<h2><code>(&amp;MilvusPool) set_max_retries</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) set_max_retries(n <span class="syn-type">int</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：设置 max retries。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>数量、长度或上限（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-MilvusPool-max_retries">
+<h2><code>(&amp;MilvusPool) max_retries</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) max_retries() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：执行 max retries 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-MilvusPool-ping">
+<h2><code>(&amp;MilvusPool) ping</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) ping() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>发送心跳保活探测请求，检测连接活性与服务可用性。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-MilvusPool-probe_http">
+<h2><code>(&amp;MilvusPool) probe_http</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) probe_http() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：执行 probe http 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-MilvusPool-create_collection">
+<h2><code>(&amp;MilvusPool) create_collection</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) create_collection(cfg CollectionConfig) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：执行 create collection 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>cfg</code> <span class="type">CollectionConfig</span></dt><dd>cfg（CollectionConfig）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-MilvusPool-drop_collection">
+<h2><code>(&amp;MilvusPool) drop_collection</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) drop_collection(name <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：执行 drop collection 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>name</code> <span class="type">string</span></dt><dd>名字（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-MilvusPool-insert">
+<h2><code>(&amp;MilvusPool) insert</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) insert(collection <span class="syn-type">string</span>, entities []VectorEntity) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：插入。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>entities</code> <span class="type">[]VectorEntity</span></dt><dd>entities（[]VectorEntity）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-MilvusPool-upsert">
+<h2><code>(&amp;MilvusPool) upsert</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) upsert(collection <span class="syn-type">string</span>, entities []VectorEntity) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>在 <code>&amp;MilvusPool</code> 上执行 <code>upsert</code> 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>entities</code> <span class="type">[]VectorEntity</span></dt><dd>entities（[]VectorEntity）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-MilvusPool-search_filtered">
+<h2><code>(&amp;MilvusPool) search_filtered</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) search_filtered(collection <span class="syn-type">string</span>, query_vec []<span class="syn-type">string</span>, filter <span class="syn-type">string</span>, limit <span class="syn-type">int</span>, offset <span class="syn-type">int</span>, output_fields []<span class="syn-type">string</span>) SearchResult</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：执行 search filtered 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>query_vec</code> <span class="type">[]string</span></dt><dd>query_vec（[]string）</dd>
+<dt><code>filter</code> <span class="type">string</span></dt><dd>filter（string）</dd>
+<dt><code>limit</code> <span class="type">int</span></dt><dd>limit（int）</dd>
+<dt><code>offset</code> <span class="type">int</span></dt><dd>偏移（int）</dd>
+<dt><code>output_fields</code> <span class="type">[]string</span></dt><dd>output_fields（[]string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>SearchResult — 该类型的值</p>
+</article>
+<article class="api-item" id="-MilvusPool-delete_by_filter">
+<h2><code>(&amp;MilvusPool) delete_by_filter</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) delete_by_filter(collection <span class="syn-type">string</span>, filter <span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：执行 delete by filter 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>filter</code> <span class="type">string</span></dt><dd>filter（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-MilvusPool-query">
+<h2><code>(&amp;MilvusPool) query</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;MilvusPool) query(collection <span class="syn-type">string</span>, filter <span class="syn-type">string</span>, output_fields []<span class="syn-type">string</span>, limit <span class="syn-type">int</span>, offset <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;MilvusPool</code> 上的操作：查询串。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;MilvusPool</span></dt><dd>本次调用使用的 <code>MilvusPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>collection</code> <span class="type">string</span></dt><dd>collection（string）</dd>
+<dt><code>filter</code> <span class="type">string</span></dt><dd>filter（string）</dd>
+<dt><code>output_fields</code> <span class="type">[]string</span></dt><dd>output_fields（[]string）</dd>
+<dt><code>limit</code> <span class="type">int</span></dt><dd>limit（int）</dd>
+<dt><code>offset</code> <span class="type">int</span></dt><dd>偏移（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="const-MAX_REQUEST_BODY_BYTES">
+<h2><code>const MAX_REQUEST_BODY_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_REQUEST_BODY_BYTES = 16777216</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_REQUEST_BODY_BYTES</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_VECTOR_DIM">
+<h2><code>const MAX_VECTOR_DIM</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_VECTOR_DIM = 65536</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_VECTOR_DIM</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_BATCH_ENTITIES">
+<h2><code>const MAX_BATCH_ENTITIES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_BATCH_ENTITIES = 10000</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_BATCH_ENTITIES</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="struct-CollectionConfig">
+<h2><code>struct CollectionConfig</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> CollectionConfig {
+    <span class="syn-kw">pub</span> name <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> dimension <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> metric_type <span class="syn-type">string</span> <span class="syn-cmt">// "COSINE", "L2", "IP"</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>Milvus 配置参数与选项集合。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>name</code> <span class="type">string</span></dt><dd>名字</dd>
+<dt><code>dimension</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>metric_type</code> <span class="type">string // &quot;COSINE&quot;, &quot;L2&quot;, &quot;IP&quot;</span></dt><dd>字段（string // &quot;COSINE&quot;, &quot;L2&quot;, &quot;IP&quot;）</dd>
+</dl>
+<p><a href="#example-9fc314ee3f66">查看用法示例</a></p>
+</article>
+<article class="api-item" id="struct-VectorEntity">
+<h2><code>struct VectorEntity</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> VectorEntity {
+    <span class="syn-kw">pub</span> id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> vector []<span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> text <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 id、vector、text 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>id</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>vector</code> <span class="type">[]string</span></dt><dd>字段（[]string）</dd>
+<dt><code>text</code> <span class="type">string</span></dt><dd>文本</dd>
+</dl>
+<p><a href="#example-9fc314ee3f66">查看用法示例</a></p>
+</article>
+<article class="api-item" id="struct-SearchHit">
+<h2><code>struct SearchHit</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> SearchHit {
+    <span class="syn-kw">pub</span> id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> distance <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> text <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 id、distance、text 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>id</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>distance</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>text</code> <span class="type">string</span></dt><dd>文本</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-SearchResult">
+<h2><code>struct SearchResult</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> SearchResult {
+    <span class="syn-kw">pub</span> hits []SearchHit
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 hits 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>hits</code> <span class="type">[]SearchHit</span></dt><dd>字段（[]SearchHit）</dd>
+</dl>
+</article>

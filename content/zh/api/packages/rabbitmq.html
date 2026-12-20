@@ -1,0 +1,2350 @@
+<!--title: #github.com/xulang-org/packages/rabbitmq-->
+<p class="crumb">API</p>
+<h1><code>#github.com/xulang-org/packages/rabbitmq</code></h1>
+<!--xu-api-version: 0.19.2-->
+<p class="banner">Xu {{xu_version}} API</p>
+<p class="meta">导入方式: <code>rabbitmq #github.com/xulang-org/packages/rabbitmq</code></p>
+<p class="meta">公开 API: 40 函数, 97 方法, 10 类型, 19 常量, 0 方法集</p>
+<p class="lead">扩展包 <code>rabbitmq #github.com/xulang-org/packages/rabbitmq</code>，由模块 github.com/xulang-org/packages 提供。</p>
+<p class="note">github.com/xulang-org/packages · <a href="/zh/docs/packages">安装与使用</a></p>
+<p><a href="#examples">示例代码</a> · <a href="#api-declarations">API 声明</a></p>
+<section class="api-examples" id="examples">
+<h2>示例代码</h2>
+<p>以下源码来自官方 examples 仓库，可复制或下载。请在完整工程中使用本地 Xu SDK 运行；网络、数据库和桌面示例需要对应的服务或资源。</p>
+<details class="api-example" id="example-ff3fe2818afd" open>
+<summary><code>37_standalone_rabbitmq/main.xu</code></summary>
+<p class="meta">所需 SDK：Xu 0.19.0 · <a href="https://github.com/xulang-org/examples/tree/1a10e07caffc8037d57371a561e1bc43a3bf47ad/37_standalone_rabbitmq">完整工程</a> · <a href="/api-examples/sources/37_standalone_rabbitmq/main.xu" download>下载源码</a></p>
+<div class="code-block-wrapper xu-local-only"><div class="code-block-header"><span>Xu</span><span>本地 SDK 示例</span></div><pre tabindex="0" aria-label="37_standalone_rabbitmq/main.xu"><code class="language-xu">@main
+
+rabbitmq <span class="syn-import"><span class="hash">#</span>github</span>.com/xulang-org/packages/rabbitmq
+<span class="syn-import"><span class="hash">#</span>errors</span>
+
+<span class="syn-kw">fn</span> verify_rabbitmq_basic() {
+    println(<span class="syn-str">"--- 1. Testing RabbitMQ Client AMQP 0-9-1 Basic Operations ---"</span>)
+    $client <span class="syn-flow">:=</span> rabbitmq.open(<span class="syn-str">"127.0.0.1"</span>, 5672, <span class="syn-str">"guest"</span>, <span class="syn-str">"guest"</span>, <span class="syn-str">"/"</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] RabbitMQ connect failed: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] RabbitMQ AMQP Handshake &amp; Channel Open succeeded."</span>)
+
+    <span class="syn-cmt">// 1. Declare Queue</span>
+    queue_name <span class="syn-flow">:=</span> <span class="syn-str">"xu_test_queue"</span>
+    client.declare_queue(queue_name + <span class="syn-str">""</span>, true) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] declare_queue failed: "</span> + err.msg())
+        client.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Queue '"</span> + queue_name + <span class="syn-str">"' declared."</span>)
+
+    <span class="syn-cmt">// 2. Publish Message</span>
+    msg <span class="syn-flow">:=</span> <span class="syn-str">"Antigravity RabbitMQ AMQP test message from Xu Language!"</span>
+    println(<span class="syn-str">"   Publishing message to queue '"</span> + queue_name + <span class="syn-str">"'..."</span>)
+    client.publish(<span class="syn-str">""</span>, queue_name + <span class="syn-str">""</span>, msg + <span class="syn-str">""</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] publish failed: "</span> + err.msg())
+        client.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Message published."</span>)
+
+    <span class="syn-cmt">// 3. Get / Consume Message</span>
+    println(<span class="syn-str">"   Consuming message via Basic.Get..."</span>)
+    got <span class="syn-flow">:=</span> client.get(queue_name + <span class="syn-str">""</span>, true) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] get failed: "</span> + err.msg())
+        client.close()
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   Retrieved message: "</span> + got)
+    <span class="syn-kw">if</span> got == msg {
+        println(<span class="syn-str">"   [PASS] Retrieved message matches published content exactly!"</span>)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [FAIL] Message mismatch: "</span> + got)
+    }
+
+    client.close()
+    println(<span class="syn-str">"   [PASS] Client closed cleanly."</span>)
+}
+
+<span class="syn-kw">fn</span> verify_rabbitmq_pool() {
+    println(<span class="syn-str">"\n--- 2. Testing RabbitMQ Connection Pool ---"</span>)
+    $p <span class="syn-flow">:=</span> rabbitmq.open_pool(<span class="syn-str">"127.0.0.1"</span>, 5672, <span class="syn-str">"guest"</span>, <span class="syn-str">"guest"</span>, <span class="syn-str">"/"</span>, 5)
+
+    <span class="syn-cmt">// 1. Connection Reuse Test</span>
+    $c1 <span class="syn-flow">:=</span> p.get() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Failed to get c1: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    fd1 <span class="syn-flow">:=</span> c1.fd
+    println(<span class="syn-str">"   Borrow 1 fd: "</span> + str(fd1))
+    p.put(c1)
+
+    $c2 <span class="syn-flow">:=</span> p.get() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Failed to get c2: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    fd2 <span class="syn-flow">:=</span> c2.fd
+    println(<span class="syn-str">"   Borrow 2 (after return) fd: "</span> + str(fd2))
+    <span class="syn-kw">if</span> fd1 == fd2 {
+        println(<span class="syn-str">"   [PASS] Connection reused successfully (fd "</span> + str(fd1) + <span class="syn-str">" == "</span> + str(fd2) + <span class="syn-str">")"</span>)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [WARN] Different fd allocated: "</span> + str(fd1) + <span class="syn-str">" vs "</span> + str(fd2))
+    }
+
+    <span class="syn-cmt">// 2. Multi-connection concurrent borrow</span>
+    $c3 <span class="syn-flow">:=</span> p.get() <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Failed to get c3: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    fd3 <span class="syn-flow">:=</span> c3.fd
+    println(<span class="syn-str">"   Borrow 3 (concurrently) fd: "</span> + str(fd3))
+    <span class="syn-kw">if</span> fd2 != fd3 {
+        println(<span class="syn-str">"   [PASS] Concurrently allocated distinct fds ("</span> + str(fd2) + <span class="syn-str">" != "</span> + str(fd3) + <span class="syn-str">")"</span>)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [FAIL] Expected distinct fds for concurrent connections!"</span>)
+    }
+    p.put(c2)
+    p.put(c3)
+
+    <span class="syn-cmt">// 3. Delegated operations via pool</span>
+    println(<span class="syn-str">"   Testing delegated operations via pool..."</span>)
+    pool_queue <span class="syn-flow">:=</span> <span class="syn-str">"xu_pool_queue"</span>
+    p.declare_queue(pool_queue + <span class="syn-str">""</span>, true) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool declare_queue failed: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Pool declared queue: "</span> + pool_queue)
+
+    pool_msg <span class="syn-flow">:=</span> <span class="syn-str">"Pooled rabbitmq message payload from Xu"</span>
+    p.publish(<span class="syn-str">""</span>, pool_queue + <span class="syn-str">""</span>, pool_msg + <span class="syn-str">""</span>) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool publish failed: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   [PASS] Pool published message."</span>)
+
+    got_pool <span class="syn-flow">:=</span> p.get_message(pool_queue + <span class="syn-str">""</span>, true) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(<span class="syn-str">"   [FAIL] Pool get_message failed: "</span> + err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    println(<span class="syn-str">"   Retrieved via pool: "</span> + got_pool)
+    <span class="syn-kw">if</span> got_pool == pool_msg {
+        println(<span class="syn-str">"   [PASS] Pool message matches published content exactly!"</span>)
+    } <span class="syn-kw">else</span> {
+        println(<span class="syn-str">"   [FAIL] Pool message mismatch!"</span>)
+    }
+
+    p.close()
+    println(<span class="syn-str">"   [PASS] RabbitMQ Pool closed cleanly."</span>)
+}
+
+<span class="syn-kw">fn</span> main() {
+    println(<span class="syn-str">"=== Xu RabbitMQ AMQP 0-9-1 Native Driver Verification ===\n"</span>)
+    verify_rabbitmq_basic()
+    verify_rabbitmq_pool()
+    println(<span class="syn-str">"\n[RABBITMQ VERIFICATION 100% COMPLETED]"</span>)
+}</code></pre></div>
+</details>
+</section>
+<h2 id="api-declarations">API 声明</h2>
+<article class="api-item" id="open">
+<h2><code>open</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> open(host <span class="syn-type">string</span>, port <span class="syn-type">int</span>, user <span class="syn-type">string</span>, password <span class="syn-type">string</span>, vhost <span class="syn-type">string</span>) Client</code></pre></div>
+<h3>用途</h3>
+<p>打开资源或建立网络连接。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>host</code> <span class="type">string</span></dt><dd>主机（string）</dd>
+<dt><code>port</code> <span class="type">int</span></dt><dd>端口（int）</dd>
+<dt><code>user</code> <span class="type">string</span></dt><dd>user（string）</dd>
+<dt><code>password</code> <span class="type">string</span></dt><dd>password（string）</dd>
+<dt><code>vhost</code> <span class="type">string</span></dt><dd>vhost（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>Client — 该类型的值</p>
+<p><a href="#example-ff3fe2818afd">查看用法示例</a></p>
+</article>
+<article class="api-item" id="open_default">
+<h2><code>open_default</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> open_default() Client</code></pre></div>
+<h3>用途</h3>
+<p>执行 open default 操作。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>Client — 该类型的值</p>
+</article>
+<article class="api-item" id="struct-Message">
+<h2><code>struct Message</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Message {
+    <span class="syn-kw">pub</span> exchange <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> routing_key <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> body <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> message_count <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 exchange、routing_key、body、message_count 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>exchange</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>正文</dd>
+<dt><code>message_count</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-Client">
+<h2><code>struct Client</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Client {
+    <span class="syn-kw">pub</span> fd <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> host <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> port <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> user <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> password <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> vhost <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> channel_id <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>Rabbitmq 客户端会话实例，维护与服务端的连接并提供操作接口。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>fd</code> <span class="type">int</span></dt><dd>文件描述符</dd>
+<dt><code>host</code> <span class="type">string</span></dt><dd>主机</dd>
+<dt><code>port</code> <span class="type">int</span></dt><dd>端口</dd>
+<dt><code>user</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>password</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>vhost</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>channel_id</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+</dl>
+</article>
+<article class="api-item" id="-Client-is_closed">
+<h2><code>(&amp;Client) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;Client) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Client</code> 上的操作：判断是否 closed。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="--Client-write_exact">
+<h2><code>($&amp;Client) write_exact</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) write_exact(data <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 write exact 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>data</code> <span class="type">string</span></dt><dd>数据（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-read_exact">
+<h2><code>($&amp;Client) read_exact</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) read_exact(n <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 read exact 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>n</code> <span class="type">int</span></dt><dd>数量、长度或上限（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="--Client-send_frame">
+<h2><code>($&amp;Client) send_frame</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) send_frame(frame_type <span class="syn-type">int</span>, channel <span class="syn-type">int</span>, payload <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 send frame 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>frame_type</code> <span class="type">int</span></dt><dd>frame_type（int）</dd>
+<dt><code>channel</code> <span class="type">int</span></dt><dd>channel（int）</dd>
+<dt><code>payload</code> <span class="type">string</span></dt><dd>payload（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-read_frame">
+<h2><code>($&amp;Client) read_frame</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) read_frame() Frame</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 read frame 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>Frame — 该类型的值</p>
+</article>
+<article class="api-item" id="connect">
+<h2><code>connect</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> connect(host <span class="syn-type">string</span>, port <span class="syn-type">int</span>, user <span class="syn-type">string</span>, password <span class="syn-type">string</span>, vhost <span class="syn-type">string</span>) Client</code></pre></div>
+<h3>用途</h3>
+<p>执行 connect 处理。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>host</code> <span class="type">string</span></dt><dd>主机（string）</dd>
+<dt><code>port</code> <span class="type">int</span></dt><dd>端口（int）</dd>
+<dt><code>user</code> <span class="type">string</span></dt><dd>user（string）</dd>
+<dt><code>password</code> <span class="type">string</span></dt><dd>password（string）</dd>
+<dt><code>vhost</code> <span class="type">string</span></dt><dd>vhost（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>Client — 该类型的值</p>
+</article>
+<article class="api-item" id="connect_from_fd">
+<h2><code>connect_from_fd</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> connect_from_fd(fd <span class="syn-type">int</span>, h <span class="syn-type">string</span>, p <span class="syn-type">int</span>, u <span class="syn-type">string</span>, pwd <span class="syn-type">string</span>, vh <span class="syn-type">string</span>) Client</code></pre></div>
+<h3>用途</h3>
+<p>执行 connect from fd 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>fd</code> <span class="type">int</span></dt><dd>文件描述符（int）</dd>
+<dt><code>h</code> <span class="type">string</span></dt><dd>高度或句柄（string）</dd>
+<dt><code>p</code> <span class="type">int</span></dt><dd>p（int）</dd>
+<dt><code>u</code> <span class="type">string</span></dt><dd>u（string）</dd>
+<dt><code>pwd</code> <span class="type">string</span></dt><dd>pwd（string）</dd>
+<dt><code>vh</code> <span class="type">string</span></dt><dd>vh（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>Client — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-declare_queue">
+<h2><code>($&amp;Client) declare_queue</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) declare_queue(queue_name <span class="syn-type">string</span>, durable <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 declare queue 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>queue_name</code> <span class="type">string</span></dt><dd>queue_name（string）</dd>
+<dt><code>durable</code> <span class="type">bool</span></dt><dd>durable（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-declare_exchange">
+<h2><code>($&amp;Client) declare_exchange</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) declare_exchange(exchange_name <span class="syn-type">string</span>, exchange_type <span class="syn-type">string</span>, durable <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 declare exchange 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>exchange_type</code> <span class="type">string</span></dt><dd>exchange_type（string）</dd>
+<dt><code>durable</code> <span class="type">bool</span></dt><dd>durable（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-bind_queue">
+<h2><code>($&amp;Client) bind_queue</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) bind_queue(queue_name <span class="syn-type">string</span>, exchange_name <span class="syn-type">string</span>, routing_key <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 bind queue 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>queue_name</code> <span class="type">string</span></dt><dd>queue_name（string）</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>routing_key（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-publish">
+<h2><code>($&amp;Client) publish</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) publish(exchange_name <span class="syn-type">string</span>, routing_key <span class="syn-type">string</span>, message_body <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>向指定的消息主题或频道广播发布消息。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>routing_key（string）</dd>
+<dt><code>message_body</code> <span class="type">string</span></dt><dd>message_body（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-get">
+<h2><code>($&amp;Client) get</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) get(queue_name <span class="syn-type">string</span>, auto_ack <span class="syn-type">bool</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>在 <code>$&amp;Client</code> 上执行 <code>get</code> 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>queue_name</code> <span class="type">string</span></dt><dd>queue_name（string）</dd>
+<dt><code>auto_ack</code> <span class="type">bool</span></dt><dd>auto_ack（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="--Client-ping">
+<h2><code>($&amp;Client) ping</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) ping() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>发送心跳保活探测请求，检测连接活性与服务可用性。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="--Client-close">
+<h2><code>($&amp;Client) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) close()</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：关闭资源。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="const-ENCODING_GZIP">
+<h2><code>const ENCODING_GZIP</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> ENCODING_GZIP = <span class="syn-str">"gzip"</span></code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>ENCODING_GZIP</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-ENCODING_ZSTD">
+<h2><code>const ENCODING_ZSTD</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> ENCODING_ZSTD = <span class="syn-str">"zstd"</span></code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>ENCODING_ZSTD</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-ENCODING_LZ4">
+<h2><code>const ENCODING_LZ4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> ENCODING_LZ4 = <span class="syn-str">"lz4"</span></code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>ENCODING_LZ4</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="compress_delivery_payload">
+<h2><code>compress_delivery_payload</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> compress_delivery_payload(data &amp;<span class="syn-type">string</span>, encoding <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 compress delivery payload 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>data</code> <span class="type">&amp;string</span></dt><dd>数据（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+<dt><code>encoding</code> <span class="type">string</span></dt><dd>encoding（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="decompress_delivery_limit">
+<h2><code>decompress_delivery_limit</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decompress_delivery_limit(d &amp;Delivery, max_bytes <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 decompress delivery limit 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>d</code> <span class="type">&amp;Delivery</span></dt><dd>d（只读借用，调用方仍持有原值；类型 &amp;Delivery）</dd>
+<dt><code>max_bytes</code> <span class="type">int</span></dt><dd>max_bytes（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="compressed_publish_properties">
+<h2><code>compressed_publish_properties</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> compressed_publish_properties(encoding <span class="syn-type">string</span>, content_type <span class="syn-type">string</span>) PublishProperties</code></pre></div>
+<h3>用途</h3>
+<p>执行 compressed publish properties 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>encoding</code> <span class="type">string</span></dt><dd>encoding（string）</dd>
+<dt><code>content_type</code> <span class="type">string</span></dt><dd>content_type（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>PublishProperties — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-publish_compressed">
+<h2><code>($&amp;Client) publish_compressed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) publish_compressed(exchange_name <span class="syn-type">string</span>, routing_key <span class="syn-type">string</span>, body <span class="syn-type">string</span>, encoding <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 publish compressed 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>routing_key（string）</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>正文（string）</dd>
+<dt><code>encoding</code> <span class="type">string</span></dt><dd>encoding（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-publish_lz4">
+<h2><code>($&amp;Client) publish_lz4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) publish_lz4(exchange_name <span class="syn-type">string</span>, routing_key <span class="syn-type">string</span>, body <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 publish lz4 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>routing_key（string）</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>正文（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--TlsClient-publish_compressed">
+<h2><code>($&amp;TlsClient) publish_compressed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>TlsClient) publish_compressed(channel_id <span class="syn-type">int</span>, exchange_name <span class="syn-type">string</span>, routing_key <span class="syn-type">string</span>, body <span class="syn-type">string</span>, encoding <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;TlsClient</code> 上的操作：执行 publish compressed 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;TlsClient</span></dt><dd>本次调用使用的 <code>TlsClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>channel_id</code> <span class="type">int</span></dt><dd>channel_id（int）</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>routing_key（string）</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>正文（string）</dd>
+<dt><code>encoding</code> <span class="type">string</span></dt><dd>encoding（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--TlsClient-publish_lz4">
+<h2><code>($&amp;TlsClient) publish_lz4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>TlsClient) publish_lz4(channel_id <span class="syn-type">int</span>, exchange_name <span class="syn-type">string</span>, routing_key <span class="syn-type">string</span>, body <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;TlsClient</code> 上的操作：执行 publish lz4 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;TlsClient</span></dt><dd>本次调用使用的 <code>TlsClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>channel_id</code> <span class="type">int</span></dt><dd>channel_id（int）</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>routing_key（string）</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>正文（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Pool-publish_compressed">
+<h2><code>(&amp;Pool) publish_compressed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) publish_compressed(exchange_name <span class="syn-type">string</span>, routing_key <span class="syn-type">string</span>, body <span class="syn-type">string</span>, encoding <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：执行 publish compressed 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>routing_key（string）</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>正文（string）</dd>
+<dt><code>encoding</code> <span class="type">string</span></dt><dd>encoding（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Pool-publish_lz4">
+<h2><code>(&amp;Pool) publish_lz4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) publish_lz4(exchange_name <span class="syn-type">string</span>, routing_key <span class="syn-type">string</span>, body <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：执行 publish lz4 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>routing_key（string）</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>正文（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-TlsPool-publish_compressed">
+<h2><code>(&amp;TlsPool) publish_compressed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;TlsPool) publish_compressed(exchange_name <span class="syn-type">string</span>, routing_key <span class="syn-type">string</span>, body <span class="syn-type">string</span>, encoding <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;TlsPool</code> 上的操作：执行 publish compressed 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>routing_key（string）</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>正文（string）</dd>
+<dt><code>encoding</code> <span class="type">string</span></dt><dd>encoding（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-TlsPool-publish_lz4">
+<h2><code>(&amp;TlsPool) publish_lz4</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;TlsPool) publish_lz4(exchange_name <span class="syn-type">string</span>, routing_key <span class="syn-type">string</span>, body <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;TlsPool</code> 上的操作：执行 publish lz4 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>routing_key（string）</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>正文（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="struct-Pool">
+<h2><code>struct Pool</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Pool {
+    <span class="syn-kw">pub</span> host <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> port <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> user <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> password <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> vhost <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> idle <span class="syn-kw">chan</span> <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> max_idle <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>Rabbitmq 连接池管理器，并发安全地维护和调度复用套接字连接。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>host</code> <span class="type">string</span></dt><dd>主机</dd>
+<dt><code>port</code> <span class="type">int</span></dt><dd>端口</dd>
+<dt><code>user</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>password</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>vhost</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>idle</code> <span class="type">chan int</span></dt><dd>字段（通道；类型 chan int）</dd>
+<dt><code>max_idle</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+</dl>
+</article>
+<article class="api-item" id="new_pool">
+<h2><code>new_pool</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_pool(host <span class="syn-type">string</span>, port <span class="syn-type">int</span>, user <span class="syn-type">string</span>, password <span class="syn-type">string</span>, vhost <span class="syn-type">string</span>, max_idle <span class="syn-type">int</span>) Pool</code></pre></div>
+<h3>用途</h3>
+<p>构造 pool。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>host</code> <span class="type">string</span></dt><dd>主机（string）</dd>
+<dt><code>port</code> <span class="type">int</span></dt><dd>端口（int）</dd>
+<dt><code>user</code> <span class="type">string</span></dt><dd>user（string）</dd>
+<dt><code>password</code> <span class="type">string</span></dt><dd>password（string）</dd>
+<dt><code>vhost</code> <span class="type">string</span></dt><dd>vhost（string）</dd>
+<dt><code>max_idle</code> <span class="type">int</span></dt><dd>max_idle（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>Pool — 该类型的值</p>
+</article>
+<article class="api-item" id="open_pool">
+<h2><code>open_pool</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> open_pool(host <span class="syn-type">string</span>, port <span class="syn-type">int</span>, user <span class="syn-type">string</span>, secret <span class="syn-type">string</span>, vhost <span class="syn-type">string</span>, max_idle <span class="syn-type">int</span>) Pool</code></pre></div>
+<h3>用途</h3>
+<p>执行 open pool 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>host</code> <span class="type">string</span></dt><dd>主机（string）</dd>
+<dt><code>port</code> <span class="type">int</span></dt><dd>端口（int）</dd>
+<dt><code>user</code> <span class="type">string</span></dt><dd>user（string）</dd>
+<dt><code>secret</code> <span class="type">string</span></dt><dd>secret（string）</dd>
+<dt><code>vhost</code> <span class="type">string</span></dt><dd>vhost（string）</dd>
+<dt><code>max_idle</code> <span class="type">int</span></dt><dd>max_idle（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>Pool — 该类型的值</p>
+<p><a href="#example-ff3fe2818afd">查看用法示例</a></p>
+</article>
+<article class="api-item" id="-Pool-dup">
+<h2><code>(&amp;Pool) dup</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) dup() Pool</code></pre></div>
+<h3>用途</h3>
+<p>创建并返回持有独立状态或底层的副本对象。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>Pool — 该类型的值</p>
+</article>
+<article class="api-item" id="-Pool-idle_count">
+<h2><code>(&amp;Pool) idle_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) idle_count() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：执行 idle count 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Pool-is_closed">
+<h2><code>(&amp;Pool) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：判断是否 closed。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-Pool-set_idle_ttl_ns">
+<h2><code>(&amp;Pool) set_idle_ttl_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) set_idle_ttl_ns(ttl_ns <span class="syn-type">int</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：设置 idle ttl ns。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>ttl_ns</code> <span class="type">int</span></dt><dd>ttl_ns（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-Pool-idle_ttl_ns">
+<h2><code>(&amp;Pool) idle_ttl_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) idle_ttl_ns() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：执行 idle ttl ns 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Pool-set_ping_on_borrow">
+<h2><code>(&amp;Pool) set_ping_on_borrow</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) set_ping_on_borrow(enable <span class="syn-type">bool</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：设置 ping on borrow。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>enable</code> <span class="type">bool</span></dt><dd>enable（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-Pool-ping_on_borrow">
+<h2><code>(&amp;Pool) ping_on_borrow</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) ping_on_borrow() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：执行 ping on borrow 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-Pool-evict_expired">
+<h2><code>(&amp;Pool) evict_expired</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) evict_expired() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：执行 evict expired 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Pool-seed_fd">
+<h2><code>(&amp;Pool) seed_fd</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) seed_fd(fd <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：执行 seed fd 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>fd</code> <span class="type">int</span></dt><dd>文件描述符（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Pool-get">
+<h2><code>(&amp;Pool) get</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) get() Client</code></pre></div>
+<h3>用途</h3>
+<p>在 <code>&amp;Pool</code> 上执行 <code>get</code> 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>Client — 该类型的值</p>
+</article>
+<article class="api-item" id="-Pool-get_conn">
+<h2><code>(&amp;Pool) get_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) get_conn() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：读取 conn。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Pool-put_conn">
+<h2><code>(&amp;Pool) put_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) put_conn(fd <span class="syn-type">int</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：执行 put conn 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>fd</code> <span class="type">int</span></dt><dd>文件描述符（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-Pool-put">
+<h2><code>(&amp;Pool) put</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) put(c Client)</code></pre></div>
+<h3>用途</h3>
+<p>写入或更新指定键对应的值数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>c</code> <span class="type">Client</span></dt><dd>字节或字符码（Client）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-Pool-close">
+<h2><code>(&amp;Pool) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) close()</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：关闭资源。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-Pool-ping">
+<h2><code>(&amp;Pool) ping</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) ping() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>发送心跳保活探测请求，检测连接活性与服务可用性。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-Pool-declare_queue">
+<h2><code>(&amp;Pool) declare_queue</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) declare_queue(queue_name <span class="syn-type">string</span>, durable <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：执行 declare queue 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>queue_name</code> <span class="type">string</span></dt><dd>queue_name（string）</dd>
+<dt><code>durable</code> <span class="type">bool</span></dt><dd>durable（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Pool-declare_exchange">
+<h2><code>(&amp;Pool) declare_exchange</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) declare_exchange(exchange_name <span class="syn-type">string</span>, exchange_type <span class="syn-type">string</span>, durable <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：执行 declare exchange 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>exchange_type</code> <span class="type">string</span></dt><dd>exchange_type（string）</dd>
+<dt><code>durable</code> <span class="type">bool</span></dt><dd>durable（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Pool-bind_queue">
+<h2><code>(&amp;Pool) bind_queue</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) bind_queue(queue_name <span class="syn-type">string</span>, exchange_name <span class="syn-type">string</span>, routing_key <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：执行 bind queue 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>queue_name</code> <span class="type">string</span></dt><dd>queue_name（string）</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>routing_key（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Pool-publish">
+<h2><code>(&amp;Pool) publish</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) publish(exchange_name <span class="syn-type">string</span>, routing_key <span class="syn-type">string</span>, body <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>向指定的消息主题或频道广播发布消息。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>routing_key（string）</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>正文（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Pool-publish_props">
+<h2><code>(&amp;Pool) publish_props</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) publish_props(exchange_name <span class="syn-type">string</span>, routing_key <span class="syn-type">string</span>, body <span class="syn-type">string</span>, props PublishProperties, mandatory <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：执行 publish props 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>routing_key（string）</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>正文（string）</dd>
+<dt><code>props</code> <span class="type">PublishProperties</span></dt><dd>props（PublishProperties）</dd>
+<dt><code>mandatory</code> <span class="type">bool</span></dt><dd>mandatory（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Pool-get_delivery">
+<h2><code>(&amp;Pool) get_delivery</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) get_delivery(queue_name <span class="syn-type">string</span>, auto_ack <span class="syn-type">bool</span>) Delivery</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：读取 delivery。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>queue_name</code> <span class="type">string</span></dt><dd>queue_name（string）</dd>
+<dt><code>auto_ack</code> <span class="type">bool</span></dt><dd>auto_ack（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>Delivery — 该类型的值</p>
+</article>
+<article class="api-item" id="-Pool-get_message">
+<h2><code>(&amp;Pool) get_message</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) get_message(queue_name <span class="syn-type">string</span>, auto_ack <span class="syn-type">bool</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：读取 message。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>queue_name</code> <span class="type">string</span></dt><dd>queue_name（string）</dd>
+<dt><code>auto_ack</code> <span class="type">bool</span></dt><dd>auto_ack（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="-Pool-purge_queue">
+<h2><code>(&amp;Pool) purge_queue</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) purge_queue(queue_name <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：执行 purge queue 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>queue_name</code> <span class="type">string</span></dt><dd>queue_name（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-Pool-delete_queue">
+<h2><code>(&amp;Pool) delete_queue</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;Pool) delete_queue(queue_name <span class="syn-type">string</span>, if_unused <span class="syn-type">bool</span>, if_empty <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;Pool</code> 上的操作：执行 delete queue 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;Pool</span></dt><dd>本次调用使用的 <code>Pool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>queue_name</code> <span class="type">string</span></dt><dd>queue_name（string）</dd>
+<dt><code>if_unused</code> <span class="type">bool</span></dt><dd>if_unused（bool）</dd>
+<dt><code>if_empty</code> <span class="type">bool</span></dt><dd>if_empty（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-TlsPool-ping">
+<h2><code>(&amp;TlsPool) ping</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;TlsPool) ping() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>发送心跳保活探测请求，检测连接活性与服务可用性。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-TlsPool-declare_queue">
+<h2><code>(&amp;TlsPool) declare_queue</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;TlsPool) declare_queue(queue_name <span class="syn-type">string</span>, durable <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;TlsPool</code> 上的操作：执行 declare queue 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>queue_name</code> <span class="type">string</span></dt><dd>queue_name（string）</dd>
+<dt><code>durable</code> <span class="type">bool</span></dt><dd>durable（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-TlsPool-publish_props">
+<h2><code>(&amp;TlsPool) publish_props</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;TlsPool) publish_props(exchange_name <span class="syn-type">string</span>, routing_key <span class="syn-type">string</span>, body <span class="syn-type">string</span>, props PublishProperties, mandatory <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;TlsPool</code> 上的操作：执行 publish props 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>routing_key（string）</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>正文（string）</dd>
+<dt><code>props</code> <span class="type">PublishProperties</span></dt><dd>props（PublishProperties）</dd>
+<dt><code>mandatory</code> <span class="type">bool</span></dt><dd>mandatory（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-TlsPool-publish">
+<h2><code>(&amp;TlsPool) publish</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;TlsPool) publish(exchange_name <span class="syn-type">string</span>, routing_key <span class="syn-type">string</span>, body <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>向指定的消息主题或频道广播发布消息。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>routing_key（string）</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>正文（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-TlsPool-get_delivery">
+<h2><code>(&amp;TlsPool) get_delivery</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;TlsPool) get_delivery(queue_name <span class="syn-type">string</span>, auto_ack <span class="syn-type">bool</span>) Delivery</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;TlsPool</code> 上的操作：读取 delivery。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>queue_name</code> <span class="type">string</span></dt><dd>queue_name（string）</dd>
+<dt><code>auto_ack</code> <span class="type">bool</span></dt><dd>auto_ack（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>Delivery — 该类型的值</p>
+</article>
+<article class="api-item" id="const-FRAME_METHOD">
+<h2><code>const FRAME_METHOD</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> FRAME_METHOD = 1</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>FRAME_METHOD</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-FRAME_HEADER">
+<h2><code>const FRAME_HEADER</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> FRAME_HEADER = 2</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>FRAME_HEADER</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-FRAME_BODY">
+<h2><code>const FRAME_BODY</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> FRAME_BODY = 3</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>FRAME_BODY</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-FRAME_HEARTBEAT">
+<h2><code>const FRAME_HEARTBEAT</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> FRAME_HEARTBEAT = 8</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>FRAME_HEARTBEAT</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-FRAME_END">
+<h2><code>const FRAME_END</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> FRAME_END = 206</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>FRAME_END</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_AMQP_FRAME_BYTES">
+<h2><code>const MAX_AMQP_FRAME_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_AMQP_FRAME_BYTES = 16777216</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_AMQP_FRAME_BYTES</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_AMQP_BODY_BYTES">
+<h2><code>const MAX_AMQP_BODY_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_AMQP_BODY_BYTES = 67108864</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_AMQP_BODY_BYTES</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_AMQP_DECOMPRESSED_BYTES">
+<h2><code>const MAX_AMQP_DECOMPRESSED_BYTES</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_AMQP_DECOMPRESSED_BYTES = 67108864</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_AMQP_DECOMPRESSED_BYTES</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_AMQP_HEARTBEAT_SKIP">
+<h2><code>const MAX_AMQP_HEARTBEAT_SKIP</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_AMQP_HEARTBEAT_SKIP = 256</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_AMQP_HEARTBEAT_SKIP</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-MAX_AMQP_HEADERS">
+<h2><code>const MAX_AMQP_HEADERS</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> MAX_AMQP_HEADERS = 256</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>MAX_AMQP_HEADERS</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-CLASS_CONNECTION">
+<h2><code>const CLASS_CONNECTION</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> CLASS_CONNECTION = 10</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>CLASS_CONNECTION</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-CLASS_CHANNEL">
+<h2><code>const CLASS_CHANNEL</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> CLASS_CHANNEL = 20</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>CLASS_CHANNEL</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-CLASS_EXCHANGE">
+<h2><code>const CLASS_EXCHANGE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> CLASS_EXCHANGE = 40</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>CLASS_EXCHANGE</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-CLASS_QUEUE">
+<h2><code>const CLASS_QUEUE</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> CLASS_QUEUE = 50</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>CLASS_QUEUE</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-CLASS_BASIC">
+<h2><code>const CLASS_BASIC</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> CLASS_BASIC = 60</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>CLASS_BASIC</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="const-CLASS_CONFIRM">
+<h2><code>const CLASS_CONFIRM</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">const</span> CLASS_CONFIRM = 85</code></pre></div>
+<h3>用途</h3>
+<p>常量 <code>CLASS_CONFIRM</code>，定义了相关的协议或算法配置参数。</p>
+</article>
+<article class="api-item" id="struct-Frame">
+<h2><code>struct Frame</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Frame {
+    <span class="syn-kw">pub</span> frame_type <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> channel <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> payload <span class="syn-type">string</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>Rabbitmq 协议数据帧结构封装。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>frame_type</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>channel</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>payload</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+</dl>
+</article>
+<article class="api-item" id="struct-PublishProperties">
+<h2><code>struct PublishProperties</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> PublishProperties {
+    <span class="syn-kw">pub</span> content_type <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> content_encoding <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> delivery_mode <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> priority <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> correlation_id <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> reply_to <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> expiration <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> message_id <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> headers map[<span class="syn-type">string</span>]<span class="syn-type">string</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 content_type、content_encoding、delivery_mode、priority、correlation_id 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>content_type</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>content_encoding</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>delivery_mode</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>priority</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>correlation_id</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>reply_to</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>expiration</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>message_id</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>headers</code> <span class="type">map[string]string</span></dt><dd>字段（map[string]string）</dd>
+</dl>
+</article>
+<article class="api-item" id="default_publish_properties">
+<h2><code>default_publish_properties</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> default_publish_properties() PublishProperties</code></pre></div>
+<h3>用途</h3>
+<p>执行 default publish properties 操作。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>PublishProperties — 该类型的值</p>
+</article>
+<article class="api-item" id="struct-Delivery">
+<h2><code>struct Delivery</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> Delivery {
+    <span class="syn-kw">pub</span> found <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> consumer_tag <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> delivery_tag <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> redelivered <span class="syn-type">bool</span>
+    <span class="syn-kw">pub</span> exchange <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> routing_key <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> message_count <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> body <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> content_type <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> content_encoding <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> correlation_id <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> reply_to <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> message_id <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> delivery_mode <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> headers map[<span class="syn-type">string</span>]<span class="syn-type">string</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 found、consumer_tag、delivery_tag、redelivered、exchange 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>found</code> <span class="type">bool</span></dt><dd>字段（bool）</dd>
+<dt><code>consumer_tag</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>delivery_tag</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>redelivered</code> <span class="type">bool</span></dt><dd>字段（bool）</dd>
+<dt><code>exchange</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>message_count</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>正文</dd>
+<dt><code>content_type</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>content_encoding</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>correlation_id</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>reply_to</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>message_id</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>delivery_mode</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>headers</code> <span class="type">map[string]string</span></dt><dd>字段（map[string]string）</dd>
+</dl>
+</article>
+<article class="api-item" id="empty_delivery">
+<h2><code>empty_delivery</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> empty_delivery() Delivery</code></pre></div>
+<h3>用途</h3>
+<p>执行 empty delivery 操作。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>Delivery — 该类型的值</p>
+</article>
+<article class="api-item" id="validate_amqp_shortstr">
+<h2><code>validate_amqp_shortstr</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> validate_amqp_shortstr(s &amp;<span class="syn-type">string</span>, label <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 validate amqp shortstr 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>源字符串（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+<dt><code>label</code> <span class="type">string</span></dt><dd>label（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="validate_amqp_headers">
+<h2><code>validate_amqp_headers</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> validate_amqp_headers(headers &amp;map[<span class="syn-type">string</span>]<span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 validate amqp headers 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>headers</code> <span class="type">&amp;map[string]string</span></dt><dd>headers（只读借用，调用方仍持有原值；类型 &amp;map[string]string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="validate_publish_properties">
+<h2><code>validate_publish_properties</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> validate_publish_properties(props &amp;PublishProperties) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 validate publish properties 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>props</code> <span class="type">&amp;PublishProperties</span></dt><dd>props（只读借用，调用方仍持有原值；类型 &amp;PublishProperties）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="is_amqp_server_close_err">
+<h2><code>is_amqp_server_close_err</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> is_amqp_server_close_err(msg &amp;<span class="syn-type">string</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>判断是否 amqp server close err。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>msg</code> <span class="type">&amp;string</span></dt><dd>消息（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="encode_i8">
+<h2><code>encode_i8</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> encode_i8(v <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>编码 i8 数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">int</span></dt><dd>值（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="encode_i16">
+<h2><code>encode_i16</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> encode_i16(v <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>编码 i16 数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">int</span></dt><dd>值（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="encode_i32">
+<h2><code>encode_i32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> encode_i32(v <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>编码 i32 数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">int</span></dt><dd>值（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="encode_i64">
+<h2><code>encode_i64</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> encode_i64(v <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>编码 i64 数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>v</code> <span class="type">int</span></dt><dd>值（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="decode_i8">
+<h2><code>decode_i8</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decode_i8(s <span class="syn-type">string</span>, off <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>解码 i8 数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">string</span></dt><dd>源字符串（string）</dd>
+<dt><code>off</code> <span class="type">int</span></dt><dd>偏移（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="decode_i16">
+<h2><code>decode_i16</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decode_i16(s <span class="syn-type">string</span>, off <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>解码 i16 数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">string</span></dt><dd>源字符串（string）</dd>
+<dt><code>off</code> <span class="type">int</span></dt><dd>偏移（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="decode_i32">
+<h2><code>decode_i32</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decode_i32(s <span class="syn-type">string</span>, off <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>解码 i32 数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">string</span></dt><dd>源字符串（string）</dd>
+<dt><code>off</code> <span class="type">int</span></dt><dd>偏移（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="decode_i32_signed">
+<h2><code>decode_i32_signed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decode_i32_signed(s &amp;<span class="syn-type">string</span>, off <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>解码 i32 signed 数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>源字符串（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+<dt><code>off</code> <span class="type">int</span></dt><dd>偏移（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="decode_i64">
+<h2><code>decode_i64</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decode_i64(s <span class="syn-type">string</span>, off <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>解码 i64 数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">string</span></dt><dd>源字符串（string）</dd>
+<dt><code>off</code> <span class="type">int</span></dt><dd>偏移（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="encode_shortstr">
+<h2><code>encode_shortstr</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> encode_shortstr(s <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>编码 shortstr 数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">string</span></dt><dd>源字符串（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="encode_longstr">
+<h2><code>encode_longstr</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> encode_longstr(s <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>编码 longstr 数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">string</span></dt><dd>源字符串（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="encode_empty_table">
+<h2><code>encode_empty_table</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> encode_empty_table() <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>编码 empty table 数据。</p>
+<h3>参数</h3>
+<p class="api-none">无需传入参数。</p>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="build_frame">
+<h2><code>build_frame</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> build_frame(frame_type <span class="syn-type">int</span>, channel <span class="syn-type">int</span>, payload <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 build frame 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>frame_type</code> <span class="type">int</span></dt><dd>frame_type（int）</dd>
+<dt><code>channel</code> <span class="type">int</span></dt><dd>channel（int）</dd>
+<dt><code>payload</code> <span class="type">string</span></dt><dd>payload（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="build_method_payload">
+<h2><code>build_method_payload</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> build_method_payload(class_id <span class="syn-type">int</span>, method_id <span class="syn-type">int</span>, arguments <span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 build method payload 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>class_id</code> <span class="type">int</span></dt><dd>class_id（int）</dd>
+<dt><code>method_id</code> <span class="type">int</span></dt><dd>method_id（int）</dd>
+<dt><code>arguments</code> <span class="type">string</span></dt><dd>arguments（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="struct-ShortStrRes">
+<h2><code>struct ShortStrRes</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> ShortStrRes {
+    <span class="syn-kw">pub</span> val <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> next <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 val、next 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>val</code> <span class="type">string</span></dt><dd>值</dd>
+<dt><code>next</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+</dl>
+</article>
+<article class="api-item" id="decode_shortstr">
+<h2><code>decode_shortstr</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decode_shortstr(s &amp;<span class="syn-type">string</span>, off <span class="syn-type">int</span>) ShortStrRes</code></pre></div>
+<h3>用途</h3>
+<p>解码 shortstr 数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>s</code> <span class="type">&amp;string</span></dt><dd>源字符串（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+<dt><code>off</code> <span class="type">int</span></dt><dd>偏移（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>ShortStrRes — 该类型的值</p>
+</article>
+<article class="api-item" id="encode_string_table">
+<h2><code>encode_string_table</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> encode_string_table(headers &amp;map[<span class="syn-type">string</span>]<span class="syn-type">string</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>编码 string table 数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>headers</code> <span class="type">&amp;map[string]string</span></dt><dd>headers（只读借用，调用方仍持有原值；类型 &amp;map[string]string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="clone_str_map">
+<h2><code>clone_str_map</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> clone_str_map(m &amp;map[<span class="syn-type">string</span>]<span class="syn-type">string</span>) map[<span class="syn-type">string</span>]<span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>执行 clone str map 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>m</code> <span class="type">&amp;map[string]string</span></dt><dd>m（只读借用，调用方仍持有原值；类型 &amp;map[string]string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>map[string]string — 该类型的值</p>
+</article>
+<article class="api-item" id="encode_basic_properties">
+<h2><code>encode_basic_properties</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> encode_basic_properties(props &amp;PublishProperties) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p>编码 basic properties 数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>props</code> <span class="type">&amp;PublishProperties</span></dt><dd>props（只读借用，调用方仍持有原值；类型 &amp;PublishProperties）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="struct-DecodedProps">
+<h2><code>struct DecodedProps</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> DecodedProps {
+    <span class="syn-kw">pub</span> content_type <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> content_encoding <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> correlation_id <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> reply_to <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> message_id <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> delivery_mode <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> headers map[<span class="syn-type">string</span>]<span class="syn-type">string</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>承载 content_type、content_encoding、correlation_id、reply_to、message_id 等属性的结构体。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>content_type</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>content_encoding</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>correlation_id</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>reply_to</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>message_id</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>delivery_mode</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>headers</code> <span class="type">map[string]string</span></dt><dd>字段（map[string]string）</dd>
+</dl>
+</article>
+<article class="api-item" id="decode_basic_properties">
+<h2><code>decode_basic_properties</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> decode_basic_properties(payload &amp;<span class="syn-type">string</span>, off <span class="syn-type">int</span>) DecodedProps</code></pre></div>
+<h3>用途</h3>
+<p>解码 basic properties 数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>payload</code> <span class="type">&amp;string</span></dt><dd>payload（只读借用，调用方仍持有原值；类型 &amp;string）</dd>
+<dt><code>off</code> <span class="type">int</span></dt><dd>偏移（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>DecodedProps — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-read_non_heartbeat_frame">
+<h2><code>($&amp;Client) read_non_heartbeat_frame</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) read_non_heartbeat_frame() Frame</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 read non heartbeat frame 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>Frame — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-open_channel">
+<h2><code>($&amp;Client) open_channel</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) open_channel(channel_id <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 open channel 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>channel_id</code> <span class="type">int</span></dt><dd>channel_id（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-basic_qos">
+<h2><code>($&amp;Client) basic_qos</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) basic_qos(prefetch_size <span class="syn-type">int</span>, prefetch_count <span class="syn-type">int</span>, global <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 basic qos 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>prefetch_size</code> <span class="type">int</span></dt><dd>prefetch_size（int）</dd>
+<dt><code>prefetch_count</code> <span class="type">int</span></dt><dd>prefetch_count（int）</dd>
+<dt><code>global</code> <span class="type">bool</span></dt><dd>global（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-confirm_select">
+<h2><code>($&amp;Client) confirm_select</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) confirm_select() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 confirm select 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="--Client-publish_props">
+<h2><code>($&amp;Client) publish_props</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) publish_props(exchange_name <span class="syn-type">string</span>, routing_key <span class="syn-type">string</span>, message_body <span class="syn-type">string</span>, props PublishProperties, mandatory <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 publish props 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>routing_key（string）</dd>
+<dt><code>message_body</code> <span class="type">string</span></dt><dd>message_body（string）</dd>
+<dt><code>props</code> <span class="type">PublishProperties</span></dt><dd>props（PublishProperties）</dd>
+<dt><code>mandatory</code> <span class="type">bool</span></dt><dd>mandatory（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-wait_confirm">
+<h2><code>($&amp;Client) wait_confirm</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) wait_confirm() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 wait confirm 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="--Client-get_delivery">
+<h2><code>($&amp;Client) get_delivery</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) get_delivery(queue_name <span class="syn-type">string</span>, auto_ack <span class="syn-type">bool</span>) Delivery</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：读取 delivery。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>queue_name</code> <span class="type">string</span></dt><dd>queue_name（string）</dd>
+<dt><code>auto_ack</code> <span class="type">bool</span></dt><dd>auto_ack（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>Delivery — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-basic_consume">
+<h2><code>($&amp;Client) basic_consume</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) basic_consume(queue_name <span class="syn-type">string</span>, consumer_tag <span class="syn-type">string</span>, no_ack <span class="syn-type">bool</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 basic consume 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>queue_name</code> <span class="type">string</span></dt><dd>queue_name（string）</dd>
+<dt><code>consumer_tag</code> <span class="type">string</span></dt><dd>consumer_tag（string）</dd>
+<dt><code>no_ack</code> <span class="type">bool</span></dt><dd>no_ack（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="--Client-basic_cancel">
+<h2><code>($&amp;Client) basic_cancel</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) basic_cancel(consumer_tag <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 basic cancel 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>consumer_tag</code> <span class="type">string</span></dt><dd>consumer_tag（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-next_delivery">
+<h2><code>($&amp;Client) next_delivery</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) next_delivery() Delivery</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 next delivery 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>Delivery — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-basic_ack">
+<h2><code>($&amp;Client) basic_ack</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) basic_ack(delivery_tag <span class="syn-type">int</span>, multiple <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 basic ack 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>delivery_tag</code> <span class="type">int</span></dt><dd>delivery_tag（int）</dd>
+<dt><code>multiple</code> <span class="type">bool</span></dt><dd>multiple（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-basic_nack">
+<h2><code>($&amp;Client) basic_nack</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) basic_nack(delivery_tag <span class="syn-type">int</span>, multiple <span class="syn-type">bool</span>, requeue <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 basic nack 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>delivery_tag</code> <span class="type">int</span></dt><dd>delivery_tag（int）</dd>
+<dt><code>multiple</code> <span class="type">bool</span></dt><dd>multiple（bool）</dd>
+<dt><code>requeue</code> <span class="type">bool</span></dt><dd>requeue（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-basic_reject">
+<h2><code>($&amp;Client) basic_reject</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) basic_reject(delivery_tag <span class="syn-type">int</span>, requeue <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 basic reject 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>delivery_tag</code> <span class="type">int</span></dt><dd>delivery_tag（int）</dd>
+<dt><code>requeue</code> <span class="type">bool</span></dt><dd>requeue（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-unbind_queue">
+<h2><code>($&amp;Client) unbind_queue</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) unbind_queue(queue_name <span class="syn-type">string</span>, exchange_name <span class="syn-type">string</span>, routing_key <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 unbind queue 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>queue_name</code> <span class="type">string</span></dt><dd>queue_name（string）</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>routing_key（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-purge_queue">
+<h2><code>($&amp;Client) purge_queue</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) purge_queue(queue_name <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 purge queue 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>queue_name</code> <span class="type">string</span></dt><dd>queue_name（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-delete_queue">
+<h2><code>($&amp;Client) delete_queue</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) delete_queue(queue_name <span class="syn-type">string</span>, if_unused <span class="syn-type">bool</span>, if_empty <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 delete queue 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>queue_name</code> <span class="type">string</span></dt><dd>queue_name（string）</dd>
+<dt><code>if_unused</code> <span class="type">bool</span></dt><dd>if_unused（bool）</dd>
+<dt><code>if_empty</code> <span class="type">bool</span></dt><dd>if_empty（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--Client-delete_exchange">
+<h2><code>($&amp;Client) delete_exchange</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>Client) delete_exchange(exchange_name <span class="syn-type">string</span>, if_unused <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;Client</code> 上的操作：执行 delete exchange 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;Client</span></dt><dd>本次调用使用的 <code>Client</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>if_unused</code> <span class="type">bool</span></dt><dd>if_unused（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="struct-TlsClient">
+<h2><code>struct TlsClient</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> TlsClient {
+    <span class="syn-kw">pub</span> conn transport.Conn
+    <span class="syn-kw">pub</span> host <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> port <span class="syn-type">int</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>Rabbitmq 客户端会话实例，维护与服务端的连接并提供操作接口。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>conn</code> <span class="type">transport.Conn</span></dt><dd>字段（transport.Conn）</dd>
+<dt><code>host</code> <span class="type">string</span></dt><dd>主机</dd>
+<dt><code>port</code> <span class="type">int</span></dt><dd>端口</dd>
+</dl>
+</article>
+<article class="api-item" id="tls_connect">
+<h2><code>tls_connect</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> tls_connect(endpoint <span class="syn-type">string</span>, default_port <span class="syn-type">int</span>) TlsClient</code></pre></div>
+<h3>用途</h3>
+<p>执行 tls connect 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint（string）</dd>
+<dt><code>default_port</code> <span class="type">int</span></dt><dd>default_port（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>TlsClient — 该类型的值</p>
+</article>
+<article class="api-item" id="tls_connect_config">
+<h2><code>tls_connect_config</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> tls_connect_config(endpoint <span class="syn-type">string</span>, default_port <span class="syn-type">int</span>, cfg tls.Config) TlsClient</code></pre></div>
+<h3>用途</h3>
+<p>执行 tls connect config 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint（string）</dd>
+<dt><code>default_port</code> <span class="type">int</span></dt><dd>default_port（int）</dd>
+<dt><code>cfg</code> <span class="type">tls.Config</span></dt><dd>cfg（tls.Config）</dd>
+</dl>
+<h3>返回值</h3>
+<p>TlsClient — 该类型的值</p>
+</article>
+<article class="api-item" id="tls_connect_pem">
+<h2><code>tls_connect_pem</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> tls_connect_pem(endpoint <span class="syn-type">string</span>, default_port <span class="syn-type">int</span>, root_ca_pem <span class="syn-type">string</span>, cert_pem <span class="syn-type">string</span>, key_pem <span class="syn-type">string</span>, insecure_skip_verify <span class="syn-type">bool</span>) TlsClient</code></pre></div>
+<h3>用途</h3>
+<p>执行 tls connect pem 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint（string）</dd>
+<dt><code>default_port</code> <span class="type">int</span></dt><dd>default_port（int）</dd>
+<dt><code>root_ca_pem</code> <span class="type">string</span></dt><dd>root_ca_pem（string）</dd>
+<dt><code>cert_pem</code> <span class="type">string</span></dt><dd>cert_pem（string）</dd>
+<dt><code>key_pem</code> <span class="type">string</span></dt><dd>key_pem（string）</dd>
+<dt><code>insecure_skip_verify</code> <span class="type">bool</span></dt><dd>insecure_skip_verify（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>TlsClient — 该类型的值</p>
+</article>
+<article class="api-item" id="tls_from_conn">
+<h2><code>tls_from_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> tls_from_conn(conn transport.Conn, host <span class="syn-type">string</span>, port <span class="syn-type">int</span>) TlsClient</code></pre></div>
+<h3>用途</h3>
+<p>执行 tls from conn 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>conn</code> <span class="type">transport.Conn</span></dt><dd>conn（transport.Conn）</dd>
+<dt><code>host</code> <span class="type">string</span></dt><dd>主机（string）</dd>
+<dt><code>port</code> <span class="type">int</span></dt><dd>端口（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>TlsClient — 该类型的值</p>
+</article>
+<article class="api-item" id="-TlsClient-is_closed">
+<h2><code>(&amp;TlsClient) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c &amp;TlsClient) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;TlsClient</code> 上的操作：判断是否 closed。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">&amp;TlsClient</span></dt><dd>本次调用使用的 <code>TlsClient</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="--TlsClient-write_all">
+<h2><code>($&amp;TlsClient) write_all</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>TlsClient) write_all(data <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;TlsClient</code> 上的操作：执行 write all 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;TlsClient</span></dt><dd>本次调用使用的 <code>TlsClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>data</code> <span class="type">string</span></dt><dd>数据（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--TlsClient-read">
+<h2><code>($&amp;TlsClient) read</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>TlsClient) read(max <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;TlsClient</code> 上的操作：读出最多 max 字节。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;TlsClient</span></dt><dd>本次调用使用的 <code>TlsClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>max</code> <span class="type">int</span></dt><dd>上限（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="--TlsClient-read_exact">
+<h2><code>($&amp;TlsClient) read_exact</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>TlsClient) read_exact(need <span class="syn-type">int</span>) <span class="syn-type">string</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;TlsClient</code> 上的操作：执行 read exact 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;TlsClient</span></dt><dd>本次调用使用的 <code>TlsClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>need</code> <span class="type">int</span></dt><dd>need（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>string — 结果字符串</p>
+</article>
+<article class="api-item" id="--TlsClient-close">
+<h2><code>($&amp;TlsClient) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>TlsClient) close() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;TlsClient</code> 上的操作：关闭资源。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;TlsClient</span></dt><dd>本次调用使用的 <code>TlsClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--TlsClient-set_deadline">
+<h2><code>($&amp;TlsClient) set_deadline</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>TlsClient) set_deadline(t_ns <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;TlsClient</code> 上的操作：设置 deadline。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;TlsClient</span></dt><dd>本次调用使用的 <code>TlsClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>t_ns</code> <span class="type">int</span></dt><dd>t_ns（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--TlsClient-set_read_deadline">
+<h2><code>($&amp;TlsClient) set_read_deadline</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>TlsClient) set_read_deadline(t_ns <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;TlsClient</code> 上的操作：设置 read deadline。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;TlsClient</span></dt><dd>本次调用使用的 <code>TlsClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>t_ns</code> <span class="type">int</span></dt><dd>t_ns（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--TlsClient-set_write_deadline">
+<h2><code>($&amp;TlsClient) set_write_deadline</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>TlsClient) set_write_deadline(t_ns <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;TlsClient</code> 上的操作：设置 write deadline。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;TlsClient</span></dt><dd>本次调用使用的 <code>TlsClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>t_ns</code> <span class="type">int</span></dt><dd>t_ns（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--TlsClient-send_frame">
+<h2><code>($&amp;TlsClient) send_frame</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>TlsClient) send_frame(frame_type <span class="syn-type">int</span>, channel <span class="syn-type">int</span>, payload <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;TlsClient</code> 上的操作：执行 send frame 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;TlsClient</span></dt><dd>本次调用使用的 <code>TlsClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>frame_type</code> <span class="type">int</span></dt><dd>frame_type（int）</dd>
+<dt><code>channel</code> <span class="type">int</span></dt><dd>channel（int）</dd>
+<dt><code>payload</code> <span class="type">string</span></dt><dd>payload（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--TlsClient-read_frame">
+<h2><code>($&amp;TlsClient) read_frame</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>TlsClient) read_frame() Frame</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;TlsClient</code> 上的操作：执行 read frame 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;TlsClient</span></dt><dd>本次调用使用的 <code>TlsClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>Frame — 该类型的值</p>
+</article>
+<article class="api-item" id="--TlsClient-read_non_heartbeat_frame">
+<h2><code>($&amp;TlsClient) read_non_heartbeat_frame</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>TlsClient) read_non_heartbeat_frame() Frame</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;TlsClient</code> 上的操作：执行 read non heartbeat frame 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;TlsClient</span></dt><dd>本次调用使用的 <code>TlsClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>Frame — 该类型的值</p>
+</article>
+<article class="api-item" id="--TlsClient-handshake">
+<h2><code>($&amp;TlsClient) handshake</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>TlsClient) handshake(user <span class="syn-type">string</span>, password <span class="syn-type">string</span>, vhost <span class="syn-type">string</span>, channel_id <span class="syn-type">int</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>在 <code>$&amp;TlsClient</code> 上执行 <code>handshake</code> 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;TlsClient</span></dt><dd>本次调用使用的 <code>TlsClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>user</code> <span class="type">string</span></dt><dd>user（string）</dd>
+<dt><code>password</code> <span class="type">string</span></dt><dd>password（string）</dd>
+<dt><code>vhost</code> <span class="type">string</span></dt><dd>vhost（string）</dd>
+<dt><code>channel_id</code> <span class="type">int</span></dt><dd>channel_id（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--TlsClient-declare_queue">
+<h2><code>($&amp;TlsClient) declare_queue</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>TlsClient) declare_queue(channel_id <span class="syn-type">int</span>, queue_name <span class="syn-type">string</span>, durable <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;TlsClient</code> 上的操作：执行 declare queue 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;TlsClient</span></dt><dd>本次调用使用的 <code>TlsClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>channel_id</code> <span class="type">int</span></dt><dd>channel_id（int）</dd>
+<dt><code>queue_name</code> <span class="type">string</span></dt><dd>queue_name（string）</dd>
+<dt><code>durable</code> <span class="type">bool</span></dt><dd>durable（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--TlsClient-ping">
+<h2><code>($&amp;TlsClient) ping</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>TlsClient) ping(channel_id <span class="syn-type">int</span>) <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p>发送心跳保活探测请求，检测连接活性与服务可用性。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;TlsClient</span></dt><dd>本次调用使用的 <code>TlsClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>channel_id</code> <span class="type">int</span></dt><dd>channel_id（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="--TlsClient-publish_props">
+<h2><code>($&amp;TlsClient) publish_props</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>TlsClient) publish_props(channel_id <span class="syn-type">int</span>, exchange_name <span class="syn-type">string</span>, routing_key <span class="syn-type">string</span>, body <span class="syn-type">string</span>, props PublishProperties, mandatory <span class="syn-type">bool</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;TlsClient</code> 上的操作：执行 publish props 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;TlsClient</span></dt><dd>本次调用使用的 <code>TlsClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>channel_id</code> <span class="type">int</span></dt><dd>channel_id（int）</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>routing_key（string）</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>正文（string）</dd>
+<dt><code>props</code> <span class="type">PublishProperties</span></dt><dd>props（PublishProperties）</dd>
+<dt><code>mandatory</code> <span class="type">bool</span></dt><dd>mandatory（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--TlsClient-publish">
+<h2><code>($&amp;TlsClient) publish</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>TlsClient) publish(channel_id <span class="syn-type">int</span>, exchange_name <span class="syn-type">string</span>, routing_key <span class="syn-type">string</span>, body <span class="syn-type">string</span>) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p>向指定的消息主题或频道广播发布消息。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;TlsClient</span></dt><dd>本次调用使用的 <code>TlsClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>channel_id</code> <span class="type">int</span></dt><dd>channel_id（int）</dd>
+<dt><code>exchange_name</code> <span class="type">string</span></dt><dd>exchange_name（string）</dd>
+<dt><code>routing_key</code> <span class="type">string</span></dt><dd>routing_key（string）</dd>
+<dt><code>body</code> <span class="type">string</span></dt><dd>正文（string）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="--TlsClient-get_delivery">
+<h2><code>($&amp;TlsClient) get_delivery</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (c <span class="syn-borrow">$&amp;</span>TlsClient) get_delivery(channel_id <span class="syn-type">int</span>, queue_name <span class="syn-type">string</span>, auto_ack <span class="syn-type">bool</span>) Delivery</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;TlsClient</code> 上的操作：读取 delivery。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>c</code> <span class="type">$&amp;TlsClient</span></dt><dd>本次调用使用的 <code>TlsClient</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>channel_id</code> <span class="type">int</span></dt><dd>channel_id（int）</dd>
+<dt><code>queue_name</code> <span class="type">string</span></dt><dd>queue_name（string）</dd>
+<dt><code>auto_ack</code> <span class="type">bool</span></dt><dd>auto_ack（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>Delivery — 该类型的值</p>
+</article>
+<article class="api-item" id="struct-TlsPool">
+<h2><code>struct TlsPool</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">struct</span> TlsPool {
+    <span class="syn-kw">pub</span> host <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> port <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> addr <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> username <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> password <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> vhost <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> channel_id <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> max_idle <span class="syn-type">int</span>
+    <span class="syn-kw">pub</span> tls_server_name <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> tls_root_ca_pem <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> tls_cert_pem <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> tls_key_pem <span class="syn-type">string</span>
+    <span class="syn-kw">pub</span> tls_insecure_skip_verify <span class="syn-type">bool</span>
+}</code></pre></div>
+<h3>用途</h3>
+<p>Rabbitmq 连接池管理器，并发安全地维护和调度复用套接字连接。</p>
+<h3>公开字段</h3>
+<dl class="api-params">
+<dt><code>host</code> <span class="type">string</span></dt><dd>主机</dd>
+<dt><code>port</code> <span class="type">int</span></dt><dd>端口</dd>
+<dt><code>addr</code> <span class="type">string</span></dt><dd>地址</dd>
+<dt><code>username</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>password</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>vhost</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>channel_id</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>max_idle</code> <span class="type">int</span></dt><dd>字段（int）</dd>
+<dt><code>tls_server_name</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>tls_root_ca_pem</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>tls_cert_pem</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>tls_key_pem</code> <span class="type">string</span></dt><dd>字段（string）</dd>
+<dt><code>tls_insecure_skip_verify</code> <span class="type">bool</span></dt><dd>字段（bool）</dd>
+</dl>
+</article>
+<article class="api-item" id="new_tls_pool">
+<h2><code>new_tls_pool</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_tls_pool(endpoint <span class="syn-type">string</span>, max_idle <span class="syn-type">int</span>) TlsPool</code></pre></div>
+<h3>用途</h3>
+<p>构造 tls pool。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint（string）</dd>
+<dt><code>max_idle</code> <span class="type">int</span></dt><dd>max_idle（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>TlsPool — 该类型的值</p>
+</article>
+<article class="api-item" id="new_tls_pool_auth">
+<h2><code>new_tls_pool_auth</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> new_tls_pool_auth(endpoint <span class="syn-type">string</span>, username <span class="syn-type">string</span>, password <span class="syn-type">string</span>, vhost <span class="syn-type">string</span>, max_idle <span class="syn-type">int</span>) TlsPool</code></pre></div>
+<h3>用途</h3>
+<p>构造 tls pool auth。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>endpoint</code> <span class="type">string</span></dt><dd>endpoint（string）</dd>
+<dt><code>username</code> <span class="type">string</span></dt><dd>username（string）</dd>
+<dt><code>password</code> <span class="type">string</span></dt><dd>password（string）</dd>
+<dt><code>vhost</code> <span class="type">string</span></dt><dd>vhost（string）</dd>
+<dt><code>max_idle</code> <span class="type">int</span></dt><dd>max_idle（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>TlsPool — 该类型的值</p>
+</article>
+<article class="api-item" id="--TlsPool-set_insecure_skip_verify">
+<h2><code>($&amp;TlsPool) set_insecure_skip_verify</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>TlsPool) set_insecure_skip_verify(skip <span class="syn-type">bool</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;TlsPool</code> 上的操作：设置 insecure skip verify。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>skip</code> <span class="type">bool</span></dt><dd>skip（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="--TlsPool-set_tls_pem">
+<h2><code>($&amp;TlsPool) set_tls_pem</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p <span class="syn-borrow">$&amp;</span>TlsPool) set_tls_pem(root_ca_pem <span class="syn-type">string</span>, cert_pem <span class="syn-type">string</span>, key_pem <span class="syn-type">string</span>, insecure_skip_verify <span class="syn-type">bool</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>$&amp;TlsPool</code> 上的操作：设置 tls pem。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">$&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以独占借用传入，方法可修改它，调用方仍持有实例。</dd>
+<dt><code>root_ca_pem</code> <span class="type">string</span></dt><dd>root_ca_pem（string）</dd>
+<dt><code>cert_pem</code> <span class="type">string</span></dt><dd>cert_pem（string）</dd>
+<dt><code>key_pem</code> <span class="type">string</span></dt><dd>key_pem（string）</dd>
+<dt><code>insecure_skip_verify</code> <span class="type">bool</span></dt><dd>insecure_skip_verify（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-TlsPool-dup">
+<h2><code>(&amp;TlsPool) dup</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;TlsPool) dup() TlsPool</code></pre></div>
+<h3>用途</h3>
+<p>创建并返回持有独立状态或底层的副本对象。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>TlsPool — 该类型的值</p>
+</article>
+<article class="api-item" id="-TlsPool-is_closed">
+<h2><code>(&amp;TlsPool) is_closed</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;TlsPool) is_closed() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;TlsPool</code> 上的操作：判断是否 closed。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-TlsPool-idle_count">
+<h2><code>(&amp;TlsPool) idle_count</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;TlsPool) idle_count() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;TlsPool</code> 上的操作：执行 idle count 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-TlsPool-set_idle_ttl_ns">
+<h2><code>(&amp;TlsPool) set_idle_ttl_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;TlsPool) set_idle_ttl_ns(ttl_ns <span class="syn-type">int</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;TlsPool</code> 上的操作：设置 idle ttl ns。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>ttl_ns</code> <span class="type">int</span></dt><dd>ttl_ns（int）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-TlsPool-idle_ttl_ns">
+<h2><code>(&amp;TlsPool) idle_ttl_ns</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;TlsPool) idle_ttl_ns() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;TlsPool</code> 上的操作：执行 idle ttl ns 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-TlsPool-set_ping_on_borrow">
+<h2><code>(&amp;TlsPool) set_ping_on_borrow</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;TlsPool) set_ping_on_borrow(enable <span class="syn-type">bool</span>)</code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;TlsPool</code> 上的操作：设置 ping on borrow。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>enable</code> <span class="type">bool</span></dt><dd>enable（bool）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-TlsPool-ping_on_borrow">
+<h2><code>(&amp;TlsPool) ping_on_borrow</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;TlsPool) ping_on_borrow() <span class="syn-type">bool</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;TlsPool</code> 上的操作：执行 ping on borrow 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>bool — 是否成立</p>
+</article>
+<article class="api-item" id="-TlsPool-evict_expired">
+<h2><code>(&amp;TlsPool) evict_expired</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;TlsPool) evict_expired() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;TlsPool</code> 上的操作：执行 evict expired 操作。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-TlsPool-seed_conn">
+<h2><code>(&amp;TlsPool) seed_conn</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;TlsPool) seed_conn(conn transport.Conn) <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;TlsPool</code> 上的操作：种子连接。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>conn</code> <span class="type">transport.Conn</span></dt><dd>conn（transport.Conn）</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>
+<article class="api-item" id="-TlsPool-get">
+<h2><code>(&amp;TlsPool) get</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;TlsPool) get() TlsClient</code></pre></div>
+<h3>用途</h3>
+<p>在 <code>&amp;TlsPool</code> 上执行 <code>get</code> 操作。失败时抛出错误，调用方需处理或继续传播。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>TlsClient — 该类型的值</p>
+</article>
+<article class="api-item" id="-TlsPool-put">
+<h2><code>(&amp;TlsPool) put</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;TlsPool) put(c TlsClient)</code></pre></div>
+<h3>用途</h3>
+<p>写入或更新指定键对应的值数据。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+<dt><code>c</code> <span class="type">TlsClient</span></dt><dd>字节或字符码（TlsClient）</dd>
+</dl>
+<h3>返回值</h3>
+<p>不返回值。</p>
+</article>
+<article class="api-item" id="-TlsPool-close">
+<h2><code>(&amp;TlsPool) close</code></h2>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>API</span></div><pre><code><span class="syn-kw">pub</span> <span class="syn-kw">fn</span> (p &amp;TlsPool) close() <span class="syn-type">int</span></code></pre></div>
+<h3>用途</h3>
+<p><code>&amp;TlsPool</code> 上的操作：关闭资源。</p>
+<h3>参数</h3>
+<dl class="api-params">
+<dt><code>p</code> <span class="type">&amp;TlsPool</span></dt><dd>本次调用使用的 <code>TlsPool</code> 实例；以只读借用传入，调用方仍持有实例。</dd>
+</dl>
+<h3>返回值</h3>
+<p>int — 该类型的值</p>
+</article>

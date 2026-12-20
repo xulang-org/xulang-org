@@ -1,0 +1,32 @@
+<p class="lead">ESP32-C3 (32-bit RISC-V single-core wireless SoC) peripheral register map and <a href="/api/embedded/hal"><code>#embedded/hal</code></a>-compliant drivers for GPIO, IO_MUX, UART0, and LEDC PWM.</p>
+
+<h2>Overview</h2>
+<ul>
+    <li><strong>Hardware Register Map</strong>: Defines physical base addresses for <code>GPIO_BASE</code> (<code>0x60004000</code>), <code>IO_MUX_BASE</code> (<code>0x60009000</code>), <code>UART0_BASE</code> (<code>0x60000000</code>), <code>I2C0_BASE</code> (<code>0x60013000</code>), <code>LEDC_BASE</code> (<code>0x60019000</code>), and <code>SPI2_BASE</code> (<code>0x60024000</code>) including atomic write-1-to-set/clear offsets (<code>W1TS</code> / <code>W1TC</code>).</li>
+    <li><strong>Freestanding MMIO &amp; Hosted Simulation</strong>: Emits direct volatile 32-bit MMIO loads and stores when built with <code>--target=riscv32imac-none --profile=freestanding</code>, and falls back transparently to an in-memory <code>RegSpace</code> register bank on desktop hosts.</li>
+    <li><strong>Direct HAL Interoperability</strong>: <code>GpioPin</code>, <code>UartPort</code>, and <code>LedcChannel</code> satisfy the <code>#embedded/hal</code> peripheral method sets so generic board-independent drivers work without modification.</li>
+</ul>
+
+<h2>Examples</h2>
+
+<h3>Driving ESP32-C3 GPIO Output and 10-Bit LEDC PWM</h3>
+<div class="code-block-wrapper"><div class="code-block-header"><span>Xu</span><span>Example</span></div><pre><code>@main
+<span class="syn-import"><span class="hash">#</span>embedded/hal</span>
+<span class="syn-import"><span class="hash">#</span>embedded/chips/esp32c3</span>
+
+<span class="syn-kw">fn</span> main() {
+    $led <span class="syn-flow">:=</span> esp32c3.new_gpio_pin(esp32c3.new_reg_space(), 8, esp32c3.MODE_OUTPUT) <span class="syn-flow">&gt;&gt;&gt;</span> (err) {
+        println(err.msg())
+        <span class="syn-flow">&lt;&lt;</span>
+    }
+    _ <span class="syn-flow">:=</span> led.set_high() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    high_ok <span class="syn-flow">:=</span> led.is_set_high()
+    _ <span class="syn-flow">:=</span> led.toggle() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+
+    $pwm <span class="syn-flow">:=</span> esp32c3.new_ledc_channel(esp32c3.new_reg_space(), 0, 10) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> pwm.enable() <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    _ <span class="syn-flow">:=</span> hal.set_pwm_percent(<span class="syn-borrow">$&amp;</span>pwm, 50) <span class="syn-flow">&gt;&gt;&gt;</span> (err) { <span class="syn-flow">&lt;&lt;</span> }
+    println(<span class="syn-str">"high="</span> + str(high_ok) + <span class="syn-str">" low="</span> + str(led.is_low()) + <span class="syn-str">" duty="</span> + str(pwm.current_duty()))
+}</code></pre></div>
+
+<h2>Declarations</h2>

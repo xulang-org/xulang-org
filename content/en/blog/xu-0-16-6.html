@@ -1,0 +1,94 @@
+<!--title: Xu 0.16.6 Released: Standard Library Phases 6–7, MIR Waves 4–5, Binary Size Pruning, XACP v0.2.0-dev & Verified 6-Platform Benchmarks-->
+<!--summary: Xu 0.16.6 delivers Standard Library Phases 6–7 (ML-DSA, HPKE, Brotli, CBOR, YAML, fsnotify, io/fs, testing, embedded/hal, ESP32-C3 HAL, runtime/pprof), lands MIR and regalloc optimization waves 4–5 plus global DFE and --strip binary pruning, upgrades XACP to XUN v0.2.0-dev, hardens constant-time crypto and typed read-only consts, and achieves verified gains across all 121 workloads on 6 platforms.-->
+<p class="crumb"><a href="/blog">Blog</a></p>
+<h1>Xu 0.16.6 Released: Standard Library Phases 6–7, MIR Waves 4–5, Binary Size Pruning, XACP v0.2.0-dev &amp; Verified 6-Platform Benchmarks</h1>
+<p class="meta"><time datetime="2026-12-02">2026-12-02</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.16.6">Xu v0.16.6</a></p>
+
+<p>Xu 0.16.6 is now available! This release consolidates the <code>0.16.4</code>–<code>0.16.6</code> milestones into our official public SDK: it ships Standard Library Phases 6 and 7 (including NIST FIPS 204 ML-DSA, RFC 9180 HPKE, RFC 7932 Brotli, CBOR/YAML codecs, <code>embedded/hal</code>, ESP32-C3 HAL drivers, and <code>runtime/pprof</code>), lands MIR and register-allocation waves 4–5 alongside binary size pruning (<code>XUSYMTB2</code> / <code>--strip</code> and pre-codegen global DFE), brings XACP up to <code>XUN v0.2.0-dev</code> wire encoding, and hardens typed read-only constants and constant-time crypto boundaries.</p>
+
+<p>See the <a href="/blog/xu-0-16-3">Xu 0.16.3 release notes</a> for the OS substrate and Phase 5 libraries, and browse the updated <a href="/docs/start">documentation</a> and <a href="/api">API reference</a>.</p>
+
+<h2>1. Standard Library Phase 6 &amp; Phase 7</h2>
+<p>Phases 6 and 7 expand post-quantum cryptography, structured serialization, filesystem/testing tooling, hardware abstractions, and performance profiling — complete with bilingual API guides and verified contract examples.</p>
+<ul>
+  <li><strong>Post-Quantum &amp; Hybrid Cryptography</strong>: <a href="/api/crypto/mldsa"><code>crypto/mldsa</code></a> implements NIST FIPS 204 ML-DSA-65/87 digital signatures with context-bound verification; <a href="/api/crypto/hpke"><code>crypto/hpke</code></a> implements RFC 9180 Hybrid Public Key Encryption (<code>seal_base</code> / <code>open_base</code>).</li>
+  <li><strong>Compression &amp; Data Codecs</strong>: <a href="/api/compress/brotli"><code>compress/brotli</code></a> adds a pure-Xu RFC 7932 Brotli codec with configurable compression levels and streaming wrappers; <a href="/api/encoding/cbor"><code>encoding/cbor</code></a> provides RFC 8949 deterministic CBOR encoding; <a href="/api/encoding/yaml"><code>encoding/yaml</code></a> adds a YAML 1.2 Core Schema codec.</li>
+  <li><strong>Filesystem, Testing &amp; Profiling</strong>: <a href="/api/os/fsnotify"><code>os/fsnotify</code></a> introduces recursive/evented filesystem watching; <a href="/api/io/fs"><code>io/fs</code></a> adds <code>walk_dir</code> and <code>glob</code> traversal; <a href="/api/testing"><code>testing</code></a> expands with fuzz and benchmark runners; and <a href="/api/runtime/pprof"><code>runtime/pprof</code></a> brings deterministic call-stack profiling and SVG FlameGraph generation.</li>
+  <li><strong>Embedded HAL &amp; ESP32-C3</strong>: <a href="/api/embedded/hal"><code>embedded/hal</code></a> defines chip-agnostic peripheral interfaces and I2C/SPI transaction wrappers (including register-device helpers), while <a href="/api/embedded/chips/esp32c3"><code>embedded/chips/esp32c3</code></a> provides RISC-V ESP32-C3 GPIO, <code>IO_MUX</code>, <code>UART0</code>, and LEDC PWM HAL drivers.</li>
+</ul>
+
+<h2>2. MIR, Loop &amp; Regalloc Optimization (Waves 4–5)</h2>
+<ul>
+  <li><strong>Loop Versioning &amp; Stencil Carry Forwarding</strong>: Scaled loop versioning, canonical scaled-invariant <code>.piv</code> group coalescing for stencil carry forwarding, constant-folded slice lengths accepted in loop BCE, and small panic-loop unrolling.</li>
+  <li><strong>Interprocedural &amp; CFG Specialization</strong>: Interprocedural constant and immediate-reference propagation, dead-branch inlining, loop bitmask optimization, and local slice if-conversion.</li>
+  <li><strong>Allocation &amp; Register Allocation</strong>: Zero-allocation slice reserve patterns, <code>sret</code> constant optimization, and rematerialization-aware spill weights.</li>
+</ul>
+
+<h2>3. Binary Size Pruning &amp; XACP v0.2.0-dev</h2>
+<ul>
+  <li><strong>Global DFE &amp; Stripping</strong>: Pre-codegen global Dead Function Elimination (DFE), C-string literal interning across 8 native backends, the compact <code>XUSYMTB2</code> symbol table format, and <code>--strip</code> binary size reduction.</li>
+  <li><strong>Stdlib &amp; Runtime Trimming</strong>: Deduplicated Unicode lookup tables, compacted port tables, specialized <code>strconv.atoi</code>, and decoupled HTTP plaintext vs. buffered I/O paths with native netpoll fallbacks folded cleanly.</li>
+  <li><strong>XACP Wire Upgrade</strong>: <a href="/api/xacp"><code>#xacp</code></a> enforces <code>XUN v0.2.0-dev</code> wire encoding with a hardened CLI call interface.</li>
+</ul>
+
+<h2>4. Language, Constant-Time Crypto &amp; Soundness</h2>
+<ul>
+  <li><strong>Typed Read-Only Constants &amp; Deferred Drops</strong>: Completes typed read-only <code>const</code> semantics and deferred expression temporary drops in MIR lowering (<code>src/xu/mir/lower.xu</code>).</li>
+  <li><strong>Constant-Time Cryptography Guardrails</strong>: Marks <code>crypto/subtle</code> primitives with <code>@noinline</code> and <code>@used</code> to prevent interprocedural constant folding across secret boundaries.</li>
+  <li><strong>Backend &amp; Lowering Fixes</strong>: Guards overloaded <code>nconst</code> nodes in <code>lower.xu</code> and preserves Windows PE unwind probe frames. Public API changes remain strictly additive — no documented API is removed.</li>
+</ul>
+
+<h2>5. Benchmarks (Verified 6-Platform <code>v0.16.6</code> Run)</h2>
+<p>Measured across all 121 canonical workloads on six platforms in <a href="https://github.com/xulang-org/bench/actions/runs/46788695797">xulang-org/bench Actions Run #46788695797</a> (Xu commit <code>be9dbf96</code>, 2026-12-02), with <strong>0 Xu failures and 0 peer failures across <code>121 × 6 = 726</code> runs</strong> (<code>xu_failed_cases = 0</code>). Ratios represent <code>Xu / best peer median</code> (minimum across <code>O1</code>/<code>O2</code>/<code>O3</code> for Clang and <code>rustc</code>); lower is faster:</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Platform</th>
+      <th>Coverage</th>
+      <th>vs Clang Geomean / Median (Wins)</th>
+      <th>vs rustc Geomean / Median (Wins)</th>
+      <th>vs Go Geomean / Median (Wins)</th>
+      <th>vs Swift Geomean / Median (Wins)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>121 / 121</td><td>0.943× / 1.079× (39/116)</td><td>0.837× / 1.001× (60/120)</td><td>0.564× / 0.721× (105/121)</td><td>0.433× / 0.577× (106/116)</td></tr>
+    <tr><td>Linux ARM64</td><td>121 / 121</td><td>0.794× / 0.990× (64/116)</td><td>0.719× / 0.964× (73/120)</td><td>0.500× / 0.676× (114/121)</td><td>0.336× / 0.505× (111/114)</td></tr>
+    <tr><td>Windows ARM64</td><td>121 / 121</td><td>0.901× / 0.990× (64/116)</td><td>0.827× / 0.933× (95/120)</td><td>0.670× / 0.766× (116/121)</td><td>—</td></tr>
+    <tr><td>macOS x86_64</td><td>121 / 121</td><td>0.901× / 1.029× (54/116)</td><td>0.807× / 0.976× (67/120)</td><td>0.632× / 0.744× (96/121)</td><td>0.366× / 0.490× (105/116)</td></tr>
+    <tr><td>Linux x86_64</td><td>121 / 121</td><td>0.802× / 0.984× (61/116)</td><td>0.750× / 0.978× (67/120)</td><td>0.503× / 0.707× (111/121)</td><td>0.326× / 0.496× (109/114)</td></tr>
+    <tr><td>Windows x86_64</td><td>121 / 121</td><td>0.885× / 0.999× (59/116)</td><td>0.829× / 0.974× (70/120)</td><td>0.623× / 0.732× (110/121)</td><td>—</td></tr>
+  </tbody>
+</table></div>
+
+<p>Representative cross-domain workload medians (the parenthesis is the ratio against the best Clang <code>O1</code>/<code>O2</code>/<code>O3</code> on the same platform; the full matrix is on the <a href="/benchmarks">multi-architecture benchmark dashboard</a>):</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Workload</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>3.14 ms (0.97×)</td><td>0.36 ms (0.55×)</td><td>14.37 ms (0.97×)</td><td>4.14 ms (1.02×)</td><td>0.20 ms (0.43×)</td><td>6.99 ms (0.86×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>3.44 ms (0.29×)</td><td>0.80 ms (0.06×)</td><td>13.75 ms (0.50×)</td><td>11.76 ms (0.39×)</td><td>0.25 ms (0.03×)</td><td>5.74 ms (0.44×)</td></tr>
+    <tr><td><code>fib</code></td><td>25.48 ms (1.08×)</td><td>10.99 ms (0.87×)</td><td>23.98 ms (0.93×)</td><td>29.30 ms (1.05×)</td><td>14.46 ms (0.92×)</td><td>22.09 ms (1.05×)</td></tr>
+    <tr><td><code>matmul</code></td><td>10.32 ms (0.74×)</td><td>6.62 ms (0.74×)</td><td>20.68 ms (1.00×)</td><td>29.92 ms (0.93×)</td><td>5.73 ms (0.81×)</td><td>14.19 ms (0.98×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>13.56 ms (1.02×)</td><td>13.75 ms (0.99×)</td><td>25.22 ms (0.96×)</td><td>40.99 ms (1.28×)</td><td>14.03 ms (0.99×)</td><td>15.97 ms (1.00×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>6.35 ms (1.30×)</td><td>0.67 ms (0.37×)</td><td>15.46 ms (0.92×)</td><td>9.26 ms (1.29×)</td><td>0.58 ms (0.33×)</td><td>6.97 ms (0.81×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>5.06 ms (0.17×)</td><td>1.88 ms (0.07×)</td><td>15.96 ms (0.34×)</td><td>11.18 ms (0.09×)</td><td>1.79 ms (0.09×)</td><td>7.42 ms (0.20×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>9.35 ms (1.33×)</td><td>6.04 ms (1.22×)</td><td>20.16 ms (1.05×)</td><td>12.65 ms (1.31×)</td><td>5.45 ms (1.53×)</td><td>11.53 ms (1.31×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>25.61 ms (1.14×)</td><td>21.64 ms (1.12×)</td><td>33.71 ms (0.99×)</td><td>30.39 ms (0.98×)</td><td>22.38 ms (0.90×)</td><td>26.87 ms (0.89×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>36.46 ms (1.05×)</td><td>31.14 ms (1.15×)</td><td>45.40 ms (1.12×)</td><td>49.87 ms (1.13×)</td><td>46.06 ms (1.20×)</td><td>53.90 ms (1.25×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>24.84 ms (1.72×)</td><td>11.04 ms (1.12×)</td><td>26.24 ms (1.03×)</td><td>22.83 ms (0.50×)</td><td>12.64 ms (1.30×)</td><td>16.41 ms (1.07×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>25.23 ms</td><td>17.18 ms</td><td>30.69 ms</td><td>79.71 ms</td><td>19.20 ms</td><td>27.62 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>6. Upgrade &amp; Downloads</h2>
+<p>Upgrade compiler, standard library, and SDK tools together from the <a href="/download">Download center</a> or <a href="https://github.com/xulang-org/xu/releases/tag/v0.16.6">GitHub Releases v0.16.6</a>, and verify <a href="https://github.com/xulang-org/xu/releases/download/v0.16.6/SHA256SUMS">SHA256SUMS</a>. Rebuild your workspace with the matching <code>0.16.6</code> toolchain so compiler, standard library, and SDK utilities stay aligned.</p>

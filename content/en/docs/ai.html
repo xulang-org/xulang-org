@@ -1,0 +1,356 @@
+---
+---
+<h1>AI development and local inference</h1>
+<p class="lead">Build pure-Xu AI systems end-to-end without external C/C++ inference bindings: low-precision <code>#tensor</code> storage &amp; numerical primitives, compiler MIR SIMD tensor fusion (ARM64 NEON/SDOT &amp; x86-64 SSE2/SSSE3), the standalone pure-Xu inference and post-training engine <a href="https://github.com/xulang-org/xllm" target="_blank" rel="noopener noreferrer"><code>xllm</code></a> spun out of <code>examples/llm_engine</code> (zero-copy <code>mmap</code> CPU &amp; pure-Xu Metal <code>--gpu</code>, GGUF / SafeTensors / VLM / GBNF / LoRA / DPO / GRPO / RLVR / Distill + OpenAI/Anthropic/Ollama serving), multi-backend GPU compute (<code>gpu</code> / <code>llm_metal</code> / <code>metal</code> / <code>cuda_native</code> / <code>vulkan_native</code>), and 55 official pure-Xu packages for LLM clients, gateways, Agent/MCP/A2A, GraphRAG, guardrails, and evaluation.</p>
+
+<div class="doc-process-flow">
+  <div class="flow-header">
+    <div class="flow-title">
+      <i class="xi xi-layers"></i>
+      <span>4-Layer Pure-Xu AI Architecture</span>
+    </div>
+    <div class="flow-subtitle">From low-precision primitives and compiler MIR fusion kernels to multi-threaded local serving and multi-backend GPU</div>
+  </div>
+  <div class="flow-steps-grid">
+    <div class="flow-step-card">
+      <div class="step-badge">1</div>
+      <div class="step-body">
+        <div class="step-name"><code>#tensor</code> Storage &amp; Primitives</div>
+        <div class="step-meta"><code>F16</code> / <code>BF16</code> / <code>FP8</code>, GGML <code>Q4_0</code>–<code>Q8_K</code> blocks, strided <code>TensorView</code>, and 47 pure-Xu inference &amp; backward training ops</div>
+      </div>
+    </div>
+    <div class="flow-step-arrow"><i class="xi xi-arrow-down"></i></div>
+    <div class="flow-step-card">
+      <div class="step-badge">2</div>
+      <div class="step-body">
+        <div class="step-name">Compiler MIR Tensor Fusion</div>
+        <div class="step-meta"><code>--tensor-fusion</code> lowers pure-Xu loops directly to ARM64 NEON/SDOT &amp; x86-64 SSE2/SSSE3 kernels (including K-quant SIMD)</div>
+      </div>
+    </div>
+    <div class="flow-step-arrow"><i class="xi xi-arrow-down"></i></div>
+    <div class="flow-step-card">
+      <div class="step-badge">3</div>
+      <div class="step-body">
+        <div class="step-name"><code>xllm</code> Standalone Engine &amp; <code>serve</code></div>
+        <div class="step-meta"><code>--threads N</code> zero-copy <code>mmap</code> CPU &amp; pure-Xu Metal <code>--gpu</code> inference, VLM (<code>mmproj.gguf</code> / SafeTensors), GBNF/Schema, LoRA/RLVR training &amp; OpenAI/Anthropic/Ollama HTTP serving</div>
+      </div>
+    </div>
+    <div class="flow-step-arrow"><i class="xi xi-arrow-down"></i></div>
+    <div class="flow-step-card flow-step-highlight">
+      <div class="step-badge">4</div>
+      <div class="step-body">
+        <div class="step-name">Multi-Backend GPU &amp; <code>packages</code></div>
+        <div class="step-meta">Unified <code>gpu</code> / <code>llm_metal</code> / <code>cuda_native</code> / <code>vulkan_native</code> plus <code>openai</code>, <code>gateway</code>, <code>mcp</code>, <code>a2a</code>, <code>agent</code>, <code>rag</code>, <code>guardrails</code>, and <code>eval</code></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2 id="run">Build and run the standalone LLM engine (<code>xllm</code>)</h2>
+<p><a href="https://github.com/xulang-org/xllm" target="_blank" rel="noopener noreferrer"><code>github.com/xulang-org/xllm</code></a> is the standalone pure-Xu local LLM inference, serving, offline quantization, and LoRA post-training engine spun out of <code>examples/llm_engine</code>. It modularizes parallel CPU kernels, Metal GPU compute, model loaders, vision projectors, GBNF grammars, and quantization into pure-stdlib subpackages (<code>mt</code>, <code>gpu_metal</code>, <code>models</code>, <code>vision</code>, <code>gbnf</code>, <code>quantize</code>) with zero non-system dynamic libraries on macOS, while preserving all MIR tensor-fusion kernels in <code>main.xu</code>. Since <code>Xu v0.14.3+</code> embeds Mach-O <code>LC_CODE_SIGNATURE</code> ad-hoc signing directly on Apple Silicon builds, no manual <code>codesign</code> step is required.</p>
+
+<h3>1. Model Formats, Architectures &amp; Quantization</h3>
+<div class="doc-table-wrap" role="region" tabindex="0" aria-label="Model formats and quantization support">
+<table>
+  <thead>
+    <tr><th>Area</th><th>Supported Scope</th><th>Key Capabilities</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>GGUF v2/v3</strong></td><td><code>F32</code>, <code>F16</code>, <code>BF16</code>, <code>FP8 E4M3</code>, <code>Q4_0</code>, <code>Q4_1</code>, <code>Q5_0</code>, <code>Q5_1</code>, <code>Q8_0</code>, <code>Q2_K</code>, <code>Q3_K</code>, <code>Q4_K</code>, <code>Q5_K</code>, <code>Q6_K</code>, <code>Q4_K_M</code>, <code>Q5_K_M</code></td><td>Streaming <code>p4k4</code> packing, K-quant SIMD kernels with <code>--q8k-act</code> integer activation dots, and zero-copy <code>#tensor</code> layout</td></tr>
+    <tr><td><strong>HuggingFace / SafeTensors</strong></td><td>Single <code>model.safetensors</code> or sharded <code>model.safetensors.index.json</code> + <code>config.json</code> + <code>tokenizer.json</code></td><td><code>F32</code> / <code>F16</code> / <code>BF16</code> / <code>F8_E4M3</code> loading plus offline <code>quantize</code> export to GGUF</td></tr>
+    <tr><td><strong>Model Families &amp; Attention</strong></td><td>Llama / Qwen / Gemma-2 / Gemma-4 / Mistral / DeepSeek-V2/V3/R1 MLA / MoE / Mamba SSM / Hybrid Attention+SSM</td><td>YaRN NTK-by-parts RoPE, ChatML/Llama-3/Gemma/Mistral templates, multi-turn tool formatting, and paged KV caches</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>2. Inference, VLM &amp; Constrained Decoding</h3>
+<div class="doc-table-wrap" role="region" tabindex="0" aria-label="Inference, VLM, and constrained decoding features">
+<table>
+  <thead>
+    <tr><th>Subsystem</th><th>Key Flags / Components</th><th>Notes</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Multi-threaded CPU &amp; Metal GPU</strong></td><td><code>--threads &lt;N&gt;</code>, <code>--gpu</code>, <code>-ngl &lt;N&gt;</code> / <code>--gpu-layers &lt;N&gt;</code>, <code>--kv-dtype &lt;f32|f16|bf16|fp8_*&gt;</code></td><td>Parallelizes CPU GEMV/GEMM via work-stealing <code>@mt</code> and zero-copy <code>mmap</code>, or offloads layers to Apple Silicon Metal GPU over stdlib <code>#gpu</code> with zero-copy unified-memory weights and FP16/BF16/FP8 paged KV compression</td></tr>
+    <tr><td><strong>Multimodal VLM</strong></td><td><code>--mmproj &lt;path&gt;</code>, <code>--image &lt;path|url|data_uri|rgb:...&gt;</code></td><td>Supports both native <code>mmproj.gguf</code> (F32/F16/BF16) and SafeTensors ViT+MLP projectors, PNG/JPEG/PPM/BMP decoding, bilinear resize &amp; inline <code>&lt;image&gt;</code></td></tr>
+    <tr><td><strong>GBNF &amp; JSON Schema</strong></td><td><code>--grammar</code>, <code>--json-schema</code>, <code>--gbnf-max-branches &lt;N&gt;</code></td><td><code>VocabIndex</code> Trie + <code>GbnfMaskCache</code> acceleration; JSON Schema supports <code>$ref</code>/<code>$defs</code>, <code>allOf</code>, regex <code>pattern</code> &amp; <code>additionalProperties: false</code></td></tr>
+    <tr><td><strong>Speculative Decoding</strong></td><td><code>--draft &lt;model&gt;</code>, <code>--draft-k &lt;N&gt;</code></td><td>Lossless target verification with exact KV-cache rollback across greedy and stochastic sampling</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>3. Fine-Tuning, Alignment &amp; Model Utilities</h3>
+<div class="doc-table-wrap" role="region" tabindex="0" aria-label="Fine-tuning and CLI utility subcommands">
+<table>
+  <thead>
+    <tr><th>Subcommand</th><th>Key Flags</th><th>Capabilities</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>models</code> / <code>inspect</code> / <code>perplexity</code></td><td><code>pull hf://...</code>, <code>list</code>, <code>rm</code>, <code>--models-dir</code>, <code>--stride</code></td><td>Local HuggingFace model cache management, tensor/KV-footprint diagnostics, and sliding-window perplexity evaluation</td></tr>
+    <tr><td><code>quantize</code> / <code>merge-lora</code></td><td><code>--type q4_0|q8_0|q4_k|q5_k|q6_k|q4_k_m|q5_k_m</code></td><td>Offline SafeTensors/GGUF requantization and PEFT LoRA merging (<code>q/k/v/o/w1/w2/w3/lm_head</code>) in F32/F16/BF16</td></tr>
+    <tr><td><code>train-lora</code></td><td><code>--dataset</code>, <code>--grad-accum</code>, <code>--warmup-steps</code>, <code>--lr-schedule cosine</code>, <code>--save-ckpt</code> / <code>--resume-ckpt</code></td><td>Pure-Xu CPU <code>f32</code> SFT fine-tuning with assistant-only loss masking, grad clipping, and AdamW checkpoints</td></tr>
+    <tr><td><code>train-dpo</code> / <code>train-grpo</code> / <code>train-rlvr</code> / <code>train-distill</code></td><td><code>--dpo-beta</code>, <code>--clip-eps</code>, <code>--kl-beta</code>, <code>--verifier</code>, <code>--group-size</code>, <code>--teacher</code></td><td>Preference alignment, clipped GRPO, online verifiable-reward rollouts (<code>contains|exact|json|math</code>), and logit distillation</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>4. Serving Endpoints (<code>serve</code>)</h3>
+<div class="doc-table-wrap" role="region" tabindex="0" aria-label="HTTP serving endpoints">
+<table>
+  <thead>
+    <tr><th>API Family</th><th>Endpoints</th><th>Features</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>OpenAI-compatible</strong></td><td><code>POST /v1/completions</code>, <code>/v1/chat/completions</code>, <code>/v1/responses</code>, <code>/v1/embeddings</code>, <code>GET /v1/models</code></td><td>Continuous batching (<code>--max-slots N</code>), Bearer <code>--api-key</code>, SSE streaming, <code>delta.tool_calls</code>, <code>&lt;think&gt;</code> <code>reasoning_content</code>, and HTTP <code>response_format</code>/<code>grammar</code></td></tr>
+    <tr><td><strong>Anthropic &amp; Ollama</strong></td><td><code>POST /v1/messages</code>, <code>GET /api/tags</code>, <code>POST /api/generate</code>, <code>POST /api/chat</code></td><td>Claude Messages API compatibility plus Ollama sync &amp; <code>application/x-ndjson</code> streaming</td></tr>
+    <tr><td><strong>Health &amp; Telemetry</strong></td><td><code>GET /health</code>, <code>GET /metrics</code></td><td>Unauthenticated health check and Prometheus latency/KV/throughput metrics</td></tr>
+  </tbody>
+</table>
+</div>
+
+<pre><code>git clone https://github.com/xulang-org/xllm.git &amp;&amp; cd xllm
+make build           # Builds build/xllm with --tensor-fusion --tensor-fast-math (or make build-strict for strict IEEE rounding)
+# Xu v0.14.3+ embeds Mach-O ad-hoc signatures automatically on Apple Silicon
+
+# Manage cached local models, inspect architecture &amp; KV footprint, and compute perplexity
+./build/xllm models pull hf://Qwen/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_k_m.gguf qwen.gguf
+./build/xllm inspect qwen.gguf
+./build/xllm perplexity qwen.gguf "ids:1,2,3,4,5,6" --stride 2
+
+# Multi-threaded CPU (--threads), Metal GPU (--gpu), GBNF/JSON Schema, VLM (mmproj.gguf), and speculative decode
+./build/xllm generate qwen.gguf "Hi Paris" 64 700 40 --threads 4 --kv-dtype f16 --top-p 900 --min-p 50 --seed 42
+./build/xllm generate qwen.gguf "Hi Paris" 64 0 40 --gpu
+./build/xllm generate qwen.gguf "Reply JSON" 64 0 40 --json-schema '{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"]}'
+./build/xllm generate vlm.gguf "Describe &lt;image&gt;" 32 0 40 --mmproj ./mmproj.gguf --image ./photo.png --threads 4
+./build/xllm generate qwen.gguf "Hi Paris" 64 0 40 --lora ./lora_adapter --draft ./draft.gguf --draft-k 4
+
+# Pure-Xu SFT LoRA (with checkpoints), offline merge, and offline quantize
+./build/xllm train-lora model.safetensors ./out_lora --dataset sft.jsonl --lora-rank 4 --steps 20 --lr 0.05 --save-ckpt sft.ckpt.safetensors
+./build/xllm merge-lora model.safetensors ./out_lora ./merged_f32.safetensors
+./build/xllm quantize ./merged_f32.safetensors ./merged_q4k.gguf --type q4_k
+
+# Start HTTP server (/health, /metrics, OpenAI /v1/*, Anthropic /v1/messages, Ollama /api/*)
+./build/xllm serve qwen.gguf 127.0.0.1:8080 --threads 4 --kv-dtype bf16 --max-slots 4 --api-key secret</code></pre>
+
+<p>Common CLI flags across modes:</p>
+<ul>
+  <li><code>--threads &lt;N&gt;</code>, <code>--gpu</code>, <code>-ngl &lt;N&gt;</code> / <code>--gpu-layers &lt;N&gt;</code>, <code>--ctx &lt;N&gt;</code>, <code>--kv-dtype &lt;f32|f16|bf16|fp8_e4m3fn|fp8_e5m2|fp8_e4m3fnuz|fp8_e5m2fnuz&gt;</code> — control multi-threaded CPU execution, Apple Silicon Metal GPU full/partial layer offload, context window, and paged KV-cache storage precision.</li>
+  <li><code>--grammar &lt;path_or_inline&gt;</code>, <code>--json-schema &lt;path_or_json&gt;</code>, <code>--gbnf-max-branches &lt;N&gt;</code> — constrain decoding via <code>VocabIndex</code> Trie grammars or JSON Schema with tunable NFA branch bounds.</li>
+  <li><code>--mmproj &lt;path&gt;</code>, <code>--image &lt;path|url|data_uri|rgb:...&gt;</code> — attach <code>mmproj.gguf</code> or SafeTensors vision encoders with inline <code>&lt;image&gt;</code> interleaving.</li>
+  <li><code>--draft &lt;model&gt;</code>, <code>--draft-k &lt;N&gt;</code>, <code>--lora &lt;path&gt;</code>, <code>--lora-scale &lt;f&gt;</code> — combine lossless target-verified speculative decoding and LoRA adapters.</li>
+  <li><code>--top-p &lt;milli&gt;</code>, <code>--min-p &lt;milli&gt;</code>, <code>--repeat-penalty &lt;milli&gt;</code>, <code>--presence-penalty &lt;milli&gt;</code>, <code>--frequency-penalty &lt;milli&gt;</code>, <code>--seed &lt;int&gt;</code>, <code>--rope-type &lt;auto|norm|neox&gt;</code>, <code>--ignore-eos</code> — sampling penalties (<code>1000</code> = <code>1.0</code>), RoPE layout, and stop control.</li>
+  <li><code>--max-slots &lt;N&gt;</code>, <code>--api-key &lt;K&gt;</code>, <code>--models-dir &lt;dir&gt;</code>, <code>--stride &lt;N&gt;</code> — continuous-batching slots, Bearer auth, cache path, and perplexity stride.</li>
+</ul>
+
+<h2 id="tensor-ops"><code>#tensor</code> module &amp; numerical primitives</h2>
+<p>The standard library module <a href="/api/tensor"><code>#tensor</code></a> provides safe, pure-Xu low-precision scalar types, strided views, GGML block decoders, and 47 canonical compute &amp; training primitives in <a href="https://github.com/xulang-org/xu/blob/main/src/tensor/ops.xu"><code>src/tensor/ops.xu</code></a>:</p>
+<div class="doc-table-wrap" role="region" tabindex="0" aria-label="#tensor primitive layers">
+<table>
+  <thead>
+    <tr><th>Layer</th><th>Public APIs</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Scalar encodings</td>
+      <td><code>F16</code>, <code>BF16</code>, <code>Fp8E4M3Fn</code>, <code>Fp8E5M2</code>, <code>Fp8E4M3Fnuz</code>, <code>Fp8E5M2Fnuz</code>, <code>DType</code>, <code>dequant_f16_to_f32</code>, <code>dequant_bf16_to_f32</code></td>
+      <td>Bit-exact IEEE/OCP FP16, BF16, and FP8 conversions, bulk half/bf16 dequantization, &amp; runtime <code>dtype_named</code> parsing</td>
+    </tr>
+    <tr>
+      <td>Strided views &amp; blocks</td>
+      <td><code>TensorView</code> (<code>reshape</code>, <code>permute</code>, <code>read_f32_bytes</code>, <code>write_f32_bytes</code>), <code>Q4Block</code>, <code>Q5Block</code>, <code>Q8Block</code>, <code>Q4KBlock</code>, <code>Q5KBlock</code>, <code>Q6KBlock</code>, <code>Q8_K_BYTES</code>, <code>dot_*_bytes_f32</code>, <code>dot_*_row_f32</code>, <code>quantize_q8_k_row</code>, <code>dot_q4_k_q8_k_row_f32</code>, <code>dot_q5_k_q8_k_row_f32</code>, <code>dot_q6_k_q8_k_row_f32</code></td>
+      <td>Zero-copy strided reshape/permute &amp; byte-backed views, GGML 32/256-value decoding, integer <code>Q8_K</code> K-quant dot products, and zero-alloc row dot products</td>
+    </tr>
+    <tr>
+      <td>Vector &amp; retrieval ops</td>
+      <td><code>dot_f32</code>, <code>axpy_f32</code>, <code>vadd_f32</code>, <code>vsub_f32</code>, <code>vmul_f32</code>, <code>vscale_f32</code>, <code>l2_normalize_f32</code>, <code>cosine_similarity_f32</code>, <code>topk_cosine_f32</code>, <code>argmax_f32</code>, <code>topk_f32</code></td>
+      <td>Offsetted dot products, FMA accumulation, Hadamard add/sub/mul ops, L2 normalization, cosine similarity, Top-K cosine RAG search, and Top-K/argmax</td>
+    </tr>
+    <tr>
+      <td>Transformer, SSM, Vision &amp; alignment ops</td>
+      <td><code>silu_f32</code>, <code>gelu_f32</code>, <code>rmsnorm_f32</code>, <code>add_rmsnorm_f32</code>, <code>layernorm_f32</code>, <code>softmax_f32</code>, <code>log_softmax_f32</code>, <code>swiglu_f32</code>, <code>geglu_f32</code>, <code>moe_router_f32</code>, <code>conv1d_causal_step_f32</code>, <code>ssm_scan_step_f32</code>, <code>linear_attn_step_f32</code>, <code>conv2d_patch_embed_f32</code>, <code>mha_sdpa_f32</code>, <code>avg_pool2d_f32</code>, <code>rope_f32</code>, <code>rope_interleaved_f32</code>, <code>rope_yarn_f32</code>, <code>matvec_f32</code>, <code>matmul_f32</code>, <code>quantize_q8_0</code>, <code>quantize_q5_0_row</code>, <code>quantize_q4_0_row</code>, <code>cross_entropy_grad_f32</code>, <code>adamw_step_f32</code>, <code>lora_add_f32</code>, <code>lora_backward_f32</code>, <code>rmsnorm_backward_f32</code>, <code>layernorm_backward_f32</code>, <code>swiglu_backward_f32</code>, <code>softmax_backward_f32</code>, <code>grad_clip_norm_f32</code>, <code>kl_div_grad_f32</code>, <code>dpo_loss_grad_f32</code>, <code>ppo_clip_grad_f32</code>, <code>grpo_advantages_f32</code></td>
+      <td>Activations, SwiGLU/GeGLU, Mamba/RWKV causal <code>conv1d</code>/<code>ssm_scan</code>/<code>linear_attn</code> steps, ViT/SigLIP vision ops, fused <code>add_rmsnorm_f32</code>, LayerNorm, Softmax/LogSoftmax, <code>moe_router_f32</code>, NeoX/interleaved/YaRN RoPE, GEMV/GEMM, quantization, and LoRA/AdamW/DPO/PPO/GRPO/KL training backward ops</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<pre><code>@main
+#tensor
+
+fn run_block(w &amp;[]f32, x &amp;[]f32) []f32 {
+    n := x.len
+    $normed := []f32{}
+    $out := []f32{}
+    for _ in 0:n {
+        normed.push(f32(0))
+        out.push(f32(0))
+    }
+    tensor.rmsnorm_f32($&amp;normed, x, w, n, 0.00001)
+    tensor.vscale_f32($&amp;normed, f32(0.5), n)
+    tensor.softmax_f32($&amp;normed, n, f32(1))
+    tensor.vmul_f32($&amp;out, &amp;normed, x, n)
+    &lt;&lt; out
+}</code></pre>
+
+<h2 id="tensor-fusion">Compiler options &amp; MIR tensor fusion</h2>
+<p>When building with <code>--tensor-fusion</code> (or <code>XU_TENSOR_FUSION=1</code>), the compiler's MIR tensor-lowering pass pattern-matches idiomatic pure-Xu numerical loops (including the primitives in <code>#tensor</code> and custom user kernels) and lowers them directly into hand-tuned <strong>ARM64 NEON / SDOT</strong> and <strong>x86-64 SSE2 / SSSE3</strong> runtime kernels (including <code>v0.14.3</code> K-quant SIMD kernels), while keeping the frozen runtime ABI unchanged:</p>
+<div class="doc-table-wrap" role="region" tabindex="0" aria-label="MIR tensor fusion kernel families">
+<table>
+  <thead>
+    <tr><th>Kernel family</th><th>MIR runtime symbol(s)</th><th>Hardware instructions</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Vector ops</td>
+      <td><code>__xu_tensor_dot_f32</code>, <code>__xu_tensor_axpy_f32</code>, <code>__xu_tensor_vadd_inplace_f32</code>, <code>__xu_tensor_vsub_f32</code>, <code>__xu_tensor_vmul_f32</code></td>
+      <td>ARM64 NEON <code>fmul.4s</code>/<code>fmla.4s</code>/<code>fsub.4s</code>; x64 SSE2 <code>mulps</code>/<code>addps</code>/<code>subps</code></td>
+    </tr>
+    <tr>
+      <td>Norms &amp; activation</td>
+      <td><code>__xu_tensor_add_sqsum_f32</code>, <code>__xu_tensor_norm_f32</code>, <code>__xu_tensor_swiglu_f32</code>, <code>__xu_tensor_softmax_scaled_f32</code></td>
+      <td>Vectorized variance/exp reductions across hidden dimensions</td>
+    </tr>
+    <tr>
+      <td>Dense &amp; quantized GEMV/GEMM</td>
+      <td><code>__xu_tensor_gemv4_f32</code>, <code>__xu_tensor_gemm4x4_f32</code>, <code>__xu_tensor_gemv4_q4_0_p4k4_signed_f16_q8_0_f32</code>, <code>__xu_tensor_gemm4x8_q8_0_p4k4_f16_q8_0_f32</code> + K-quant SIMD</td>
+      <td>4×8 tiled microkernels with ARM64 <code>sdot.4s</code> &amp; x64 SSE2/SSSE3 parity plus K-quant SIMD dot paths</td>
+    </tr>
+    <tr>
+      <td>Paged attention &amp; RoPE</td>
+      <td><code>__xu_tensor_rope_f32</code>, <code>__xu_tensor_attn_scores_paged_f32</code>, <code>__xu_tensor_attn_vsum_paged_f32</code></td>
+      <td>Supports <code>head_dim % 4 == 0</code> (64, 128, 40, ...) across ARM64 &amp; x64</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<ul>
+  <li><code>--tensor-fusion</code> / <code>XU_TENSOR_FUSION=1</code> — enable pattern-matched SIMD / quantized matrix lowering (verified bit-exact in <code>fusion-strict</code> mode).</li>
+  <li><code>--tensor-fast-math</code> / <code>XU_TENSOR_FAST_MATH=1</code> — unlock fast reassociated reductions, fast exponential approximations, and unrolled <code>sdot</code> pipelines.</li>
+</ul>
+
+<h2 id="gpu-metal">Multi-Backend GPU Compute &amp; GPU LLM Inference (<code>packages</code>)</h2>
+<p>The official <a href="https://github.com/xulang-org/packages"><code>github.com/xulang-org/packages</code></a> repository adds multi-backend GPU support across Apple Silicon Metal, NVIDIA CUDA, cross-platform Vulkan (with a pure-Xu SPIR-V 1.0 generator), and CPU fallback, plus end-to-end Apple Silicon GPU Transformer inference in <code>llm_metal</code>:</p>
+<div class="doc-table-wrap" role="region" tabindex="0" aria-label="Multi-backend GPU comparison">
+<table>
+  <thead>
+    <tr><th>Package</th><th>Target Hardware / OS</th><th>Binding / Loader Mechanism</th><th>Core Capabilities</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>packages/gpu</code></td><td>Metal / CUDA / Vulkan / CPU auto-fallback</td><td>Unified facade (<code>detect_backends</code>, <code>open_auto</code>, <code>open_backend</code>)</td><td>Portable <code>BACKEND_METAL</code> / <code>CUDA</code> / <code>VULKAN</code> / <code>CPU</code> <code>Device</code>, <code>F32Matrix</code> &amp; <code>Q4</code>–<code>Q6KMatrix</code> APIs across backends</td></tr>
+    <tr><td><code>packages/llm_metal</code></td><td>Apple Silicon macOS GPU</td><td>Built over <code>metal</code> / <code>metal_native</code></td><td>End-to-end GPU Transformer inference &amp; LoRA training: <code>load_gguf</code> / <code>load_safetensors</code> / <code>load_model</code>, <code>MetalKVCache</code> / <code>MetalPagedKVCache</code>, <code>generate_paged</code> &amp; <code>MetalLoRA</code> (<code>train_lora_step</code>)</td></tr>
+    <tr><td><code>packages/metal</code> + <code>metal_native</code></td><td>Apple Silicon macOS GPU</td><td>Dynamic <code>dlopen</code> of <code>libxu_metal.dylib</code> (<code>XU_METAL_LIBRARY</code> override)</td><td>176 Metal GPU symbols: <code>F32/F16/Q4–Q6KMatrix</code> (up to <code>262,144</code> dim), Metal K-quant SIMD GEMV, FlashAttention/FlashDecode, PagedAttention F16, MoE &amp; LoRA backprop</td></tr>
+    <tr><td><code>packages/cuda_native</code></td><td>NVIDIA GPUs (Linux / Windows)</td><td>Pure-Xu <code>dlopen</code> (<code>libcuda</code> / <code>libnvrtc</code> / <code>libcublas</code>; <code>XU_CUDA_LIBRARY</code> overrides)</td><td>Direct CUDA Driver API, NVRTC runtime kernel compilation &amp; cuBLAS GEMM with zero C wrapper</td></tr>
+    <tr><td><code>packages/vulkan_native</code></td><td>Vulkan 1.1 GPUs (Linux / Windows / MoltenVK)</td><td>Pure-Xu <code>dlopen</code> (<code>XU_VULKAN_LIBRARY</code>) + <code>spirv.xu</code></td><td>Generates SPIR-V 1.0 compute binaries directly in pure Xu for portable GPU compute without external <code>glslc</code></td></tr>
+  </tbody>
+</table>
+</div>
+<pre><code>@main
+gpu #"github.com/xulang-org/packages/gpu"
+llm_metal #"github.com/xulang-org/packages/llm_metal"
+
+fn run_gpu_inference(model_path string) {
+    println(gpu.detect_backends().join(", "))
+    $model := llm_metal.load_model(model_path, 2048) &gt;&gt;&gt;
+    $kv := llm_metal.new_paged_kv_cache(&amp;model, 2048, 16) &gt;&gt;&gt;
+    tokens := llm_metal.generate_paged(&amp;model, &amp;[1, 2, 3], 32, 16)
+    println(llm_metal.decode_tokens(&amp;model, &amp;tokens))
+    _ := kv.close()
+    _ := model.close()
+}</code></pre>
+
+<h2 id="ecosystem">AI, Agent, RAG, Guardrails &amp; Eval Platform (<code>packages</code> · 50 packages)</h2>
+<p>Beyond tensor kernels and GPU backends, <a href="/docs/packages"><code>packages</code></a> (50 official pure-Xu packages) delivers full-stack LLM clients, distributed gateways, agent runtimes, protocols, vector stores, and evaluation suites:</p>
+
+<h3>1. LLM Clients, Gateway &amp; Prompt Engineering</h3>
+<div class="doc-table-wrap" role="region" tabindex="0" aria-label="LLM clients, gateway, and prompt packages">
+<table>
+  <thead>
+    <tr><th>Package</th><th>Role</th><th>Key APIs &amp; Capabilities</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>openai</code></td><td>OpenAI-compatible client</td><td>11 presets (DeepSeek, OpenRouter, Groq, Qwen, Mistral, MiniMax, etc.), Chat/Responses API, Files/Batches, Whisper/TTS, Images, Rerank</td></tr>
+    <tr><td><code>anthropic</code> / <code>gemini</code> / <code>cohere</code></td><td>Native provider SDKs</td><td>Anthropic Messages (Prompt Caching, extended thinking, <code>tool_use</code>), Gemini REST (schema JSON, <code>thinking_budget</code>, <code>batchEmbedContents</code>), Cohere v2 (chat/embed/rerank)</td></tr>
+    <tr><td><code>gateway</code></td><td>Multi-provider LLM router</td><td>Weighted routing &amp; sync/SSE failover, circuit breakers &amp; RPM limits, Prometheus metrics, cost accounting, semantic cache, Redis distributed state (<code>set_redis_pool</code> / <code>set_redis_url</code> / <code>set_cache_ttl</code>) &amp; <code>ProviderPassthrough</code></td></tr>
+    <tr><td><code>prompt</code></td><td>Templates &amp; extraction</td><td><code>PromptTemplate</code> / <code>PromptRegistry</code>, <code>#tensor</code>-powered dynamic few-shot selection (<code>select_few_shot</code>), Markdown JSON extraction</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>2. Agent Orchestration, MCP / A2A Protocols &amp; XACP</h3>
+<div class="doc-table-wrap" role="region" tabindex="0" aria-label="Agent and protocol packages">
+<table>
+  <thead>
+    <tr><th>Package</th><th>Role</th><th>Key APIs &amp; Capabilities</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>agent</code></td><td>4-runtime agent framework</td><td>Full feature parity across OpenAI Chat/Responses, Anthropic, and Gemini, cross-provider <code>AgentSwarm</code> (<code>add_anthropic_member</code> / <code>add_gemini_member</code> / <code>add_responses_member</code>), pluggable <code>set_token_counter</code>, SQLite persistence (<code>save_sqlite</code> / <code>load_session_checkpoint_sqlite</code> / <code>load_graph_checkpoint_sqlite</code>), <code>SKILL.md</code> skills, HITL <code>StateGraph</code>, and OTLP/Prometheus tracing</td></tr>
+    <tr><td><code>mcp</code></td><td>Model Context Protocol</td><td>Bidirectional JSON-RPC 2.0 (<code>2025-03-26</code>) stdio &amp; Streamable HTTP servers/clients (<code>tools</code>, <code>resources</code>, <code>resourceTemplates</code>, <code>prompts</code>, completions, logging, SSE negotiation)</td></tr>
+    <tr><td><code>a2a</code></td><td>Agent-to-Agent protocol</td><td><code>AgentCard</code> discovery, JSON-RPC 2.0 <code>tasks/send|get|cancel</code>, live SSE <code>tasks/sendSubscribe</code>, auth (<code>set_api_key</code> / <code>set_auth_hook</code>) and SQLite persistence (<code>set_sqlite_store</code>)</td></tr>
+    <tr><td><code>#xacp</code> (stdlib)</td><td>Desktop app agent control</td><td>Built-in <code>--xacp</code> / <code>--xacp-port</code> discovery &amp; token-authenticated UI tree inspection, actions, and bounded sampling</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>3. Hybrid RAG &amp; Vector Databases</h3>
+<div class="doc-table-wrap" role="region" tabindex="0" aria-label="RAG and vector database packages">
+<table>
+  <thead>
+    <tr><th>Package</th><th>Role</th><th>Key APIs &amp; Capabilities</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>rag</code></td><td><code>#tensor</code> Hybrid &amp; GraphRAG</td><td>Pooled <code>PgVectorPool</code> (<code>open_pgvector_pool</code>), <code>PgVectorClient</code>, cached <code>SqliteVectorStore</code> (<code>cached_len</code> / <code>refresh_cache</code>), <code>QdrantVectorStore</code>, automated GraphRAG <code>KnowledgeGraph</code>, Parent-Child/Contextual/HyDE/BM25/RRF/Cohere rerank</td></tr>
+    <tr><td><code>postgres</code> / <code>sqlite</code></td><td>SQL &amp; storage drivers</td><td>Unbounded <code>#database/sql</code> parameters; pure-Xu <code>sqlite_native</code> dynamic <code>dlopen</code> (built-in <code>winsqlite3.dll</code> on Windows); <code>postgres</code> includes <code>pgvector</code> helpers</td></tr>
+    <tr><td><code>qdrant</code> / <code>milvus</code> / <code>chroma</code></td><td>Vector DB clients</td><td>Pure-Xu REST v2 / HTTP JSON clients for collection setup, vector upserts, metadata filtering, and ANN search</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>4. Safety Guardrails, Evaluation &amp; Dataset Synthesis</h3>
+<div class="doc-table-wrap" role="region" tabindex="0" aria-label="Safety, evaluation, and synthesis packages">
+<table>
+  <thead>
+    <tr><th>Package</th><th>Role</th><th>Key APIs &amp; Capabilities</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>guardrails</code></td><td>AI safety defenses</td><td>PII/secret redaction, canary leak detection, RAG chunk sanitization, model safety checks, <code>strict_policy</code>, <code>normalize_for_detection</code> &amp; <code>check_input_strict</code></td></tr>
+    <tr><td><code>eval</code></td><td>Model &amp; RAG evaluation</td><td><code>exact_match</code>, F1, ROUGE, BLEU, <code>pass_at_k</code>, ECE calibration, Ragas Triad, LLM-as-a-Judge, <code>evaluate_json_schema_raw</code> for Draft-style JSON Schema validation &amp; CI regression gating</td></tr>
+    <tr><td><code>synth</code></td><td>Synthetic data curation</td><td><code>generate_sft_openai</code> / <code>generate_dpo_pair_openai</code> / <code>distill_dataset_openai</code>, exact &amp; Jaccard deduplication, quality filters, and <code>xllm</code> JSONL export</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="limitations">Known Limitations &amp; Engineering Trade-offs</h2>
+<p class="note"><strong>Developer caveat:</strong> Xu's AI stack optimizes for zero external C/C++ inference bindings and compact standalone binaries, which carries explicit scope limits:</p>
+<ul>
+  <li><strong><code>xllm</code> supports CPU &amp; Apple Silicon Metal GPU (use <code>packages/gpu</code> for CUDA / Vulkan):</strong> Standalone <code>xllm</code> supports zero-copy <code>mmap</code> multi-threaded CPU (<code>--threads N</code>) and pure-Xu Apple Silicon Metal GPU offload (<code>--gpu</code> / <code>-ngl N</code> via stdlib <code>#gpu</code>), without calling NVIDIA CUDA or Vulkan directly; cross-backend NVIDIA CUDA / Vulkan GPU kernels live in <code>packages/gpu</code> (<code>metal</code> / <code>cuda_native</code> / <code>vulkan_native</code> / CPU fallback), and library-level Apple Silicon GPU Transformer APIs live in <code>packages/llm_metal</code>.</li>
+  <li><strong>Quantization, training &amp; media bounds:</strong> GGUF supports <code>F32</code>/<code>F16</code>/<code>BF16</code>/<code>FP8</code>/<code>Q4_0</code>/<code>Q4_1</code>/<code>Q5_0</code>/<code>Q5_1</code>/<code>Q8_0</code> and K-quants (<code>Q2_K</code>–<code>Q8_K</code>), while imatrix <code>IQ1</code>–<code>IQ4</code> formats are unsupported; <code>xllm train-*</code> and <code>llm_metal.train_lora_step</code> focus on single-node <code>f32</code> LoRA fine-tuning/alignment rather than distributed pretraining; image decoding covers PNG, JPEG, PPM, and uncompressed 24-bit BMP (no WebP/AVIF/HEIC).</li>
+  <li><strong>Vector store scale &amp; production gateway notes:</strong> <code>rag.SqliteVectorStore</code> caches rows in memory for exact $O(N)$ scoring (best under ~10k chunks; use pooled <code>PgVectorPool</code> HNSW or <code>QdrantVectorStore</code> beyond that); <code>gateway</code> supports Redis-backed shared state, while SSE failover still applies only before the first chunk arrives; terminate TLS/RBAC in front of <code>a2a</code> and pair <code>guardrails.strict_policy</code> with <code>check_safety_openai</code> in high-risk flows.</li>
+  <li><strong>Built-in Apple Silicon signing:</strong> Since <code>Xu v0.14.3</code>, <code>xu build</code> embeds Mach-O <code>LC_CODE_SIGNATURE</code> ad-hoc signatures automatically—no manual <code>codesign</code> step is required before running generated binaries.</li>
+</ul>
+
+<h2 id="verification">Verify and measure inference</h2>
+<pre><code># Pure-Xu compiler MIR &amp; #tensor suites (xu repository)
+python3 scripts/test_tensor_opt.py --compiler bin/xu
+python3 scripts/test_tensor_types.py --compiler bin/xu
+
+# Standalone xllm check, build &amp; verification (xllm repository; run make test-gpu on Apple Silicon)
+cd ../xllm
+make check &amp;&amp; make build &amp;&amp; make test
+make test-gpu
+
+# Packages GPU backends &amp; AI suites (packages repository)
+XU_ROOT=../xu python3 metal/native/build.py --target macos-arm64
+XU_ROOT=../xu XU=../xu/bin/xu python3 -m unittest \
+  tests/test_metal_ai.py tests/test_openai_mcp.py tests/test_anthropic_rag.py tests/test_gemini_rag_agent.py \
+  tests/test_v18_ai_ecosystem.py tests/test_v19_ai_ecosystem.py tests/test_v110_ai_platform.py \
+  tests/test_v111_ai_workflows.py tests/test_v112_ai_ecosystem.py tests/test_v113_ai_agents_protocols.py \
+  tests/test_v114_ai_vlm_synth_swarm.py tests/test_v115_ecosystem_hardening.py \
+  tests/test_v116_batch1_hardening.py tests/test_v116_batch2_gateway.py \
+  tests/test_v117_llm_metal.py tests/test_v118_gpu_backends.py -v</code></pre>
+<p>These suites verify numerical parity against independent Python references, paged KV reclamation, <code>--threads N</code> inference, <code>mmproj.gguf</code> VLM parity, <code>VocabIndex</code> Trie + Schema decoding, <code>train-*</code> checkpoints, OpenAI/Anthropic/Ollama/Prometheus HTTP endpoints, Redis <code>gateway</code>, <code>PgVectorPool</code>, <code>a2a</code> auth+SQLite, cross-provider <code>AgentSwarm</code>, <code>llm_metal</code>, and <code>gpu</code>/<code>cuda_native</code>/<code>vulkan_native</code> parity. Multi-architecture compiler and kernel timings live on <a href="/benchmarks">Benchmarks</a>.</p>
+
+<h2 id="api">Key APIs &amp; links</h2>
+<ul class="link-list">
+  <li><a href="/api">Standard library API reference</a> — <code>#tensor</code>, <code>#sync/pool</code>, <code>#net/http</code>, <code>#encoding/json</code>, and all other stdlib modules.</li>
+  <li><a href="/benchmarks">Multi-architecture benchmarks</a> — baseline vs MIR tensor-fused throughput across six ARM64 and x86-64 platforms.</li>
+  <li><a href="/docs/packages">External packages guide</a> — full 50-package catalog, SDK matrix, and setup instructions for <code>gpu</code>, <code>llm_metal</code>, <code>cuda_native</code>, and <code>vulkan_native</code>.</li>
+  <li><a href="/docs/faq#ai-inference">AI &amp; GPU FAQ</a> — quick answers on quantization, multi-threaded CPU inference, multi-backend GPU, and trade-offs.</li>
+</ul>
