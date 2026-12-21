@@ -105,7 +105,7 @@ API 索引提供常用任務入口、主題用途說明和頁內包搜尋，可�
 
 參與開發前請閱讀 [貢獻指南](CONTRIBUTING.md) 與 [統一倉庫管理規範](.github/REPOSITORY_RULES.md)；維護者可按 [GitHub 配置清單](.github/GITHUB_SETTINGS.md) 啟用並驗收後臺規則。
 
-[官網](https://xulang.org/zh-tw) · [GitHub](https://github.com/xulang-org) · [X / @xulang_org](https://x.com/xulang_org) · [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)
+[官網](https://xulang.org/zh-tw) · [GitHub](https://github.com/xulang-org) · [X / @xulang_org](https://x.com/xulang_org) · [Xu Commercial License 1.0](LICENSE)
 
 ---
 

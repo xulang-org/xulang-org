@@ -1835,13 +1835,13 @@ def render(root: Path, title: str, route: str, body: str, xu_version: str) -> st
     )
     eco_switcher_html = build_ecosystem_switcher(lang, root)
     footer_text = (
-        '<a href="/LICENSE">MIT + NO CLAUDE (MITNC-1.0)</a> · Zero GC · Inferred Ownership · Custom AOT'
+        '<a href="/LICENSE">Xu Commercial License 1.0</a> · Zero GC · Inferred Ownership · Custom AOT'
         if lang not in ('zh', 'zh-tw') else
-        '<a href="/LICENSE">MIT + NO CLAUDE (MITNC-1.0)</a> · 零 GC · 所有權推斷 · 自研 AOT'
+        '<a href="/LICENSE">Xu Commercial License 1.0</a> · 零 GC · 所有權推斷 · 自研 AOT'
     )
     docs_footer_href = prefix + ('/docs' if has_docs_hub else '/docs/start')
     if lang == 'zh':
-        footer_text = '<a href="/LICENSE">MIT + NO CLAUDE (MITNC-1.0)</a> · 零 GC · 所有权推断 · 自研 AOT'
+        footer_text = '<a href="/LICENSE">Xu Commercial License 1.0</a> · 零 GC · 所有权推断 · 自研 AOT'
         footer_nav_items = [
             (docs_footer_href, '文档'), (prefix + '/api', '标准库 API'),
             (prefix + '/playground', '演练场'), (prefix + '/benchmarks', '性能横测'),

@@ -105,7 +105,7 @@ XU активно развивается в линейке **версий 0.x**.
 
 Перед началом работы ознакомьтесь с [руководством по участию (CONTRIBUTING.md)](CONTRIBUTING.md) и [общими правилами репозиториев (.github/REPOSITORY_RULES.md)](.github/REPOSITORY_RULES.md). Мейнтейнеры могут свериться с [чеклистом настроек GitHub](.github/GITHUB_SETTINGS.md).
 
-[Официальный сайт](https://xulang.org/ru) · [GitHub](https://github.com/xulang-org) · [X / @xulang_org](https://x.com/xulang_org) · [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)
+[Официальный сайт](https://xulang.org/ru) · [GitHub](https://github.com/xulang-org) · [X / @xulang_org](https://x.com/xulang_org) · [Xu Commercial License 1.0](LICENSE)
 
 ---
 

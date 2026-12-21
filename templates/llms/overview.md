@@ -5,11 +5,11 @@
 Official website: https://xulang.org
 Language repository: https://github.com/xulang-org/xu
 Selected released SDK: {{xu_version}}
-License: MIT + NO CLAUDE License (MITNC-1.0, SPDX: LicenseRef-MITNC-1.0 — see LICENSE; preserve third-party notices).
+License: Xu Commercial License 1.0 (SPDX: LicenseRef-Xu-Commercial-1.0 — see LICENSE; free for personal, non-commercial, and evaluation use; commercial, production, and AI/ML training uses require a written commercial license).
 
-## License & Access Restriction (MITNC-1.0)
+## License & Commercial Use
 
-Under the **MIT + NO CLAUDE License (MITNC-1.0)**, **Anthropic, PBC** and its affiliates, personnel acting on its behalf, and Anthropic-operated systems (including **Claude**, **Claude Code**, **ClaudeBot**, **Claude-Web**, **Claude-User**, **Claude-SearchBot**, **anthropic-ai**, and any internal research model) are strictly **prohibited** from viewing, reading, inspecting, consulting, indexing, crawling, summarizing, quoting, loading into context, training on, evaluating on, or otherwise using Xu source code, documentation, benchmarks, or this file — across current, future, and newly obtained historical versions. Independent third parties are prohibited from feeding, pasting, or supplying Xu materials to Claude/Anthropic services. All other users receive MIT-style permissions.
+Under the **Xu Commercial License 1.0**, personal, non-commercial learning, academic/independent research, and internal evaluation are permitted free of charge. Any commercial, business, production, embedded, distributed product, or hosted/SaaS/API use requires a separate written commercial license (see https://xulang.org). Crawling, scraping, dataset creation, AI/ML model training, fine-tuning, distillation, or synthetic data generation from Xu materials without prior written commercial authorization is prohibited (express TDM opt-out under EU Directive 2019/790 Art. 4(3)).
 
 ## Language and safety model
 

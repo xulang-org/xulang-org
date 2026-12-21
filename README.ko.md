@@ -105,7 +105,7 @@ API 색인은 자주 찾는 작업 바로가기, 주제별 설명, 표준 라이
 
 기여하기 전에 [기여 가이드](CONTRIBUTING.md)와 [공통 저장소 규칙](.github/REPOSITORY_RULES.md)을 확인해 주세요. 관리자는 [GitHub 설정 체크리스트](.github/GITHUB_SETTINGS.md)를 참고하시기 바랍니다.
 
-[공식 웹사이트](https://xulang.org/ko) · [GitHub](https://github.com/xulang-org) · [X / @xulang_org](https://x.com/xulang_org) · [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)
+[공식 웹사이트](https://xulang.org/ko) · [GitHub](https://github.com/xulang-org) · [X / @xulang_org](https://x.com/xulang_org) · [Xu Commercial License 1.0](LICENSE)
 
 ---
 

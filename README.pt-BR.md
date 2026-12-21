@@ -105,7 +105,7 @@ Teste um exemplo, relate um problema no compilador, melhore a documentação ou 
 
 Leia o [guia de contribuição](CONTRIBUTING.md) e as [regras compartilhadas dos repositórios](.github/REPOSITORY_RULES.md) antes de contribuir. Mantenedores podem seguir a [lista de verificação de configurações do GitHub](.github/GITHUB_SETTINGS.md).
 
-[Site](https://xulang.org/pt-br) · [GitHub](https://github.com/xulang-org) · [X / @xulang_org](https://x.com/xulang_org) · [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)
+[Site](https://xulang.org/pt-br) · [GitHub](https://github.com/xulang-org) · [X / @xulang_org](https://x.com/xulang_org) · [Xu Commercial License 1.0](LICENSE)
 
 ---
 
