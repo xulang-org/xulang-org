@@ -105,7 +105,7 @@ API インデックスには、よく使うタスクへのショートカット�
 
 開発に参加する前に [貢献ガイド](CONTRIBUTING.md) および [共通リポジトリ規約](.github/REPOSITORY_RULES.md) をお読みください。メンテナーの方は [GitHub 設定チェックリスト](.github/GITHUB_SETTINGS.md) を参照してください。
 
-[公式サイト](https://xulang.org/ja) · [GitHub](https://github.com/xulang-org) · [X / @xulang_org](https://x.com/xulang_org) · [Xu Commercial License 1.0](LICENSE)
+[公式サイト](https://xulang.org/ja) · [GitHub](https://github.com/xulang-org) · [X / @xulang_org](https://x.com/xulang_org) · [References](REFERENCES.md) · [Xu Commercial License 1.0](LICENSE)
 
 ---
 

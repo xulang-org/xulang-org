@@ -105,7 +105,7 @@ Probieren Sie ein Beispiel aus, melden Sie einen Compiler-Fehler, verbessern Sie
 
 Lesen Sie vor einem Beitrag den [Beitragsleitfaden](CONTRIBUTING.md) und die [gemeinsamen Repository-Regeln](.github/REPOSITORY_RULES.md). Maintainer können die [GitHub-Einstellungs-Checkliste](.github/GITHUB_SETTINGS.md) nutzen.
 
-[Website](https://xulang.org/de) · [GitHub](https://github.com/xulang-org) · [X / @xulang_org](https://x.com/xulang_org) · [Xu Commercial License 1.0](LICENSE)
+[Website](https://xulang.org/de) · [GitHub](https://github.com/xulang-org) · [X / @xulang_org](https://x.com/xulang_org) · [References](REFERENCES.md) · [Xu Commercial License 1.0](LICENSE)
 
 ---
 

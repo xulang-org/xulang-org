@@ -12,9 +12,10 @@
    - 官网仓库 `xulang-org/VERSION` 及根 `xu.xun` 必须与所选定的 Xu 正式 SDK 完全对齐，严禁脱节。
 2. **Minor/Major 变更授权**：
    - 第二个版本节点（Minor 版本，如 `0.13.x` → `0.14.0`）或首个节点（Major 版本），必须具备用户的明确发布授权，严禁自动化脚本或日常开发批次自行升级。
-3. **正式发布的两个硬性前置要求（必须固定执行）**：
+3. **正式发布的三个硬性前置要求（必须固定执行）**：
    - **版本横测（Cross-Language Benchmark Validation & Sync）**：正式版本发布前或紧随候选必须在全平台执行标准多语言基准横测，更新官网基准看板并记录可复现环境。
    - **官方发布博客与公告同步（Release Blog & Announcements）**：每个正式发布必须在官网发布中英文版本发布博客，并在多语言发行字典 `templates/releases.json` 中同步更新。
+   - **论文致谢与参考文献同步（`REFERENCES.md`）**：每次正式发布前必须核对本版本新增或调整的算法、论文、RFC 与开放标准，更新对应仓库根 `REFERENCES.md`（确保 `README*.md` 存在入口链接）以及官网总索引 `xulang-org/REFERENCES.md`。
 4. **发布后全生态子仓库同步与 CI 验收（强制执行）**：
    - 当 `xulang-org/xu` 的官方 GitHub Release（`vX.Y.Z`，非草稿、非预发布，且全平台工件已上传完备）正式发布后，**`xulang-org` 名下所有活跃配套子仓库必须同步跟进本次发布版本**：
      - **有版本/语法更新提交的子仓库**（如需要升级 `xu.xun` 中的 `xu: !ver X.Y.Z`、CI/发布工作流中的 `XU_VERSION` / `xu_version` / 发行下载 URL、官网根 `VERSION` 与 `xu.xun`、或随新语法更新 `vscode-xu` 语法高亮与文档等）：完成本地校验后升级提交并推送至对应默认开发分支（触发 CI 验收）。
@@ -51,6 +52,8 @@ flowchart TD
      python3 scripts/check_release_identity.py --require-cli
      ```
    - 必须使用上一正式发布版本的托管二进制种子实测完成 `seed_to_gen1 -> gen2 -> gen3` 全链自举兼容验证（`Gen2 == Gen3`），确保新编译器与标准库源码可由上一正式版种子无障碍解析与编译。
+4. **更新论文致谢与参考文献清单 `REFERENCES.md`**：
+   - 核对本版本新增或调整的算法、论文、RFC 与开放标准，同步更新仓库根 `REFERENCES.md`（含作者、会议/期刊/年份、DOI/arXiv/标准链接与源码模块映射），确保 `README*.md` 保持入口链接，必要时同步 `xulang-org/REFERENCES.md` 总索引。
 
 ---
 
@@ -180,6 +183,7 @@ flowchart TD
 - [ ] **[授权]** 本次发布的目标版本号明确；若为 Minor/Major 升级，已取得用户/负责人的明确批准。
 - [ ] **[版本一致性]** `xu/VERSION`、所有 `xu.xun`、`driver.xu`、`setup/main.xu` 与 `pack_macos.xu` 均已更新且完全一致。
 - [ ] **[发行说明]** `xu/RELEASES.md` 与 `xu/RELEASES.zh-CN.md` 已完整记录新版本变更、优化、特性与破坏性说明。
+- [ ] **[论文与参考致谢]** 已核对本次发布涉及的全部论文、标准与技术报告，更新仓库根 `REFERENCES.md`（及 `README` 入口链接与 `xulang-org/REFERENCES.md` 总索引）。
 - [ ] **[身份检查]** `python scripts/check_release_identity.py --require-cli` 运行结果为 `PASS`。
 - [ ] **[种子自举兼容]** 已使用上一正式发布版的托管二进制种子实测通过 `seed_to_gen1 -> gen2 -> gen3` 自举链验证（`Gen2 == Gen3`）。
 - [ ] **[版本横测]** 6 大主流目标平台（ARM64/x64）横测数据已完整采纳，`www/benchmarks.json` 已校验，`gen-benchmarks.py` 成功生成多语言基准页面。
