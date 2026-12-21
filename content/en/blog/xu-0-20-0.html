@@ -1,0 +1,116 @@
+<!--title: Xu 0.20.0 Released: Removed let & ?:, bool match Subjects, R65–R70, Quality Hardening & MITNC-1.0-->
+<!--summary: Xu 0.20.0 simplifies the language by removing let and ?: in favor of := and exhaustive bool match subjects, ships R65–R70 cross-arch optimizations and compile-time cuts, lands P0–P2 checker/runtime/optimizer/stdlib hardening, and adopts the MIT + NO CLAUDE License (MITNC-1.0).-->
+<p class="crumb"><a href="/blog">Blog</a></p>
+<h1>Xu 0.20.0 Released: Removed <code>let</code> &amp; <code>?:</code>, <code>bool</code> <code>match</code> Subjects, <code>R65</code>–<code>R70</code>, Quality Hardening &amp; <code>MITNC-1.0</code></h1>
+<p class="meta"><time datetime="2026-12-20">2026-12-20</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.0">Xu v0.20.0</a></p>
+
+<p>Xu 0.20.0 delivers a focused language simplification alongside the cumulative <strong>0.19.3–0.19.5</strong> cross-architecture optimizations and compile-time cuts, a full <strong>P0–P2 quality hardening</strong> sweep across the checker, runtime, optimizer, and standard library, and the adoption of the strengthened <strong>MIT + NO CLAUDE License (<code>MITNC-1.0</code>)</strong> across the Xu ecosystem.</p>
+
+<p>Explore the updated <a href="/docs/start">documentation</a>, <a href="/api">API reference</a>, and <a href="/benchmarks">six-platform benchmark explorer</a>, or review the <a href="/blog/xu-0-19-2">Xu 0.19.2 release notes</a>.</p>
+
+<h2>1. Language, Performance, Quality &amp; License Highlights</h2>
+<ul>
+  <li><strong>Breaking Language Simplifications (<code>0.20.0</code>)</strong>:
+    <ul>
+      <li><em>Removed <code>let</code> bindings and <code>extern</code> <code>let</code> declarations</em>: <code>let</code> is no longer a keyword and is rejected with a migration diagnostic. Use <code>name := value</code> / <code>$name := value</code> for local bindings, <code>T(value)</code> for explicit scalar conversions, <code>Iface(value)</code> for <code>struct@</code> boxing, helper functions (parameters/returns) for <code>temp</code>/<code>any</code> boxing or explicit <code>$&amp;T</code> reborrowing, and <code>static</code> / <code>$static</code> inside <code>extern</code> blocks.</li>
+      <li><em>Removed <code>?:</code> ternary operator</em>: <code>cond ? a : b</code> is rejected with a migration diagnostic in favor of <code>match cond { true { a } false { b } }</code> or <code>if</code>/<code>else</code>. The Option-shaped <code>??</code> coalesce operator is unaffected.</li>
+      <li><em>Boolean <code>match</code> subjects</em>: <code>match</code> now accepts <code>bool</code> subjects with <code>true</code> / <code>false</code> patterns, <code>true | false</code>, guards, <code>else</code>, and full exhaustiveness checking for both statement and expression forms (including definite-return and <code>&gt;&gt;&gt;</code> definite-assignment analysis).</li>
+      <li><em>Cache &amp; Tooling Alignment</em>: Bumped <code>XUPA_FORMAT_VERSION</code> from 6 to 7 for <code>NK_ARM_BOOL</code>; removed <code>let</code>, <code>return</code>, <code>throw</code>, <code>break</code>, and <code>continue</code> from the LSP keyword table (<code>src/cmd/lsp/main.xu</code>) and pruned obsolete ternary spacing rules from <code>src/xu/printer/printer.xu</code>. Companion repositories (<code>vscode-xu</code> v0.6.2, <code>examples</code>, <code>packages</code> v1.63.8) are synchronized with <code>Xu 0.20.0</code>.</li>
+    </ul>
+  </li>
+  <li><strong>Cross-Architecture Optimizations &amp; Compile-Time Cuts (<code>R65</code>–<code>R70</code> + <code>0.19.4</code>–<code>0.19.5</code>)</strong>:
+    <ul>
+      <li><em>x86_64</em>: Expanded leaf-except-noreturn GPR pools with <code>rbp</code>/<code>r15</code> under <code>!emit_cfi</code> with cold-call restore (<code>hmac_pbkdf2</code> <code>-47.7%</code> / <code>0.75×</code> vs Clang <code>-O3</code>, <code>sha256_compute</code> stack ops <code>-68.3%</code>); added CPUID-gated universal SSSE3 hardware Base64 encode/decode (<code>base64_codec</code> <code>-28.8%</code>); added 32-bit unsigned <code>divl</code> with multi-predecessor nonzero guard elimination; gated <code>test+cmovne</code> CRC32 bit-cond-xor and sparse loop jump tables.</li>
+      <li><em>ARM64 &amp; Wasm32</em>: Marked <code>MI_VPACK128</code> float operands in <code>ra_fp_mask</code> (<code>q8_gemv</code> <code>dup_gpr: 16 -&gt; 0</code>); exposed guarded <code>x16</code>/<code>x17</code> to pure small-local leaves; added lazy-<code>uses</code> constant-bound unsigned BCE range-guard folding, Myers companion-counter BCE, outer-preheader integer/FP constant hoisting, dominated non-zero <code>BIN_OR</code> branch folding, and Wasm32 compact string/data packing with <code>&gt;128</code>-function reordering.</li>
+      <li><em>Compile-Time, Concurrency &amp; Formal Pillars</em>: Added O(1) <code>LoopQueryCache</code>, monotonic GVN <code>w.hdrs</code> epoch bounds, cached <code>NssfFnInfo</code>, lazy SLP/vectorization analyses, O(B⁴) → O(B) loop push-slice cleanup, DomTree/loop cuts, and parallel post-DFE; added verified lock-free <code>core/sync.ChaseLevDeque64</code>, Octagon relational BCE, 9/9 formal pillars, and 23/23 paired optimizer guards (<code>scripts/test_opt_guards.py</code>).</li>
+    </ul>
+  </li>
+  <li><strong>Checker, Runtime, Optimizer &amp; Standard Library Hardening (P0–P2)</strong>:
+    <ul>
+      <li>Unified exhaustive <code>match</code> termination across checker, throw, and borrow analyses (<code>match_check.xu</code>, <code>target_query.xu</code>, <code>throw.xu</code>, <code>stmt.xu</code>).</li>
+      <li>Fixed <code>net/dns/client.xu</code> tx_id fallback and <code>packet.xu</code> record parsing error propagation; fixed CCM <code>crypto/cipher/modes_ext.xu</code> and <code>crypto/argon2/mod.xu</code> error propagation; added strict numeric getters to <code>encoding/toml/mod.xu</code> (<code>get_int_strict</code>, <code>get_f64_strict</code>, <code>get_in_int_strict</code>, <code>get_in_f64_strict</code>).</li>
+      <li>Consolidated the keyword table into <code>src/xu/token/token.xu</code> (<code>lookup_keyword_range</code>) and eliminated <code>make xu</code> div-by-zero false positives.</li>
+      <li>Fixed <code>xuos</code> DNS cache lazy-init/lookup race (<code>host_xuos_net.xu</code>, <code>host_xuos_fs.xu</code>) and hardened Chase-Lev <code>steal_work</code> shared slot read to <code>atomic_load</code> (<code>src/runtime/core/sched.xu</code>).</li>
+      <li>Unified MIR <code>instr_defines_a</code> predicates across 10 optimizer passes and 2 codegen files; hardened non-XuOS stubs, pruned dead AST/token slots and internal <code>(M...)</code> diagnostic tags, enabled <code>soft_errors</code> in <code>xu map</code>/<code>xu doc</code>, and added <code>math/big</code> <code>text_base_checked</code> / <code>sqrt_checked</code>.</li>
+    </ul>
+  </li>
+  <li><strong>License Update (<code>MIT + NO CLAUDE License · MITNC-1.0</code>)</strong>: Adopted the strengthened <code>MITNC-1.0</code> license (<code>SPDX-License-Identifier: LicenseRef-MITNC-1.0</code>) across 16 active ecosystem repositories. Everyone else retains MIT-style rights; Anthropic, PBC and Claude systems are explicitly prohibited from using, training on, evaluating on, viewing, reading, consulting, or inspecting the Work across current, future, and newly obtained historical versions (mirrored in <code>robots.txt</code> and <code>llms.txt</code>).</li>
+</ul>
+
+<h2>2. Six-Platform Cross-Language Benchmarks</h2>
+<p>Measured across 161 canonical workloads on 6 platforms in <a href="https://github.com/xulang-org/bench/actions/runs/50682384562">xulang-org/bench Actions Run #50682384562</a> (Xu commit <code>abb85ae7</code>, 2026-12-20), with <strong>0 Xu failures and 0 peer failures across <code>161 × 6 = 966</code> runs</strong> (<code>xu_failed_cases = 0</code>). Ratios represent <code>Xu / best peer median</code> (minimum across <code>O1</code>/<code>O2</code>/<code>O3</code> for Clang and <code>rustc</code>); lower is faster. To avoid mixing heterogeneous cohorts, the primary summary reports the <strong>Core Single-Threaded Isomorphic</strong> cohort separately from the full-suite total:</p>
+<h3>Core Single-Threaded Isomorphic Cohort (Primary)</h3>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Platform</th>
+      <th>Coverage</th>
+      <th>vs Clang Geomean / Median (Wins)</th>
+      <th>vs Clang++ Geomean / Median (Wins)</th>
+      <th>vs rustc Geomean / Median (Wins)</th>
+      <th>vs Go Geomean / Median (Wins)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>148 / 161</td><td>0.939× / 0.981× (79/148)</td><td>0.938× / 0.999× (74/148)</td><td>0.860× / 0.914× (102/148)</td><td>0.546× / 0.633× (143/148)</td></tr>
+    <tr><td>Linux ARM64</td><td>148 / 161</td><td>0.844× / 0.941× (102/148)</td><td>0.805× / 0.901× (111/148)</td><td>0.775× / 0.856× (126/148)</td><td>0.500× / 0.588× (145/148)</td></tr>
+    <tr><td>Windows ARM64</td><td>148 / 161</td><td>0.900× / 0.963× (109/148)</td><td>0.879× / 0.955× (111/148)</td><td>0.827× / 0.891× (137/148)</td><td>0.644× / 0.736× (147/148)</td></tr>
+    <tr><td>macOS x86_64</td><td>148 / 161</td><td>0.879× / 0.935× (96/148)</td><td>0.908× / 0.946× (87/148)</td><td>0.785× / 0.834× (120/148)</td><td>0.562× / 0.628× (135/148)</td></tr>
+    <tr><td>Linux x86_64</td><td>148 / 161</td><td>0.882× / 0.957× (91/148)</td><td>0.845× / 0.920× (97/148)</td><td>0.825× / 0.912× (98/148)</td><td>0.533× / 0.642× (138/148)</td></tr>
+    <tr><td>Windows x86_64</td><td>148 / 161</td><td>0.911× / 0.957× (91/148)</td><td>0.876× / 0.958× (89/148)</td><td>0.830× / 0.867× (114/148)</td><td>0.596× / 0.681× (139/148)</td></tr>
+  </tbody>
+</table></div>
+<h3>Full Suite Reference (All Measured Workloads)</h3>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Platform</th>
+      <th>Coverage</th>
+      <th>vs Clang Geomean / Median (Wins)</th>
+      <th>vs Clang++ Geomean / Median (Wins)</th>
+      <th>vs rustc Geomean / Median (Wins)</th>
+      <th>vs Go Geomean / Median (Wins)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>161 / 161</td><td>0.928× / 0.986× (81/157)</td><td>0.922× / 1.000× (80/161)</td><td>0.851× / 0.920× (108/161)</td><td>0.558× / 0.649× (154/161)</td></tr>
+    <tr><td>Linux ARM64</td><td>161 / 161</td><td>0.822× / 0.940× (111/157)</td><td>0.776× / 0.899× (124/161)</td><td>0.757× / 0.854× (137/161)</td><td>0.506× / 0.590× (156/161)</td></tr>
+    <tr><td>Windows ARM64</td><td>161 / 161</td><td>0.886× / 0.963× (117/157)</td><td>0.857× / 0.953× (123/161)</td><td>0.818× / 0.897× (149/161)</td><td>0.646× / 0.736× (160/161)</td></tr>
+    <tr><td>macOS x86_64</td><td>161 / 161</td><td>0.859× / 0.934× (101/157)</td><td>0.872× / 0.945× (96/161)</td><td>0.758× / 0.834× (129/161)</td><td>0.570× / 0.630× (147/161)</td></tr>
+    <tr><td>Linux x86_64</td><td>161 / 161</td><td>0.853× / 0.947× (97/157)</td><td>0.806× / 0.913× (106/161)</td><td>0.811× / 0.913× (105/161)</td><td>0.533× / 0.645× (150/161)</td></tr>
+    <tr><td>Windows x86_64</td><td>161 / 161</td><td>0.889× / 0.956× (97/157)</td><td>0.844× / 0.946× (99/161)</td><td>0.813× / 0.867× (124/161)</td><td>0.597× / 0.664× (151/161)</td></tr>
+  </tbody>
+</table></div>
+<p>Note on cohorts separated from Core Single-Threaded (fairness v2): the 9 AES benchmarks now run symmetric pure-software byte algebra inside the Core cohort; stdlib crypto (<code>sha256_chain</code>/<code>md5_chain</code>, using ARM64 hardware SHA-256), microbenchmarks (<code>startup</code>, <code>fib</code>, <code>loop_sum</code>, <code>method_sum</code> with anti-folding runtime bounds), and concurrency benchmarks (Xu M:N cooperative coroutines vs Go goroutines, Rust OS <code>std::thread</code>/thread pools, and C pthreads/Win32 threads) are reported separately so Core geometric means reflect pure single-threaded isomorphic code.</p>
+
+<p>Representative cross-domain workload medians (the parenthesis is the ratio against the best Clang <code>O1</code>/<code>O2</code>/<code>O3</code> on the same platform; the full matrix is on the <a href="/benchmarks">multi-architecture benchmark dashboard</a>):</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Workload</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>3.88 ms (1.34×)</td><td>0.44 ms (0.59×)</td><td>14.74 ms (0.94×)</td><td>6.18 ms (0.92×)</td><td>0.36 ms (0.48×)</td><td>5.38 ms (0.91×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>14.02 ms (1.12×)</td><td>11.61 ms (0.86×)</td><td>25.55 ms (0.92×)</td><td>13.74 ms (0.53×)</td><td>6.80 ms (0.76×)</td><td>13.61 ms (0.83×)</td></tr>
+    <tr><td><code>fib</code></td><td>30.93 ms (1.24×)</td><td>12.80 ms (0.98×)</td><td>25.68 ms (0.99×)</td><td>24.59 ms (1.42×)</td><td>15.11 ms (1.09×)</td><td>22.10 ms (1.03×)</td></tr>
+    <tr><td><code>matmul</code></td><td>6.40 ms (0.63×)</td><td>4.76 ms (0.54×)</td><td>18.94 ms (0.89×)</td><td>9.37 ms (0.73×)</td><td>4.79 ms (0.60×)</td><td>9.24 ms (0.75×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>8.42 ms (0.73×)</td><td>5.00 ms (0.36×)</td><td>19.13 ms (0.74×)</td><td>13.48 ms (0.38×)</td><td>3.89 ms (0.27×)</td><td>10.07 ms (0.42×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>10.03 ms (1.74×)</td><td>0.63 ms (0.35×)</td><td>14.29 ms (0.91×)</td><td>9.09 ms (1.11×)</td><td>0.56 ms (0.32×)</td><td>5.72 ms (0.80×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>18.34 ms (0.67×)</td><td>14.20 ms (0.54×)</td><td>28.88 ms (0.62×)</td><td>52.50 ms (0.88×)</td><td>24.96 ms (1.29×)</td><td>40.19 ms (0.68×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>8.45 ms (1.22×)</td><td>4.91 ms (1.02×)</td><td>19.01 ms (1.00×)</td><td>8.69 ms (0.95×)</td><td>3.11 ms (0.87×)</td><td>8.21 ms (0.89×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>20.96 ms (1.15×)</td><td>20.09 ms (1.06×)</td><td>35.02 ms (1.02×)</td><td>27.00 ms (0.89×)</td><td>20.61 ms (0.84×)</td><td>27.27 ms (0.90×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>34.76 ms (0.89×)</td><td>24.64 ms (0.91×)</td><td>39.97 ms (0.98×)</td><td>39.28 ms (0.76×)</td><td>33.04 ms (1.04×)</td><td>37.99 ms (1.05×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>11.60 ms (0.89×)</td><td>9.49 ms (0.98×)</td><td>25.00 ms (0.95×)</td><td>41.13 ms (0.89×)</td><td>7.03 ms (0.78×)</td><td>21.84 ms (1.03×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>25.90 ms</td><td>50.44 ms</td><td>42.78 ms</td><td>20.25 ms</td><td>15.73 ms</td><td>16.93 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>3. Upgrade &amp; Download</h2>
+<p><code>Xu 0.20.0</code> is the current official release and includes breaking syntax removals (<code>let</code> and <code>?:</code>). Please visit the <a href="/download">download center</a> or <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.0">GitHub Releases v0.20.0</a> to update your compiler, standard library, and SDK toolchain, and verify <a href="https://github.com/xulang-org/xu/releases/download/v0.20.0/SHA256SUMS">SHA256SUMS</a>. Migrate legacy bindings with <code>:=</code> / <code>$name :=</code> and ternary expressions with <code>match cond { true { a } false { b } }</code>.</p>
