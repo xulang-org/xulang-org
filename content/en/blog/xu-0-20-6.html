@@ -1,0 +1,48 @@
+<!--title: Xu 0.20.6 Released: LPT Parallel MIR Pipeline, Regexp Specialization, Slice Narrowing & Runtime Hardening-->
+<!--summary: Xu 0.20.6 delivers major improvements across compile speed (14-stage LPT function-parallel MIR pipeline up to 8 workers, 56-package lazy .xub deferral, shared single-parse @xu/frontend — self-host 50s to 25s), binary size (regexp ASCII/UTF-8 DFA specialization -30.7%, SWAR ce_slash_copy_short, 16B Linux static ELF alignment), runtime efficiency (ARM64 adds/subs + b.pl/b.mi fusion, multi-use shl to add cloning, opt_sink_local_iv_step — plb2_nqueen -22.2% instructions), memory footprint (dynamic and clamp-diamond slice narrowing -34% to -47.6% RSS, medium-block OS page reclamation), and runtime hardening (futex/ulock/WaitOnAddress parking, WASI bounds guards, opt_loop_vrp borrow fix).-->
+<p class="crumb"><a href="/blog">Blog</a></p>
+<h1>Xu 0.20.6 Released: LPT Parallel MIR Pipeline, <code>regexp</code> Specialization, Slice Narrowing &amp; Runtime Hardening</h1>
+<p class="meta"><time datetime="2026-12-22">2026-12-22</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.6">Xu v0.20.6</a></p>
+
+<p>Xu 0.20.6 delivers cumulative engineering improvements across <strong>compile speed</strong>, <strong>binary size</strong>, <strong>runtime efficiency</strong>, <strong>memory footprint</strong>, and <strong>runtime/correctness hardening</strong>. Fixed-point self-hosting (<code>Gen2 == Gen3</code>), contract gates, conformance suites, and six-platform release SDK packaging all pass verification.</p>
+
+<p>Explore the updated <a href="/docs/start">documentation</a>, <a href="/api">API reference</a>, and <a href="/benchmarks">six-platform benchmark explorer</a> (currently showing the published <code>v0.20.5</code> 161-workload / <code>966/966</code> baseline), or review the <a href="/blog/xu-0-20-5">Xu 0.20.5 release notes</a>.</p>
+
+<h2>1. Highlights in Xu 0.20.6</h2>
+<ul>
+  <li><strong>Compile Speed</strong>:
+    <ul>
+      <li>Added deterministic Longest-Processing-Time (LPT) function-parallel MIR execution across 14 middle/late optimizer stages and post-inline multi-round scalar/GVN cleanup, with workload-adaptive scaling up to 8 workers (<code>src/xu/opt/pm_par_post.xu</code>, <code>src/xu/opt/pipeline.xu</code>, <code>src/xu/driver/driver.xu</code>, <code>src/xu/driver/par_codegen.xu</code>): cold self-hosted <code>Gen2</code>/<code>Gen3</code> fixed-point build cut <code>50s → 25s</code> (<code>-50%</code>), <code>cmd/lsp</code> cold <code>-41.5%</code> / warm <code>-44.4%</code>, <code>cmd/doc</code> cold <code>-40.4%</code> / warm <code>-42.6%</code>.</li>
+      <li>Extended verified lazy <code>.xub</code> stdlib function-body deferral (<code>LAZY_XUB</code>) across 56 non-throwing stdlib packages and clean <code>strings</code> importers (<code>src/xu/driver/ast_cache.xu</code>, <code>src/xu/driver/pkg_cache.xu</code>, <code>src/xu/checker/checker.xu</code>): <code>regexp</code> compile time <code>-47.7%</code> cold / <code>-55.7%</code> warm, compiler cold Peak RSS <code>-31%</code> to <code>-51.6%</code>.</li>
+      <li>Introduced the shared single-parse <code>@xu/frontend</code> package (<code>SemanticBuffer</code>, <code>DeclEntry</code>, <code>CommentEntry</code>, <code>ParseDiag</code> in <code>src/xu/frontend/buffer.xu</code>, <code>src/xu/frontend/render.xu</code>) reused across <code>xu-fmt</code>, <code>xu-doc</code>, and <code>xu-lsp</code> (<code>-607</code> lines in <code>src/cmd/doc/main.xu</code>).</li>
+    </ul>
+  </li>
+  <li><strong>Binary Size</strong>:
+    <ul>
+      <li>Specialized static <code>regexp</code> patterns via <code>compile_ascii</code>, <code>compile_ascii_byte</code>, and <code>compile_utf8_dfa</code> to prune dead Unicode property, POSIX class, and extended-escape tables (<code>src/regexp/</code>, <code>src/xu/checker/modules.xu</code>): <code>regexp_log_ops</code> <code>-66.0 KB</code> (<code>-30.7%</code> macOS) / <code>-70.9 KB</code> (<code>-26.3%</code> Linux), <code>regexp_search_cap</code> <code>-49.5 KB</code> (<code>-23.1%</code> macOS) / <code>-51.0 KB</code> (<code>-19.1%</code> Linux).</li>
+      <li>Compacted <code>ce_slash_copy_short</code> into an 8-byte SWAR loop with a packed 64-bit tail (<code>src/runtime/core/float.xu</code>) and deduplicated <code>..</code> path trimming in <code>toolpath.real_path</code> (<code>src/internal/toolpath/mod.xu</code>): <code>bin/xu-fmt</code> reduced <code>-16.5 KB</code> (<code>132,530 → 116,018</code> B, <code>-12.5%</code>).</li>
+      <li>Compacted Linux static ELF code offset alignment from <code>4096</code> to <code>16</code> bytes (<code>src/xu/obj/elf.xu</code>) and aligned <code>-j 1</code> / <code>-j N</code> 16-byte function padding in <code>par_codegen.xu</code> (<code>linux-x64</code> minimal static binary <code>15,696 → 4,000</code> B, <code>-74.5%</code>).</li>
+    </ul>
+  </li>
+  <li><strong>Runtime Efficiency</strong>:
+    <ul>
+      <li>Added ARM64 64-bit <code>adds</code>/<code>subs</code> + signed <code>b.pl</code>/<code>b.mi</code> (<code>&gt;= 0</code> / <code>&lt; 0</code>) branch fusion (<code>src/xu/codegen/arm64_base_helpers.xu</code>, <code>src/xu/codegen/arm64_base_stubs.xu</code>), ARM64 multi-use (<code>2..6</code> uses) <code>BIN_SHL → BIN_ADD</code> clone-sinking (<code>src/xu/opt/opt_fold_p3.xu</code>), and <code>orig_tail</code>-bounded block-local scalar IV step sinking (<code>opt_sink_local_iv_step</code> in <code>src/xu/opt/opt_fold.xu</code>): <code>plb2_nqueen</code> retired instructions reduced <code>7.64B → 5.95B</code> (<code>-22.2%</code>).</li>
+      <li>Added equality-barrier loop-header jump-threading bounds along with bit-algebra, GVN range, SLP, and slice/drop reuse refinements (<code>src/xu/opt/opt_jump_thread.xu</code>, <code>opt_bit_algebra.xu</code>, <code>opt_gvn_ranges.xu</code>, <code>opt_slp*.xu</code>, <code>opt_slice_recycle.xu</code>, <code>opt_drop_reuse.xu</code>): <code>ip_radix_lpm</code> <code>-14.7%</code> runtime (<code>-8.9%</code> instructions), <code>bm25_search</code> <code>-11.5%</code> instructions.</li>
+    </ul>
+  </li>
+  <li><strong>Memory Footprint</strong>:
+    <ul>
+      <li>Added dynamic-limit offset-IV and read-site bounds in local slice width narrowing (<code>src/xu/opt/opt_local.xu</code>, <code>opt_local_narrow_aux.xu</code>, <code>opt_local_intervals.xu</code>, <code>opt_local_narrow_acc.xu</code>) plus co-inductive struct-slice narrowing across pre-BCE 1-arm clamp diamonds and <code>MI_SELECT</code> <code>x - min(x, y)</code> updates (<code>src/xu/opt/opt_struct_slice_narrow.xu</code>, <code>opt_struct_slice_narrow_vrp.xu</code>): <code>bm25_search</code> Peak RSS <code>6.64 → 3.48 MiB</code> (<code>-47.6%</code>), <code>order_book_match</code> Peak RSS <code>7.58 → 4.06 MiB</code> (<code>-46.4%</code>, <code>OrderBook.o_qty</code> <code>8B → 1B</code>), <code>ip_radix_lpm</code> Peak RSS <code>5.94 → 3.92 MiB</code> (<code>-34.0%</code>).</li>
+      <li>Added <code>release_medium_pages</code> OS physical page reclamation (<code>MADV_FREE_REUSABLE</code> on macOS, <code>MADV_DONTNEED</code> on Linux, <code>MEM_RESET</code> on Windows) for cached <code>&gt;= 256 KiB</code> medium heap blocks when cache exceeds <code>1 MiB</code> (<code>src/runtime/core/core.xu</code>, <code>src/runtime/core/heap_release.xu</code>).</li>
+    </ul>
+  </li>
+  <li><strong>Runtime &amp; Correctness Hardening</strong>:
+    <ul>
+      <li>Integrated OS-level futex / macOS <code>ulock</code> / Windows <code>WaitOnAddress</code> worker parking and stack sizing refinements (<code>src/runtime/core/sched.xu</code>, <code>sched_os.xu</code>, <code>sched_stack.xu</code>), WASI argv/env/path/readdir bounds validation (<code>src/runtime/core/host_wasi.xu</code>), and <code>host_argc</code> fast path (<code>src/runtime/ABI.json</code>).</li>
+      <li>Fixed a dangling <code>&amp;f.instrs[aii]</code> borrow across <code>shl_prepend_instr</code> reallocation in <code>opt_fold_loop_iv_vrp</code> (<code>src/xu/opt/opt_loop_vrp.xu</code>).</li>
+    </ul>
+  </li>
+</ul>
+
+<h2>2. Download &amp; Verification</h2>
+<p>Download platform SDK archives, graphical installers, and <a href="https://github.com/xulang-org/xu/releases/download/v0.20.6/SHA256SUMS">SHA-256 checksums</a> from the <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.6">Xu v0.20.6 GitHub Release</a>. All 30 published release assets are verified end-to-end by CI before publication.</p>
