@@ -77,6 +77,8 @@ fn host_fd_timeo_clear(fd int) {}
 fn host_wasi() bool { << false }
 fn host_win() bool { << false }
 fn host_xuos() bool { << false }
+fn wasi_argc_fast() int { << 0 }
+fn win_argc_fast() int { << 0 }
 
 fn netpoll_blocking_wid(s int) int { << -1 }
 fn netpoll_fd_close(fd int) {}
