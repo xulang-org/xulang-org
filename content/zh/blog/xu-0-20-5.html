@@ -1,0 +1,51 @@
+<!--title: Xu 0.20.5 发布：优化器扩展性、体积压缩、运行时分配器与 --fast 正确性修复-->
+<!--summary: Xu 0.20.5 在 0.20.4 基础上合入 45 个提交，覆盖编译速度（稀疏 CSR 出口矩阵、opt_fold_with 去重分配、O(1) 支配树快路径与 post-mid O(N) 早退）、文件体积（省略 Mach-O __DATA_CONST、netpoll 钩子特化、ARM64 对齐移除与块级窥孔压缩、StrErr/装箱外联）、运行效率（25 级细粒度小分配器、str_push 寄存器提升、仿射移位重物化）、内存占用（macOS 大字符串/map 缓冲区 munmap 释放）以及 --fast 寄存器分配与 analyze_fast_entry 正确性修复。-->
+<p class="crumb"><a href="/zh/blog">博客</a></p>
+<h1>Xu 0.20.5 发布：优化器扩展性、体积压缩、运行时分配器与 <code>--fast</code> 正确性修复</h1>
+<p class="meta"><time datetime="2026-12-21">2026-12-21</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.5">Xu v0.20.5</a></p>
+
+<p>Xu 0.20.5 在 0.20.4 基础上合入 45 个提交，围绕<strong>编译速度</strong>、<strong>文件体积</strong>、<strong>运行效率</strong>、<strong>内存占用</strong>与 <strong><code>--fast</code> 代码生成正确性</strong>持续演进。六大平台正式 SDK 与原生安装器均已通过不动点自举（<code>Gen2 == Gen3</code>）、契约门禁与完整运行时验收。</p>
+
+<p>可浏览更新后的<a href="/zh/docs/start">文档</a>、<a href="/zh/api">API 参考</a>与<a href="/zh/benchmarks">六大平台基准横测</a>（当前展示已发布的 <code>v0.20.4</code> 161 项 / <code>966/966</code> 全量基线数据），或回顾 <a href="/zh/blog/xu-0-20-4">Xu 0.20.4 发布说明</a>。</p>
+
+<h2>1. Xu 0.20.5 核心变更</h2>
+<ul>
+  <li><strong>编译速度</strong>：
+    <ul>
+      <li>将 <code>opt_locals</code> 稠密出口矩阵替换为稀疏 CSR 结构，并引入后序 store 门控 DSE（<code>src/xu/opt/opt_local.xu</code>）。</li>
+      <li>消除 <code>opt_fold_with</code> 每轮重复分配，新增 <code>bmay</code> 早退与线性基本块合并（<code>src/xu/opt/opt_fold.xu</code>、<code>src/xu/opt/opt_fold_sink.xu</code>）。</li>
+      <li>使用 <code>O(1)</code> 支配树边支配快路径与提升 wrap-join 加速 <code>dc_compute_nn_ext</code>（<code>src/xu/opt/opt_divc_magic.xu</code>），并在 post-mid 各 Pass 新增 <code>O(N)</code> 早退预检查（<code>opt_divc_slice</code>、<code>opt_loop_push_slice</code>、<code>opt_local_const</code>、<code>opt_fold_sink</code>）。</li>
+      <li>消除循环展开、LICM、if-conversion、跳转线程化、切片 VRP、结构体切片收窄、push 合并、drop 复用、支配前向传播、<code>divc</code> 与内联 Pass 中的二次方扫描、死 IR 与重复分配。</li>
+    </ul>
+  </li>
+  <li><strong>文件体积</strong>：
+    <ul>
+      <li>在无需 libSystem 导入时省略 Mach-O <code>__DATA_CONST</code> 段，并特化未使用的 <code>netpoll</code> 运行时钩子（仅在启用调度器或信号时激活）。</li>
+      <li>移除冗余 ARM64 16 字节函数/循环对齐填充、直接分配 <code>MI_LOAD_FN_ADDR</code>，并在调用/字符串基本块及叶子函数中启用 ARM64 块级窥孔压缩（<code>bin/xu</code> 降至 <code>9,948,656</code> B）。</li>
+      <li>外联 <code>StrErr</code> 字面量/自有变体及冷/大型结构体接口装箱，并压缩运行时回溯、panic、errno/整数格式化、调度器、channel 与 <code>mcache</code> 慢路径。</li>
+    </ul>
+  </li>
+  <li><strong>运行效率</strong>：
+    <ul>
+      <li>将小对象分配器扩展至 25 个细粒度尺寸分级，内联小尺寸快路径并恢复 1024 字节 <code>M</code> 步长。</li>
+      <li>将 <code>str_push</code> 循环描述符提升至寄存器并延迟定长 NUL 写入。</li>
+      <li>将仿射重物化扩展至常量移位与活跃覆盖基址，在小型冷调用循环中提升单指令 ARM64 常量（<code>BIN_SUB</code> 零左操作数保持内联），并收紧 4×32 SIMD 循环向量化中 <code>BIN_AND</code> 的非负范围判定。</li>
+    </ul>
+  </li>
+  <li><strong>内存占用</strong>：
+    <ul>
+      <li>在无 <code>mremap</code> 的宿主（macOS）上 <code>munmap</code> 释放扩容后废弃的大字符串与 map 缓冲区。</li>
+      <li>对有界运行时错误处理辅助函数进行分类，适配更小的协程栈块。</li>
+    </ul>
+  </li>
+  <li><strong>正确性修复</strong>：
+    <ul>
+      <li>加固 <code>--fast</code> 单遍寄存器分配器（<code>src/xu/codegen/regalloc_fast.xu</code>、<code>arm64_base.xu</code>、<code>x64_base_stubs.xu</code>）：修复单块回边活跃判定（<code>def_pos</code>）、从 MIR 类型初始化浮点临时变量掩码、排除浮点局部变量及超出 ABI 参数寄存器上限的参数（ARM64 <code>8</code>、x64 SysV <code>6</code>、Win64 <code>4</code>），并限制 Pass 3 重物化与 Pass 4 caller-saved 分配仅针对单槽非浮点临时变量。</li>
+      <li>修复 <code>analyze_fast_entry</code>（<code>src/xu/codegen/arm64_base_helpers.xu</code>）投机模拟时原地修改 <code>loc_node</code>/<code>temp_node</code> 的问题，改为快照后仅在确认跳过块时提交。</li>
+      <li>在跳转线程化中跳过 <code>noreturn</code> 基本块的无效出边。</li>
+    </ul>
+  </li>
+</ul>
+
+<h2>2. 下载与校验</h2>
+<p>前往 <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.5">Xu v0.20.5 GitHub Release</a> 下载各平台 SDK、图形安装器与 <a href="https://github.com/xulang-org/xu/releases/download/v0.20.5/SHA256SUMS">SHA-256 校验摘要</a>。全部 30 个发布资产均已通过 CI 端到端校验。</p>
