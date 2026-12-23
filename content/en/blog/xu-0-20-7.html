@@ -1,0 +1,44 @@
+<!--title: Xu 0.20.7 Released: Zero-Clone Parallel MIR, 4 KiB Micro-Stacks, x86_64/ARM64 Codegen & Push-Loop VRP-->
+<!--summary: Xu 0.20.7 lands Waves 1–10 across compile speed (O(1) zero-clone parallel MIR & codegen handoff — self-host 26.48s to 20.1–23.0s, best 20.05s), binary size (x86_64 dead-spill elision & cmpq folding, versioned push-loop BCE — cdcl_sat_solver bounds 142 to 97, __text -9.78% arm64 / -9.11% x64), runtime efficiency (HTTP/1.1 response packet coalescing, Wegener bottom-up heap sift-down, ARM64 tst hoist, opt_fold_dom_mod, cyclic-dec GVN — aes256_encrypt x64 -28.2%), memory footprint (4 KiB micro-stack slabs, drop hoisting before host_read_file, eager checker/PM release — thread_ring arm64 RSS -56.2%, self-host footprint -106.2 MiB), and synchronized UI palette tokens.-->
+<p class="crumb"><a href="/blog">Blog</a></p>
+<h1>Xu 0.20.7 Released: Zero-Clone Parallel MIR, 4 KiB Micro-Stacks, x86_64/ARM64 Codegen &amp; Push-Loop VRP</h1>
+<p class="meta"><time datetime="2026-12-23">2026-12-23</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.7">Xu v0.20.7</a></p>
+
+<p>Xu 0.20.7 lands Waves 1–10 of our four-dimensional optimization campaign across <strong>compile speed</strong>, <strong>binary size</strong>, <strong>runtime efficiency</strong>, and <strong>memory footprint</strong>, plus synchronized <strong>UI design tokens</strong>. Fixed-point self-hosting (<code>Gen2 == Gen3</code>), contract gates, conformance suites, and six-platform release SDK packaging all pass verification.</p>
+
+<p>Explore the updated <a href="/docs/start">documentation</a>, <a href="/api">API reference</a>, and <a href="/benchmarks">six-platform benchmark explorer</a>, or review the <a href="/blog/xu-0-20-6">Xu 0.20.6 release notes</a>.</p>
+
+<h2>1. Highlights in Xu 0.20.7</h2>
+<ul>
+  <li><strong>Compile Speed</strong>:
+    <ul>
+      <li>Eliminated per-stage deep MIR and work-buffer clones across all 13 parallel optimizer workers and parallel backend codegen via O(1) <code>core.slice_take#T</code>, <code>mir.mfn_take</code>, <code>mir.label_index_take</code>, and <code>gvn_work_take</code> (<code>src/runtime/core/core_extra.xu</code>, <code>src/xu/mir/helpers.xu</code>, <code>src/xu/opt/opt_gvn.xu</code>, <code>src/xu/opt/pm_par_post.xu</code>, <code>src/xu/opt/pipeline.xu</code>, <code>src/xu/driver/par_codegen.xu</code>), skipped redundant second jump-threading and post-unroll LICM/promote rounds, added an O(<code>nb</code>) fast pre-filter in <code>opt_tail_dup_branch</code> (<code>src/xu/opt/opt_cfg_layout.xu</code>) and zero-alloc DAG backedge fast-exit (<code>pm_fn_has_backedge</code>), and extended <code>LAZY_XUB</code> deferral to <code>crypto/md5</code> and <code>crypto/sha512</code> (<code>src/xu/driver/ast_cache.xu</code>): cold self-hosted compiler build cut from <code>26.48s</code> (<code>0.20.6</code>) to <code>20.1–23.0s</code> (best <code>20.05s</code>, full 3-gen self-host + 11 tools + 8 cross targets in <code>226s</code>), <code>cdcl_sat_solver</code> cold compile <code>416ms → 305–310ms</code>, <code>http_concurrent</code> cold compile <code>-12.8%</code> arm64 / <code>-23.2%</code> x64.</li>
+    </ul>
+  </li>
+  <li><strong>Binary Size</strong>:
+    <ul>
+      <li>Added x86_64 dead-spill elision (<code>x64_prepare_dead_spills</code>), spilled-temp immediate/register <code>cmpq</code> folding, and <code>TKIND_BRANCH</code> memory/cached-<code>rax</code> compares (<code>src/xu/codegen/x64_base.xu</code>, <code>x64_base_bin.xu</code>, <code>x64_base_isel.xu</code>, <code>x64_base_opt.xu</code>), and generalized symbolic counted push-loop slice length inference across versioned fast-path diamonds and pure LICM preheaders with an outside-read zero-bloat filter (<code>src/xu/opt/opt_loop_vrp.xu</code>, <code>opt_loop_full_helpers.xu</code>, <code>opt_licm_extra.xu</code>): <code>cdcl_sat_solver</code> MIR bounds checks cut <code>142 → 97</code> (<code>-31.7%</code>) with <code>__text</code> <code>-2,032 B</code> (<code>-9.78%</code> arm64) / <code>-2,352 B</code> (<code>-9.11%</code> x64), <code>scimark_montecarlo</code> <code>__text</code> <code>-704 B</code> arm64 / <code>-744 B</code> x64, <code>http_concurrent</code> x64 binary <code>285,266 → 277,010 B</code> (<code>-8.2 KB</code>), and <code>bin/xu</code> trimmed to <code>10,063,568 B</code> (<code>__text</code> <code>10,012,728 B</code>).</li>
+    </ul>
+  </li>
+  <li><strong>Runtime Efficiency</strong>:
+    <ul>
+      <li>Coalesced HTTP/1.1 response headers and body into a single pre-reserved packet (<code>response_packet_bytes</code>) with fast decimal formatting (<code>src/net/http/client_extra.xu</code>, <code>context.xu</code>, <code>server.xu</code>), switched runtime timer-heap sift-down (<code>p26_sift_down_ints_ptr</code>) to Wegener bottom-up sift-down (<code>src/runtime/core/host_net.xu</code>), hoisted ARM64 <code>tst</code> before <code>csel</code> (<code>src/xu/codegen/arm64_base.xu</code>, <code>arm64_base_helpers.xu</code>, <code>arm64_base_stubs.xu</code>), added dominated variable-divisor <code>a % b → a - (a / b) * b</code> rewriting (<code>opt_fold_dom_mod</code> in <code>src/xu/opt/opt_divc_p3.xu</code>), cyclic-decrement and <code>BIN_XOR</code>/<code>BIN_OR</code> nonneg/upper-bound GVN range tracking (<code>src/xu/opt/opt_gvn.xu</code>, <code>opt_gvn_extra.xu</code>, <code>opt_gvn_ranges.xu</code>), and architecture-aware loop vectorization and single-caller loop inlining (<code>src/xu/opt/opt_loop_vec.xu</code>, <code>opt_inl_body.xu</code>): <code>aes256_encrypt</code> x64 <code>34.81 → 24.99 ms</code> (<code>-28.2%</code>), <code>file_roundtrip</code> arm64 <code>33.17 → 10.33 ms</code>, <code>scimark_montecarlo</code> arm64 <code>-7.0%</code>, <code>rans_entropy_codec</code> <code>-2.9%</code> arm64 / <code>-1.9%</code> x64, <code>cdcl_sat_solver</code> x64 <code>-3.9%</code> / <code>-1.7%</code> / <code>-0.7%</code> across waves, and <code>regexp_search_cap</code> <code>-2.1%</code> arm64 / <code>-3.3%</code> x64.</li>
+    </ul>
+  </li>
+  <li><strong>Memory Footprint</strong>:
+    <ul>
+      <li>Added 4 KiB contiguous micro-stack slabs behind a single guard page for signal-free optimized bounded coroutines (<code>STACK_TIER_MICRO</code>, <code>sched_stack_map_micro</code>, <code>CS_MICRO_LIMIT = 1984</code> in <code>src/runtime/core/sched.xu</code>, <code>sched_stack.xu</code>, <code>src/xu/opt/opt_coro_stack.xu</code>), hoisted owned-buffer drops before <code>host_read_file</code> for in-place medium-block reuse (<code>opt_hoist_drop_before_read_file</code> in <code>src/xu/opt/opt_sroa.xu</code>, <code>opt_drop_reuse.xu</code>), tuned multi-threaded medium-block cache caps and page-release thresholds (<code>src/runtime/core/core.xu</code>), and eagerly freed dead checker and pass-manager arenas before codegen (<code>Checker.release_after_check</code>, <code>opt.pass_manager_release</code> in <code>src/xu/checker/checker.xu</code>, <code>src/xu/opt/pipeline.xu</code>, <code>src/xu/driver/driver.xu</code>): <code>thread_ring</code> macOS arm64 Peak RSS <code>10.39 → 4.55 MiB</code> (<code>-56.2%</code>), <code>file_roundtrip</code> Peak RSS <code>3.52 → 3.00 MiB</code> (<code>-14.8%</code> arm64) / <code>5.20 → 4.70 MiB</code> (<code>-9.6%</code> x64), and cold self-compile peak memory footprint reduced <code>1640.6 → 1534.4 MiB</code> (<code>-106.2 MiB</code>, Peak RSS <code>-85.7 MiB</code>).</li>
+    </ul>
+  </li>
+  <li><strong>UI &amp; Design Tokens</strong>:
+    <ul>
+      <li>Synchronized Paper / Obsidian / Cinnabar light and dark palette tokens, semantic badge tones, and focus/danger accents across <code>src/ui/phone/{canvas,design}.xu</code> and <code>src/ui/widgets/{appearance,design_tokens,mod,style}.xu</code>.</li>
+    </ul>
+  </li>
+</ul>
+
+<h2>2. Six-Platform Cross-Language Benchmarks</h2>
+<p>The six-platform cross-language benchmark run for Xu 0.20.7 is currently in progress on GitHub Actions; the <a href="/benchmarks">benchmark dashboard</a> currently reflects the published <code>v0.20.6</code> 161-workload / <code>966/966</code> baseline and will be updated once the <code>v0.20.7</code> run completes.</p>
+
+<h2>3. Download &amp; Verification</h2>
+<p>Download platform SDKs, graphical installers, and <a href="https://github.com/xulang-org/xu/releases/download/v0.20.7/SHA256SUMS">SHA-256 checksums</a> from the <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.7">Xu v0.20.7 GitHub Release</a>. All 30 release assets pass end-to-end CI verification.</p>
