@@ -1,0 +1,113 @@
+<!--title: Xu 0.20.20 发布：统一 SCEV+VRA、抗窄化审计、O(B+I) 优化器与通用覆写提前释放-->
+<!--summary: Xu 0.20.20 系统性清理 29 个真实代码零命中或单横测特化 Pass（src/xu/opt/ 净删约 18.5k 行），全面收敛至通用正交的编译器基础设施：迭代式 Tarjan SCC 环检测、懒加载 DomTree、循环前导块规范化、融合所有权掩码的统一仿射 SCEV+VRA、narrow_slice/jump_thread/seb_late 线性化、零分配预扫描、零硬编码通用覆写提前释放以及 x86_64 RIP 相对浮点常量池。13 项真实 Dogfood 大项目总墙钟缩短 -39.98%（nexus 最高提速 2.66×），四平台编译器体积缩减 -6.14% ~ -6.74%，152 项非裁减基准 CPU 几何均值 0.9983×（0 项 >3% 回退）。-->
+<p class="crumb"><a href="/zh/blog">博客</a></p>
+<h1>Xu 0.20.20 发布：统一 SCEV+VRA、抗窄化审计、O(B+I) 优化器与通用覆写提前释放</h1>
+<p class="meta"><time datetime="2026-12-24">2026-12-24</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.20">Xu v0.20.20</a></p>
+
+<p>Xu 0.20.20 完成了一次面向<strong>编译速度</strong>、<strong>文件体积</strong>、<strong>运行效率</strong>与<strong>内存占用</strong>的全面优化器架构收敛——移除 29 个真实代码零命中或单横测特化 Pass（<code>src/xu/opt/</code> 由 <code>175,573</code> 行精简至 <code>157,040</code> 行），并以在真实代码库（<code>xu</code>、<code>nexus</code> 与 <code>xuos</code>）上可验证的通用正交分析取而代之。不动点自举（<code>Gen2 == Gen3</code>）、<code>v0.20.7</code> 托管种子自举兼容、契约门禁、一致性套件与六大平台 SDK 打包均已通过验收。</p>
+
+<p>可浏览更新后的<a href="/zh/docs/start">文档</a>、<a href="/zh/api">API 参考</a>与<a href="/zh/benchmarks">六大平台基准横测</a>，或回顾 <a href="/zh/blog/xu-0-20-7">Xu 0.20.7 发布说明</a>。</p>
+
+<h2>1. Xu 0.20.20 核心变更</h2>
+<ul>
+  <li><strong>编译速度</strong>：
+    <ul>
+      <li>将二次方扫描替换为迭代式 O(B+E) Tarjan SCC 环检测（<code>src/xu/opt/analysis.xu</code> 的 <code>opt_cyclic_blocks</code>）、O(B+I) 的 <code>imm_ref_const_prop_ex</code> 与前向必常长度传播 <code>const_slice_ref_len_prop_ex</code>（<code>src/xu/opt/opt_local_p4.xu</code>、<code>opt_local_slice_fold.xu</code>），引入懒加载 <code>DomTree</code>、覆盖 <code>narrow_slice</code> / <code>jump_thread</code> / <code>seb_late</code> 的 2-pass CSR 与 <code>NarrowLocStores</code> 线性化（<code>src/xu/opt/opt_local_narrow.xu</code>、<code>opt_local.xu</code>、<code>opt_jump_thread.xu</code>、<code>opt_nssf_ctx.xu</code>、<code>opt_slice_elem_bce.xu</code>、<code>opt_struct_slice_narrow.xu</code>），以及 <code>mid.ifconv</code> / <code>mid.licm</code> / <code>loop_carry</code> / <code>mid.divc</code> / <code>post.slp</code> / <code>mid.full_unroll</code> / <code>nonneg_cmp</code> 零分配预扫描：13 项真实 Dogfood 大项目总墙钟缩短 <code>-39.98%</code>（<code>91.59 s → 54.98 s</code>，<code>nexus</code> 提速 <code>2.29×–2.66×</code>，<code>xuos/desktop_linux</code> <code>-26.51%</code>，<code>xu/compile</code> 冷自举 <code>-14.02%</code>），163 基准编译 CPU 下降 <code>-6.70%</code>，354 目标全量 Dogfood 优化总耗时较 Phase 1 基线下降 <code>-15.39%</code>（<code>337,697 → 285,738 ms</code>）。</li>
+    </ul>
+  </li>
+  <li><strong>文件体积</strong>：
+    <ul>
+      <li>审计并裁减 29 个真实代码零命中死 Pass 或单横测特化 Pass（整文件移除 8 个失效模块，<code>src/xu/opt/</code> 净删约 18.5k 行，<code>175,573 → 157,040</code>），并在 x86_64 后端新增 8 字节对齐原始常量池（<code>align == -8</code>）与非零浮点常量的 RIP 相对 <code>vmovsd</code>/<code>movsd</code>（<code>src/xu/mc/code_buffer.xu</code>、<code>src/xu/codegen/x64_base*.xu</code>）：四平台编译器二进制缩减 <code>-6.14% ~ -6.74%</code>（<code>macos-arm64</code> <code>10.12 → 9.44 MB</code>、<code>macos-x64</code> <code>13.34 → 12.49 MB</code>、<code>linux-arm64</code> <code>10.04 → 9.43 MB</code>、<code>linux-x64</code> <code>13.26 → 12.42 MB</code>）。</li>
+    </ul>
+  </li>
+  <li><strong>运行效率与优化器架构</strong>：
+    <ul>
+      <li>新增默认零开销的 <code>XU_PASS_STATS=1</code> 抗窄化审计门禁（<code>src/xu/opt/pm_timings.xu</code>、<code>scripts/audit_pass_stats.py</code>）与等价扰动悬崖检测（<code>scripts/audit_perturb_cliffs.py</code>）；引入循环前导块规范化（<code>src/xu/opt/opt_loop_canon.xu</code>）与统一仿射 SCEV + 区间 VRA 基础设施（<code>src/xu/opt/opt_scev_vra.xu</code>），融合所有权掩码、<code>BIN_OR</code>/<code>BIN_XOR</code> 上界、一般化 <code>BIN_MOD</code> 符号上界、区间 panic 分支折叠、冗余位掩码消除及非负除模强度削减。</li>
+      <li>通用化底部测试循环 BCE 以穿透同块 <code>MI_COPY</code> 与非取址局部 <code>STORE → LOAD</code>（<code>src/xu/opt/pm_par_post.xu</code>、<code>opt_loop_bce.xu</code>），将 <code>dc_compute_nn_ext</code> 底部测试循环归纳变量守卫扩展至跨块支配 <code>load</code>（<code>src/xu/opt/opt_divc_magic.xu</code>），并在 x86_64 热循环分支（<code>depth &gt; 0 &amp;&amp; !opt_size</code>）避免 <code>cmp/test mem, imm</code> 以保留宏融合与 <code>rax</code> 缓存。</li>
+    </ul>
+  </li>
+  <li><strong>内存占用与运行时</strong>：
+    <ul>
+      <li>在 <code>src/xu/opt/opt_drop_reuse.xu</code> 新增零函数名硬编码的通用覆写提前释放提升 <code>opt_hoist_overwrite_drops</code>（同时支持可失败与不可失败调用、SROA 标量对与 3-slot 描述符，基于 <code>eff == 0 &amp;&amp; noesc</code> 与错误路径 BFS 污点分析严格校验安全性），消除覆写期间旧/新缓冲同时驻留的峰值内存翻倍（<code>file_roundtrip</code> 峰值 RSS <code>-14.22%</code>，<code>3,600 → 3,088 KB</code>）。</li>
+      <li>修复 Windows 上 <code>TINY</code>（16 KiB）协程栈被误降级为 <code>MED</code> 的问题（<code>src/xu/opt/opt_coro_stack.xu</code>），恢复单线程中堆物理页归还阈值（<code>1 MiB</code> / 上限 <code>4.5 MiB</code>，<code>src/runtime/core/core.xu</code>），以连续槽位与移位索引重写 4 级 freelist（<code>src/runtime/core/sched.xu</code>），编译器自举峰值 RSS 下降 <code>-5.68% ~ -8.15%</code>。</li>
+    </ul>
+  </li>
+</ul>
+
+<h2>2. 六大平台跨语言基准横测</h2>
+<p>在 6 大平台对全部 161 项标准工作负载完成实测（<a href="https://github.com/xulang-org/bench/actions/runs/51491857707">xulang-org/bench Actions Run #51491857707</a>，Xu commit <code>43ca72fa</code>，2026-12-24），<strong>Xu 与对手全量通过，合计 <code>161 × 6 = 966</code> 次运行</strong>（<code>xu_failed_cases = 0</code>）。倍率口径为 <code>Xu / 对手最佳中位数</code>（Clang 与 <code>rustc</code> 取 <code>O1</code>/<code>O2</code>/<code>O3</code> 最小值），越小越快。为避免混合不同可比性口径，下文将<strong>单线程同构核心队列</strong>与全量基准分别列出：</p>
+<h3>核心单线程同构队列（主口径）</h3>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>平台</th>
+      <th>覆盖</th>
+      <th>vs Clang 几何均值 / 中位数（胜出）</th>
+      <th>vs Clang++ 几何均值 / 中位数（胜出）</th>
+      <th>vs rustc 几何均值 / 中位数（胜出）</th>
+      <th>vs Go 几何均值 / 中位数（胜出）</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>148 / 161</td><td>0.883× / 0.963× (88/148)</td><td>0.888× / 0.973× (82/148)</td><td>0.820× / 0.880× (111/148)</td><td>0.524× / 0.616× (141/148)</td></tr>
+    <tr><td>Linux ARM64</td><td>148 / 161</td><td>0.844× / 0.941× (99/148)</td><td>0.797× / 0.890× (113/148)</td><td>0.780× / 0.857× (117/148)</td><td>0.502× / 0.590× (146/148)</td></tr>
+    <tr><td>Windows ARM64</td><td>148 / 161</td><td>0.889× / 0.956× (109/148)</td><td>0.870× / 0.955× (113/148)</td><td>0.826× / 0.896× (136/148)</td><td>0.635× / 0.728× (146/148)</td></tr>
+    <tr><td>macOS x86_64</td><td>148 / 161</td><td>0.864× / 0.948× (93/148)</td><td>0.901× / 0.973× (87/148)</td><td>0.783× / 0.858× (112/148)</td><td>0.556× / 0.639× (137/148)</td></tr>
+    <tr><td>Linux x86_64</td><td>148 / 161</td><td>0.867× / 0.944× (95/148)</td><td>0.833× / 0.901× (100/148)</td><td>0.814× / 0.911× (105/148)</td><td>0.528× / 0.644× (141/148)</td></tr>
+    <tr><td>Windows x86_64</td><td>148 / 161</td><td>0.896× / 0.948× (97/148)</td><td>0.859× / 0.947× (92/148)</td><td>0.825× / 0.896× (119/148)</td><td>0.600× / 0.686× (140/148)</td></tr>
+  </tbody>
+</table></div>
+<h3>全量基准参考（含非同构对照与微基准）</h3>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>平台</th>
+      <th>覆盖</th>
+      <th>vs Clang 几何均值 / 中位数（胜出）</th>
+      <th>vs Clang++ 几何均值 / 中位数（胜出）</th>
+      <th>vs rustc 几何均值 / 中位数（胜出）</th>
+      <th>vs Go 几何均值 / 中位数（胜出）</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>161 / 161</td><td>0.873× / 0.969× (90/157)</td><td>0.871× / 0.986× (87/161)</td><td>0.805× / 0.881× (120/161)</td><td>0.534× / 0.626× (153/161)</td></tr>
+    <tr><td>Linux ARM64</td><td>161 / 161</td><td>0.821× / 0.938× (108/157)</td><td>0.770× / 0.877× (125/161)</td><td>0.762× / 0.856× (128/161)</td><td>0.508× / 0.594× (157/161)</td></tr>
+    <tr><td>Windows ARM64</td><td>161 / 161</td><td>0.877× / 0.953× (115/157)</td><td>0.848× / 0.955× (123/161)</td><td>0.818× / 0.901× (148/161)</td><td>0.641× / 0.733× (158/161)</td></tr>
+    <tr><td>macOS x86_64</td><td>161 / 161</td><td>0.846× / 0.948× (98/157)</td><td>0.865× / 0.972× (95/161)</td><td>0.756× / 0.855× (121/161)</td><td>0.561× / 0.632× (149/161)</td></tr>
+    <tr><td>Linux x86_64</td><td>161 / 161</td><td>0.836× / 0.941× (101/157)</td><td>0.787× / 0.895× (110/161)</td><td>0.781× / 0.909× (113/161)</td><td>0.526× / 0.641× (154/161)</td></tr>
+    <tr><td>Windows x86_64</td><td>161 / 161</td><td>0.878× / 0.945× (103/157)</td><td>0.831× / 0.940× (102/161)</td><td>0.811× / 0.893× (129/161)</td><td>0.602× / 0.685× (153/161)</td></tr>
+  </tbody>
+</table></div>
+<p>队列分层说明（fairness v2）：9 项 AES 测试已整改回对称纯软件字节代数并纳入核心单线程同构队列；标准库密码学（<code>sha256_chain</code>/<code>md5_chain</code>，ARM64 上调用硬件 SHA-256 指令）、微基准（<code>startup</code>、<code>fib</code>、<code>loop_sum</code>、<code>method_sum</code>，已加入防折叠运行时上界）以及并发测试（Xu M:N 协作式微协程对比 Go goroutine、Rust OS <code>std::thread</code>/线程池与 C pthreads/Win32 线程）均与核心队列单列统计，使主汇总表纯正反映单线程同构代码性能。</p>
+
+<p>各领域代表性工作负载中位数（括号内为同平台最佳 Clang <code>O1</code>/<code>O2</code>/<code>O3</code> 的倍率；完整矩阵见<a href="/benchmarks">多架构基准看板</a>）：</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>工作负载</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>3.36 ms (1.00×)</td><td>0.16 ms (0.48×)</td><td>11.25 ms (0.95×)</td><td>5.08 ms (0.84×)</td><td>0.20 ms (0.38×)</td><td>5.19 ms (0.89×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>17.55 ms (1.32×)</td><td>11.92 ms (0.98×)</td><td>26.02 ms (0.93×)</td><td>19.20 ms (1.17×)</td><td>5.71 ms (0.73×)</td><td>11.49 ms (0.71×)</td></tr>
+    <tr><td><code>fib</code></td><td>25.15 ms (1.10×)</td><td>11.64 ms (0.89×)</td><td>27.93 ms (1.01×)</td><td>29.17 ms (1.06×)</td><td>15.69 ms (1.12×)</td><td>32.77 ms (1.24×)</td></tr>
+    <tr><td><code>matmul</code></td><td>6.60 ms (0.68×)</td><td>4.87 ms (0.56×)</td><td>15.58 ms (0.98×)</td><td>17.49 ms (1.01×)</td><td>3.22 ms (0.57×)</td><td>8.65 ms (0.74×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>7.12 ms (0.49×)</td><td>3.02 ms (0.33×)</td><td>14.98 ms (0.70×)</td><td>11.79 ms (0.28×)</td><td>5.40 ms (0.35×)</td><td>9.84 ms (0.65×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>4.51 ms (0.80×)</td><td>0.38 ms (0.27×)</td><td>16.40 ms (0.91×)</td><td>7.10 ms (0.74×)</td><td>0.56 ms (0.32×)</td><td>7.99 ms (0.81×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>18.94 ms (0.61×)</td><td>10.22 ms (0.59×)</td><td>28.76 ms (0.61×)</td><td>39.07 ms (0.60×)</td><td>18.47 ms (0.77×)</td><td>25.18 ms (0.68×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>8.21 ms (0.93×)</td><td>4.97 ms (1.01×)</td><td>21.08 ms (1.00×)</td><td>14.73 ms (1.17×)</td><td>2.95 ms (0.84×)</td><td>11.21 ms (0.92×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>24.52 ms (1.11×)</td><td>20.85 ms (1.06×)</td><td>37.13 ms (1.05×)</td><td>38.00 ms (1.00×)</td><td>20.82 ms (0.84×)</td><td>34.42 ms (0.80×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>41.06 ms (0.99×)</td><td>25.07 ms (0.92×)</td><td>38.40 ms (1.10×)</td><td>53.93 ms (0.95×)</td><td>39.13 ms (0.99×)</td><td>41.04 ms (1.07×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>13.27 ms (1.00×)</td><td>10.37 ms (1.06×)</td><td>25.31 ms (0.99×)</td><td>47.05 ms (0.82×)</td><td>11.54 ms (1.14×)</td><td>22.99 ms (1.43×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>24.40 ms</td><td>36.45 ms</td><td>47.80 ms</td><td>22.68 ms</td><td>8.05 ms</td><td>13.65 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>3. 下载与校验</h2>
+<p>请前往 <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.20">Xu v0.20.20 GitHub Release</a> 下载各平台 SDK、图形安装器及 <a href="https://github.com/xulang-org/xu/releases/download/v0.20.20/SHA256SUMS">SHA-256 校验摘要</a>。全部 30 个发布资产均已通过端到端 CI 验证。</p>

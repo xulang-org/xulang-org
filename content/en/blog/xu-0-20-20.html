@@ -1,0 +1,113 @@
+<!--title: Xu 0.20.20 Released: Unified SCEV+VRA, Anti-Overfitting Audit, O(B+I) Optimizer & Ownership Drop Hoisting-->
+<!--summary: Xu 0.20.20 replaces 29 zero-hit or single-benchmark overfit passes (~18.5k lines removed from src/xu/opt/) with general compiler infrastructure: iterative Tarjan SCC cycle detection, lazy DomTree, canonical loop preheaders, unified affine SCEV+VRA with ownership masks, O(B+I) CSR linearization across narrow_slice/jump_thread/seb_late, zero-alloc pre-scans, general ownership-based overwrite drop hoisting, and x86_64 RIP-relative FP constant pooling. Real Dogfood 13-target compile wall time drops -39.98% (nexus up to 2.66x faster), four-platform compiler binaries shrink -6.14% to -6.74%, and 152 non-pruned benchmarks hold 0.9983x CPU geomean with 0 regressions >3%.-->
+<p class="crumb"><a href="/blog">Blog</a></p>
+<h1>Xu 0.20.20 Released: Unified SCEV+VRA, Anti-Overfitting Audit, O(B+I) Optimizer &amp; Ownership Drop Hoisting</h1>
+<p class="meta"><time datetime="2026-12-24">2026-12-24</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.20">Xu v0.20.20</a></p>
+
+<p>Xu 0.20.20 delivers a comprehensive optimizer architecture refactoring across <strong>compile speed</strong>, <strong>binary size</strong>, <strong>runtime efficiency</strong>, and <strong>memory footprint</strong>—removing 29 zero-hit or single-benchmark overfit passes (<code>src/xu/opt/</code> trimmed from <code>175,573</code> to <code>157,040</code> lines) and replacing them with general, orthogonal compiler infrastructure audited against real codebases (<code>xu</code>, <code>nexus</code>, and <code>xuos</code>). Fixed-point self-hosting (<code>Gen2 == Gen3</code>), <code>v0.20.7</code> hosted seed bootstrap compatibility, contract gates, conformance suites, and six-platform release SDK packaging all pass verification.</p>
+
+<p>Explore the updated <a href="/docs/start">documentation</a>, <a href="/api">API reference</a>, and <a href="/benchmarks">six-platform benchmark explorer</a>, or review the <a href="/blog/xu-0-20-7">Xu 0.20.7 release notes</a>.</p>
+
+<h2>1. Highlights in Xu 0.20.20</h2>
+<ul>
+  <li><strong>Compile Speed</strong>:
+    <ul>
+      <li>Replaced quadratic scans with iterative O(B+E) Tarjan SCC cycle detection (<code>opt_cyclic_blocks</code> in <code>src/xu/opt/analysis.xu</code>), O(B+I) <code>imm_ref_const_prop_ex</code> and forward must-constant-length <code>const_slice_ref_len_prop_ex</code> (<code>src/xu/opt/opt_local_p4.xu</code>, <code>opt_local_slice_fold.xu</code>), lazy <code>DomTree</code> construction, 2-pass CSR and <code>NarrowLocStores</code> linearization across <code>narrow_slice</code>, <code>jump_thread</code>, and <code>seb_late</code> (<code>src/xu/opt/opt_local_narrow.xu</code>, <code>opt_local.xu</code>, <code>opt_jump_thread.xu</code>, <code>opt_nssf_ctx.xu</code>, <code>opt_slice_elem_bce.xu</code>, <code>opt_struct_slice_narrow.xu</code>), and zero-alloc pre-scans across <code>mid.ifconv</code>, <code>mid.licm</code>, <code>loop_carry</code>, <code>mid.divc</code>, <code>post.slp</code>, <code>mid.full_unroll</code>, and <code>nonneg_cmp</code>: real Dogfood 13-target compile wall time dropped <code>-39.98%</code> (<code>91.59 s → 54.98 s</code>, <code>nexus</code> <code>2.29×–2.66×</code> faster, <code>xuos/desktop_linux</code> <code>-26.51%</code>, <code>xu/compile</code> cold <code>-14.02%</code>), 163-bench compile CPU dropped <code>-6.70%</code>, and full 354-target Dogfood optimizer time dropped <code>-15.39%</code> from the Phase 1 baseline (<code>337,697 → 285,738 ms</code>).</li>
+    </ul>
+  </li>
+  <li><strong>Binary Size</strong>:
+    <ul>
+      <li>Audited and pruned 29 zero-hit dead or single-benchmark overfit passes (deleting 8 dead files and reducing <code>src/xu/opt/</code> by ~18.5k lines, <code>175,573 → 157,040</code>), and added an 8-byte aligned raw constant pool (<code>align == -8</code>) with RIP-relative <code>vmovsd</code>/<code>movsd</code> for non-zero FP constants on x86_64 (<code>src/xu/mc/code_buffer.xu</code>, <code>src/xu/codegen/x64_base*.xu</code>): four-platform compiler binaries shrunk <code>-6.14%</code> to <code>-6.74%</code> (<code>macos-arm64</code> <code>10.12 → 9.44 MB</code>, <code>macos-x64</code> <code>13.34 → 12.49 MB</code>, <code>linux-arm64</code> <code>10.04 → 9.43 MB</code>, <code>linux-x64</code> <code>13.26 → 12.42 MB</code>).</li>
+    </ul>
+  </li>
+  <li><strong>Runtime Efficiency &amp; Optimizer Architecture</strong>:
+    <ul>
+      <li>Added the zero-overhead <code>XU_PASS_STATS=1</code> anti-overfitting gate (<code>src/xu/opt/pm_timings.xu</code>, <code>scripts/audit_pass_stats.py</code>) and equivalence perturbation cliff detector (<code>scripts/audit_perturb_cliffs.py</code>), introduced canonical loop preheaders (<code>src/xu/opt/opt_loop_canon.xu</code>) and unified affine SCEV + interval VRA (<code>src/xu/opt/opt_scev_vra.xu</code>) consuming ownership masks with <code>BIN_OR</code>/<code>BIN_XOR</code> upper bounds, generalized <code>BIN_MOD</code> symbolic upper bounds, range-proven panic-branch folding, redundant bitmask removal, and non-negative div/mod strength reduction.</li>
+      <li>Generalized bottom-tested loop BCE to penetrate intra-block <code>MI_COPY</code> and non-address-taken local <code>STORE → LOAD</code> (<code>src/xu/opt/pm_par_post.xu</code>, <code>opt_loop_bce.xu</code>), extended <code>dc_compute_nn_ext</code> bottom-tested loop guards to handle cross-block dominating IV loads (<code>src/xu/opt/opt_divc_magic.xu</code>), and avoided <code>cmp/test mem, imm</code> in hot x86_64 loops (<code>depth &gt; 0 &amp;&amp; !opt_size</code>) to preserve macro-fusion and <code>rax</code> caching.</li>
+    </ul>
+  </li>
+  <li><strong>Memory Footprint &amp; Runtime</strong>:
+    <ul>
+      <li>Added general ownership-based overwrite drop hoisting (<code>opt_hoist_overwrite_drops</code> in <code>src/xu/opt/opt_drop_reuse.xu</code>) with zero hardcoded function names—handling both fallible and infallible calls across SROA pairs and 3-slot descriptors with strict <code>eff == 0 &amp;&amp; noesc</code> and error-path BFS taint verification—eliminating overwrite buffer residency spikes (<code>file_roundtrip</code> peak RSS <code>-14.22%</code>, <code>3,600 → 3,088 KB</code>).</li>
+      <li>Guarded <code>TIER==2</code> coroutine stack downgrades with <code>fv==0</code> so <code>TINY</code> (16 KiB) spawns remain compact on Windows (<code>src/xu/opt/opt_coro_stack.xu</code>), restored single-threaded medium-heap page release thresholds (<code>1 MiB</code> / <code>4.5 MiB</code> cap in <code>src/runtime/core/core.xu</code>), compacted 4-tier global/per-M freelist slots with shift indexing (<code>src/runtime/core/sched.xu</code>), and cut compiler self-host peak RSS by <code>-5.68%</code> to <code>-8.15%</code>.</li>
+    </ul>
+  </li>
+</ul>
+
+<h2>2. Six-Platform Cross-Language Benchmarks</h2>
+<p>Measured across 161 canonical workloads on 6 platforms in <a href="https://github.com/xulang-org/bench/actions/runs/51491857707">xulang-org/bench Actions Run #51491857707</a> (Xu commit <code>43ca72fa</code>, 2026-12-24), with <strong>0 Xu failures and 0 peer failures across <code>161 × 6 = 966</code> runs</strong> (<code>xu_failed_cases = 0</code>). Ratios represent <code>Xu / best peer median</code> (minimum across <code>O1</code>/<code>O2</code>/<code>O3</code> for Clang and <code>rustc</code>); lower is faster. To avoid mixing heterogeneous cohorts, the primary summary reports the <strong>Core Single-Threaded Isomorphic</strong> cohort separately from the full-suite total:</p>
+<h3>Core Single-Threaded Isomorphic Cohort (Primary)</h3>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Platform</th>
+      <th>Coverage</th>
+      <th>vs Clang Geomean / Median (Wins)</th>
+      <th>vs Clang++ Geomean / Median (Wins)</th>
+      <th>vs rustc Geomean / Median (Wins)</th>
+      <th>vs Go Geomean / Median (Wins)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>148 / 161</td><td>0.883× / 0.963× (88/148)</td><td>0.888× / 0.973× (82/148)</td><td>0.820× / 0.880× (111/148)</td><td>0.524× / 0.616× (141/148)</td></tr>
+    <tr><td>Linux ARM64</td><td>148 / 161</td><td>0.844× / 0.941× (99/148)</td><td>0.797× / 0.890× (113/148)</td><td>0.780× / 0.857× (117/148)</td><td>0.502× / 0.590× (146/148)</td></tr>
+    <tr><td>Windows ARM64</td><td>148 / 161</td><td>0.889× / 0.956× (109/148)</td><td>0.870× / 0.955× (113/148)</td><td>0.826× / 0.896× (136/148)</td><td>0.635× / 0.728× (146/148)</td></tr>
+    <tr><td>macOS x86_64</td><td>148 / 161</td><td>0.864× / 0.948× (93/148)</td><td>0.901× / 0.973× (87/148)</td><td>0.783× / 0.858× (112/148)</td><td>0.556× / 0.639× (137/148)</td></tr>
+    <tr><td>Linux x86_64</td><td>148 / 161</td><td>0.867× / 0.944× (95/148)</td><td>0.833× / 0.901× (100/148)</td><td>0.814× / 0.911× (105/148)</td><td>0.528× / 0.644× (141/148)</td></tr>
+    <tr><td>Windows x86_64</td><td>148 / 161</td><td>0.896× / 0.948× (97/148)</td><td>0.859× / 0.947× (92/148)</td><td>0.825× / 0.896× (119/148)</td><td>0.600× / 0.686× (140/148)</td></tr>
+  </tbody>
+</table></div>
+<h3>Full Suite Reference (All Measured Workloads)</h3>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Platform</th>
+      <th>Coverage</th>
+      <th>vs Clang Geomean / Median (Wins)</th>
+      <th>vs Clang++ Geomean / Median (Wins)</th>
+      <th>vs rustc Geomean / Median (Wins)</th>
+      <th>vs Go Geomean / Median (Wins)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>161 / 161</td><td>0.873× / 0.969× (90/157)</td><td>0.871× / 0.986× (87/161)</td><td>0.805× / 0.881× (120/161)</td><td>0.534× / 0.626× (153/161)</td></tr>
+    <tr><td>Linux ARM64</td><td>161 / 161</td><td>0.821× / 0.938× (108/157)</td><td>0.770× / 0.877× (125/161)</td><td>0.762× / 0.856× (128/161)</td><td>0.508× / 0.594× (157/161)</td></tr>
+    <tr><td>Windows ARM64</td><td>161 / 161</td><td>0.877× / 0.953× (115/157)</td><td>0.848× / 0.955× (123/161)</td><td>0.818× / 0.901× (148/161)</td><td>0.641× / 0.733× (158/161)</td></tr>
+    <tr><td>macOS x86_64</td><td>161 / 161</td><td>0.846× / 0.948× (98/157)</td><td>0.865× / 0.972× (95/161)</td><td>0.756× / 0.855× (121/161)</td><td>0.561× / 0.632× (149/161)</td></tr>
+    <tr><td>Linux x86_64</td><td>161 / 161</td><td>0.836× / 0.941× (101/157)</td><td>0.787× / 0.895× (110/161)</td><td>0.781× / 0.909× (113/161)</td><td>0.526× / 0.641× (154/161)</td></tr>
+    <tr><td>Windows x86_64</td><td>161 / 161</td><td>0.878× / 0.945× (103/157)</td><td>0.831× / 0.940× (102/161)</td><td>0.811× / 0.893× (129/161)</td><td>0.602× / 0.685× (153/161)</td></tr>
+  </tbody>
+</table></div>
+<p>Note on cohorts separated from Core Single-Threaded (fairness v2): the 9 AES benchmarks now run symmetric pure-software byte algebra inside the Core cohort; stdlib crypto (<code>sha256_chain</code>/<code>md5_chain</code>, using ARM64 hardware SHA-256), microbenchmarks (<code>startup</code>, <code>fib</code>, <code>loop_sum</code>, <code>method_sum</code> with anti-folding runtime bounds), and concurrency benchmarks (Xu M:N cooperative coroutines vs Go goroutines, Rust OS <code>std::thread</code>/thread pools, and C pthreads/Win32 threads) are reported separately so Core geometric means reflect pure single-threaded isomorphic code.</p>
+
+<p>Representative cross-domain workload medians (the parenthesis is the ratio against the best Clang <code>O1</code>/<code>O2</code>/<code>O3</code> on the same platform; the full matrix is on the <a href="/benchmarks">multi-architecture benchmark dashboard</a>):</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Workload</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>3.36 ms (1.00×)</td><td>0.16 ms (0.48×)</td><td>11.25 ms (0.95×)</td><td>5.08 ms (0.84×)</td><td>0.20 ms (0.38×)</td><td>5.19 ms (0.89×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>17.55 ms (1.32×)</td><td>11.92 ms (0.98×)</td><td>26.02 ms (0.93×)</td><td>19.20 ms (1.17×)</td><td>5.71 ms (0.73×)</td><td>11.49 ms (0.71×)</td></tr>
+    <tr><td><code>fib</code></td><td>25.15 ms (1.10×)</td><td>11.64 ms (0.89×)</td><td>27.93 ms (1.01×)</td><td>29.17 ms (1.06×)</td><td>15.69 ms (1.12×)</td><td>32.77 ms (1.24×)</td></tr>
+    <tr><td><code>matmul</code></td><td>6.60 ms (0.68×)</td><td>4.87 ms (0.56×)</td><td>15.58 ms (0.98×)</td><td>17.49 ms (1.01×)</td><td>3.22 ms (0.57×)</td><td>8.65 ms (0.74×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>7.12 ms (0.49×)</td><td>3.02 ms (0.33×)</td><td>14.98 ms (0.70×)</td><td>11.79 ms (0.28×)</td><td>5.40 ms (0.35×)</td><td>9.84 ms (0.65×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>4.51 ms (0.80×)</td><td>0.38 ms (0.27×)</td><td>16.40 ms (0.91×)</td><td>7.10 ms (0.74×)</td><td>0.56 ms (0.32×)</td><td>7.99 ms (0.81×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>18.94 ms (0.61×)</td><td>10.22 ms (0.59×)</td><td>28.76 ms (0.61×)</td><td>39.07 ms (0.60×)</td><td>18.47 ms (0.77×)</td><td>25.18 ms (0.68×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>8.21 ms (0.93×)</td><td>4.97 ms (1.01×)</td><td>21.08 ms (1.00×)</td><td>14.73 ms (1.17×)</td><td>2.95 ms (0.84×)</td><td>11.21 ms (0.92×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>24.52 ms (1.11×)</td><td>20.85 ms (1.06×)</td><td>37.13 ms (1.05×)</td><td>38.00 ms (1.00×)</td><td>20.82 ms (0.84×)</td><td>34.42 ms (0.80×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>41.06 ms (0.99×)</td><td>25.07 ms (0.92×)</td><td>38.40 ms (1.10×)</td><td>53.93 ms (0.95×)</td><td>39.13 ms (0.99×)</td><td>41.04 ms (1.07×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>13.27 ms (1.00×)</td><td>10.37 ms (1.06×)</td><td>25.31 ms (0.99×)</td><td>47.05 ms (0.82×)</td><td>11.54 ms (1.14×)</td><td>22.99 ms (1.43×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>24.40 ms</td><td>36.45 ms</td><td>47.80 ms</td><td>22.68 ms</td><td>8.05 ms</td><td>13.65 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>3. Download &amp; Verification</h2>
+<p>Download platform SDKs, graphical installers, and <a href="https://github.com/xulang-org/xu/releases/download/v0.20.20/SHA256SUMS">SHA-256 checksums</a> from the <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.20">Xu v0.20.20 GitHub Release</a>. All 30 release assets pass end-to-end CI verification.</p>
