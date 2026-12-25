@@ -1,0 +1,89 @@
+<!--title: Xu 0.20.27: Full-Pipeline Tagged Allocation, x64 Leaf Recovery & Slab Compaction-->
+<!--desc: Xu 0.20.27 completes RT_ALLOC_ZEROED_TAGGED recognition across checker/lower/opt (recovering Unix Peak RSS by -3.0% to -9.1% geomean vs 0.20.26), keeps the 0.20.26 x64 leaf-register restoration and macOS ARM64 16 KiB slab compaction, and passes all 161×6=966 cross-language benchmarks.-->
+<p class="crumb"><a href="/en/blog">Blog</a></p>
+<h1>Xu 0.20.27: Full-Pipeline Tagged Allocation, x64 Leaf Recovery &amp; Slab Compaction</h1>
+<p class="meta"><time datetime="2026-12-25">2026-12-25</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.27">Xu v0.20.27</a></p>
+
+<p>Xu 0.20.27 builds on <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.26">Xu 0.20.26</a> with a targeted, general compiler correctness and memory-efficiency fix: completing full-pipeline recognition of <code>RT_ALLOC_ZEROED_TAGGED</code> across the checker, lowering, and optimizer passes. Combined with 0.20.26's x86_64 leaf-register restoration, slab runtime compaction, and <code>shared_worker</code> race fix, all <code>161 × 6 = 966</code> cross-language benchmarks pass with lower Unix Peak RSS and smaller Linux/macOS x64 binaries than both 0.20.25 and 0.20.26.</p>
+
+<p>Explore the updated <a href="/en/docs/start">documentation</a>, <a href="/en/api">API reference</a>, and <a href="/en/benchmarks">six-platform benchmark dashboard</a>, or review the <a href="/en/blog/xu-0-20-25">Xu 0.20.25 release post</a>.</p>
+
+<h2>1. Key Changes in 0.20.26 &amp; 0.20.27</h2>
+<ul>
+  <li><strong>Full-pipeline <code>RT_ALLOC_ZEROED_TAGGED</code> recognition (0.20.27, 21 files, +35 / -27 lines)</strong>:
+    <ul>
+      <li><code>checker.xu</code>, <code>lower_expr.xu</code>, <code>pipeline.xu</code>, and 18 optimizer passes now recognize <code>RT_ALLOC_ZEROED_TAGGED</code> consistently alongside <code>RT_ALLOC</code>, restoring zero-fill-to-alloc lowering, alias/effect precision, LICM, and GVN behavior without re-introducing slab bloat.</li>
+      <li>Peak RSS geomean improved on every Unix platform vs both 0.20.26 and 0.20.25: <code>linux-x64</code> <code>0.163 → 0.148 MiB</code> (<code>-9.08%</code> vs 26, <code>-1.68%</code> vs 25), <code>linux-arm64</code> <code>0.155 → 0.143 MiB</code> (<code>-8.21%</code> / <code>-1.07%</code>), <code>macos-x64</code> <code>0.865 → 0.834 MiB</code> (<code>-3.55%</code> / <code>-0.34%</code>), and <code>macos-arm64</code> <code>1.891 → 1.834 MiB</code> (<code>-3.03%</code> / <code>-1.00%</code>).</li>
+      <li>Individual recoveries on <code>linux-x64</code>: <code>des_network_sim</code> <code>1.742 → 0.055 MiB</code>, <code>raft_sim</code> <code>2.500 → 0.250 MiB</code>, <code>slab_allocator</code> <code>0.555 → 0.145 MiB</code>, <code>astar_maze</code> <code>0.375 → 0.102 MiB</code>, and <code>timing_wheel</code> <code>4.125 → 1.875 MiB</code>.</li>
+    </ul>
+  </li>
+  <li><strong>x86_64 leaf-register restoration &amp; macOS ARM64 slab compaction (0.20.26, 18 files, +192 / -124 lines)</strong>:
+    <ul>
+      <li>Restored full leaf-register availability on x86_64 with proper Windows unwind recording, recovering <code>hmac_pbkdf2</code> (<code>windows-x64</code> <code>191.09 → 60.64 ms</code>, <code>0.72×</code> vs Clang; <code>macos-arm64</code> <code>147.06 → 93.00 ms</code>, <code>0.68×</code>; binary sizes unchanged at <code>27,448 B</code> Linux x64 / <code>37,888 B</code> Windows x64).</li>
+      <li>Gated slab runtime emission via DFE so 8 <code>macos-arm64</code> binaries (<code>btree_index</code>, <code>csv_aggregate</code>, <code>deflate_codec</code>, <code>file_roundtrip</code>, <code>huffman_coding</code>, <code>lsm_compaction</code>, <code>mlkem_ntt</code>, <code>scimark_fft</code>) stay at <code>16,754 B</code> (down from <code>33,266 B</code> in 0.20.25), while preserving <code>expr_tree</code> and <code>osprey_binarytrees</code> Peak RSS.</li>
+      <li>Binary size geomean shrank further vs 0.20.25: <code>linux-arm64</code> <code>-7.12%</code> (<code>11,181 B</code>), <code>linux-x64</code> <code>-6.66%</code> (<code>14,173 B</code>), <code>macos-x64</code> <code>-6.53%</code> (<code>15,137 B</code>), and <code>macos-arm64</code> <code>-3.35%</code> (<code>21,351 B</code>).</li>
+    </ul>
+  </li>
+  <li><strong>Verification &amp; Anti-Overfitting Gates</strong>:
+    <ul>
+      <li>Gen2 == Gen3 fixed-point bootstrap, <code>compiler-layers</code>, <code>boundary</code>, <code>safety-cross</code>, <code>test_opt_guards.py</code>, <code>test_memory_safety.py</code>, <code>test_v018_features.py</code> (171/171), <code>test_windows_pe_wx.py</code> (4/4), full 5-group <code>audit_pass_stats</code> (354/354 targets, 100 passes within ratchet baseline), and <code>audit_perturb_cliffs</code> (18 pairs, 0 confirmed cliffs, 0 equivalence mismatches).</li>
+    </ul>
+  </li>
+</ul>
+
+<h2>2. Six-Platform Cross-Language Benchmark Summary (v0.20.27)</h2>
+<p>All <code>161 × 6 = 966</code> workloads completed cleanly (<code>0</code> failures, Actions run <code>51737933234</code>). Geometric means across all 161 benchmarks:</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Platform</th>
+      <th>Xu / Best Clang (0.20.25 → 26 → 27)</th>
+      <th>Binary Size Geomean (25 → 26 → 27)</th>
+      <th>Peak RSS Geomean (25 → 26 → 27)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>0.895× → 0.926× → 0.912×</td><td>22,091 → 21,351 → 21,351 B (-3.35%)</td><td>1.852 → 1.891 → 1.834 MiB (-1.00%)</td></tr>
+    <tr><td>macOS x86_64</td><td>0.866× → 0.879× → 0.852×</td><td>16,195 → 15,464 → 15,137 B (-6.53%)</td><td>0.837 → 0.865 → 0.834 MiB (-0.34%)</td></tr>
+    <tr><td>Linux ARM64</td><td>0.833× → 0.831× → 0.828×</td><td>12,038 → 11,412 → 11,181 B (-7.12%)</td><td>0.144 → 0.155 → 0.143 MiB (-1.07%)</td></tr>
+    <tr><td>Linux x86_64</td><td>0.860× → 0.829× → 0.849×</td><td>15,185 → 14,374 → 14,173 B (-6.66%)</td><td>0.151 → 0.163 → 0.148 MiB (-1.68%)</td></tr>
+    <tr><td>Windows ARM64</td><td>0.887× → 0.888× → 0.884×</td><td>21,166 → 21,353 → 21,339 B (+0.82%)</td><td>4.808 → 4.800 → 4.795 MiB (-0.28%)</td></tr>
+    <tr><td>Windows x86_64</td><td>0.890× → 0.896× → 0.876×</td><td>25,402 → 25,525 → 25,516 B (+0.45%)</td><td>3.370 → 3.373 → 3.371 MiB (+0.02%)</td></tr>
+  </tbody>
+</table></div>
+
+<p>Representative workload medians (parentheses show ratio vs best Clang <code>O1</code>/<code>O2</code>/<code>O3</code> on the same platform):</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Workload</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>4.67 ms (0.99×)</td><td>0.35 ms (0.59×)</td><td>13.92 ms (0.89×)</td><td>6.45 ms (1.08×)</td><td>0.23 ms (0.39×)</td><td>7.97 ms (1.00×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>12.60 ms (1.01×)</td><td>11.57 ms (0.86×)</td><td>21.34 ms (0.94×)</td><td>18.11 ms (0.90×)</td><td>6.45 ms (0.73×)</td><td>10.85 ms (0.74×)</td></tr>
+    <tr><td><code>fib</code></td><td>23.80 ms (0.99×)</td><td>11.60 ms (0.88×)</td><td>26.90 ms (1.01×)</td><td>41.87 ms (1.53×)</td><td>23.61 ms (1.44×)</td><td>22.21 ms (1.02×)</td></tr>
+    <tr><td><code>matmul</code></td><td>7.60 ms (0.69×)</td><td>4.90 ms (0.55×)</td><td>18.87 ms (0.94×)</td><td>13.24 ms (0.69×)</td><td>3.60 ms (0.59×)</td><td>11.87 ms (0.80×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>7.59 ms (0.53×)</td><td>5.10 ms (0.39×)</td><td>13.37 ms (0.69×)</td><td>15.28 ms (0.42×)</td><td>5.36 ms (0.36×)</td><td>7.87 ms (0.64×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>4.39 ms (0.71×)</td><td>0.61 ms (0.35×)</td><td>15.62 ms (0.92×)</td><td>8.79 ms (1.17×)</td><td>0.61 ms (0.33×)</td><td>6.14 ms (0.85×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>15.77 ms (0.58×)</td><td>14.13 ms (0.55×)</td><td>20.06 ms (0.62×)</td><td>34.88 ms (0.47×)</td><td>21.38 ms (0.73×)</td><td>23.39 ms (0.64×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>10.41 ms (1.26×)</td><td>5.02 ms (1.01×)</td><td>19.80 ms (0.99×)</td><td>14.41 ms (0.94×)</td><td>4.12 ms (0.88×)</td><td>8.24 ms (0.93×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>25.96 ms (1.06×)</td><td>20.56 ms (1.04×)</td><td>34.92 ms (0.99×)</td><td>51.46 ms (1.14×)</td><td>23.97 ms (0.76×)</td><td>26.27 ms (0.86×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>38.50 ms (0.99×)</td><td>25.08 ms (0.91×)</td><td>36.28 ms (1.04×)</td><td>58.31 ms (0.86×)</td><td>38.72 ms (1.00×)</td><td>36.12 ms (1.13×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>15.24 ms (1.19×)</td><td>10.37 ms (1.04×)</td><td>16.59 ms (0.92×)</td><td>54.72 ms (0.91×)</td><td>13.57 ms (0.88×)</td><td>16.74 ms (1.09×)</td></tr>
+    <tr><td><code>hmac_pbkdf2</code></td><td>93.00 ms (0.68×)</td><td>84.18 ms (0.75×)</td><td>88.53 ms (0.83×)</td><td>110.07 ms (0.67×)</td><td>128.08 ms (0.95×)</td><td>60.64 ms (0.72×)</td></tr>
+    <tr><td><code>des_network_sim</code></td><td>20.34 ms (1.24×)</td><td>15.12 ms (1.10×)</td><td>29.74 ms (1.06×)</td><td>27.91 ms (0.87×)</td><td>19.65 ms (0.70×)</td><td>22.51 ms (0.80×)</td></tr>
+    <tr><td><code>raft_sim</code></td><td>7.25 ms (0.85×)</td><td>5.85 ms (1.05×)</td><td>19.99 ms (0.98×)</td><td>12.04 ms (0.91×)</td><td>4.10 ms (0.80×)</td><td>14.59 ms (1.03×)</td></tr>
+    <tr><td><code>timing_wheel</code></td><td>16.10 ms (1.13×)</td><td>11.29 ms (1.23×)</td><td>24.79 ms (0.99×)</td><td>27.07 ms (0.96×)</td><td>11.44 ms (0.97×)</td><td>23.94 ms (1.02×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>13.16 ms</td><td>23.75 ms</td><td>32.57 ms</td><td>26.02 ms</td><td>10.34 ms</td><td>12.57 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>3. Downloads &amp; Verification</h2>
+<p>Download platform SDKs, graphical installers, and <a href="https://github.com/xulang-org/xu/releases/download/v0.20.27/SHA256SUMS">SHA-256 checksums</a> from the <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.27">Xu v0.20.27 GitHub Release</a>. All 30 release assets passed end-to-end CI verification.</p>

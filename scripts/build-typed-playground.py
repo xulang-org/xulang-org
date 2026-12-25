@@ -120,6 +120,7 @@ fn win_sleep(ns int) {}
 fn win_spawn_proc(path_d int, args_d int, dir_d int, env_d int, has_env bool, in_fd int, out_fd int, err_fd int) HostIntRes { << HostIntRes{val: -1, err: "os/exec: unsupported in the playground"} }
 fn win_wait_proc(hp int, nohang bool) HostIntRes { << HostIntRes{val: -1, err: "os/exec: unsupported in the playground"} }
 fn win_write(fd int, p int, n int) int { << 0 }
+fn win_write_file(fd int, p int, n int) int { << 0 }
 fn xacp_output_append(fd int, buf int, size int) {}
 fn xuos_avx2_enabled() bool { << false }
 fn xuos_is_tcp_vfd(fd int) bool { << false }
