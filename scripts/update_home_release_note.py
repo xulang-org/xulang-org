@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Point the homepage release note at the Xu 0.20.27 release.
+"""Point the homepage release note at the Xu 0.20.28 release.
 
 Run after importing the Actions benchmark run so the bench count matches
 www/benchmarks.json.
@@ -10,20 +10,20 @@ import argparse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PREV = '/blog/xu-0-20-25'
-BLOG = '/blog/xu-0-20-27'
+PREV = '/blog/xu-0-20-27'
+BLOG = '/blog/xu-0-20-28'
 
 LEAD = {
-    'en': ('ships <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.27">0.20.27</a> with full-pipeline <code>RT_ALLOC_ZEROED_TAGGED</code> recognition (Unix Peak RSS <code>-3.0%</code> to <code>-9.1%</code> vs 0.20.26), x86_64 leaf-register restoration (<code>hmac_pbkdf2</code> up to <code>0.67×–0.72×</code>), macOS ARM64 16 KiB slab compaction, and smaller Linux/macOS x64 binaries (<code>-6.5%</code> to <code>-7.1%</code> vs 0.20.25)'),
-    'zh': ('在 <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.27">0.20.27</a> 中完成 <code>RT_ALLOC_ZEROED_TAGGED</code> 全链路识别（Unix 峰值 RSS 较 0.20.26 <code>-3.0% ~ -9.1%</code>）、保留 x86_64 叶函数寄存器恢复（<code>hmac_pbkdf2</code> 最高 <code>0.67×–0.72×</code>）与 macOS ARM64 16 KiB Slab 紧致化，并进一步缩减 Linux/macOS x64 产物体积（较 0.20.25 <code>-6.5% ~ -7.1%</code>）'),
-    'zh-tw': ('於 <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.27">0.20.27</a> 完成 <code>RT_ALLOC_ZEROED_TAGGED</code> 全鏈路識別（Unix 峰值 RSS 較 0.20.26 <code>-3.0% ~ -9.1%</code>）、保留 x86_64 葉函式暫存器恢復與 macOS ARM64 16 KiB Slab 緊緻化，並縮減 Linux/macOS x64 產物體積（<code>-6.5% ~ -7.1%</code>）'),
-    'ja': ('は <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.27">0.20.27</a> で <code>RT_ALLOC_ZEROED_TAGGED</code> の全パイプライン認識（Unix RSS <code>-3.0% ~ -9.1%</code> vs 0.20.26）、x86_64 リーフレジスタ復旧、macOS ARM64 Slab 最適化および Linux/macOS x64 バイナリ縮小（<code>-6.5% ~ -7.1%</code> vs 0.20.25）を提供します'),
-    'ko': ('은 <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.27">0.20.27</a>에서 <code>RT_ALLOC_ZEROED_TAGGED</code> 전체 파이프라인 인식(Unix RSS <code>-3.0% ~ -9.1%</code> vs 0.20.26), x86_64 리프 레지스터 복구, macOS ARM64 Slab 경량화 및 Linux/macOS x64 바이너리 축소(<code>-6.5% ~ -7.1%</code> vs 0.20.25)를 제공합니다'),
-    'es': ('incorpora en <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.27">0.20.27</a> reconocimiento completo de <code>RT_ALLOC_ZEROED_TAGGED</code> (RSS en Unix <code>-3.0%</code> a <code>-9.1%</code> vs 0.20.26), restauración de registros hoja x86_64, compactación slab en macOS ARM64 y binarios más pequeños en Linux/macOS x64 (<code>-6.5%</code> a <code>-7.1%</code> vs 0.20.25)'),
-    'fr': ('apporte dans <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.27">0.20.27</a> la reconnaissance complète de <code>RT_ALLOC_ZEROED_TAGGED</code> (RSS Unix <code>-3.0%</code> à <code>-9.1%</code> vs 0.20.26), la restauration des registres feuilles x86_64, la compaction slab macOS ARM64 et des binaires Linux/macOS x64 plus compacts (<code>-6.5%</code> à <code>-7.1%</code> vs 0.20.25)'),
-    'de': ('bringt in <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.27">0.20.27</a> die durchgängige Erkennung von <code>RT_ALLOC_ZEROED_TAGGED</code> (Unix-RSS <code>-3.0%</code> bis <code>-9.1%</code> vs 0.20.26), wiederhergestellte x86_64-Leaf-Register, macOS-ARM64-Slab-Kompaktierung und kleinere Linux/macOS-x64-Binaries (<code>-6.5%</code> bis <code>-7.1%</code> vs 0.20.25)'),
-    'ru': ('внедряет в <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.27">0.20.27</a> сквозное распознавание <code>RT_ALLOC_ZEROED_TAGGED</code> (RSS в Unix <code>-3.0%</code>–<code>-9.1%</code> vs 0.20.26), восстановление листовых регистров x86_64, компактификацию slab на macOS ARM64 и уменьшенные бинарники Linux/macOS x64 (<code>-6.5%</code>–<code>-7.1%</code> vs 0.20.25)'),
-    'pt-br': ('traz no <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.27">0.20.27</a> reconhecimento completo de <code>RT_ALLOC_ZEROED_TAGGED</code> (RSS no Unix <code>-3.0%</code> a <code>-9.1%</code> vs 0.20.26), restauração de registradores folha x86_64, compactação slab no macOS ARM64 e binários menores no Linux/macOS x64 (<code>-6.5%</code> a <code>-7.1%</code> vs 0.20.25)'),
+    'en': ('ships <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.28">0.20.28</a> with three rounds of general compile-speed, memory, size, and codegen optimizations (<code>-17.15%</code> compile wall, <code>-15.52%</code> peak footprint, <code>-1.01%</code> to <code>-3.13%</code> binary size geomean across six platforms), native PE32+ DWARF v4 (<code>-g</code>), unreachable-<code>MI_ADDR</code> tail-call safety, and 15 compiler monolith splits'),
+    'zh': ('在 <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.28">0.20.28</a> 中落地三轮通用编译速度/内存/体积/代码生成优化（编译墙钟 <code>-17.15%</code>、峰值内存 <code>-15.52%</code>、六平台产物体积几何均值 <code>-1.01% ~ -3.13%</code>）、原生 PE32+ DWARF v4（<code>-g</code>）、不可达 <code>MI_ADDR</code> 尾调用修复及 15 个编译器单体拆分'),
+    'zh-tw': ('於 <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.28">0.20.28</a> 落地三輪通用編譯速度/記憶體/體積/程式碼產生優化（編譯牆鐘 <code>-17.15%</code>、峰值記憶體 <code>-15.52%</code>、六平台產物體積幾何均值 <code>-1.01% ~ -3.13%</code>）、原生 PE32+ DWARF v4（<code>-g</code>）、不可達 <code>MI_ADDR</code> 尾呼叫修復與 15 個編譯器單體拆分'),
+    'ja': ('は <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.28">0.20.28</a> で 3 ラウンドの汎用最適化（コンパイル時間 <code>-17.15%</code>、ピークメモリ <code>-15.52%</code>、全 6 プラットフォームのバイナリサイズ <code>-1.01% ~ -3.13%</code>）、ネイティブ PE32+ DWARF v4（<code>-g</code>）、到達不能 <code>MI_ADDR</code> 末尾呼び出し修正、15 ファイル分割を提供します'),
+    'ko': ('은 <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.28">0.20.28</a>에서 3라운드 범용 최적화(컴파일 시간 <code>-17.15%</code>, 피크 메모리 <code>-15.52%</code>, 6개 플랫폼 바이너리 크기 <code>-1.01% ~ -3.13%</code>), 네이티브 PE32+ DWARF v4(<code>-g</code>), 도달 불가 <code>MI_ADDR</code> 꼬리 호출 수정 및 15개 파일 분리를 제공합니다'),
+    'es': ('incorpora en <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.28">0.20.28</a> tres rondas de optimizaciones generales (<code>-17.15%</code> compilación, <code>-15.52%</code> memoria pico, <code>-1.01%</code> a <code>-3.13%</code> tamaño en seis plataformas), PE32+ DWARF v4 nativo (<code>-g</code>), corrección de tail calls con <code>MI_ADDR</code> inalcanzable y 15 divisiones de monolitos'),
+    'fr': ('apporte dans <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.28">0.20.28</a> trois cycles d’optimisations générales (<code>-17.15%</code> compilation, <code>-15.52%</code> mémoire pic, <code>-1.01%</code> à <code>-3.13%</code> taille sur six plateformes), PE32+ DWARF v4 natif (<code>-g</code>), correctif tail call sur <code>MI_ADDR</code> inaccessible et 15 découpages de monolithes'),
+    'de': ('bringt in <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.28">0.20.28</a> drei Runden allgemeiner Optimierungen (<code>-17.15%</code> Kompilierzeit, <code>-15.52%</code> Spitzen-Speicher, <code>-1.01%</code> bis <code>-3.13%</code> Binärgröße auf sechs Plattformen), natives PE32+ DWARF v4 (<code>-g</code>), Tail-Call-Fix für unerreichbares <code>MI_ADDR</code> und 15 Monolith-Splits'),
+    'ru': ('внедряет в <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.28">0.20.28</a> три раунда общих оптимизаций (<code>-17.15%</code> время компиляции, <code>-15.52%</code> пиковая память, <code>-1.01%</code>–<code>-3.13%</code> размер бинарников на шести платформах), нативный PE32+ DWARF v4 (<code>-g</code>), фикс tail call для недостижимого <code>MI_ADDR</code> и 15 разделений монолитов'),
+    'pt-br': ('traz no <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.28">0.20.28</a> três rodadas de otimizações gerais (<code>-17.15%</code> compilação, <code>-15.52%</code> memória pico, <code>-1.01%</code> a <code>-3.13%</code> tamanho em seis plataformas), PE32+ DWARF v4 nativo (<code>-g</code>), correção de tail calls com <code>MI_ADDR</code> inalcançável e 15 divisões de monólitos'),
 }
 
 TAIL = {
@@ -49,12 +49,12 @@ def main() -> int:
     for lang, lead in LEAD.items():
         path = ROOT / f'content/{lang}/home.html'
         text = path.read_text(encoding='utf-8')
-        marker = '<a href="' + PREV + '">Xu 0.20.25</a>'
+        marker = '<a href="' + PREV + '">Xu 0.20.27</a>'
         if marker not in text:
             print(f'{lang}: previous release paragraph not found; skipped')
             continue
         tail = TAIL[lang].format(benches=args.benches, runs=args.runs)
-        paragraph = f'      <p><a href="{BLOG}">Xu 0.20.27</a> {lead}{tail}</p>\n'
+        paragraph = f'      <p><a href="{BLOG}">Xu 0.20.28</a> {lead}{tail}</p>\n'
         lines = text.splitlines(keepends=True)
         for index, line in enumerate(lines):
             if marker in line:
