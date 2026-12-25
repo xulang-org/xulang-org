@@ -1,0 +1,121 @@
+<!--title: Xu 0.20.25 Released: 4 KiB Headerless Slab Allocator, Linearized Compiler Scans & Windows Binary Slimming-->
+<!--summary: Across 48 files (+1,573 / -414 lines), Xu 0.20.25 delivers a 4 KiB zero-byte-header slab allocator (expr_tree Peak RSS -7.8% to -23.1% across all 6 platforms), pre-indexed SLP/BCE/GVN scans (llama_quant_infer slp 27ms to 4ms, loop_sum cold -24.2%), Winsock decoupling from write_fd (windows-arm64 -7.77%, windows-x64 -7.14%, small binaries up to -35.1%), loop-weighted regalloc coalescing + fstat read_file + x64 test-select fusion (file_roundtrip up to -88.1% vs Clang), and safe-by-default database/sqlite hardening with LRU stmt caching. All 161×6=966 benchmarks pass.-->
+<p class="crumb"><a href="/blog">Blog</a></p>
+<h1>Xu 0.20.25 Released: 4 KiB Headerless Slab Allocator, Linearized Compiler Scans &amp; Windows Binary Slimming</h1>
+<p class="meta"><time datetime="2026-12-24">2026-12-24</time> · <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.25">Xu v0.20.25</a></p>
+
+<p>Xu 0.20.25 builds on 0.20.24 with four-axis engineering improvements and standard-library hardening: across <strong>48 files changed (+1,573 / -414 lines)</strong> while holding the 100-pass anti-overfitting ratchet (<code>known_cliffs: []</code>, <code>overfit_skew_allowlist: []</code>), this release adds a 4 KiB zero-byte-header small-object slab allocator, eliminates quadratic scans across SLP/BCE/GVN, decouples Winsock from <code>write_fd</code> on Windows, adds x86_64 <code>test-select</code> fusion, and hardens <code>database/sqlite</code> with safe defaults. Fixed-point self-hosting (<code>Gen2 == Gen3</code>), byte-identical <code>v0.20.24</code> hosted seed bootstrapping, all release gates, and all 30 release assets pass end-to-end CI verification.</p>
+
+<p>Explore the updated <a href="/docs/start">documentation</a>, <a href="/api">API reference</a>, and <a href="/benchmarks">six-platform benchmark explorer</a>, or review the <a href="/blog/xu-0-20-24">Xu 0.20.24 release notes</a>.</p>
+
+<h2>1. Highlights in Xu 0.20.25</h2>
+<ul>
+  <li><strong>Compile Speed (Quadratic Scan Removal &amp; Driver Slimming)</strong>:
+    <ul>
+      <li>Fixed the <code>XU_TIMINGS</code> parse path (<code>src/xu/driver/</code>), skipped non-target <code>runtime/core</code> files during compilation, gated <code>iface_cache</code> when unused, and batched disjoint <code>full_unroll</code> rewrites.</li>
+      <li>Replaced quadratic lookups with pre-indexed 2-store SLP lookup (<code>src/xu/opt/opt_slp_la.xu</code>, cutting <code>llama_quant_infer</code> <code>slp</code> from <code>27 ms → 4 ms</code>), fast-bail and memoized loop BCE (<code>src/xu/opt/opt_loop_bce.xu</code>), and CSR edge tables / active-local undo iteration / site-indexed lookups in GVN (<code>opt_gvn.xu</code>, <code>opt_gvn_p7.xu</code>, <code>opt_gvn_mem.xu</code>, <code>opt_gvn_ranges.xu</code>).</li>
+      <li>Verified cold/warm compile-time improvements: <code>loop_sum</code> <code>-24.2% / -6.0%</code>, <code>blake3_merkle</code> <code>-15.7% / -14.8%</code>, <code>llama_quant_infer</code> <code>-11.2% / -10.8%</code>, and <code>startup</code> <code>-9.8% / -5.2%</code>.</li>
+    </ul>
+  </li>
+  <li><strong>Binary Size (Windows Winsock Decoupling)</strong>:
+    <ul>
+      <li>Decoupled Winsock initialization from <code>write_fd</code> (<code>src/runtime/core/</code>) so non-networking Windows binaries omit Winsock linking, and extended x86_64 dead-spill elision and direct <code>rax</code> RHS lowering (<code>src/xu/codegen/x64_base*.xu</code>).</li>
+      <li>Across 161 benchmarks: <strong><code>windows-arm64</code> geomean <code>-7.77%</code> (<code>.text -11.56%</code>)</strong> and <strong><code>windows-x64</code> <code>-7.14%</code> (<code>.text -9.70%</code>)</strong>, with small non-networking Windows executables shrinking <code>-34.4%</code> to <code>-35.1%</code>; the <code>macos-arm64</code> compiler binary <code>bin/xu</code> is <code>9,177,104 B</code>.</li>
+    </ul>
+  </li>
+  <li><strong>Runtime Efficiency (Regalloc Coalescing, <code>fstat</code> Read Pre-Sizing &amp; x64 Fusion)</strong>:
+    <ul>
+      <li>Added loop-weighted conservative copy coalescing and multi-hop hint chaining (<code>src/xu/codegen/regalloc_loop.xu</code>), single-syscall <code>fstat</code>-sized <code>read_file</code> allocation (<code>src/runtime/core/host_fs.xu</code>), and x86_64 <code>BIN_AND(x, imm32) → MI_SELECT</code> fusion on registers and stack spills (<code>x64_test_rsp_imm32</code> / <code>x64_emit_test_mode5</code>).</li>
+      <li>Normalized <code>Xu / Clang</code> highlights: <code>file_roundtrip</code> <code>-88.1%</code> on <code>linux-x64</code>, <code>-72.2%</code> on <code>macos-x64</code>, and <code>-26.9%</code> on <code>windows-arm64</code>; <code>aes256_encrypt</code> <code>-34.8%</code> on <code>linux-x64</code>; <code>blake3_merkle</code> <code>-25.1%</code> on <code>macos-arm64</code>; <code>macos-arm64</code> full-suite wins vs Clang rose from <code>87</code> to <code>94</code>.</li>
+    </ul>
+  </li>
+  <li><strong>Memory Footprint &amp; Runtime (4 KiB Headerless Slab Allocator)</strong>:
+    <ul>
+      <li>Added a 4 KiB aligned zero-byte-header slab allocator for small objects (<code>alloc(1..64)</code>) in <code>src/runtime/core/core.xu</code> and <code>heap_release.xu</code> (citing Jeff Bonwick, USENIX Summer 1994, in <a href="https://github.com/xulang-org/xu/blob/v0.20.25/REFERENCES.md">REFERENCES.md</a>), and tightened Windows stack commit.</li>
+      <li>Small-object Peak RSS dropped across all six platforms: <code>expr_tree</code> <strong><code>-7.8%</code> to <code>-23.1%</code></strong> (<code>linux-arm64 -23.1%</code>, <code>linux-x64 -22.7%</code>, <code>macos-x64 -18.5%</code>), and <code>osprey_binarytrees</code> <code>-13.0%</code> to <code>-19.0%</code> across 4 platforms.</li>
+    </ul>
+  </li>
+  <li><strong>Standard Library Hardening (<code>database/sqlite</code>)</strong>:
+    <ul>
+      <li>Enabled safe-by-default settings (<code>PRAGMA trusted_schema=OFF</code>, <code>sqlite3_enable_load_extension(db, 0)</code>) and added a streaming-safe LRU prepared statement cache (<code>src/database/sqlite/mod.xu</code>, <code>options.xu</code>).</li>
+    </ul>
+  </li>
+</ul>
+
+<h2>2. Six-Platform Cross-Language Benchmarks</h2>
+<p>Measured across 161 canonical workloads on 6 platforms in <a href="https://github.com/xulang-org/bench/actions/runs/51665496789">xulang-org/bench Actions Run #51665496789</a> (Xu commit <code>8d43a904</code>, 2026-12-24), with <strong>0 Xu failures and 0 peer failures across <code>161 × 6 = 966</code> runs</strong> (<code>xu_failed_cases = 0</code>). Ratios represent <code>Xu / best peer median</code> (minimum across <code>O1</code>/<code>O2</code>/<code>O3</code> for Clang and <code>rustc</code>); lower is faster. To avoid mixing heterogeneous cohorts, the primary summary reports the <strong>Core Single-Threaded Isomorphic</strong> cohort separately from the full-suite total:</p>
+<h3>Core Single-Threaded Isomorphic Cohort (Primary)</h3>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Platform</th>
+      <th>Coverage</th>
+      <th>vs Clang Geomean / Median (Wins)</th>
+      <th>vs Clang++ Geomean / Median (Wins)</th>
+      <th>vs rustc Geomean / Median (Wins)</th>
+      <th>vs Go Geomean / Median (Wins)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>148 / 161</td><td>0.914× / 0.987× (85/148)</td><td>0.914× / 0.988× (83/148)</td><td>0.837× / 0.888× (108/148)</td><td>0.540× / 0.622× (145/148)</td></tr>
+    <tr><td>Linux ARM64</td><td>148 / 161</td><td>0.854× / 0.943× (108/148)</td><td>0.809× / 0.895× (115/148)</td><td>0.791× / 0.862× (123/148)</td><td>0.505× / 0.588× (147/148)</td></tr>
+    <tr><td>Windows ARM64</td><td>148 / 161</td><td>0.899× / 0.957× (109/148)</td><td>0.879× / 0.952× (111/148)</td><td>0.830× / 0.893× (141/148)</td><td>0.648× / 0.739× (144/148)</td></tr>
+    <tr><td>macOS x86_64</td><td>148 / 161</td><td>0.882× / 0.945× (89/148)</td><td>0.930× / 0.972× (78/148)</td><td>0.823× / 0.832× (108/148)</td><td>0.566× / 0.638× (135/148)</td></tr>
+    <tr><td>Linux x86_64</td><td>148 / 161</td><td>0.888× / 0.962× (93/148)</td><td>0.856× / 0.903× (98/148)</td><td>0.831× / 0.898× (103/148)</td><td>0.523× / 0.638× (139/148)</td></tr>
+    <tr><td>Windows x86_64</td><td>148 / 161</td><td>0.905× / 0.942× (101/148)</td><td>0.871× / 0.955× (92/148)</td><td>0.834× / 0.901× (114/148)</td><td>0.606× / 0.695× (140/148)</td></tr>
+  </tbody>
+</table></div>
+<h3>Full Suite Reference (All Measured Workloads)</h3>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Platform</th>
+      <th>Coverage</th>
+      <th>vs Clang Geomean / Median (Wins)</th>
+      <th>vs Clang++ Geomean / Median (Wins)</th>
+      <th>vs rustc Geomean / Median (Wins)</th>
+      <th>vs Go Geomean / Median (Wins)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>macOS ARM64</td><td>161 / 161</td><td>0.895× / 0.987× (90/157)</td><td>0.885× / 0.985× (90/161)</td><td>0.819× / 0.890× (116/161)</td><td>0.546× / 0.639× (158/161)</td></tr>
+    <tr><td>Linux ARM64</td><td>161 / 161</td><td>0.833× / 0.939× (116/157)</td><td>0.779× / 0.890× (127/161)</td><td>0.772× / 0.860× (134/161)</td><td>0.508× / 0.593× (159/161)</td></tr>
+    <tr><td>Windows ARM64</td><td>161 / 161</td><td>0.886× / 0.956× (116/157)</td><td>0.857× / 0.950× (122/161)</td><td>0.820× / 0.896× (153/161)</td><td>0.651× / 0.739× (157/161)</td></tr>
+    <tr><td>macOS x86_64</td><td>161 / 161</td><td>0.865× / 0.950× (92/157)</td><td>0.898× / 0.978× (83/161)</td><td>0.797× / 0.844× (116/161)</td><td>0.574× / 0.644× (146/161)</td></tr>
+    <tr><td>Linux x86_64</td><td>161 / 161</td><td>0.859× / 0.961× (99/157)</td><td>0.818× / 0.901× (106/161)</td><td>0.817× / 0.902× (109/161)</td><td>0.523× / 0.638× (152/161)</td></tr>
+    <tr><td>Windows x86_64</td><td>161 / 161</td><td>0.889× / 0.941× (106/157)</td><td>0.845× / 0.955× (100/161)</td><td>0.821× / 0.901× (122/161)</td><td>0.609× / 0.695× (153/161)</td></tr>
+  </tbody>
+</table></div>
+<p>Note on cohorts separated from Core Single-Threaded (fairness v2): the 9 AES benchmarks now run symmetric pure-software byte algebra inside the Core cohort; stdlib crypto (<code>sha256_chain</code>/<code>md5_chain</code>, using ARM64 hardware SHA-256), microbenchmarks (<code>startup</code>, <code>fib</code>, <code>loop_sum</code>, <code>method_sum</code> with anti-folding runtime bounds), and concurrency benchmarks (Xu M:N cooperative coroutines vs Go goroutines, Rust OS <code>std::thread</code>/thread pools, and C pthreads/Win32 threads) are reported separately so Core geometric means reflect pure single-threaded isomorphic code.</p>
+
+<p>Representative cross-domain workload medians (the parenthesis is the ratio against the best Clang <code>O1</code>/<code>O2</code>/<code>O3</code> on the same platform; the full matrix is on the <a href="/benchmarks">multi-architecture benchmark dashboard</a>):</p>
+<div class="doc-table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Workload</th>
+      <th>macOS ARM64</th>
+      <th>Linux ARM64</th>
+      <th>Windows ARM64</th>
+      <th>macOS x86_64</th>
+      <th>Linux x86_64</th>
+      <th>Windows x86_64</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>startup</code></td><td>4.46 ms (1.03×)</td><td>0.37 ms (0.52×)</td><td>14.00 ms (0.96×)</td><td>10.49 ms (1.04×)</td><td>0.36 ms (0.49×)</td><td>6.66 ms (0.86×)</td></tr>
+    <tr><td><code>loop_sum</code></td><td>8.51 ms (1.02×)</td><td>11.72 ms (0.86×)</td><td>25.94 ms (0.93×)</td><td>22.42 ms (0.87×)</td><td>7.22 ms (0.79×)</td><td>20.13 ms (1.26×)</td></tr>
+    <tr><td><code>fib</code></td><td>26.17 ms (1.00×)</td><td>10.61 ms (1.09×)</td><td>26.82 ms (1.00×)</td><td>35.00 ms (1.35×)</td><td>19.06 ms (1.12×)</td><td>32.04 ms (1.24×)</td></tr>
+    <tr><td><code>matmul</code></td><td>5.81 ms (0.62×)</td><td>4.58 ms (0.77×)</td><td>18.18 ms (0.88×)</td><td>17.80 ms (0.71×)</td><td>4.74 ms (0.63×)</td><td>10.44 ms (0.76×)</td></tr>
+    <tr><td><code>sieve_primes</code></td><td>6.35 ms (0.81×)</td><td>5.20 ms (0.35×)</td><td>19.83 ms (0.76×)</td><td>15.63 ms (0.39×)</td><td>5.91 ms (0.32×)</td><td>8.56 ms (0.65×)</td></tr>
+    <tr><td><code>sha256_chain</code></td><td>2.24 ms (0.66×)</td><td>0.69 ms (0.37×)</td><td>14.83 ms (0.89×)</td><td>9.57 ms (1.02×)</td><td>0.66 ms (0.32×)</td><td>7.79 ms (0.82×)</td></tr>
+    <tr><td><code>aes128_encrypt</code></td><td>11.94 ms (0.59×)</td><td>14.28 ms (0.55×)</td><td>28.91 ms (0.60×)</td><td>42.36 ms (0.53×)</td><td>13.40 ms (0.68×)</td><td>28.91 ms (0.63×)</td></tr>
+    <tr><td><code>scimark_fft</code></td><td>8.55 ms (0.89×)</td><td>4.55 ms (0.98×)</td><td>19.57 ms (0.99×)</td><td>11.35 ms (0.90×)</td><td>3.62 ms (0.79×)</td><td>11.51 ms (0.88×)</td></tr>
+    <tr><td><code>btree_index</code></td><td>20.99 ms (1.02×)</td><td>16.92 ms (1.05×)</td><td>35.25 ms (1.02×)</td><td>39.81 ms (1.02×)</td><td>24.10 ms (0.85×)</td><td>32.75 ms (0.83×)</td></tr>
+    <tr><td><code>sql_query_exec</code></td><td>29.92 ms (0.89×)</td><td>24.18 ms (1.03×)</td><td>39.94 ms (0.99×)</td><td>52.17 ms (0.96×)</td><td>37.68 ms (0.97×)</td><td>38.82 ms (1.04×)</td></tr>
+    <tr><td><code>expr_bytecode_vm</code></td><td>12.54 ms (1.04×)</td><td>6.61 ms (0.87×)</td><td>25.50 ms (0.99×)</td><td>44.87 ms (0.83×)</td><td>7.80 ms (0.87×)</td><td>23.74 ms (1.00×)</td></tr>
+    <tr><td><code>chan_ping</code></td><td>18.63 ms</td><td>23.20 ms</td><td>38.59 ms</td><td>19.06 ms</td><td>14.45 ms</td><td>16.89 ms</td></tr>
+  </tbody>
+</table></div>
+
+<h2>3. Downloads &amp; Verification</h2>
+<p>Download platform SDKs, graphical installers, and <a href="https://github.com/xulang-org/xu/releases/download/v0.20.25/SHA256SUMS">SHA-256 checksums</a> from the <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.25">Xu v0.20.25 GitHub Release</a>. All 30 release assets passed end-to-end CI verification.</p>

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Point the homepage release note at the Xu 0.20.24 release.
+"""Point the homepage release note at the Xu 0.20.25 release.
 
 Each language homepage carries one release paragraph in the "How does Xu
 perform?" answer. This rewrites that paragraph for the new release, with
@@ -12,20 +12,20 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-BLOG = '/blog/xu-0-20-24'
-PREV = '/blog/xu-0-20-20'
+BLOG = '/blog/xu-0-20-25'
+PREV = '/blog/xu-0-20-24'
 
 LEAD = {
-    'en': ('ships <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.24">0.20.24</a>, enforcing anti-overfitting optimizer gates (<code>XU-OPT-31</code>–<code>34</code>), pruning passes from 113 down to 100 (<code>-7,917</code> net lines, 24 dead helpers swept), absorbing nonneg comparisons, even-step IV modulo folding, and single-block OR range guards into unified <code>SCEV+VRA</code> and <code>CFG</code>/<code>GVN</code>, and shrinking the <code>macos-arm64</code> compiler binary by <code>-3.14%</code> (<code>-297 KB</code>, 0 perturbation cliffs)'),
-    'zh': ('在 <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.24">0.20.24</a> 中正式落地抗窄化优化治理门禁（<code>XU-OPT-31</code>–<code>34</code>），将优化 Pass 从 113 个裁减至 100 个（净删 <code>7,917</code> 行、清扫 24 个死辅助函数），将非负比较、偶数步归纳变量取模及单块 OR 边界守卫吸收至统一 <code>SCEV+VRA</code> 与 <code>CFG</code>/<code>GVN</code>，<code>macos-arm64</code> 编译器体积缩减 <code>-3.14%</code>（<code>-297 KB</code>，0 项扰动悬崖）'),
-    'zh-tw': ('於 <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.24">0.20.24</a> 正式落地抗窄化最佳化治理門禁（<code>XU-OPT-31</code>–<code>34</code>），將 Pass 從 113 個精簡至 100 個（淨刪 <code>7,917</code> 行），並將非負比較、取模與 OR 邊界守衛吸收至統一 <code>SCEV+VRA</code> 與 <code>CFG</code>/<code>GVN</code>（<code>macos-arm64</code> 編譯器 <code>-3.14%</code>，0 項擾動懸崖）'),
-    'ja': ('は <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.24">0.20.24</a> で過学習防止ゲート（<code>XU-OPT-31</code>–<code>34</code>）を導入し、Pass を 113 から 100 個へ削減（純減 <code>7,917</code> 行）、非負比較・剰余・OR 境界ガードを統合 <code>SCEV+VRA</code> と <code>CFG</code>/<code>GVN</code> へ吸収しました（<code>macos-arm64</code> コンパイラ <code>-3.14%</code>、摂動クリフ 0 件）'),
-    'ko': ('은 <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.24">0.20.24</a>에서 과적합 방지 게이트(<code>XU-OPT-31</code>–<code>34</code>)를 적용하고 Pass를 113개에서 100개로 줄이며(순감 <code>7,917</code>줄), 비음수 비교·모듈로·OR 범위 가드를 통합 <code>SCEV+VRA</code> 및 <code>CFG</code>/<code>GVN</code>로 흡수했습니다(<code>macos-arm64</code> 컴파일러 <code>-3.14%</code>, 섭동 클리프 0건)'),
-    'es': ('incorpora en <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.24">0.20.24</a> puertas anti-sobreajuste (<code>XU-OPT-31</code>–<code>34</code>), reduce los pases de 113 a 100 (<code>-7.917</code> líneas netas) y absorbe comparaciones no negativas, módulo IV y guardas OR en <code>SCEV+VRA</code> y <code>CFG</code>/<code>GVN</code> (compilador <code>macos-arm64</code> <code>-3.14%</code>, 0 caídas por perturbación)'),
-    'fr': ('apporte dans <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.24">0.20.24</a> les garde-fous anti-surajustement (<code>XU-OPT-31</code>–<code>34</code>), réduit les passes de 113 à 100 (<code>-7 917</code> lignes nettes) et absorbe comparaisons non négatives, modulo IV et gardes OR dans <code>SCEV+VRA</code> et <code>CFG</code>/<code>GVN</code> (compilateur <code>macos-arm64</code> <code>-3.14%</code>, 0 falaise)'),
-    'de': ('bringt in <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.24">0.20.24</a> Anti-Overfitting-Gates (<code>XU-OPT-31</code>–<code>34</code>), reduziert die Passes von 113 auf 100 (<code>-7.917</code> Nettozeilen) und bündelt nicht-negative Vergleiche, IV-Modulo und OR-Guards in <code>SCEV+VRA</code> und <code>CFG</code>/<code>GVN</code> (<code>macos-arm64</code>-Compiler <code>-3.14%</code>, 0 Perturbations-Cliffs)'),
-    'ru': ('внедряет в <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.24">0.20.24</a> проверки против переобучения (<code>XU-OPT-31</code>–<code>34</code>), сокращает число проходов со 113 до 100 (<code>-7 917</code> строк) и переносит проверки знака, остатки и OR-границы в <code>SCEV+VRA</code> и <code>CFG</code>/<code>GVN</code> (компилятор <code>macos-arm64</code> <code>-3.14%</code>, 0 провалов)'),
-    'pt-br': ('traz no <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.24">0.20.24</a> barreiras anti-sobreajuste (<code>XU-OPT-31</code>–<code>34</code>), reduz os passes de 113 para 100 (<code>-7.917</code> linhas líquidas) e absorve comparações não negativas, módulo IV e guardas OR em <code>SCEV+VRA</code> e <code>CFG</code>/<code>GVN</code> (compilador <code>macos-arm64</code> <code>-3.14%</code>, 0 quedas)'),
+    'en': ('ships <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.25">0.20.25</a> with a 4 KiB headerless slab allocator (<code>expr_tree</code> Peak RSS <code>-7.8%</code> to <code>-23.1%</code>), linearized SLP/BCE/GVN scans (<code>loop_sum</code> cold <code>-24.2%</code>), Windows Winsock decoupling (<code>windows-arm64 -7.77%</code>, <code>windows-x64 -7.14%</code>), loop-weighted regalloc coalescing + <code>fstat</code> <code>read_file</code> + x64 <code>test-select</code> fusion, and hardened <code>database/sqlite</code> defaults'),
+    'zh': ('在 <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.25">0.20.25</a> 中引入 4 KiB 零字节头 Slab 分配器（<code>expr_tree</code> 峰值 RSS <code>-7.8% ~ -23.1%</code>）、SLP/BCE/GVN 去二次化扫描（<code>loop_sum</code> 冷编译 <code>-24.2%</code>）、Windows 解耦 Winsock（<code>windows-arm64 -7.77%</code>、<code>windows-x64 -7.14%</code>）、循环加权拷贝合并 + <code>fstat</code> <code>read_file</code> + x64 <code>test-select</code> 融合以及 <code>database/sqlite</code> 默认安全加固'),
+    'zh-tw': ('於 <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.25">0.20.25</a> 引入 4 KiB 零位元組標頭 Slab 分配器（<code>expr_tree</code> 峰值 RSS <code>-7.8% ~ -23.1%</code>）、SLP/BCE/GVN 去二次化掃描、Windows 解耦 Winsock（<code>-7.77% / -7.14%</code>）、迴圈加權拷貝合併與 <code>database/sqlite</code> 預設安全加固'),
+    'ja': ('は <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.25">0.20.25</a> で 4 KiB ヘッダレス Slab アロケータ（<code>expr_tree</code> RSS <code>-7.8% ~ -23.1%</code>）、SLP/BCE/GVN 線形化、Windows Winsock 分離（<code>-7.77% / -7.14%</code>）、<code>fstat</code> <code>read_file</code>・x64 <code>test-select</code> 融合、<code>database/sqlite</code> 安全既定値を導入しました'),
+    'ko': ('은 <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.25">0.20.25</a>에서 4 KiB 헤더리스 Slab 할당자(<code>expr_tree</code> RSS <code>-7.8% ~ -23.1%</code>), SLP/BCE/GVN 선형화, Windows Winsock 분리(<code>-7.77% / -7.14%</code>), <code>fstat</code> <code>read_file</code>·x64 <code>test-select</code> 융합 및 <code>database/sqlite</code> 기본 보안 강화를 제공합니다'),
+    'es': ('incorpora en <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.25">0.20.25</a> un asignador slab sin cabecera de 4 KiB (<code>expr_tree</code> RSS <code>-7.8%</code> a <code>-23.1%</code>), escaneos SLP/BCE/GVN linealizados, desacoplamiento de Winsock en Windows (<code>-7.77% / -7.14%</code>), fusión <code>test-select</code> en x64 y seguridad predeterminada en <code>database/sqlite</code>'),
+    'fr': ('apporte dans <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.25">0.20.25</a> un allocateur slab 4 KiB sans en-tête (<code>expr_tree</code> RSS <code>-7.8%</code> à <code>-23.1%</code>), la linéarisation SLP/BCE/GVN, le découplage Winsock sous Windows (<code>-7.77% / -7.14%</code>), la fusion x64 <code>test-select</code> et le durcissement par défaut de <code>database/sqlite</code>'),
+    'de': ('bringt in <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.25">0.20.25</a> einen headerlosen 4-KiB-Slab-Allokator (<code>expr_tree</code> RSS <code>-7.8%</code> bis <code>-23.1%</code>), linearisierte SLP/BCE/GVN-Scans, Windows-Winsock-Entkopplung (<code>-7.77% / -7.14%</code>), x64-<code>test-select</code>-Fusion und sichere <code>database/sqlite</code>-Standards'),
+    'ru': ('внедряет в <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.25">0.20.25</a> беззаголовочный slab-аллокатор 4 КиБ (<code>expr_tree</code> RSS <code>-7.8%</code>–<code>-23.1%</code>), линеаризованные сканы SLP/BCE/GVN, отвязку Winsock в Windows (<code>-7.77% / -7.14%</code>), слияние x64 <code>test-select</code> и безопасные настройки <code>database/sqlite</code>'),
+    'pt-br': ('traz no <a href="https://github.com/xulang-org/xu/releases/tag/v0.20.25">0.20.25</a> um alocador slab de 4 KiB sem cabeçalho (<code>expr_tree</code> RSS <code>-7.8%</code> a <code>-23.1%</code>), varreduras SLP/BCE/GVN linearizadas, desacoplamento do Winsock no Windows (<code>-7.77% / -7.14%</code>), fusão x64 <code>test-select</code> e padrões seguros em <code>database/sqlite</code>'),
 }
 
 TAIL = {
@@ -51,12 +51,12 @@ def main() -> int:
     for lang, lead in LEAD.items():
         path = ROOT / f'content/{lang}/home.html'
         text = path.read_text(encoding='utf-8')
-        marker = '<a href="' + PREV + '">Xu 0.20.20</a>'
+        marker = '<a href="' + PREV + '">Xu 0.20.24</a>'
         if marker not in text:
             print(f'{lang}: previous release paragraph not found; skipped')
             continue
         tail = TAIL[lang].format(benches=args.benches, runs=args.runs)
-        paragraph = f'      <p><a href="{BLOG}">Xu 0.20.24</a> {lead}{tail}</p>\n'
+        paragraph = f'      <p><a href="{BLOG}">Xu 0.20.25</a> {lead}{tail}</p>\n'
         lines = text.splitlines(keepends=True)
         for index, line in enumerate(lines):
             if marker in line:
