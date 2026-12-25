@@ -117,11 +117,11 @@ fn demo() int {
         code += '    frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"crosshair") >>>\n'
     elif slug in ('stepper', 'select', 'radio-group', 'pagination', 'breadcrumbs', 'button-group', 'table', 'menu', 'context-menu', 'split-button', 'multi-select', 'color-picker'):
         code += '    frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"pointer") >>>\n'
-    code += '''    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,253,251)) >>>
-    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(217,208,217),1.0) >>>
+    code += '''    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,255,255)) >>>
+    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(228,228,231),1.0) >>>
 '''
-    code += f'    draw.text(32,22,20,"#282329","XUUI  /  {name}")\n'
-    code += f'    draw.text(32,48,12,"#6d626e","{description}")\n'
+    code += f'    draw.text(32,22,20,"#09090b","XUUI  /  {name}")\n'
+    code += f'    draw.text(32,48,12,"#52525b","{description}")\n'
     if paint == 'styled-label':
         code += '    value := str(int(control.value()))\n    $label := widgets.styled_label(&context,&value)\n    control.paint_styled($&frame,$&label,&styles) >>>\n'
     elif paint == 'styled-options':
@@ -134,11 +134,11 @@ fn demo() int {
     if slug == 'split-view':
         code += '''    panes := control.layout()
     frame.fill_rect(panes.first.x,panes.first.y,panes.first.width,panes.first.height,draw.rgb(246,243,239)) >>>
-    frame.stroke_rect(panes.first.x,panes.first.y,panes.first.width,panes.first.height,draw.rgb(217,208,217),1.0) >>>
+    frame.stroke_rect(panes.first.x,panes.first.y,panes.first.width,panes.first.height,draw.rgb(228,228,231),1.0) >>>
     frame.fill_rect(panes.second.x,panes.second.y,panes.second.width,panes.second.height,draw.rgb(238,234,231)) >>>
-    frame.stroke_rect(panes.second.x,panes.second.y,panes.second.width,panes.second.height,draw.rgb(217,208,217),1.0) >>>
+    frame.stroke_rect(panes.second.x,panes.second.y,panes.second.width,panes.second.height,draw.rgb(228,228,231),1.0) >>>
 '''
-    code += f'    message := {summary}\n    draw.text(32,326,13,"#6d626e",message + "")\n    println(message)\n'
+    code += f'    message := {summary}\n    draw.text(32,326,13,"#52525b",message + "")\n    println(message)\n'
     code += '''    frame.present() >>>
     << 0
 }

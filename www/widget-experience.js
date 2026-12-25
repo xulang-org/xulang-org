@@ -72,7 +72,7 @@
       else {
         button(stage, t('清空', 'Clear'), function () { el.value = ''; el.dispatchEvent(new Event('input')); el.focus(); });
         el.setAttribute('aria-describedby', status.id);
-        button(stage, t('保存', 'Save'), function () { submitted = true; if (validate()) say(t('已保存', 'Saved')); else el.focus(); });
+        button(stage, t('保存', 'Save'), function () { submitted = true; if (validate()) say(t('已保存', 'Saved')); else el.focus(); }).classList.add('is-primary');
       }
     } else if (['checkbox', 'switch', 'radio', 'radio-group', 'multi-select', 'button-group'].includes(slug)) {
       var radio = slug === 'radio' || slug === 'radio-group';
@@ -140,13 +140,13 @@
         modal.setAttribute('aria-labelledby', title.id); modal.setAttribute('aria-describedby', description.id);
         modal.appendChild(title); modal.appendChild(description);
         function close(value) { modal.close(); modal.remove(); modal = null; say(value); opener.focus(); }
-        button(modal, t('取消', 'Cancel'), function () { close(t('已取消', 'Cancelled')); }); button(modal, t('确认', 'Confirm'), function () { close(t('已确认', 'Confirmed')); });
+        button(modal, t('取消', 'Cancel'), function () { close(t('已取消', 'Cancelled')); }); button(modal, t('确认', 'Confirm'), function () { close(t('已确认', 'Confirmed')); }).classList.add('is-primary');
         modal.addEventListener('cancel', function (event) { event.preventDefault(); close(t('已取消', 'Cancelled')); }); document.body.appendChild(modal); modal.showModal();
       });
     } else if (['popover', 'menu', 'context-menu', 'split-button'].includes(slug)) {
       var panel = node('div', undefined, 'widget-demo-popover'); panel.hidden = true;
       var opener = button(stage, slug === 'popover' ? t('偏好设置', 'Preferences') : t('操作 ▾', 'Actions ▾'), function () { panel.hidden = !panel.hidden; opener.setAttribute('aria-expanded', String(!panel.hidden)); }); opener.setAttribute('aria-expanded', 'false');
-      if (slug === 'split-button') button(stage, t('保存', 'Save'), function () { say(t('已保存', 'Saved')); });
+      if (slug === 'split-button') button(stage, t('保存', 'Save'), function () { say(t('已保存', 'Saved')); }).classList.add('is-primary');
       if (slug === 'popover') { var option = input(panel, 'checkbox', t('保留历史', 'Keep history')); button(panel, t('应用', 'Apply'), function () { say(option.checked ? t('保留历史：开启', 'History: on') : t('保留历史：关闭', 'History: off')); panel.hidden = true; opener.setAttribute('aria-expanded', 'false'); opener.focus(); }); }
       else ['Open', 'Duplicate', 'Export'].forEach(function (value) { button(panel, value, function () { say(value); panel.hidden = true; opener.setAttribute('aria-expanded', 'false'); opener.focus(); }); });
       stage.appendChild(panel); stage.addEventListener('keydown', function (event) { if (event.key === 'Escape') { panel.hidden = true; opener.setAttribute('aria-expanded', 'false'); opener.focus(); } });
@@ -167,7 +167,7 @@
     } else if (slug === 'toast-host') {
       var region = node('div', undefined, 'widget-demo-toast'); region.hidden = true; region.setAttribute('role', 'status');
       function dismissToast() { var restore = region.contains(document.activeElement); region.hidden = true; if (restore) toastTrigger.focus(); }
-      var toastTrigger = button(stage, t('显示通知', 'Show notification'), function () { region.textContent = ''; region.appendChild(node('span', t('工作区已保存', 'Workspace saved'))); button(region, t('关闭', 'Dismiss'), dismissToast); region.hidden = false; clearTimeout(timer); timer = setTimeout(dismissToast, 5000); }); stage.appendChild(region);
+      var toastTrigger = button(stage, t('显示通知', 'Show notification'), function () { region.textContent = ''; region.appendChild(node('span', t('工作区已保存', 'Workspace saved'))); button(region, t('关闭', 'Dismiss'), dismissToast); region.hidden = false; clearTimeout(timer); timer = setTimeout(dismissToast, 5000); }); toastTrigger.classList.add('is-primary'); stage.appendChild(region);
     } else if (slug === 'task-button' || slug === 'spinner') {
       var active = false, trigger;
       var spinner = node('span', undefined, 'widget-demo-spinner'); spinner.hidden = true; spinner.setAttribute('aria-hidden', 'true'); stage.appendChild(spinner);
@@ -181,6 +181,7 @@
         taskState(true, t('暂停', 'Pause'), t('进行中…', 'In progress…'));
         timer = setTimeout(function () { taskState(false, t('再次开始', 'Run again'), t('已完成', 'Complete')); }, 1800);
       });
+      trigger.classList.add('is-primary');
     } else if (slug === 'badge') {
       var count = 3, badge = node('span', String(count), 'widget-demo-badge'); stage.appendChild(node('span', t('收件箱 ', 'Inbox '))); stage.appendChild(badge); button(stage, '+1', function () { badge.textContent = String(++count); say(String(count)); }); button(stage, t('清零', 'Clear'), function () { count = 0; badge.textContent = '0'; say('0'); });
     } else if (slug === 'card') {
@@ -192,7 +193,7 @@
     } else {
       var count = 0;
       var el = button(stage, slug === 'icon-button' ? '☆' : t('保存更改', 'Save changes'), function () { say(t('已完成操作 ', 'Action completed: ') + (++count)); if (slug === 'icon-button') { el.textContent = count % 2 ? '★' : '☆'; el.setAttribute('aria-pressed', String(!!(count % 2))); } });
-      if (slug === 'icon-button') { el.setAttribute('aria-label', t('切换收藏', 'Toggle favorite')); el.setAttribute('aria-pressed', 'false'); el.classList.add('widget-demo-icon-button'); }
+      if (slug === 'icon-button') { el.setAttribute('aria-label', t('切换收藏', 'Toggle favorite')); el.setAttribute('aria-pressed', 'false'); el.classList.add('widget-demo-icon-button'); } else { el.classList.add('is-primary'); }
       var disabled = input(stage, 'checkbox', t('禁用', 'Disabled')); disabled.addEventListener('change', function () { el.disabled = disabled.checked; });
     }
   }

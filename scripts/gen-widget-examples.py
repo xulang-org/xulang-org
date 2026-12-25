@@ -173,10 +173,10 @@ def source(name, slug, description=''):
         code += '    frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"pointer") >>>\n'
     elif slug in ('progress', 'badge'):
         code += '    frame.cursor_rect(48.0,260.0,240.0,40.0,"pointer") >>>\n'
-    code += '    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,253,251)) >>>\n'
-    code += '    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(217,208,217),1.0) >>>\n'
-    code += f'    draw.text(32,22,20,"#282329","XUUI  /  {name}")\n'
-    code += f'    draw.text(32,48,12,"#6d626e","{description}")\n'
+    code += '    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,255,255)) >>>\n'
+    code += '    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(228,228,231),1.0) >>>\n'
+    code += f'    draw.text(32,22,20,"#09090b","XUUI  /  {name}")\n'
+    code += f'    draw.text(32,48,12,"#52525b","{description}")\n'
     if kind == 'badge':
         code += '    badge_label := context.layout_text(&str(count),&draw.text_options(16.0)) >>>\n    control.paint($&frame,&badge_label,&theme) >>>\n'
     elif kind in ('button', 'label'):
@@ -197,10 +197,10 @@ def source(name, slug, description=''):
     else:
         code += '    control.paint($&frame,&theme) >>>\n'
     if kind == 'card':
-        code += '    draw.text(64,124,18,"#282329","Workspace configuration")\n    draw.text(64,158,13,"#6d626e","Header, body and footer keep distinct spacing.")\n'
+        code += '    draw.text(64,124,18,"#09090b","Workspace configuration")\n    draw.text(64,158,13,"#52525b","Header, body and footer keep distinct spacing.")\n'
     if not interactive and not static:
         code += '    trigger.paint_styled($&frame,$&trigger_label,&styles) >>>\n'
-    code += '    draw.text(32,326,13,"#6d626e",' + message + ')\n    println(' + message + ')\n'
+    code += '    draw.text(32,326,13,"#52525b",' + message + ')\n    println(' + message + ')\n'
     return code + SUFFIX, initial + '\n'
 
 

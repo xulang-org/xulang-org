@@ -99,6 +99,10 @@ class SiteKitTests(unittest.TestCase):
             self.assertIn('href="/zh/?lang=zh">中文首页</a>', page_404)
             self.assertIn('(location.pathname==="/"||location.pathname==="/index.html")&&cur==="en"', en_home)
             self.assertNotIn('if(nl&&nl!==cur)', zh_home)
+            robots = (out / 'robots.txt').read_text(encoding='utf-8')
+            self.assertIn('Xu Commercial License 1.0', robots)
+            self.assertIn('User-agent: GPTBot\nDisallow: /', robots)
+            self.assertIn('User-agent: ClaudeBot\nDisallow: /', robots)
 
 
 if __name__ == '__main__':

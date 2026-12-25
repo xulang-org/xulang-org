@@ -37,10 +37,10 @@ def experience(name, description, setup, events, paint, message, ids='[1]', navi
     frame.clear(styles.background) >>>
 ''' + cursors + '''    frame.fill_rect(28.0,70.0,584.0,240.0,styles.input.palette.normal) >>>
     frame.stroke_rect(28.0,70.0,584.0,240.0,styles.button.palette.border,1.0) >>>
-''' + f'''    draw.text(32,22,20,"#282329","XUUI  /  {name}")
-    draw.text(32,48,12,"#6d626e","{description}")
+''' + f'''    draw.text(32,22,20,"#09090b","XUUI  /  {name}")
+    draw.text(32,48,12,"#52525b","{description}")
 ''' + paint + '    message := ' + message + '''
-    draw.text(32,326,13,"#6d626e",message+"")
+    draw.text(32,326,13,"#52525b",message+"")
     println(message)
     frame.present() >>>
     << 0
@@ -92,14 +92,14 @@ fn demo() int {
     frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"pointer") >>>
     frame.fill_rect(28.0,70.0,584.0,240.0,styles.input.palette.normal) >>>
     frame.stroke_rect(28.0,70.0,584.0,240.0,styles.button.palette.border,1.0) >>>
-    draw.text(32,22,20,"#282329","XUUI  /  TreeView")
-    draw.text(32,48,12,"#6d626e","展开、折叠与节点选择")
+    draw.text(32,22,20,"#09090b","XUUI  /  TreeView")
+    draw.text(32,48,12,"#52525b","展开、折叠与节点选择")
     control.paint_styled($&frame,&styles) >>>
     sel := control.selected()
     name := control.text(sel)
     exp := control.is_expanded(sel)
     message := "Selected node: " + name + " | Expanded: " + str(exp)
-    draw.text(32,326,13,"#6d626e",message+"")
+    draw.text(32,326,13,"#52525b",message+"")
     println(message)
     frame.present() >>>
     << 0
@@ -154,8 +154,8 @@ DATE_PAINT = '''    $value := "Choose date 选择日期"
     $clear_label := widgets.styled_label(&context,&"Clear 清空")
     reset.paint_styled($&frame,$&reset_label,&styles) >>>
     clear.paint_styled($&frame,$&clear_label,&styles) >>>
-    draw.text(280,140,13,"#282329","点击展开日历网格，支持切月与点选")
-    draw.text(280,166,12,"#6d626e","Reset 恢复 2026-10-31 · Clear 清空 · Esc 关闭")
+    draw.text(280,140,13,"#09090b","点击展开日历网格，支持切月与点选")
+    draw.text(280,166,12,"#52525b","Reset 恢复 2026-10-31 · Clear 清空 · Esc 关闭")
     if opened {
         btn.paint_popup_styled($&frame,&picker_styles) >>>
     }
@@ -210,8 +210,8 @@ TIME_PAINT = '''    t := btn.value()
     $mode_label := widgets.styled_label(&context,&mode_text)
     btn.paint_styled($&frame,&styles) >>>
     mode.paint_styled($&frame,$&mode_label,&styles) >>>
-    draw.text(48,180,14,"#282329",display)
-    draw.text(48,202,12,"#6d626e","点击分段聚焦 · ↑ / ↓ 或右侧箭头调整 · 键盘直接输入数字")
+    draw.text(48,180,14,"#09090b",display)
+    draw.text(48,202,12,"#52525b","点击分段聚焦 · ↑ / ↓ 或右侧箭头调整 · 键盘直接输入数字")
 '''
 TIME = experience('TimePicker', '标准时间拾取组件：支持分秒滚轮调整、12/24小时制切换。', TIME_SETUP, TIME_EVENTS, TIME_PAINT,
                   '"Time: "+stored', '[1,2]', cursors='''    frame.cursor_rect(48.0,110.0,260.0,44.0,"pointer") >>>
@@ -251,7 +251,7 @@ TOOLTIP = experience('Tooltip', '点击或键盘聚焦显示提示；Escape 关�
     if shown {
         tip.paint_styled($&frame,$&tip_label,&styles) >>>
     }
-    draw.text(48,196,12,"#6d626e","标准气泡提示组件 · 遵循 xu-ui-design")
+    draw.text(48,196,12,"#52525b","标准气泡提示组件 · 遵循 xu-ui-design")
     $state := "hidden"
     if shown { state = "visible" }
 ''', '"Tooltip: "+state', navigation='''        if nav.consumed {
@@ -363,7 +363,7 @@ TOAST_PAINT = '''    $label := widgets.styled_label(&context,&"Enqueue notificat
         $tl2 := widgets.styled_label(&context, &r2.text)
         t2.paint_styled($&frame, $&tl2, &styles) >>>
     }
-    draw.text(48,276,12,"#6d626e","标准消息通知宿主 · 遵循 xu-ui-design")
+    draw.text(48,276,12,"#52525b","标准消息通知宿主 · 遵循 xu-ui-design")
 '''
 
 TOAST = experience('ToastHost', '新增通知与清空；最多显示三条，满时替换最早一条。',
@@ -383,13 +383,13 @@ TOAST = experience('ToastHost', '新增通知与清空；最多显示三条，�
 WEB = experience('WebView', '静态子视图示意；原生网页加载、导航请在桌面 SDK 运行。', '''    $btn := widgets.button(&identity,1,&box(424.0,88.0,156.0,44.0)) >>>
     $refreshes := 0
 ''', '''        if act.kind == widgets.ACTION_ACTIVATE { refreshes += 1 }
-''', '''    draw.text(48,102,14,"#282329","xulang.org/docs/ · Preview")
+''', '''    draw.text(48,102,14,"#09090b","xulang.org/docs/ · Preview")
     $label := widgets.styled_label(&context,&"Refresh preview")
     btn.paint_styled($&frame,$&label,&styles) >>>
     frame.stroke_rect(48.0,144.0,532.0,112.0,styles.button.palette.border,1.0) >>>
-    draw.text(64,160,16,"#282329","WebView content preview")
-    draw.text(64,192,13,"#6d626e","Native webpage embedding requires the desktop SDK.")
-    draw.text(64,224,13,"#6d626e","Preview refreshes: "+str(refreshes))
+    draw.text(64,160,16,"#09090b","WebView content preview")
+    draw.text(64,192,13,"#52525b","Native webpage embedding requires the desktop SDK.")
+    draw.text(64,224,13,"#52525b","Preview refreshes: "+str(refreshes))
 ''', '"WebView preview refreshes: "+str(refreshes)', cursors='    frame.cursor_rect(424.0,88.0,156.0,44.0,"pointer") >>>\n')
 
 

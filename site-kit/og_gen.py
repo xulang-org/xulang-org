@@ -71,7 +71,7 @@ def render_og_card(
   <text x="88" y="295" fill="#fafafa" font-family="Inter, PingFang SC, sans-serif" font-size="74" font-weight="800" letter-spacing="-2">{escape(title)}</text>
   <text x="88" y="365" fill="#a1a1aa" font-family="Inter, PingFang SC, sans-serif" font-size="28" font-weight="400">{escape(sub)}</text>
   {"".join(badge_svg)}
-  <text x="88" y="574" fill="#71717a" font-family="Inter, PingFang SC, sans-serif" font-size="20">Order at the metal. Freedom in every line. · MIT License · xulang.org</text>
+  <text x="88" y="574" fill="#71717a" font-family="Inter, PingFang SC, sans-serif" font-size="20">Order at the metal. Freedom in every line. · Xu Commercial License 1.0 · xulang.org</text>
 </svg>'''
 
     rsvg = shutil.which('rsvg-convert')

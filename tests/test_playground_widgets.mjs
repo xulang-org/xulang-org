@@ -70,10 +70,10 @@ test('checked checkbox and switch paint the pinned brand color instead of SDK bl
   const selected = run([...click(60,185), ...click(60,240)]);
   assert.match(selected.stdout, /Checkbox: true \| Switch: true/);
   const fills = result => host.frame(result.ui.commands).filter(c =>
-    c.op === 'path_fill' && c.args[0] === '#fb7185ff').length;
-  assert.equal(fills(selected), fills(initial) + 2, 'both checked fills use the XUUI dark brand token');
+    c.op === 'path_fill' && c.args[0] === '#dc1a45ff').length;
+  assert.equal(fills(selected), fills(initial) + 2, 'both checked fills use the XUUI dark brand-solid token');
   assert.doesNotMatch(selected.ui.commands, /#3b82f6(?:ff)?/i);
-  assert.match(selected.ui.commands, /#18050aff/, 'marks and thumbs use on-brand ink');
+  assert.match(selected.ui.commands, /#ffffffff/, 'marks and thumbs use on-brand-solid ink');
 });
 
 test('typed input rejects invalid records and Canvas validates fractional paths and text', () => {

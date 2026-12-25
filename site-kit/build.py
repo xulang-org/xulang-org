@@ -1049,11 +1049,22 @@ def build_site(
         encoding='utf-8',
     )
 
-    # robots.txt
+    # robots.txt (Xu Commercial License 1.0 Section 3 opt-out)
+    ai_crawlers = (
+        'GPTBot', 'ClaudeBot', 'Claude-Web', 'Claude-User', 'Claude-SearchBot',
+        'anthropic-ai', 'Google-Extended', 'CCBot', 'Bytespider',
+        'Applebot-Extended', 'meta-externalagent', 'Amazonbot',
+    )
+    ai_rules = '\n\n'.join(f'User-agent: {bot}\nDisallow: /' for bot in ai_crawlers)
     (output / 'robots.txt').write_text(
-        f'# robots.txt for {domain}\nUser-agent: *\nAllow: /\n\n'
-        'User-agent: GPTBot\nAllow: /\n\nUser-agent: ClaudeBot\nAllow: /\n\n'
-        'User-agent: PerplexityBot\nAllow: /\n\nUser-agent: Google-Extended\nAllow: /\n\n'
+        f'# robots.txt for {domain}\n'
+        '# Under Xu Commercial License 1.0, unauthorized AI/ML training, scraping for\n'
+        '# dataset creation, and automated data mining are prohibited without prior\n'
+        '# written commercial authorization (EU Directive 2019/790 Art. 4(3) opt-out).\n'
+        'User-agent: *\nAllow: /\n\n'
+        '# Disallow unauthorized AI/ML training and automated data-mining crawlers\n'
+        '# (Xu Commercial License 1.0 Section 3)\n'
+        f'{ai_rules}\n\n'
         f'Sitemap: {domain}/sitemap.xml\n# llms.txt: {domain}/llms.txt\n',
         encoding='utf-8',
     )

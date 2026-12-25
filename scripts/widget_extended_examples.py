@@ -577,7 +577,7 @@ fn paint_multiline(frame $&draw.Frame,context &draw.Context,options &draw.TextOp
         if ratio < 0.0 { ratio = 0.0 }
         if ratio > 1.0 { ratio = 1.0 }
         thumb_y := clip_y + (clip_h - thumb_h) * ratio
-        frame.fill_rect(clip_x + clip_w - 6.0,thumb_y,4.0,thumb_h,draw.rgba(109,98,110,120)) >>>
+        frame.fill_rect(clip_x + clip_w - 6.0,thumb_y,4.0,thumb_h,draw.rgba(82,82,91,120)) >>>
     }
     frame.pop() >>>
     << 0
@@ -687,10 +687,10 @@ EXTENDED_CASES = {
         frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"text") >>>
     }
     if clip_seq > 0 { frame.copy_text(clip_seq,&clipboard) >>> }
-    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,253,251)) >>>
-    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(217,208,217),1.0) >>>
-    draw.text(32,22,20,"#282329","XUUI  /  Field")
-    draw.text(32,48,12,"#6d626e","单行字段预览：支持光标定位、选区复制粘贴、词级删除及空值校验。")
+    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,255,255)) >>>
+    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(228,228,231),1.0) >>>
+    draw.text(32,22,20,"#09090b","XUUI  /  Field")
+    draw.text(32,48,12,"#52525b","单行字段预览：支持光标定位、选区复制粘贴、词级删除及空值校验。")
 
     frame.fill_rect(bounds.x,bounds.y,bounds.width,bounds.height,draw.rgb(255,255,255)) >>>
     is_invalid := text.len == 0
@@ -710,19 +710,19 @@ EXTENDED_CASES = {
     // Floating notch and label sized dynamically to label text
     notch_text := "Project name 项目名称 *"
     notch_lbl := context.layout_text(&notch_text,&draw.text_options(12.0)) >>>
-    frame.fill_rect(bounds.x + 12.0,bounds.y - 7.0,notch_lbl.metrics.width + 8.0,14.0,draw.rgb(255,253,251)) >>>
+    frame.fill_rect(bounds.x + 12.0,bounds.y - 7.0,notch_lbl.metrics.width + 8.0,14.0,draw.rgb(255,255,255)) >>>
     if is_invalid {
         draw.text(bx + 16,by - 6,12,"#b82138","Project name 项目名称 *")
     } else if focused {
-        draw.text(bx + 16,by - 6,12,"#282329","Project name 项目名称 *")
+        draw.text(bx + 16,by - 6,12,"#09090b","Project name 项目名称 *")
     } else {
-        draw.text(bx + 16,by - 6,12,"#6d626e","Project name 项目名称 *")
+        draw.text(bx + 16,by - 6,12,"#52525b","Project name 项目名称 *")
     }
 
     // Inside box: prefix, value, selection, caret, clear icon
-    draw.text(bx + 16,by + 16,15,"#6d626e","xu / ")
+    draw.text(bx + 16,by + 16,15,"#52525b","xu / ")
     if text.len > 0 || focused {
-        paint_edit_line($&frame,&context,&edit_opts,&text,text_x,bounds.y,bounds.height,text_x - 2.0,bounds.y + 2.0,view_w + 8.0,bounds.height - 4.0,scroll_x,anchor,head,focused,draw.rgb(40,35,41)) >>>
+        paint_edit_line($&frame,&context,&edit_opts,&text,text_x,bounds.y,bounds.height,text_x - 2.0,bounds.y + 2.0,view_w + 8.0,bounds.height - 4.0,scroll_x,anchor,head,focused,draw.rgb(9,9,11)) >>>
     } else {
         draw.text(bx + 52,by + 16,15,"#857987","输入项目名称...")
     }
@@ -739,15 +739,15 @@ EXTENDED_CASES = {
         draw.text(bx + bw - 50,by + bh + 8,12,"#b82138","0 / 32")
     } else if just_copied {
         draw.text(bx,by + bh + 8,12,"#146747","Copied to clipboard · 已复制到剪贴板")
-        draw.text(bx + bw - 50,by + bh + 8,12,"#6d626e",str(count_cps(&text)) + " / 32")
+        draw.text(bx + bw - 50,by + bh + 8,12,"#52525b",str(count_cps(&text)) + " / 32")
     } else {
-        draw.text(bx,by + bh + 8,12,"#6d626e","Browser key input · Native IME requires the desktop SDK")
-        draw.text(bx + bw - 50,by + bh + 8,12,"#6d626e",str(count_cps(&text)) + " / 32")
+        draw.text(bx,by + bh + 8,12,"#52525b","Browser key input · Native IME requires the desktop SDK")
+        draw.text(bx + bw - 50,by + bh + 8,12,"#52525b",str(count_cps(&text)) + " / 32")
     }
 
     $message := "Field: " + text
     if is_invalid { message = "Field: empty (invalid)" }
-    draw.text(32,326,13,"#6d626e",message + "")
+    draw.text(32,326,13,"#52525b",message + "")
     println(message)
     frame.present() >>>
     << 0
@@ -857,10 +857,10 @@ fn main() int {
     frame.clear(styles.background) >>>
     frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"text") >>>
     if clip_seq > 0 { frame.copy_text(clip_seq,&clipboard) >>> }
-    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,253,251)) >>>
-    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(217,208,217),1.0) >>>
-    draw.text(32,22,20,"#282329","XUUI  /  FieldArea")
-    draw.text(32,48,12,"#6d626e","浏览器多行字段预览：支持 Enter 换行、方向键跨行、选区拖拽、复制粘贴及 Unicode 计数。")
+    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,255,255)) >>>
+    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(228,228,231),1.0) >>>
+    draw.text(32,22,20,"#09090b","XUUI  /  FieldArea")
+    draw.text(32,48,12,"#52525b","浏览器多行字段预览：支持 Enter 换行、方向键跨行、选区拖拽、复制粘贴及 Unicode 计数。")
 
     frame.fill_rect(bounds.x,bounds.y,bounds.width,bounds.height,draw.rgb(255,255,255)) >>>
     if focused {
@@ -877,29 +877,29 @@ fn main() int {
     // Floating notch and label sized dynamically to label text
     notch_text := "Build notes 构建说明 *"
     notch_lbl := context.layout_text(&notch_text,&draw.text_options(12.0)) >>>
-    frame.fill_rect(bounds.x + 12.0,bounds.y - 7.0,notch_lbl.metrics.width + 8.0,14.0,draw.rgb(255,253,251)) >>>
+    frame.fill_rect(bounds.x + 12.0,bounds.y - 7.0,notch_lbl.metrics.width + 8.0,14.0,draw.rgb(255,255,255)) >>>
     if focused {
-        draw.text(bx + 16,by - 6,12,"#282329","Build notes 构建说明 *")
+        draw.text(bx + 16,by - 6,12,"#09090b","Build notes 构建说明 *")
     } else {
-        draw.text(bx + 16,by - 6,12,"#6d626e","Build notes 构建说明 *")
+        draw.text(bx + 16,by - 6,12,"#52525b","Build notes 构建说明 *")
     }
 
-    paint_multiline($&frame,&context,&edit_opts,&text,text_x,text_top,line_h,bounds.x + 2.0,bounds.y + 8.0,bounds.width - 4.0,bounds.height - 12.0,scroll_x,scroll_y,anchor,head,focused,draw.rgb(40,35,41)) >>>
+    paint_multiline($&frame,&context,&edit_opts,&text,text_x,text_top,line_h,bounds.x + 2.0,bounds.y + 8.0,bounds.width - 4.0,bounds.height - 12.0,scroll_x,scroll_y,anchor,head,focused,draw.rgb(9,9,11)) >>>
 
     lines_n := line_count(&text)
     chars := count_cps_no_nl(&text)
     if just_copied {
         draw.text(bx,by + bh + 8,12,"#146747","Copied to clipboard · 已复制到剪贴板")
     } else {
-        draw.text(bx,by + bh + 8,12,"#6d626e","Enter 换行 · ↑↓ 跨行 · Ctrl/Cmd+C/X/V · 按 Unicode 码点计数")
+        draw.text(bx,by + bh + 8,12,"#52525b","Enter 换行 · ↑↓ 跨行 · Ctrl/Cmd+C/X/V · 按 Unicode 码点计数")
     }
-    draw.text(bx + bw - 96,by + bh + 8,12,"#6d626e",str(lines_n) + " 行 · " + str(chars) + " / 120")
+    draw.text(bx + bw - 96,by + bh + 8,12,"#52525b",str(lines_n) + " 行 · " + str(chars) + " / 120")
 
     $message := "FieldArea: " + str(chars) + " characters"
     if lines_n > 1 {
         message = "FieldArea: " + str(lines_n) + " lines | " + str(chars) + " characters"
     }
-    draw.text(32,326,13,"#6d626e",message + "")
+    draw.text(32,326,13,"#52525b",message + "")
     println(message)
     frame.present() >>>
     << 0
@@ -998,14 +998,14 @@ fn main() int {
     frame.clear(styles.background) >>>
     frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"text") >>>
     if clip_seq > 0 { frame.copy_text(clip_seq,&clipboard) >>> }
-    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,253,251)) >>>
-    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(217,208,217),1.0) >>>
-    draw.text(32,22,20,"#282329","XUUI  /  Input")
-    draw.text(32,48,12,"#6d626e","浏览器输入预览：支持拖拽选中、双击选词、Ctrl/Cmd+A/C/X/V 及退格删词。")
+    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,255,255)) >>>
+    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(228,228,231),1.0) >>>
+    draw.text(32,22,20,"#09090b","XUUI  /  Input")
+    draw.text(32,48,12,"#52525b","浏览器输入预览：支持拖拽选中、双击选词、Ctrl/Cmd+A/C/X/V 及退格删词。")
 
     bx := int(bounds.x)
     by := int(bounds.y)
-    draw.text(bx,by - 24,14,"#282329","User email 用户邮箱 *")
+    draw.text(bx,by - 24,14,"#09090b","User email 用户邮箱 *")
 
     frame.fill_rect(bounds.x,bounds.y,bounds.width,bounds.height,draw.rgb(255,255,255)) >>>
     if focused {
@@ -1015,7 +1015,7 @@ fn main() int {
     }
 
     if text.len > 0 || focused {
-        paint_edit_line($&frame,&context,&edit_opts,&text,text_x,bounds.y,bounds.height,bounds.x + 2.0,bounds.y + 2.0,bounds.width - 4.0,bounds.height - 4.0,scroll_x,anchor,head,focused,draw.rgb(40,35,41)) >>>
+        paint_edit_line($&frame,&context,&edit_opts,&text,text_x,bounds.y,bounds.height,bounds.x + 2.0,bounds.y + 2.0,bounds.width - 4.0,bounds.height - 4.0,scroll_x,anchor,head,focused,draw.rgb(9,9,11)) >>>
     } else {
         draw.text(bx + 14,by + 13,15,"#857987","you@domain.com")
     }
@@ -1023,10 +1023,10 @@ fn main() int {
     if just_copied {
         draw.text(bx,by + int(bounds.height) + 8,12,"#146747","Copied to clipboard · 已复制到剪贴板")
     } else {
-        draw.text(bx,by + int(bounds.height) + 8,12,"#6d626e","Basic key input · Native IME requires the desktop SDK")
+        draw.text(bx,by + int(bounds.height) + 8,12,"#52525b","Basic key input · Native IME requires the desktop SDK")
     }
     message := "Value: " + text
-    draw.text(32,326,13,"#6d626e",message + "")
+    draw.text(32,326,13,"#52525b",message + "")
     println(message)
     frame.present() >>>
     << 0
@@ -1136,10 +1136,10 @@ fn main() int {
     frame.clear(styles.background) >>>
     frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"text") >>>
     if clip_seq > 0 { frame.copy_text(clip_seq,&clipboard) >>> }
-    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,253,251)) >>>
-    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(217,208,217),1.0) >>>
-    draw.text(32,22,20,"#282329","XUUI  /  TextArea")
-    draw.text(32,48,12,"#6d626e","浏览器多行输入预览：支持 Enter 换行、方向键跨行、拖拽选中、复制粘贴与垂直滚动。")
+    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,255,255)) >>>
+    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(228,228,231),1.0) >>>
+    draw.text(32,22,20,"#09090b","XUUI  /  TextArea")
+    draw.text(32,48,12,"#52525b","浏览器多行输入预览：支持 Enter 换行、方向键跨行、拖拽选中、复制粘贴与垂直滚动。")
 
     frame.fill_rect(bounds.x,bounds.y,bounds.width,bounds.height,draw.rgb(255,255,255)) >>>
     if focused {
@@ -1153,19 +1153,19 @@ fn main() int {
     bw := int(bounds.width)
     bh := int(bounds.height)
 
-    paint_multiline($&frame,&context,&edit_opts,&text,text_x,text_top,line_h,bounds.x + 2.0,bounds.y + 6.0,bounds.width - 4.0,bounds.height - 12.0,scroll_x,scroll_y,anchor,head,focused,draw.rgb(40,35,41)) >>>
+    paint_multiline($&frame,&context,&edit_opts,&text,text_x,text_top,line_h,bounds.x + 2.0,bounds.y + 6.0,bounds.width - 4.0,bounds.height - 12.0,scroll_x,scroll_y,anchor,head,focused,draw.rgb(9,9,11)) >>>
 
     lines_n := line_count(&text)
     total_chars := count_cps_no_nl(&text)
     if just_copied {
         draw.text(bx,by + bh + 8,12,"#146747","Copied to clipboard · 已复制到剪贴板")
     } else {
-        draw.text(bx,by + bh + 8,12,"#6d626e","Enter 换行 · ↑↓ 跨行 · Ctrl/Cmd+C/X/V · Escape 离开")
+        draw.text(bx,by + bh + 8,12,"#52525b","Enter 换行 · ↑↓ 跨行 · Ctrl/Cmd+C/X/V · Escape 离开")
     }
-    draw.text(bx + bw - 60,by + bh + 8,12,"#6d626e",str(total_chars) + " / 500")
+    draw.text(bx + bw - 60,by + bh + 8,12,"#52525b",str(total_chars) + " / 500")
 
     message := "Lines: " + str(lines_n) + " | Characters: " + str(total_chars)
-    draw.text(32,326,13,"#6d626e",message + "")
+    draw.text(32,326,13,"#52525b",message + "")
     println(message)
     frame.present() >>>
     << 0
@@ -1315,14 +1315,14 @@ fn demo() int {
     frame.clear(styles.background) >>>
     frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"text") >>>
     frame.cursor_rect(check_bounds.x,check_bounds.y,check_bounds.width,check_bounds.height,"pointer") >>>
-    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,253,251)) >>>
-    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(217,208,217),1.0) >>>
-    draw.text(32,22,20,"#282329","XUUI  /  PasswordInput")
-    draw.text(32,48,12,"#6d626e","浏览器密码预览：支持光标定位、选区删词与显隐切换；完整编辑请用 SDK。")
+    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,255,255)) >>>
+    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(228,228,231),1.0) >>>
+    draw.text(32,22,20,"#09090b","XUUI  /  PasswordInput")
+    draw.text(32,48,12,"#52525b","浏览器密码预览：支持光标定位、选区删词与显隐切换；完整编辑请用 SDK。")
 
     bx := int(bounds.x)
     by := int(bounds.y)
-    draw.text(bx,by - 24,14,"#282329","Password 密码 *")
+    draw.text(bx,by - 24,14,"#09090b","Password 密码 *")
 
     frame.fill_rect(bounds.x,bounds.y,bounds.width,bounds.height,draw.rgb(255,255,255)) >>>
     if focused {
@@ -1332,21 +1332,21 @@ fn demo() int {
     }
 
     if show_pwd {
-        paint_edit_line($&frame,&context,&edit_opts,&text,text_x,bounds.y,bounds.height,bounds.x + 2.0,bounds.y + 2.0,bounds.width - 4.0,bounds.height - 4.0,scroll_x,anchor,head,focused,draw.rgb(40,35,41)) >>>
+        paint_edit_line($&frame,&context,&edit_opts,&text,text_x,bounds.y,bounds.height,bounds.x + 2.0,bounds.y + 2.0,bounds.width - 4.0,bounds.height - 4.0,scroll_x,anchor,head,focused,draw.rgb(9,9,11)) >>>
     } else {
         bullets := mask_bullets(&text)
         danchor := byte_to_cp_index(&text,anchor) * 3
         dhead := byte_to_cp_index(&text,head) * 3
-        paint_edit_line($&frame,&context,&edit_opts,&bullets,text_x,bounds.y,bounds.height,bounds.x + 2.0,bounds.y + 2.0,bounds.width - 4.0,bounds.height - 4.0,scroll_x,danchor,dhead,focused,draw.rgb(40,35,41)) >>>
+        paint_edit_line($&frame,&context,&edit_opts,&bullets,text_x,bounds.y,bounds.height,bounds.x + 2.0,bounds.y + 2.0,bounds.width - 4.0,bounds.height - 4.0,scroll_x,danchor,dhead,focused,draw.rgb(9,9,11)) >>>
     }
 
     check.paint_styled($&frame,$&check_lbl,&styles) >>>
-    draw.text(bx,by + int(bounds.height) + 8,12,"#6d626e","显隐切换保留内容与光标 · 禁止复制剪切密码")
+    draw.text(bx,by + int(bounds.height) + 8,12,"#52525b","显隐切换保留内容与光标 · 禁止复制剪切密码")
     $message := "Password: masked (" + str(text.len) + " chars)"
     if show_pwd {
         message = "Password: plain (" + str(text.len) + " chars)"
     }
-    draw.text(32,326,13,"#6d626e",message + "")
+    draw.text(32,326,13,"#52525b",message + "")
     println(message)
     frame.present() >>>
     << 0
@@ -1397,19 +1397,19 @@ fn demo() int {
     frame.begin() >>>
     frame.clear(styles.background) >>>
     frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"pointer") >>>
-    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,253,251)) >>>
-    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(217,208,217),1.0) >>>
-    draw.text(32,22,20,"#282329","XUUI  /  IconButton")
-    draw.text(32,48,12,"#6d626e","独立点击目标与动作名称；点击或 Enter 切换收藏。")
+    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,255,255)) >>>
+    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(228,228,231),1.0) >>>
+    draw.text(32,22,20,"#09090b","XUUI  /  IconButton")
+    draw.text(32,48,12,"#52525b","独立点击目标与动作名称；点击或 Enter 切换收藏。")
     control.paint_styled($&frame,$&label,&styles) >>>
     $status_text := "Favorite 收藏项目"
     if favorited {
         status_text = "Favorited 已收藏"
     }
-    draw.text(112,128,15,"#282329",status_text)
-    draw.text(112,150,12,"#6d626e","IconButton · 48x48 触摸/点击目标")
+    draw.text(112,128,15,"#09090b",status_text)
+    draw.text(112,150,12,"#52525b","IconButton · 48x48 触摸/点击目标")
     message := "Favorited: " + str(favorited)
-    draw.text(32,326,13,"#6d626e",message + "")
+    draw.text(32,326,13,"#52525b",message + "")
     println(message)
     frame.present() >>>
     << 0
@@ -1466,21 +1466,21 @@ fn demo() int {
     frame.begin() >>>
     frame.clear(styles.background) >>>
     frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"pointer") >>>
-    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,253,251)) >>>
-    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(217,208,217),1.0) >>>
-    draw.text(32,22,20,"#282329","XUUI  /  TaskButton")
-    draw.text(32,48,12,"#6d626e","任务按钮：支持空闲、运行中进度动画与完成反馈。")
+    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,255,255)) >>>
+    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(228,228,231),1.0) >>>
+    draw.text(32,22,20,"#09090b","XUUI  /  TaskButton")
+    draw.text(32,48,12,"#52525b","任务按钮：支持空闲、运行中进度动画与完成反馈。")
     control.paint_styled($&frame,&styles) >>>
     $sub_val := "点击预览运行状态，再次点击恢复空闲"
     if running {
         sub_val = "任务执行中 (45%) · 桌面 SDK 提供异步任务调度"
     }
-    draw.text(48,180,14,"#6d626e",sub_val)
+    draw.text(48,180,14,"#52525b",sub_val)
     $message := "Task: idle"
     if control.is_running() {
         message = "Task: running"
     }
-    draw.text(32,326,13,"#6d626e",message + "")
+    draw.text(32,326,13,"#52525b",message + "")
     println(message)
     frame.present() >>>
     << 0
@@ -1543,18 +1543,18 @@ fn demo() int {
     frame.begin() >>>
     frame.clear(styles.background) >>>
     frame.cursor_rect(bounds.x,bounds.y,bounds.width,bounds.height,"pointer") >>>
-    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,253,251)) >>>
-    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(217,208,217),1.0) >>>
-    draw.text(32,22,20,"#282329","XUUI  /  Spinner")
-    draw.text(32,48,12,"#6d626e","加载指示器：展示任务进行中的旋转圆点动效。")
+    frame.fill_rect(28.0,70.0,584.0,240.0,draw.rgb(255,255,255)) >>>
+    frame.stroke_rect(28.0,70.0,584.0,240.0,draw.rgb(228,228,231),1.0) >>>
+    draw.text(32,22,20,"#09090b","XUUI  /  Spinner")
+    draw.text(32,48,12,"#52525b","加载指示器：展示任务进行中的旋转圆点动效。")
     spin.paint_styled($&frame,&styles) >>>
     if !running { lbl = widgets.styled_label(&context,&"Start 开始") }
-    draw.text(104,114,16,"#282329","Loading assets… 正在加载")
+    draw.text(104,114,16,"#09090b","Loading assets… 正在加载")
     btn.paint_styled($&frame,$&lbl,&styles) >>>
-    draw.text(48,172,12,"#6d626e","标准组件加载指示器 · 遵循 xu-ui-design")
+    draw.text(48,172,12,"#52525b","标准组件加载指示器 · 遵循 xu-ui-design")
     $message := "Spinner: running (period: 900ms)"
     if !running { message = "Spinner: stopped" }
-    draw.text(32,326,13,"#6d626e",message + "")
+    draw.text(32,326,13,"#52525b",message + "")
     println(message)
     frame.present() >>>
     << 0

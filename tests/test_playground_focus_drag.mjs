@@ -11,7 +11,7 @@ vm.runInNewContext(readFileSync(new URL('../www/xu-play-canvas.js', import.meta.
 const click = (x,y) => [{kind:72,x,y,button:1,buttons:1},{kind:73,x,y,button:1}];
 const key = key => [{kind:78,key},{kind:79,key}];
 
-for (const [theme,brand,ink] of [['light','#be123cff','#ffffffff'],['dark','#fb7185ff','#18050aff']]) {
+for (const [theme,solidBrand,focusBrand,ink] of [['light','#be123cff','#be123cff','#ffffffff'],['dark','#dc1a45ff','#fb7185ff','#ffffffff']]) {
   test('ButtonGroup pointer and keyboard selection has one contrasting boundary: ' + theme, async () => {
     const runtime = await createRuntime(module);
     const source = projects['widget-button-group'].files['main.xu']
@@ -25,7 +25,7 @@ for (const [theme,brand,ink] of [['light','#be123cff','#ffffffff'],['dark','#fb7
       const paint = host.XuPlayCanvas.frame(result.ui.commands);
       const strokes = paint.filter(c=>c.op==='path_stroke');
       assert.equal(strokes.length,3,'each joined segment has one boundary, including the focused selection');
-      assert.ok(paint.some(c=>c.op==='path_fill' && c.args[0]===brand),'selection keeps its cinnabar fill');
+      assert.ok(paint.some(c=>c.op==='path_fill' && c.args[0]===solidBrand),'selection keeps its cinnabar fill');
       assert.ok(strokes.some(c=>c.args[0]===ink && c.args[1]===2),'selected focus stays visible against the brand fill');
     }
   });
@@ -37,7 +37,7 @@ for (const [theme,brand,ink] of [['light','#be123cff','#ffffffff'],['dark','#fb7
     assert.equal(result.exit,0,result.stderr);
     const strokes=host.XuPlayCanvas.frame(result.ui.commands).filter(c=>c.op==='path_stroke');
     assert.equal(strokes.length,3,'one track border and one border per thumb');
-    assert.equal(strokes.filter(c=>c.args[1]===2 && c.args[0]===brand).length,1,'focused thumb has one visible 2 px boundary');
+    assert.equal(strokes.filter(c=>c.args[1]===2 && c.args[0]===focusBrand).length,1,'focused thumb has one visible 2 px boundary');
   });
   test('Slider keyboard focus paints its thumb boundary once: '+theme,async()=>{
     const runtime=await createRuntime(module);
@@ -46,13 +46,13 @@ for (const [theme,brand,ink] of [['light','#be123cff','#ffffffff'],['dark','#fb7
     assert.equal(result.exit,0,result.stderr);
     const strokes=host.XuPlayCanvas.frame(result.ui.commands).filter(c=>c.op==='path_stroke');
     assert.equal(strokes.length,2,'one track boundary and one thumb boundary');
-    assert.equal(strokes.filter(c=>c.args[0]===brand && c.args[1]===2).length,1);
+    assert.equal(strokes.filter(c=>c.args[0]===focusBrand && c.args[1]===2).length,1);
   });
 }
 
 for (const [theme,brand,ink,danger,border] of [
   ['light','#be123cff','#ffffffff','#be123cff','#71717aff'],
-  ['dark','#fb7185ff','#18050aff','#fb7185ff','#71717aff']
+  ['dark','#fb7185ff','#ffffffff','#fb7185ff','#71717aff']
 ]) {
   test('all shared control styles paint one boundary across focus and selection states: '+theme,async()=>{
     const runtime=await createRuntime(module);

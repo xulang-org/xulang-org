@@ -30,7 +30,8 @@
     editor.setAttribute('autocapitalize', 'off');
     editor.setAttribute('autocomplete', 'off');
   }
-  var token = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|#[\w/]+|\b(?:fn|pub|const|if|else|match|for|in|while|break|continue|xu|true|false|struct|enum|impl|interface|type|defer|chan|unsafe|int|i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|string|byte|usize|rune)\b|\b(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?)\b|@main|<<<|>>>|<<|>>/g;
+  var token = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|#[A-Za-z0-9_./-]+|\$&[A-Za-z_]\w*|\$&|@[A-Za-z_]\w*|\b(?:fn|pub|const|let|mut|if|else|match|for|in|while|loop|break|continue|xu|true|false|nil|struct|enum|impl|interface|type|defer|chan|unsafe|extern|as|int|i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|string|str|byte|usize|isize|void|raw|any|rune)\b|\b(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?)\b|<<<|>>>|<<|>>|<-|->|:=/g;
+  var xunToken = /#[^\n]*|"(?:\\.|[^"\\])*"|![A-Za-z0-9_.-]+|\b[A-Za-z0-9_.-]+(?=:)|\b(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?)\b/g;
 
   function icon(name) {
     var node = document.createElement('i');
@@ -140,9 +141,36 @@
       while ((match = token.exec(source))) {
         target.appendChild(document.createTextNode(source.slice(previous, match.index)));
         var value = match[0];
-        var kind = value[0] === '/' ? 'comment' : value[0] === '"' ? 'string' : /^0x[0-9a-fA-F]+$|^\d/.test(value) ? 'number' : /^(int|i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|string|byte|usize|rune)$/.test(value) ? 'type' : 'keyword';
-        target.appendChild(node('span', 'syn-' + kind, value));
+        if (value[0] === '#' && value.length > 1) {
+          var imp = node('span', 'syn-import');
+          imp.appendChild(node('span', 'hash', '#'));
+          imp.appendChild(document.createTextNode(value.slice(1)));
+          target.appendChild(imp);
+        } else {
+          var kind = value[0] === '/' ? 'comment'
+            : value[0] === '"' ? 'string'
+            : value.slice(0, 2) === '$&' ? 'borrow'
+            : /^(?:<<<|>>>|<<|>>|<-|->|:=)$/.test(value) ? 'flow'
+            : /^0x[0-9a-fA-F]+$|^\d/.test(value) ? 'number'
+            : /^(?:int|i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|string|str|byte|usize|isize|void|raw|any|rune)$/.test(value) ? 'type'
+            : 'keyword';
+          target.appendChild(node('span', 'syn-' + kind, value));
+        }
         previous = token.lastIndex;
+      }
+    } else if (/\.xun$/.test(active)) {
+      xunToken.lastIndex = 0;
+      var xmatch;
+      while ((xmatch = xunToken.exec(source))) {
+        target.appendChild(document.createTextNode(source.slice(previous, xmatch.index)));
+        var xval = xmatch[0];
+        var xkind = xval[0] === '#' ? 'comment'
+          : xval[0] === '"' ? 'string'
+          : xval[0] === '!' ? 'keyword'
+          : /^0x[0-9a-fA-F]+$|^\d/.test(xval) ? 'number'
+          : 'type';
+        target.appendChild(node('span', 'syn-' + xkind, xval));
+        previous = xunToken.lastIndex;
       }
     }
     target.appendChild(document.createTextNode(source.slice(previous) + '\n'));

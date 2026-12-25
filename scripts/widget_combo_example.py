@@ -129,9 +129,9 @@ fn demo() int {
     frame.cursor_rect(bounds.x+bounds.width-44.0,bounds.y,44.0,bounds.height,"pointer") >>>
     frame.fill_rect(28.0,70.0,584.0,240.0,styles.input.palette.normal) >>>
     frame.stroke_rect(28.0,70.0,584.0,240.0,styles.button.palette.border,1.0) >>>
-    draw.text(32,22,20,"#282329","XUUI  /  ComboBox")
-    draw.text(32,48,12,"#6d626e","展开候选项；方向键、Enter 选择，Escape 关闭。")
-    draw.text(48,86,14,"#282329","Environment 环境选择")
+    draw.text(32,22,20,"#09090b","XUUI  /  ComboBox")
+    draw.text(32,48,12,"#52525b","展开候选项；方向键、Enter 选择，Escape 关闭。")
+    draw.text(48,86,14,"#09090b","Environment 环境选择")
     menu.paint_styled($&frame,&styles) >>>
     $display := text+""
     if focus.current() == 1 { display = display+"│" }
@@ -144,10 +144,10 @@ fn demo() int {
     $state := 0
     if focus.current() == 1 { state = widgets.STATE_FOCUSED }
     label.paint_text_styled($&frame,&content,&styles,&field,state) >>>
-    draw.text(48,174,12,"#6d626e","输入基本字符筛选；中文选项可直接选择。")
+    draw.text(48,174,12,"#52525b","输入基本字符筛选；中文选项可直接选择。")
     menu.paint_popup_styled($&frame,&styles) >>>
     message := "Selected: "+text
-    draw.text(32,326,13,"#6d626e",message+"")
+    draw.text(32,326,13,"#52525b",message+"")
     println(message)
     frame.present() >>>
     << 0
